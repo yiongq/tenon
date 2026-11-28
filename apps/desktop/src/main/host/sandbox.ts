@@ -168,7 +168,30 @@ export interface SandboxStartup {
 export interface SandboxStartupRun {
   readonly initialized: Promise<void>
   readonly outcome: Promise<SandboxStartup>
+  /**
+   * The command id the self-test gives srt: random, one per start, set by any startup of its own
+   * (absent only for a run that did none: the test seam). A startup that never gets to run its
+   * self-test (win32, a helper file missing, …) still has one; nothing then carries it.
+   *
+   * The self-test writes a place it must not, and the sandbox stopping that is the test passing: srt
+   * reports the stop as a violation under this id, which is expected and is not logged as a
+   * violation for no open command (error-logs spec §对 04 的增补, D28). All three must hold for
+   * that: the violation's key is this id exactly, its line holds `selfTestTarget`, and it comes
+   * within `SELF_TEST_WINDOW_MS` of `selfTestStartedAt`. One that misses any of them, a key that
+   * merely looks like the id included, is logged like every other.
+   */
+  readonly selfTestId?: string
+  /** The random path the self-test writes; absent until the self-test starts. */
+  readonly selfTestTarget?: string | undefined
+  /** When the self-test started (ms since the epoch, `Date.now()`); absent until it does. */
+  readonly selfTestStartedAt?: number | undefined
 }
+
+/**
+ * How long after the self-test started its stop is taken for the self-test's own (inclusive): macOS's
+ * log monitor delivers late, but the self-test itself ends within 10 s.
+ */
+export const SELF_TEST_WINDOW_MS = 30_000
 
 /** Your choices under 「权限与网络」, read at every wrap. */
 export interface SandboxSettings {
@@ -685,6 +708,8 @@ export class DesktopSandbox implements HostSandbox {
         : Buffer.from(event.encodedCommand, 'base64').toString('utf8')
     const record = key === undefined ? undefined : this.open.get(key)
     if (record === undefined) {
+      // The self-test's own stop is the expected result, not a violation (see `selfTestId`).
+      if (key !== undefined && this.isSelfTestStop(key, event)) return
       // Unattributed, or it came after its wrap settled: the log only (读法 9). srt's store has
       // made the line one tag-free line; the key came over a carrier the sandbox can write, so it
       // is cut to an id's length and quoted.
@@ -695,6 +720,18 @@ export class DesktopSandbox implements HostSandbox {
     }
     const violation = classify(event.line, record.context)
     if (violation !== undefined) keep(record, violation)
+  }
+
+  /** The three things that make a violation the self-test's own stop (see `SandboxStartupRun.selfTestId`). */
+  private isSelfTestStop(key: string, event: SandboxViolationEvent): boolean {
+    const run = this.startupRun
+    if (run === undefined || run.selfTestId === undefined || key !== run.selfTestId) return false
+    const { selfTestTarget: target, selfTestStartedAt: startedAt } = run
+    if (target === undefined || target === '' || startedAt === undefined) return false
+    if (!event.line.includes(target)) return false
+    // An invalid time is NaN, which no comparison holds for: such an event is logged.
+    const elapsed = event.timestamp.getTime() - startedAt
+    return elapsed >= 0 && elapsed <= SELF_TEST_WINDOW_MS
   }
 
   private contextOf(filesystem: FilesystemTables): ViolationContext {
