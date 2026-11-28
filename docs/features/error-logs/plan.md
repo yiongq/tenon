@@ -2,15 +2,15 @@
 
 ## 当前 / 需要你
 
-当前：ready，段一已合入 dev；段二在 PR #106：评审通过，owner 2026-11-29 读了走查报告回「都对」（log.md「走查 · 段二」）。等 owner 点名合并，合并后亲手看两样，再做第 4–7 步。
-需要你：① 点名合并 PR #106（它动了 04 已验收的沙箱代码一小处，D28；不开自动合并）；② 合并后亲手看两样：点「帮助 → 打开日志文件夹」，以及真的报错框会不会卡住窗口（验收 19，D29），顺带看正常启动的日志里没有 warn 行。
+当前：ready，两段都已合入 dev（PR #101、#106）。第 1–6 步做完：评审通过，owner 读了走查报告回「都对」，合并后亲手看了报错框与「打开日志文件夹」回「没卡，两样都对」。只剩第 7 步：owner 验收 → 改 Status。
+需要你：验收。认可的话回一句点名的话，例如「error-logs 改 implemented」；我再改页头的 Status 与 Approved。收尾的这个 PR 只有文档。
 
 ## 分段
 
 | 段 | 状态 | 这一段做完你能看到什么 | 守哪些验收 | 等 owner 做什么 |
 |---|---|---|---|---|
 | 一 · 报错写进日志 | 做完，已合入 dev | 开发版里的报错、请求失败、模型请求失败、界面报错都进日志文件夹；里面没有 key；刷屏有上限；启动与退出都留一行；连接器日志只有你能读 | 1–7、13、14、16、17、18 | 批 ready；段末走查 |
-| 二 · 崩溃、启动失败与菜单入口 | 在做 | 进程崩了、主进程出错、被强杀之后都留下一行；启动失败有提示框；帮助菜单能打开日志文件夹；没有转储文件 | 8–12、15、19；验收 17 里 SIGTERM 那一支的 e2e 也在这一段补（3.2） | 段末走查（几种场景由 lead 演示） |
+| 二 · 崩溃、启动失败与菜单入口 | 做完，已合入 dev | 进程崩了、主进程出错、被强杀之后都留下一行；启动失败有提示框；帮助菜单能打开日志文件夹；没有转储文件 | 8–12、15、19；验收 17 里 SIGTERM 那一支的 e2e 也在这一段补（3.2） | 段末走查（几种场景由 lead 演示） |
 
 ## 步骤
 
@@ -30,7 +30,7 @@
   - [x] 2.5 kernel：`loop/run.ts` 在尝试失败处加一行 `ctx.log`；`mcp/pool.ts` 加 `onSecret`（§对 03 的增补，D19）；desktop 的 `mcp/log-sink.ts` 以 0600 新建，启动时以不跟随链接的方式收紧已有文件。
   - [x] 2.6 段一收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`；新上下文的独立评审分「对照 spec」「安全」「突变」三个视角，StrykerJS 只对改动过的文件跑、只出报告（本项目补充第 5 条）；带证据的问题按细则分类处置，记进 log.md。
   - [x] 2.7 带 owner 按场景逐条走查段一（开发版，owner 要求时在他的 Mac 上起）：存错 key 再发消息、正常开关一次看生命周期行；每条明确回答对或不对，记进 log.md。
-- [ ] 3. 段二 · 崩溃、启动失败与菜单入口（守验收 8–12、15、19）
+- [x] 3. 段二 · 崩溃、启动失败与菜单入口（守验收 8–12、15、19）
   - [x] 3.0 段二第一步：把 Open 里标「段二第一步」的几件做掉（先写红的用例再修的照做），删掉临时探针，把走查时 lead 定的两条补记进 decisions「agent 自定」。
   - [x] 3.1 测试的前置：不经 Playwright 的启动方式（照 `apps/desktop/e2e/single-instance.spec.ts` 直接 spawn），验收 10、11、15 要用；Playwright 起的 Electron 自带禁用转储的开关（E7）。
   - [x] 3.2 测试作者按本段的验收写测试：`child-process-gone` 用假的 EventEmitter，文件头写明它复现了真依赖的哪几条行为；验收 9 用 Playwright 在主进程里替换 `dialog.showErrorBox` 再抛错；验收 11 用假的 dialog、exit 断言顺序，e2e 把 `<profileDir>/mcp` 换成同名文件、直接 spawn、等 `app.startup-failed` 再 SIGKILL；验收 15 先跑正对照；验收 17 的 SIGTERM 在 e2e 里走「srt 还没装监听」那一支，登记之后的那一支由 `registerSandboxSignals` 的单元测试守。跑红、单独提交、log.md 记「测试作者提交」。
@@ -39,8 +39,8 @@
   - [x] 3.3 实现者：`watchProcessExits`、`watchUncaught`、`reportStartupFailure`、`openLogsFolder`、菜单。文案进 `apps/desktop/src/i18n/locales/{en,zh-CN}`，过 `pnpm i18n:check` 与 `copy:check`。`menu-template.test.ts` 里开发构建那条（`help.learnMore` 一项）与打包构建那条（没有 Help）、`menu.test.ts` 的对应断言都要改，各在 log.md 写「测试改动」一行。验收 8、9、14、15 照 P1–P3 的结果写好了，不再改。
   - [x] 3.4 文档同步：`SECURITY.md` 加日志一段；overview 的模块一行与 §信任边界 的「密钥」一句；`docs/ux/components.md` 的「应用菜单」与它的「## 修订」一行。
   - [x] 3.5 段二收尾：同 2.6。
-  - [ ] 3.6 段二走查（D29）：owner 不动手，读走查报告（十一节，含刷屏、连接器日志、开发启动的版本号），每条明确回答对或不对，记进 log.md。报告替代不了的两样由 owner 合并后各亲手看一次：点「帮助 → 打开日志文件夹」；真的报错框会不会卡住窗口（lead 给一条能在开发版里触发报错框的做法）。
-- [ ] 4. 「以后再说」登记下面这些，每条一行；「渲染层没有错误边界……」那一条原样留着、不动：
+  - [x] 3.6 段二走查（D29）：owner 不动手，读走查报告（十一节，含刷屏、连接器日志、开发启动的版本号），每条明确回答对或不对，记进 log.md。报告替代不了的两样由 owner 合并后各亲手看一次：点「帮助 → 打开日志文件夹」；真的报错框会不会卡住窗口（lead 给一条能在开发版里触发报错框的做法）。
+- [x] 4. 「以后再说」登记下面这些，每条一行；「渲染层没有错误边界……」那一条原样留着、不动：
   - 崩溃上传到服务器 · owner · 有外部用户之后，阶段 7 · error-logs §给你看的一页「不做」
   - 性能度量（启动打点、内存采样、CI 预算），单开一份小 spec · lead · error-logs implemented 之后 · error-logs §给你看的一页「不做」
   - MCP 日志的数量上限与脱敏（现在每台 3 份、台数不限，只换已知值） · lead · 有人要把日志文件夹整个发给别人之前 · error-logs D18
@@ -49,13 +49,13 @@
   - OAuth 令牌先登记、后存进钥匙串（要动 kernel `mcp/oauth.ts`，owner 点名） · owner · 下一次动 03 时 · error-logs 段一评审（另记）
   - `kernel` 来源的行把提示与错误分开两个级别 · lead · 下一次动 kernel 的 log 回调时 · error-logs 段一评审（另记）
   - 纯数字的登记值落在 `…(+N)` 里时截断标记被吞 · lead · 待定 · error-logs 段一复验（另记）
-- [ ] 5. 对照验收逐条核对；spec 的开放问题与本 plan 的 Open 要么写明已定，要么挪进「以后再说」；数验收条数与改动行数（本项目补充第 6 条「预算检查点」）。
-- [ ] 6. 清理：探针用的草稿 PR 关掉，探针 workflow 不留在仓库里。
+- [x] 5. 对照验收逐条核对；spec 的开放问题与本 plan 的 Open 要么写明已定，要么挪进「以后再说」；数验收条数与改动行数（本项目补充第 6 条「预算检查点」）。
+- [x] 6. 清理：探针用的草稿 PR 关掉，探针 workflow 不留在仓库里。
 - [ ] 7. owner 验收 → 改 Status
 
 ## 交接
 
-2026-11-29：段二的代码、两轮评审与一轮修复都在 `feat/error-logs-seg2`（PR #106），评审记录通过。owner 当天定了 D27–D29，并让段二试新的复审做法（只审改动的部分），对照的数记在 log.md「新旧做法对照 · 记数」。下一步：owner 读走查报告（3.6）、点名合并 #106、合并后亲手看两样；然后第 4 步登记「以后再说」、第 5 步对照验收核对（先压 spec 字数）、第 6 步清理、第 7 步 owner 验收改 Status。合并后的补测试 PR 见 Open 第一条。流程优化的建议稿在私有笔记，sdd 本身还没改，等 owner 定。
+2026-11-29：error-logs 的两段都已合入 dev，第 1–6 步做完，记录在 log.md（评审两条、走查两条、亲手验看、收尾）。收尾的文档改动在分支 `docs/error-logs-accept`。下一步：owner 回「error-logs 改 implemented」之后改页头 Status 与 Approved、总参考状态列（这份不在阶段表里，只改入口页）。之后：Open 第一条的补测试 PR；packaging 的 1.5（对照 error-logs 最后的日志行核一遍冒烟要读的事件）与 owner 的 P7，再请 owner 批 packaging ready。流程优化的建议稿在私有笔记，sdd 还没改。
 
 ## Open
 
@@ -63,12 +63,10 @@
 
 - 合并后另开只加测试的 PR：段二复审的 13 个突变缺口（自检放行的 `/private` 写法、只以 id 开头的 key、别的文件夹里的同名文件；`openPath` 被拒时弹框；`showErrorBox` 抛错时照常返回；`openFallback` 抛错时仍记行、弹框、`exit(1)`；进程退出记录在没有 reason、reason 为空串、没有 type、退出码不是整数、读 type 抛错时的行为；段一文件夹错误文字）与没改的几条建议（刷屏等式改用主进程自己数的总数；只有「看不到」时导航点不该是绿色；`SECURITY.md` 补三句）。
 - 页头 `Changes` 与 04 的 `Changed by` 里带顿号的节名 spec-check 认不出（警告）：等 spec-check 能认再改写法。
-- decisions.md 里开日志之前缓存写的「最多 200 行」与 spec 的 1000 行不一致（段一留下的）：第 5 步核对时改。
 - sandbox-macos 上 `snapshot-preview-boundaries.test.ts`「05 验收 39: B4」超时过一次（5629 ms，限时 5000 ms，run 46184462016）：再出现就登记进 flaky 清单（门禁文件，owner 点名）。
 
 - 段二走查（3.6）：用正常的开发启动方式起，确认 `ver` 是 Tenon 的版本；配一个连接器，补看段一场景四（连接器日志只有本人能读）。
 
-- 第 5 步之前：spec 全文超过 heavy 档上限约 1400 个字符（警告；多数是修订记录与 D21–D29 带来的），压掉或请 owner 定要不要按子阶段拆。
 
 - （已定）加了 `unhandledRejection` 监听后退出码不变、只少那两行警告，照现稿（log.md 探针一行）。
 - OAuth 令牌在存进钥匙串之后才登记（kernel `mcp/oauth.ts`）：要 owner 点名多动 kernel 一处才能改；第 4 步登记进「以后再说」。

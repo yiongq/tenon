@@ -1171,3 +1171,12 @@ Claude Desktop 的概念 → Tenon 的实现：
 - Haiku 4.5 出现在厂商弃用页时，按 claude-5-5-models 开放问题 5 的定法（用途句写明退役日，退役日之后撤行；见该 spec §Haiku 4.5）先写一份 lite spec 再改，记日期和做法；这一条取代该节末句「到时在本 spec 的 plan「以后」记一步」：那份 spec 改 implemented 之后正文不动、plan 不再收步骤，按核心第 4 条要新写 spec · lead · 弃用页出现 Haiku 4.5 条目时 · claude-5-5-models plan「上线后跟进」
 - 以后要改 02 H10 的压缩绝对上限（`COMPACT_ABS_CAP`）时另写 amend，把 Haiku 5.5 在提示长度超过 100 000 时按高档计价这件事算进去（claude-5-5-models 开放问题 7 定 A） · lead · 改 `COMPACT_ABS_CAP` 时 · claude-5-5-models plan「上线后跟进」
 - 厂商出新一代模型时：内置表加行只写 `family`、`generation`，`listing` 自动算、旧行自动进「更多模型」；能力、价格与思考数据照 claude-5-5-models 的做法逐项核一手页面；新一代在 Tenon 加行之前不会被指针选上 · lead · 厂商发新一代时 · claude-5-5-models plan「上线后跟进」
+- 崩溃上传到服务器 · owner · 有外部用户之后，阶段 7 · error-logs §给你看的一页「不做」
+- 性能度量（启动打点、内存采样、CI 预算），单开一份小 spec · lead · error-logs implemented 之后 · error-logs §给你看的一页「不做」
+- MCP 日志的数量上限与脱敏（现在每台 3 份、台数不限，只换已知值） · lead · 有人要把日志文件夹整个发给别人之前 · error-logs D18
+- 页面没加载出来、界面卡死这两种白屏不进日志 · lead · 待定 · error-logs 挑刺评审（另记）
+- 错误日志的限量挪到脱敏之前，免得连续的长消息占住主进程 · lead · 单开小 spec · error-logs D26
+- OAuth 令牌先登记、后存进钥匙串（要动 kernel `mcp/oauth.ts`） · owner 点名 · 下一次动 03 时 · error-logs 段一评审（另记）
+- `kernel` 来源的日志行把提示与错误分开两个级别 · lead · 下一次动 kernel 的 log 回调时 · error-logs 段一评审（另记）
+- macOS 上沙箱的违规日志一块只解析一条、个别行会被静默丢掉，伪造的行可能遮住真实违规（推理，没有复现） · lead · 下一次动 04 的违规处理时 · error-logs 段二评审（另记）
+- Electron 自带的主进程报错框把没脱敏的错误文字显示在屏幕上（不落盘） · lead · 做自己的报错界面时 · error-logs 段二评审（另记）
