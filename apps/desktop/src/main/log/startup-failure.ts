@@ -7,6 +7,7 @@
 import type { AbsolutePath } from '@tenon-app/kernel'
 import { createI18n } from '../../i18n/create-instance.js'
 import { resolveLocale } from '../../i18n/resolve-locale.js'
+import { logFolderProblem } from './app-log.js'
 import type { AppLog } from './app-log.js'
 import { summarizeError } from './redact.js'
 
@@ -74,9 +75,11 @@ export async function reportStartupFailure(q: {
 }
 
 /**
- * The Help menu's 「打开日志文件夹」: the folder goes to the system as it is; a system that says it
- * could not open it gets a box that names the path, in full, since the point is that the user can
- * go there. With no log folder (the log never opened) there is nothing to hand over.
+ * The Help menu's 「打开日志文件夹」: the folder goes to the system after one more look at it (a real
+ * folder of the user's own, not a link: it was checked when the log opened, and the disk may have
+ * changed since); one that fails the look, or that the system says it could not open, gets a box
+ * that names the path, in full, since the point is that the user can go there. With no log folder
+ * (the log never opened) there is nothing to hand over, and a box says this run has no log (D27).
  */
 export async function openLogsFolder(q: {
   readonly dir: AbsolutePath | null
@@ -86,17 +89,25 @@ export async function openLogsFolder(q: {
   readonly languages: readonly string[]
 }): Promise<void> {
   const dir = q.dir
-  if (dir === null) return
   let opened = false
-  try {
-    opened = (await q.openPath(dir)) === ''
-  } catch {
-    // a refusal is the same as a message: the folder was not opened
+  if (dir !== null && logFolderProblem(dir) === null) {
+    try {
+      opened = (await q.openPath(dir)) === ''
+    } catch {
+      // a refusal is the same as a message: the folder was not opened
+    }
   }
   if (opened) return
   try {
     const i18n = await catalogue(q.languages)
-    q.showErrorBox(i18n.t('logs.openFailed.title'), i18n.t('logs.openFailed.body', { folder: dir }))
+    if (dir === null) {
+      q.showErrorBox(i18n.t('logs.noLog.title'), i18n.t('logs.noLog.body'))
+    } else {
+      q.showErrorBox(
+        i18n.t('logs.openFailed.title'),
+        i18n.t('logs.openFailed.body', { folder: dir }),
+      )
+    }
   } catch {
     // the click has nothing more to say
   }

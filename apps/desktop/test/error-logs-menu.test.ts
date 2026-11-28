@@ -15,10 +15,13 @@
  * - `electron` is mocked the way `menu.test.ts` does it, for `buildApplicationMenu`'s `app` and
  *   `Menu`; `Menu.buildFromTemplate` hands the template back.
  */
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { MenuItemConstructorOptions } from 'electron'
 import type { i18n as I18n } from 'i18next'
 import { absolutePath } from '@tenon-app/kernel'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
 import { applicationMenuTemplate } from '../src/main/menu-template.js'
 import { buildApplicationMenu } from '../src/main/menu.js'
@@ -141,8 +144,18 @@ describe('error-logs 验收 12: the Help menu', () => {
 })
 
 describe('error-logs 验收 12: openLogsFolder', () => {
-  const dir = absolutePath('/srv/tenon-e2e/profiles/local/personal/logs')
+  // A real folder of the user's own: it is looked at once more before it goes to the system.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'tenon-menu-logs-')))
+  const dir = absolutePath(join(root, 'logs'))
   const CJK = /[\u3400-\u9fff]/u
+
+  beforeAll(() => {
+    mkdirSync(dir, { mode: 0o700 })
+  })
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
 
   it('error-logs 验收 12: Open Logs Folder gives the folder to the system as it is and shows nothing when it opens', async () => {
     const h = hands('')
@@ -153,7 +166,7 @@ describe('error-logs 验收 12: openLogsFolder', () => {
       languages: ['en-US'],
     })
     expect(h.openPath).toHaveBeenCalledTimes(1)
-    expect(h.openPath).toHaveBeenCalledWith('/srv/tenon-e2e/profiles/local/personal/logs')
+    expect(h.openPath).toHaveBeenCalledWith(dir)
     expect(h.boxes).toEqual([])
   })
 
@@ -174,9 +187,7 @@ describe('error-logs 验收 12: openLogsFolder', () => {
       expect(h.openPath, `${languages.join()}`).toHaveBeenCalledTimes(1)
       expect(h.boxes, `${languages.join()}`).toHaveLength(1)
       const box = h.boxes[0]
-      expect(box?.content, `${languages.join()}`).toContain(
-        '/srv/tenon-e2e/profiles/local/personal/logs',
-      )
+      expect(box?.content, `${languages.join()}`).toContain(dir)
       expect(CJK.test(`${box?.title}${box?.content}`), `${languages.join()}`).toBe(zh)
     }
   })
