@@ -1,7 +1,7 @@
 # 错误日志
 
-Status: ready
-Approved: ready · 2026-11-28 · 「error-logs 改 ready」 · 对话
+Status: implemented
+Approved: implemented · 2026-11-29 · 「error-logs 改 implemented」 · 对话
 Tier: heavy — 机密和对话会不会进日志：写入口、脱敏和测试要一起守住，漏一处就会把 key 留在磁盘上
 Changes: 03 §接口（增补：McpPoolOptions 只增可选成员 onSecret）；03 §本地 server：进程与环境（增补：MCP 日志文件只有本人能读）；04 §afterExit、清理与违规（增补：启动自检按预期被拦时不记那一行，D28）
 
