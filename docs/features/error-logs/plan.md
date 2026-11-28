@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：ready，两段都已合入 dev（PR #101、#106）。第 1–6 步做完：评审通过，owner 读了走查报告回「都对」，合并后亲手看了报错框与「打开日志文件夹」回「没卡，两样都对」。只剩第 7 步：owner 验收 → 改 Status。
-需要你：验收。认可的话回一句点名的话，例如「error-logs 改 implemented」；我再改页头的 Status 与 Approved。收尾的这个 PR 只有文档。
+当前：error-logs 已 implemented（2026-11-29 owner 验收，log 同日）。第 1 到 7 步都做完，两段在 dev 上（PR #101、#106）。
+需要你：无。合并后的补测试 PR（Open 第一、二条）与 packaging 的后续另行推进。
 
 ## 分段
 
@@ -51,11 +51,11 @@
   - 纯数字的登记值落在 `…(+N)` 里时截断标记被吞 · lead · 待定 · error-logs 段一复验（另记）
 - [x] 5. 对照验收逐条核对；spec 的开放问题与本 plan 的 Open 要么写明已定，要么挪进「以后再说」；数验收条数与改动行数（本项目补充第 6 条「预算检查点」）。
 - [x] 6. 清理：探针用的草稿 PR 关掉，探针 workflow 不留在仓库里。
-- [ ] 7. owner 验收 → 改 Status
+- [x] 7. owner 验收 → 改 Status
 
 ## 交接
 
-2026-11-29：error-logs 的两段都已合入 dev，第 1–6 步做完，记录在 log.md（评审两条、走查两条、亲手验看、收尾）。收尾的文档改动在分支 `docs/error-logs-accept`。下一步：owner 回「error-logs 改 implemented」之后改页头 Status 与 Approved、总参考状态列（这份不在阶段表里，只改入口页）。之后：Open 第一条的补测试 PR；packaging 的 1.5（对照 error-logs 最后的日志行核一遍冒烟要读的事件）与 owner 的 P7，再请 owner 批 packaging ready。流程优化的建议稿在私有笔记，sdd 还没改。
+2026-11-29：error-logs 验收通过，Status 改 implemented；收尾的文档在分支 `docs/error-logs-accept`（PR 见 log）。之后的事不在这份 plan 里推进：① 只加测试的小 PR（Open 第一、二条：13 个突变缺口、走查报告每节加「对 / 不对 / 有疑问」与输入框）；② packaging：做它的 1.5（对照 error-logs 最后的日志行核冒烟要读的事件）与 owner 的 P7，再请 owner 批 ready；③ 流程优化的建议稿在私有笔记，sdd 是否照改等 owner 定。
 
 ## Open
 
