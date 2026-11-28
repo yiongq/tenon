@@ -12,7 +12,8 @@
  * What counts as the self-test's own stop is narrow (spec §对 04 的增补, D28): the violation's key
  * is the self-test id exactly, its line holds the random path the self-test wrote, and it comes
  * within 30 seconds of the self-test starting. A violation that misses one of the three is logged
- * like any other. The clock is `Date` itself, held still by fake timers (only `Date` is faked), and
+ * like any other. On macOS the monitor reports the real path of the write, so a target under `/var`
+ * comes back as `/private/var/…`: that is still the path the self-test wrote. The clock is `Date` itself, held still by fake timers (only `Date` is faked), and
  * an event carries its own time, as srt's events do.
  */
 import type { SandboxViolationEvent } from '@anthropic-ai/sandbox-runtime'
@@ -28,6 +29,7 @@ import { wiringFixture } from './wiring-support.js'
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 /** The moment the self-test starts: `Date` stands here for as long as a case runs. */
@@ -93,10 +95,13 @@ interface Started {
  */
 async function startDesktop(
   selfTest: 'blocked and reported' | 'blocked' | 'not blocked',
+  /** The folder `os.tmpdir()` answers with, where the self-test picks its path; default: the machine's own. */
+  tmpdir?: string,
 ): Promise<Started> {
   // Only `Date` is faked, so that the clock is the test's and everything else runs as it does.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(T0)
+  if (tmpdir !== undefined) vi.stubEnv('TMPDIR', tmpdir)
   const h = wiringFixture()
   const host = createMemoryHost()
   const store = violationStore()
@@ -316,6 +321,48 @@ describe('error-logs 验收 17: the sandbox self-test in the logs', () => {
       unattributed(off, line),
       `sandbox: a violation for no open command (key none): ${line}`,
     ])
+    expect(started.lines.warn).toEqual([])
+  })
+
+  it('error-logs 验收 17: macOS spells the path with /private in front of the one the self-test wrote and it is still the self-test’s own stop', async () => {
+    // What macOS says of a stopped write under its per-user temp folder: `/var` is a link to
+    // `/private/var`, and the log monitor reports the real path (tenon-notes probes/results/step6).
+    const started = await startDesktop('blocked', '/var/folders/zz/self_test_probe/T')
+    const [id = ''] = started.ids
+    expect(started.target).toMatch(
+      /^\/var\/folders\/zz\/self_test_probe\/T\/tenon-sandbox-self-test-[0-9a-f]{16}$/u,
+    )
+    started.store.add(selfTestLine(`/private${started.target}`), id, new Date(T0 + 1_000))
+    expect(started.lines).toEqual({ warn: [], info: ['sandbox: active'], unattributed: [] })
+  })
+
+  it('error-logs 验收 17: a key that only begins with the self-test id is a different key and is logged', async () => {
+    const started = await startDesktop('blocked')
+    const [id = ''] = started.ids
+    const line = selfTestLine(started.target)
+    for (const key of [`${id}x`, `${id}/extra`, `${id}0`]) {
+      started.store.add(line, key, new Date(T0 + 1_000))
+    }
+    expect(started.lines.unattributed).toEqual([
+      unattributed(`${id}x`, line),
+      unattributed(`${id}/extra`, line),
+      unattributed(`${id}0`, line),
+    ])
+    expect(started.lines.warn).toEqual([])
+  })
+
+  it('error-logs 验收 17: the same file name in another folder is not the path the self-test wrote and is logged', async () => {
+    const started = await startDesktop('blocked')
+    const [id = ''] = started.ids
+    const name = started.target.slice(started.target.lastIndexOf('/') + 1)
+    expect(name).toMatch(/^tenon-sandbox-self-test-[0-9a-f]{16}$/u)
+    const lines = [
+      selfTestLine(`/elsewhere/${name}`),
+      selfTestLine(`/Users/u/.ssh/${name}`),
+      selfTestLine(`/${name}`),
+    ]
+    for (const line of lines) started.store.add(line, id, new Date(T0 + 1_000))
+    expect(started.lines.unattributed).toEqual(lines.map((line) => unattributed(id, line)))
     expect(started.lines.warn).toEqual([])
   })
 

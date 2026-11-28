@@ -9,6 +9,11 @@
  *   box names the path. These cases use the real disk: a link made in a temporary folder, a file, a
  *   missing name, and a folder that is somebody else's (`/usr`, root's on macOS and Linux).
  *
+ * - The system refusing outright (`openPath` returns a promise that rejects) is the same as its
+ *   message: the box names the path. A box that cannot be shown ends the click quietly; the spec does
+ *   not spell that out (the code's own words are "the click has nothing more to say"), so the case
+ *   pins today's practice.
+ *
  * `openPath` and `showErrorBox` stand in for Electron's `shell.openPath` and `dialog.showErrorBox`
  * as in `error-logs-menu.test.ts`; the catalogue is the real one, so the copy is what a user reads.
  */
@@ -27,6 +32,11 @@ function hands(opened = '') {
     boxes.push({ title, content })
   }
   return { openPath, boxes, showErrorBox }
+}
+
+/** `dialog.showErrorBox` on a machine that cannot show one. */
+const brokenBox = (): void => {
+  throw new Error('no display to show a box on')
 }
 
 describe('error-logs 验收 12: no log folder (D27)', () => {
@@ -115,6 +125,44 @@ describe('error-logs 验收 12: the folder is looked at once more before it is o
       expect(h.boxes[0]?.content, `${what}`).toBe(
         `Tenon could not open the logs folder. It is here:\n\n${path}`,
       )
+    }
+  })
+
+  it('error-logs 验收 12: when the system refuses outright, the call does not throw and the box names the path', async () => {
+    // `shell.openPath` is documented to resolve with a message, but a promise that rejects is the
+    // same failure to open: the user gets the box, not an unhandled rejection from the menu click.
+    const h = hands('')
+    h.openPath.mockRejectedValueOnce(new Error('the shell is gone'))
+    await openLogsFolder({
+      dir: absolutePath(own),
+      openPath: h.openPath,
+      showErrorBox: h.showErrorBox,
+      languages: ['en-US'],
+    })
+    expect(h.openPath).toHaveBeenCalledTimes(1)
+    expect(h.boxes).toEqual([
+      {
+        title: 'Could not open the logs folder',
+        content: `Tenon could not open the logs folder. It is here:\n\n${own}`,
+      },
+    ])
+  })
+
+  // spec 没逐字规定，钉住现有做法：a box that cannot be shown ends the click quietly.
+  it('error-logs 验收 12: a box that cannot be shown does not make the call throw, whichever box it was', async () => {
+    // The "could not open" box, and the "no log for this run" box.
+    for (const dir of [absolutePath(missing), null]) {
+      const h = hands('')
+      // oxlint-disable-next-line no-await-in-loop -- one call at a time
+      await expect(
+        openLogsFolder({
+          dir,
+          openPath: h.openPath,
+          showErrorBox: brokenBox,
+          languages: ['en-US'],
+        }),
+      ).resolves.toBeUndefined()
+      expect(h.openPath, `${dir}`).not.toHaveBeenCalled()
     }
   })
 
