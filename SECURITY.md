@@ -149,9 +149,9 @@ The receipt does not offer the last button when any recorded violation is marked
 
 ### Error log
 
-- Tenon writes its own warnings and errors to `logs/main.jsonl` in its data folder (one JSON record per line, 5 MiB per file, two older files kept). The folder is readable by the current user only. Nothing is uploaded, and no crash dumps are kept.
+- Tenon writes its own warnings and errors to `logs/main.jsonl` in its data folder (one JSON record per line, 5 MiB per file, two older files kept). The folder is readable by the current user only. Where the sandbox is unavailable (Ubuntu's default AppArmor settings, for one), a command you have allowed to run can read it too. Nothing is uploaded, and no crash dumps are kept. On Linux, a core dump that the system itself writes (systemd-coredump or apport) is not Tenon's to control and can hold the process's whole memory.
 - Secrets are removed in three layers: only typed fields are written, every secret value the main process reads is registered and replaced (with its common encodings, and a leftover start of 8 characters or more at a cut), and common token formats are replaced as a fallback. This is best effort. A secret Tenon never read, an unusual token format, or the encodings not covered (misaligned base64 inside Basic authentication, form encoding, hexadecimal) can still appear. Free-text fields such as a provider's error detail or an error message may echo fragments of content.
-- Conversation content is not written by design, but the same free-text fields can carry a fragment of it. Read the file before sending it to anyone.
+- Conversation content is not written by design, but the same free-text fields can carry a fragment of it. Paths under your home folder are written with `~`, which hides only your user name: project names and file names are logged as written. Read the file before sending it to anyone.
 - Connector (MCP) logs in the same data folder are restricted to the current user but are not size-limited across servers and only have known values replaced.
 - A compromised window process can still make the main process slow by sending crafted long messages: one log line can take about half a second in the worst known case, and the per-source limit applies after redaction.
 
