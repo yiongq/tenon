@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：ready，段一已合入 dev；段二在 PR #106（`feat/error-logs-seg2`）：第一轮评审（安全通过；对照 spec 1 major）之后 owner 定了 D27–D29，修复做完（efd1bed 起），正在做第 3.5 步的复审——按 owner 2026-11-29 定的新做法只审修复改动的部分，外加对段二代码跑突变。CI 上一轮（9f4b0ba）段二的 16 条 e2e 全过。
-需要你：① 读 CI 出的走查报告，逐条回对或不对；② 合并 #106 之后亲手看两样：点「帮助 → 打开日志文件夹」，以及真的报错框会不会卡住窗口（验收 19，D29）；顺带看正常启动的日志里没有 warn 行。
+当前：ready，段一已合入 dev；段二在 PR #106：第 3.0–3.5 步做完，评审通过（log.md「评审 · 2026-11-29 · 审过 a9af80a」），CI 上 error-logs 的 17 条 e2e 全过，走查报告已出（十一节）。等 owner 读报告（3.6）并点名合并。
+需要你：① 读走查报告（CI 产物 e2e-report 里的 walkthrough/index.html，lead 已发），逐条回对或不对；② 点名合并 PR #106（它动了 04 已验收的沙箱代码一小处，D28；不开自动合并）；③ 合并后亲手看两样：点「帮助 → 打开日志文件夹」，以及真的报错框会不会卡住窗口（验收 19，D29），顺带看正常启动的日志里没有 warn 行。
 
 ## 分段
 
@@ -38,8 +38,8 @@
   - [x] 3.2.2 走查报告：同一组 e2e 跑完后生成一页报告（每个场景：截图、日志原始的一行、整理后的样子、逐条检查的 ✓/✗），作为 CI 产物；段一的四个场景与段二的场景都在里面，崩溃与启动失败的提示框用截图。原始的一行放在整理的样子前面。
   - [x] 3.3 实现者：`watchProcessExits`、`watchUncaught`、`reportStartupFailure`、`openLogsFolder`、菜单。文案进 `apps/desktop/src/i18n/locales/{en,zh-CN}`，过 `pnpm i18n:check` 与 `copy:check`。`menu-template.test.ts` 里开发构建那条（`help.learnMore` 一项）与打包构建那条（没有 Help）、`menu.test.ts` 的对应断言都要改，各在 log.md 写「测试改动」一行。验收 8、9、14、15 照 P1–P3 的结果写好了，不再改。
   - [x] 3.4 文档同步：`SECURITY.md` 加日志一段；overview 的模块一行与 §信任边界 的「密钥」一句；`docs/ux/components.md` 的「应用菜单」与它的「## 修订」一行。
-  - [ ] 3.5 段二收尾：同 2.6。
-  - [ ] 3.6 段二走查：owner 不动手，读 3.2.2 的报告（CI 产物，lead 取下来给 owner），每条明确回答对或不对，记进 log.md；段一没看到的场景四（连接器日志只有本人能读）与「开发启动方式下 `ver` 是 Tenon 的版本」也在报告里。只有报告替代不了的才请 owner 亲手做：「帮助 → 打开日志文件夹」点一下（验收 19）。真弹框会不会卡住窗口由 e2e 的截图与用例看，看不出来的写明。
+  - [x] 3.5 段二收尾：同 2.6。
+  - [ ] 3.6 段二走查（D29）：owner 不动手，读走查报告（十一节，含刷屏、连接器日志、开发启动的版本号），每条明确回答对或不对，记进 log.md。报告替代不了的两样由 owner 合并后各亲手看一次：点「帮助 → 打开日志文件夹」；真的报错框会不会卡住窗口（lead 给一条能在开发版里触发报错框的做法）。
 - [ ] 4. 「以后再说」登记下面这些，每条一行；「渲染层没有错误边界……」那一条原样留着、不动：
   - 崩溃上传到服务器 · owner · 有外部用户之后，阶段 7 · error-logs §给你看的一页「不做」
   - 性能度量（启动打点、内存采样、CI 预算），单开一份小 spec · lead · error-logs implemented 之后 · error-logs §给你看的一页「不做」
@@ -55,9 +55,14 @@
 
 ## 交接
 
-2026-11-28：段一全部做完，在 PR #101（`feat/error-logs-seg1`）：代码、三轮评审与修复、评审记录（审过 916d8b9，通过）、owner 走查（9 条都对）。owner 当天补定 D21–D26。下一步：owner 点名合并 #101；然后段二，从 Open 里标「段二第一步」的几件开始（先把走查时 lead 定的两条补记进 decisions「agent 自定」）（临时探针已删）。段二仍是测试作者与实现者分开；ready 之后要加规则或放宽数字，先问 owner 再写。
+2026-11-29：段二的代码、两轮评审与一轮修复都在 `feat/error-logs-seg2`（PR #106），评审记录通过。owner 当天定了 D27–D29，并让段二试新的复审做法（只审改动的部分），对照的数记在 log.md「新旧做法对照 · 记数」。下一步：owner 读走查报告（3.6）、点名合并 #106、合并后亲手看两样；然后第 4 步登记「以后再说」、第 5 步对照验收核对（先压 spec 字数）、第 6 步清理、第 7 步 owner 验收改 Status。合并后的补测试 PR 见 Open 第一条。流程优化的建议稿在私有笔记，sdd 本身还没改，等 owner 定。
 
 ## Open
+
+- 合并后另开只加测试的 PR：段二复审的 13 个突变缺口（自检放行的 `/private` 写法、只以 id 开头的 key、别的文件夹里的同名文件；`openPath` 被拒时弹框；`showErrorBox` 抛错时照常返回；`openFallback` 抛错时仍记行、弹框、`exit(1)`；进程退出记录在没有 reason、reason 为空串、没有 type、退出码不是整数、读 type 抛错时的行为；段一文件夹错误文字）与没改的几条建议（刷屏等式改用主进程自己数的总数；只有「看不到」时导航点不该是绿色；`SECURITY.md` 补三句）。
+- 页头 `Changes` 与 04 的 `Changed by` 里带顿号的节名 spec-check 认不出（警告）：等 spec-check 能认再改写法。
+- decisions.md 里开日志之前缓存写的「最多 200 行」与 spec 的 1000 行不一致（段一留下的）：第 5 步核对时改。
+- sandbox-macos 上 `snapshot-preview-boundaries.test.ts`「05 验收 39: B4」超时过一次（5629 ms，限时 5000 ms，run 46184462016）：再出现就登记进 flaky 清单（门禁文件，owner 点名）。
 
 - 段二走查（3.6）：用正常的开发启动方式起，确认 `ver` 是 Tenon 的版本；配一个连接器，补看段一场景四（连接器日志只有本人能读）。
 
@@ -90,4 +95,4 @@
 | 16 | 单元 | error-logs 验收 16: each source is capped per window with a dropped count, sources do not share quota, and carried lifecycle lines survive rotation | test | — | 任意 |
 | 17 | e2e | error-logs 验收 17: start comes first, window, posture and helpers all appear, quit comes last and removes the marker | test:e2e、test | — | Linux、任意 |
 | 18 | 单元 | error-logs 验收 18: MCP log files are created 0600, existing ones are tightened, and links, hard links or foreign files are skipped | test | — | macOS、Linux |
-| 19 | 你用 | （人工） | — | — | macOS |
+| 19 | 你用 | （人工）owner 读走查报告逐条回答；「打开日志文件夹」与真的报错框各亲手看一次（D29） | — | — | macOS |
