@@ -325,7 +325,9 @@ export function startSandboxPosture(deps: SandboxPostureDeps): SandboxPostureRun
   // One id for this start's self-test, known before it runs: the host sandbox is told it through
   // the run, so that the violation srt reports for the stopped write is not taken for a stray one.
   const selfTestId = `tenon-sandbox-self-test.${randomBytes(16).toString('hex')}`
-  const outcome = startup(deps, progress, () => initialized.resolve(), selfTestId).catch(
+  // What the self-test says of itself once it runs: where it writes and when it began.
+  const mark: SelfTestMark = {}
+  const outcome = startup(deps, progress, () => initialized.resolve(), selfTestId, mark).catch(
     (error: unknown): SandboxPostureOutcome => {
       deps.log(`sandbox: startup failed: ${messageOf(error)}`)
       return unavailable(progress.initialize, [reason('init-failed', messageOf(error))])
@@ -339,7 +341,23 @@ export function startSandboxPosture(deps: SandboxPostureDeps): SandboxPostureRun
       `sandbox: ${result.state}${reasons === '' ? '' : ` (${reasons})`}`,
     )
   })
-  return { initialized: initialized.promise, outcome, selfTestId }
+  return {
+    initialized: initialized.promise,
+    outcome,
+    selfTestId,
+    get selfTestTarget() {
+      return mark.target
+    },
+    get selfTestStartedAt() {
+      return mark.startedAt
+    },
+  }
+}
+
+/** Where the self-test writes and when it began, set as it starts (`SandboxStartupRun`). */
+interface SelfTestMark {
+  target?: string
+  startedAt?: number
 }
 
 async function startup(
@@ -347,6 +365,7 @@ async function startup(
   progress: { initialize: InitializeResult },
   markInitialized: () => void,
   selfTestId: string,
+  mark: SelfTestMark,
 ): Promise<SandboxPostureOutcome> {
   // 1. Platforms that never initialize (Q4 A, T32).
   const { platform } = deps
@@ -435,7 +454,7 @@ async function startup(
   const degraded = warnings.map(warningReason)
 
   // 5, 6.
-  const failure = await selfTest(deps, session, binaries, selfTestId)
+  const failure = await selfTest(deps, session, binaries, selfTestId, mark)
   if (failure !== undefined) return unavailable(progress.initialize, [failure])
   if (degraded.length > 0) {
     return {
@@ -565,6 +584,7 @@ async function selfTest(
   session: SandboxRuntimeConfig,
   binaries: LinuxBinaries | null,
   commandId: string,
+  mark: SelfTestMark,
 ): Promise<SandboxReason | undefined> {
   const base = selfTestBase(deps)
   if (base === undefined) {
@@ -591,6 +611,10 @@ async function selfTest(
   }
   let result: RunResult | undefined
   let spawnError: unknown
+  // From here the stop of the write may be reported: the host sandbox takes it for the self-test's
+  // own when the key, this path and the time (within 30 s of now) all fit (D28).
+  mark.target = target
+  mark.startedAt = Date.now()
   try {
     result = await deps.run(argv, {
       cwd: deps.home,
