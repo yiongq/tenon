@@ -244,7 +244,7 @@ export interface McpPoolOptions { /* 已有成员不动 */ readonly onSecret?: (
 
 ## 对 04 的增补
 
-- 04 §afterExit、清理与违规 里「对不上命令的违规」：启动自检按预期被拦时不记那一行（D28）。认的条件三样都要对上：违规的 key 与本次启动生成的自检 id 完全相等；那一行里出现自检写的那个随机目标路径；时间在自检开始后的 30 秒以内。少一样就照旧以 warn 记进 `sandbox-unattributed`。自检没被拦时 04 原有的 `unavailable（self-test-failed）` 照报。`SandboxStartupRun` 只增可选成员（自检 id 与目标路径），04 的其余接口与行为不动。
+- 04 §afterExit、清理与违规 里「对不上命令的违规」：启动自检按预期被拦时不记那一行（D28）。认的条件三样都要对上：违规的 key 与本次启动生成的自检 id 完全相等；那一行里出现自检写的那个随机目标路径；时间在自检开始后的 30 秒以内。少一样就照旧以 warn 记进 `sandbox-unattributed`。自检没被拦时 04 原有的 `unavailable（self-test-failed）` 照报。`SandboxStartupRun` 只增可选成员（自检 id、目标路径与自检开始的时间；30 秒含第 30 秒整，自检开始之前的不算），04 的其余接口与行为不动。
 
 ## 已知限制与代价
 
