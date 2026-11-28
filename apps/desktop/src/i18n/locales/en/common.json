@@ -1122,6 +1122,10 @@
     "openFailed": {
       "title": "Could not open the logs folder",
       "body": "Tenon could not open the logs folder. It is here:\n\n{folder}"
+    },
+    "noLog": {
+      "title": "No log for this run",
+      "body": "Tenon could not open its log folder when it started, so this run has no log."
     }
   }
 }

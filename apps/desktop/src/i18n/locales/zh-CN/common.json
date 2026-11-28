@@ -1122,6 +1122,10 @@
     "openFailed": {
       "title": "打不开日志文件夹",
       "body": "Tenon 没能打开日志文件夹。它在这里：\n\n{folder}"
+    },
+    "noLog": {
+      "title": "这次没有日志",
+      "body": "Tenon 启动时没能打开日志文件夹，所以这一次运行没有日志。"
     }
   }
 }

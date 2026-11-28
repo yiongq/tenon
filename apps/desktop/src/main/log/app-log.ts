@@ -35,6 +35,31 @@ export function logsDirOf(profileDir: AbsolutePath): AbsolutePath {
   return joinPath(profileDir, 'logs')
 }
 
+/**
+ * Why `st`, what `lstat` says of a path, is not a folder of this user's that the log may be kept in
+ * (spec §一直要成立的规矩 7): a link, not a folder, or somebody else's. Null when it is fine. `open`
+ * checks the log folder with it, and the Help menu checks it again before it hands the folder to the
+ * system.
+ */
+export function folderProblem(
+  st: Pick<Stats, 'isSymbolicLink' | 'isDirectory' | 'uid'>,
+  uid: number,
+): string | null {
+  if (st.isSymbolicLink()) return 'the log folder is a symbolic link'
+  if (!st.isDirectory()) return 'the log folder is not a folder'
+  if (st.uid !== uid) return 'the log folder belongs to another user'
+  return null
+}
+
+/** `folderProblem` of what is at `dir` now, for the user this process runs as; a name that is not there is a problem too. */
+export function logFolderProblem(dir: string): string | null {
+  try {
+    return folderProblem(lstatSync(dir), process.getuid?.() ?? 0)
+  } catch (error) {
+    return codeOf(error) ?? 'the log folder cannot be looked at'
+  }
+}
+
 export interface RunningMarker {
   readonly v: 1
   readonly startedAt: string
@@ -792,9 +817,8 @@ export function createAppLog(options: AppLogOptions): AppLog {
       mkdirSync(dir, { recursive: true, mode: 0o700 })
       st = lstatSync(dir)
     }
-    if (st.isSymbolicLink()) throw new Error('the log folder is a symbolic link')
-    if (!st.isDirectory()) throw new Error('the log folder is not a folder')
-    if (st.uid !== options.uid) throw new Error('the log folder belongs to another user')
+    const problem = folderProblem(st, options.uid)
+    if (problem !== null) throw new Error(problem)
     // The mode is changed on the folder that was opened and looked at, not on whatever the path
     // leads to by the time of the change.
     let handle: number
