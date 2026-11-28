@@ -507,6 +507,8 @@ test('error-logs 走查: thousands of different uncaught errors in a minute are 
       Number.isNaN(startedAt) || Number.isNaN(lastAt)
         ? 1
         : 1 + Math.floor((lastAt - startedAt) / WINDOW_MS)
+    // The lines this run wrote for the window's errors, those of the start of the run left out.
+    const written = renderer.length - before
     const file = join(dir, 'main.jsonl')
     const longest = Math.max(
       0,
@@ -529,7 +531,7 @@ test('error-logs 走查: thousands of different uncaught errors in a minute are 
       '抛了多少、记了多少、丢了多少',
       [
         `抛出的：${FLOOD} 条各不相同的错（${thrownInMs} 毫秒内主进程都收到了）`,
-        `主进程自己数到的错误级输出：${counted.all} 条，其中这次抛的 ${counted.marked} 条`,
+        `主进程自己数到的错误级输出：${counted.all} 条，其中这次抛的 ${counted.marked} 条，别的 ${counted.all - counted.marked} 条（日志里写下了 ${written - flooded.length} 条别的）`,
         `日志里「界面里没接住的报错」的行：${renderer.length} 条（抛之前已有 ${before} 条），其中这次抛的 ${flooded.length} 条；上限是每分钟 ${SOURCE_LIMIT} 条，这一次跨了 ${windows} 个一分钟`,
         `日志里记着丢掉的：${dropped} 条（来源是界面里没接住的报错，共 ${droppedHere.length} 行）`,
         `日志文件 main.jsonl：${statSync(file).size} 字节（上限 ${FILE_LIMIT}），最长的一行 ${longest} 字节（上限 ${LINE_LIMIT}）`,
@@ -558,10 +560,12 @@ test('error-logs 走查: thousands of different uncaught errors in a minute are 
         }
       },
     )
+    // The count is the main process's own, of every error-level line the window put out, so a line
+    // of the page's own that is not one of the thrown ones cannot make the sum come out wrong.
     await r.check(
-      `写下的加丢掉的，正好是抛出的：${flooded.length} 条 + ${dropped} 条 = ${FLOOD} 条（一条不多一条不少）`,
+      `写下的加丢掉的，正好是主进程自己数到的：${written} 条 + ${dropped} 条 = ${counted.all} 条（一条不多一条不少）`,
       () => {
-        expect(flooded.length + dropped).toBe(FLOOD)
+        expect(written + dropped).toBe(counted.all)
       },
     )
     await r.check(
