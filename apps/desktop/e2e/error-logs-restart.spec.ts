@@ -84,7 +84,7 @@ const boxLines = (file: string): Array<{ at: number; title: string; content: str
 test('error-logs 验收 10: a SIGKILLed app reports the unclean exit on the next start and a clean quit does not', async () => {
   test.setTimeout(150_000)
   const userData = makeUserDataDir('log-unclean')
-  const report = walkthrough('unclean-exit')
+  const report = walkthrough('unclean-exit', '强制结束之后再打开')
   const problem = await report.run(async (r) => {
     r.did(
       '打开 Tenon，等窗口出来，把它强制结束（SIGKILL，等于在活动监视器里强制退出）；再打开，看日志；正常退出，再打开第三次，看日志。',
@@ -150,7 +150,7 @@ test('error-logs 验收 10: a failed startup leaves the marker and the next star
   const userData = makeUserDataDir('log-unclean-failed')
   const blocker = breakProfile(userData)
   const boxFile = join(userData, 'e2e-boxes.jsonl')
-  const report = walkthrough('unclean-exit')
+  const report = walkthrough('unclean-exit', '启动失败之后再打开')
   const problem = await report.run(async (r) => {
     r.did(
       '让启动失败（数据目录里的 mcp 子文件夹被换成同名文件），再把它改回来重新打开，看这次的日志。',
@@ -200,7 +200,7 @@ test('error-logs 验收 11: a file in place of the mcp folder fails the start an
   )
   const userData = makeUserDataDir('log-start-failed')
   breakProfile(userData)
-  const report = walkthrough('startup-failure')
+  const report = walkthrough('startup-failure', '真的提示框')
   const problem = await report.run(async (r) => {
     r.did(
       '让启动失败：数据目录里的 mcp 子文件夹被换成同名文件；不替换任何东西，让真的提示框弹出来，再把进程结束。',
@@ -213,11 +213,12 @@ test('error-logs 验收 11: a file in place of the mcp folder fails the start an
     // cannot show one, Electron prints the message and the app leaves with 1 by itself.
     const early = await exitWithin(app, 2_000)
     const picture = early === null ? screenPicture() : null
+    // The box was seen only if the process is still sitting in it and a picture of the screen was taken.
+    const sawBox = picture !== null
     if (picture !== null) await r.shot(picture, '启动失败时屏幕上的样子（整屏，真的提示框在里面）')
     else
-      r.note(
-        '提示框的图',
-        '这台机器没能截到整屏的图（要 Linux 的虚拟显示加 ImageMagick 的 import）；提示框的文字见「启动失败的提示框」一节里换成记录的那一次。真框要人看（验收 19）。',
+      r.unseen(
+        '这台机器上看不到真的提示框，框里的文字来自记录（见本节里「提示框换成记录」那两次）。真框的样子要在 CI（Linux 的虚拟显示加 ImageMagick 的 import）上才截得到；真框会不会卡住窗口，要人看（验收 19）。',
       )
     const killed = early === null ? await app.kill() : null
     const records = appLogRecords(userData)
@@ -227,23 +228,31 @@ test('error-logs 验收 11: a file in place of the mcp folder fails the start an
     await r.check('日志里有一行启动失败，级别 error', () => {
       expect(failed).toMatchObject({ level: 'error' })
     })
-    await r.check('这一行记着是什么错：错误的名字、码（文件已存在）和说明里的 mcp', () => {
-      const error = failed?.['error'] as { name: string; code?: string; message: string }
-      expect(error.name.length).toBeGreaterThan(0)
-      expect(['EEXIST', 'ENOTDIR']).toContain(error.code)
-      expect(error.message).toContain('mcp')
-    })
+    await r.check(
+      '这一行记着是什么错：错误的名字、码（EEXIST，那个名字已经被占了；或 ENOTDIR，路径上有个不是文件夹的东西）和说明里的 mcp',
+      () => {
+        const error = failed?.['error'] as { name: string; code?: string; message: string }
+        expect(error.name.length).toBeGreaterThan(0)
+        expect(['EEXIST', 'ENOTDIR']).toContain(error.code)
+        expect(error.message).toContain('mcp')
+      },
+    )
     await r.check('它是这次启动里「启动」之后的失败：启动在前，没有窗口出来过', () => {
       expect(records[0]).toMatchObject({ event: 'app.start' })
       expect(records.some((record) => record.event === 'window.shown')).toBe(false)
     })
-    await r.check(
-      '提示框弹出后进程停在框里（被我们结束），或者没有显示器时自己以退出码 1 结束',
-      () => {
-        if (early === null) expect(killed).toMatchObject({ signal: 'SIGKILL' })
-        else expect(early.code).toBe(1)
-      },
-    )
+    // Only what was seen is a tick: a process that is still there after two seconds proves nothing
+    // about a box unless the screen shows one, and a process that left with 1 on its own says the
+    // display could not show it.
+    if (sawBox) {
+      await r.check('提示框弹出后进程停在框里（整屏的图在上面），被我们结束', () => {
+        expect(killed).toMatchObject({ signal: 'SIGKILL' })
+      })
+    } else if (early !== null) {
+      await r.check('没有地方显示提示框时，Tenon 自己以退出码 1 结束，不卡着', () => {
+        expect(early.code).toBe(1)
+      })
+    }
     await r.check('运行标记还在：启动失败不删标记', () => {
       expect(runningMarker(userData)).toMatchObject({ v: 1, pid: app.pid })
     })
@@ -253,12 +262,13 @@ test('error-logs 验收 11: a file in place of the mcp folder fails the start an
 
 test('error-logs 验收 11: the start-failure box comes after the line, names the log folder in the system language, and the app exits with 1', async () => {
   test.setTimeout(150_000)
-  const report = walkthrough('startup-failure')
   const problems: Array<Error | null> = []
   for (const locale of ['en', 'zh-CN'] as const) {
     const userData = makeUserDataDir(`log-start-box-${locale}`)
     breakProfile(userData)
     const boxFile = join(userData, 'e2e-boxes.jsonl')
+    // One report for each language: each is a case of its own on the page.
+    const report = walkthrough('startup-failure', `提示框换成记录（${locale}）` as const)
     // oxlint-disable-next-line no-await-in-loop -- one Electron at a time
     const problem = await report.run(async (r) => {
       r.did(

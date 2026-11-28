@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import type { TestInfo } from '@playwright/test'
+import type { ElectronApplication, TestInfo } from '@playwright/test'
 import { startFakeOpenAI } from '../test/support/fake-openai.js'
 import type { FakeOpenAI } from '../test/support/fake-openai.js'
 import { appLogRecords, LOCAL_TIME, runningMarker } from './helpers/app-log.js'
@@ -119,16 +119,20 @@ test('error-logs 走查: a wrong key, one message from the composer, then a norm
   const server = fake
   const userData = makeUserDataDir('walkthrough')
   seedConfig(userData, { locale: 'en' })
-  const { app, page } = await launchTenon({
-    userData,
-    env: originMap({ [ZHIPU_ORIGIN]: server.baseURL }),
-  })
+  // The app starts inside the first `run`: a start that fails is a cross in its section, not an
+  // empty one. It is quit between the two `run`s whichever way the first went.
+  const started: { app?: ElectronApplication } = {}
 
-  const wrongKey = walkthrough('bad-key')
+  const wrongKey = walkthrough('bad-key', '存一把错的 key 再发一句话')
   const first = await wrongKey.run(async (r) => {
     r.did(
       '在设置里给智谱存一把假 key，回到对话从输入框发一条消息；模型服务回 401（key 不对）。看界面的失败提示，再看日志。',
     )
+    const { app, page } = await launchTenon({
+      userData,
+      env: originMap({ [ZHIPU_ORIGIN]: server.baseURL }),
+    })
+    started.app = app
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
     const card = page.getByTestId('provider-settings')
@@ -188,9 +192,11 @@ test('error-logs 走查: a wrong key, one message from the composer, then a norm
   })
 
   // However the first half went, the app is quit the normal way and the log read after it.
-  if (app.process().exitCode === null) await quitAndWait(app)
+  if (started.app !== undefined && started.app.process().exitCode === null) {
+    await quitAndWait(started.app)
+  }
 
-  const lifecycle = walkthrough('lifecycle')
+  const lifecycle = walkthrough('lifecycle', '用完之后正常退出')
   const second = await lifecycle.run(async (r) => {
     r.did(
       '用完之后正常退出（等于 Cmd+Q），再看日志文件夹：生命周期几行、没有多余的警告、文件权限。',
@@ -270,12 +276,12 @@ test('error-logs 走查: a connector writes a log that only its owner can read, 
   writeFileSync(older, 'a line from an older run\n', { mode: 0o644 })
   chmodSync(older, 0o644)
 
-  const { app, page } = await launchTenon({ userData })
-  const report = walkthrough('connector-log')
+  const report = walkthrough('connector-log', '连接器的日志权限')
   const problem = await report.run(async (r) => {
     r.did(
       '配一个连接器让它启动并写出日志（它启动时往 stderr 写一行）；启动前还放了一个旧版本留下的、人人可读的连接器日志。',
     )
+    const { app, page } = await launchTenon({ userData })
     try {
       await connected(page)
       const fresh = join(dir, 'mcp-notes.log')
@@ -308,7 +314,7 @@ test('error-logs 走查: a connector writes a log that only its owner can read, 
 test('error-logs 走查: a development start writes Tenon’s version on every line, not Electron’s', async () => {
   test.skip(process.platform === 'win32', 'SIGTERM')
   const userData = makeUserDataDir('walkthrough-version')
-  const report = walkthrough('dev-version')
+  const report = walkthrough('dev-version', '用开发的方式启动')
   const problem = await report.run(async (r) => {
     r.did(
       '用平时开发的方式启动（在应用文件夹里 electron .，不经 Playwright），等窗口出来再正常退出，看日志每一行的版本。',
@@ -351,10 +357,10 @@ test('error-logs 走查: a development start writes Tenon’s version on every l
 test('error-logs 走查: an error the page does not catch is one line and a count', async () => {
   const userData = makeUserDataDir('walkthrough-renderer')
   seedConfig(userData, { locale: 'en' })
-  const { app, page } = await launchTenon({ userData })
-  const report = walkthrough('renderer-error')
+  const report = walkthrough('renderer-error', '界面里同一个错抛三次')
   const problem = await report.run(async (r) => {
     r.did('在界面里让同一个没接住的错连续抛三次，再抛一个不一样的；另外打一条警告和一条普通输出。')
+    const { app, page } = await launchTenon({ userData })
     const lines = (marker: string): AppLogRecord[] =>
       appLogRecords(userData).filter(
         (record) => record.event === 'renderer.error' && String(record['message']).includes(marker),
@@ -404,6 +410,190 @@ test('error-logs 走查: an error the page does not catch is one line and a coun
       const all = JSON.stringify(appLogRecords(userData))
       expect(all).not.toContain('WT_RENDERER_WARNING')
       expect(all).not.toContain('WT_RENDERER_INFO')
+    })
+  })
+  failIfAny(problem)
+})
+
+/** How many different uncaught errors the page throws, and what marks them among the lines of the log. */
+const FLOOD = 3_000
+const FLOOD_MARKER = 'WT_FLOOD_'
+/** What the log holds one source to in a minute, and the size of a file (spec §日志怎么写 限量). */
+const SOURCE_LIMIT = 60
+const WINDOW_MS = 60_000
+const FILE_LIMIT = 5 * 1024 * 1024
+const LINE_LIMIT = 16 * 1024
+
+/** What the main process counted of the window's error-level console lines (the case reads it back). */
+interface Flood {
+  marked: number
+  all: number
+}
+
+async function floodCounts(app: ElectronApplication): Promise<Flood> {
+  return await app.evaluate(
+    () => (globalThis as unknown as { tenonFlood?: Flood }).tenonFlood ?? { marked: 0, all: 0 },
+  )
+}
+
+test('error-logs 走查: thousands of different uncaught errors in a minute are held to the cap, the loss is counted, and the rest of the log is whole', async () => {
+  test.setTimeout(150_000)
+  const userData = makeUserDataDir('walkthrough-flood')
+  seedConfig(userData, { locale: 'en' })
+  const report = walkthrough('flood', '一分钟里抛几千个不同的错再退出')
+  const problem = await report.run(async (r) => {
+    r.did(
+      `在界面里一次抛出 ${FLOOD} 条各不相同的没接住的错（几秒之内抛完），等主进程把它们都收下，再正常退出，看日志。`,
+    )
+    const { app, page } = await launchTenon({ userData })
+    let before = 0
+    let counted: Flood = { marked: 0, all: 0 }
+    let thrownInMs = 0
+    try {
+      await expect.poll(() => countEvents(userData, 'window.shown'), { timeout: 15_000 }).toBe(1)
+      before = countEvents(userData, 'renderer.error')
+      // The main process counts what reaches it, so the case knows when all of it has been taken in
+      // before it quits (what is under test is the log's count, not this one).
+      await app.evaluate(({ BrowserWindow }, marker) => {
+        const counts: Flood = { marked: 0, all: 0 }
+        ;(globalThis as unknown as { tenonFlood?: Flood }).tenonFlood = counts
+        BrowserWindow.getAllWindows()[0]?.webContents.on('console-message', (details) => {
+          if (details.level !== 'error') return
+          counts.all += 1
+          if (details.message.includes(marker)) counts.marked += 1
+        })
+      }, FLOOD_MARKER)
+      const began = Date.now()
+      await page.evaluate(
+        ({ total, marker }) => {
+          // Each error is its own, thrown from a timer, a hundred to a turn so that the page stays alive.
+          let next = 0
+          const burst = (): void => {
+            for (let count = 0; count < 100 && next < total; count += 1) {
+              const n = next
+              next += 1
+              setTimeout(() => {
+                throw new Error(`${marker}${n}`)
+              }, 0)
+            }
+            if (next < total) setTimeout(burst, 0)
+          }
+          burst()
+        },
+        { total: FLOOD, marker: FLOOD_MARKER },
+      )
+      await expect
+        .poll(async () => (await floodCounts(app)).marked, { timeout: 60_000 })
+        .toBe(FLOOD)
+      thrownInMs = Date.now() - began
+      counted = await floodCounts(app)
+      await r.shot(page, '抛完之后的窗口')
+    } finally {
+      await quitAndWait(app)
+    }
+
+    const dir = logsDirIn(userData)
+    const records = appLogRecords(userData)
+    const renderer = records.filter((record) => record.event === 'renderer.error')
+    const flooded = renderer.filter((record) => String(record['message']).includes(FLOOD_MARKER))
+    const droppedLines = records.filter((record) => record.event === 'log.dropped')
+    const droppedHere = droppedLines.filter((record) => record['source'] === 'renderer')
+    const dropped = droppedHere.reduce((sum, record) => sum + Number(record['count']), 0)
+    // The limit is a minute from the log's opening: a flood that crossed into the next minute has
+    // that many more lines allowed, and a line of `log.dropped` for each.
+    const startedAt = Date.parse(String(records.find((one) => one.event === 'app.start')?.['t']))
+    const lastAt = Date.parse(String(renderer.at(-1)?.['t']))
+    const windows =
+      Number.isNaN(startedAt) || Number.isNaN(lastAt)
+        ? 1
+        : 1 + Math.floor((lastAt - startedAt) / WINDOW_MS)
+    const file = join(dir, 'main.jsonl')
+    const longest = Math.max(
+      0,
+      ...readFileSync(file, 'utf8')
+        .split('\n')
+        .map((line) => Buffer.byteLength(line, 'utf8')),
+    )
+
+    const shown = new Set(
+      [flooded[0], flooded[1], flooded.at(-1)].map((record) => record?.['message']),
+    )
+    r.logLines(
+      userData,
+      (record) =>
+        record['event'] === 'log.dropped' ||
+        record['event'] === 'app.quit' ||
+        (record['event'] === 'renderer.error' && shown.has(record['message'])),
+    )
+    r.note(
+      '抛了多少、记了多少、丢了多少',
+      [
+        `抛出的：${FLOOD} 条各不相同的错（${thrownInMs} 毫秒内主进程都收到了）`,
+        `主进程自己数到的错误级输出：${counted.all} 条，其中这次抛的 ${counted.marked} 条`,
+        `日志里「界面里没接住的报错」的行：${renderer.length} 条（抛之前已有 ${before} 条），其中这次抛的 ${flooded.length} 条；上限是每分钟 ${SOURCE_LIMIT} 条，这一次跨了 ${windows} 个一分钟`,
+        `日志里记着丢掉的：${dropped} 条（来源是界面里没接住的报错，共 ${droppedHere.length} 行）`,
+        `日志文件 main.jsonl：${statSync(file).size} 字节（上限 ${FILE_LIMIT}），最长的一行 ${longest} 字节（上限 ${LINE_LIMIT}）`,
+      ].join('\n'),
+    )
+
+    await r.check('抛出的每一条都到了主进程（主进程自己数的），日志里的数字才有得对', () => {
+      expect(counted.marked).toBe(FLOOD)
+    })
+    await r.check(
+      `这一类的行不超过每分钟的上限：${renderer.length} 行，上限 ${SOURCE_LIMIT} 乘 ${windows} 个一分钟`,
+      () => {
+        expect(renderer.length).toBeLessThanOrEqual(SOURCE_LIMIT * windows)
+        expect(flooded.length).toBeGreaterThan(0)
+      },
+    )
+    await r.check(
+      '有 log.dropped 一行记着丢掉了多少（来源是界面里没接住的报错），级别 warn',
+      () => {
+        expect(droppedHere.length).toBeGreaterThanOrEqual(1)
+        expect(droppedHere.length).toBeLessThanOrEqual(windows)
+        for (const record of droppedHere) {
+          expect(record['level']).toBe('warn')
+          expect(Number.isInteger(record['count'])).toBe(true)
+          expect(Number(record['count'])).toBeGreaterThan(0)
+        }
+      },
+    )
+    await r.check(
+      `写下的加丢掉的，正好是抛出的：${flooded.length} 条 + ${dropped} 条 = ${FLOOD} 条（一条不多一条不少）`,
+      () => {
+        expect(flooded.length + dropped).toBe(FLOOD)
+      },
+    )
+    await r.check(
+      '别的来源的行都在：启动、窗口出来了、沙箱状态、辅助程序路径，最后一行是退出',
+      () => {
+        const events = records.map((record) => record.event)
+        expect(events).toEqual(
+          expect.arrayContaining([
+            'app.start',
+            'window.shown',
+            'sandbox.posture',
+            'sandbox.helpers',
+          ]),
+        )
+        expect(records[0]).toMatchObject({ event: 'app.start' })
+        expect(records.at(-1)).toMatchObject({ event: 'app.quit' })
+        expect(events.filter((event) => event === 'app.quit')).toHaveLength(1)
+      },
+    )
+    await r.check('只有界面报错这一个来源丢了行，别的来源一行没丢', () => {
+      expect(droppedLines.filter((record) => record['source'] !== 'renderer')).toEqual([])
+    })
+    await r.check(
+      '日志文件没有超过大小上限：main.jsonl 不到 5 MiB，每一行不到 16 KiB，没有轮转出旧文件',
+      () => {
+        expect(statSync(file).size).toBeLessThanOrEqual(FILE_LIMIT)
+        expect(longest).toBeLessThanOrEqual(LINE_LIMIT)
+        expect(readdirSync(dir)).not.toContain('main.1.jsonl')
+      },
+    )
+    await r.check('正常退出之后运行标记被删掉', () => {
+      expect(runningMarker(userData)).toBeNull()
     })
   })
   failIfAny(problem)

@@ -69,7 +69,9 @@ test('error-logs 验收 17: start comes first, window, posture and helpers all a
       expect(record, record.event).toMatchObject({ v: 1, ver: electronVersion, pid })
       expect(record.t, record.event).toMatch(LOCAL_TIME)
     }
-    // A normal start writes no warn or error line (the sandbox's self-test is stopped on purpose).
+    // A normal start writes no warn or error line. The sandbox here is the fake one, so no self-test
+    // runs in this case: what keeps the self-test's own stop out of the log is
+    // `test/sandbox/self-test-violation.test.ts`, not this.
     expect(
       records
         .filter((record) => record.level === 'warn' || record.level === 'error')

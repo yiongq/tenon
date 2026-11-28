@@ -5,16 +5,22 @@
  *
  * How it is put together, so that whoever makes a scenario work later does not touch this file:
  *
- * - A scenario is a name in `SCENARIOS` below, in the order the page shows them. Every scenario
- *   has its section from the start; one that no e2e case has run yet reads 「还没有运行结果」.
- * - An e2e case reports on its scenario with `walkthrough('<id>')`: `did` (one sentence), `shot`
- *   (a picture), `logLines` (lines of `main.jsonl`, copied byte for byte), `note`, `box`, and
+ * - A scenario is a name in `SCENARIOS` below, in the order the page shows them, with the cases
+ *   that report on it (`CASES`). Every scenario has its section from the start; one that no case
+ *   has reported on reads 「没有运行结果」, and one that some cases have not reported on names them
+ *   and is not 「全部通过」.
+ * - An e2e case reports on its scenario with `walkthrough('<id>', '<case>')`: `did` (one
+ *   sentence), `shot` (a picture), `logLines` (lines of `main.jsonl`, copied byte for byte),
+ *   `note`, `box`, `unseen` (what this machine could not look at: said in words, never a tick), and
  *   `check` — a check is the assertion itself, run in a try: the report gets a tick or a cross,
- *   and the case fails at the end if any check did. `run` wraps the whole case body so that a
- *   fragment is written whatever happens, and returns the problem instead of throwing, so a case
- *   can go on to a second scenario before it fails.
+ *   and the case fails at the end if any check did. `run` wraps the whole case body, the start of
+ *   the app included, so that a fragment is written whatever happens (an app that does not start is
+ *   a cross, not an empty section), and returns the problem instead of throwing, so a case can go on
+ *   to a second scenario before it fails.
  * - Each `run` writes a fragment, `reports/walkthrough/data/<id>.json`, with its pictures in
  *   `reports/walkthrough/shots/`. A scenario that several cases report on adds to its fragment.
+ * - What is written into a fragment is cleaned first: the home folder is `~`, and the account and
+ *   group of an `ls -l` line are placeholders (`maskText`).
  * - `publishWalkthroughReport` reads every fragment and writes `reports/walkthrough/index.html`: one
  *   file, its style inline and its pictures inside it, nothing fetched. It is called from the
  *   `afterAll` of each spec that reports; the last one to run leaves the whole page. Called with
@@ -29,6 +35,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication, Page, TestInfo } from '@playwright/test'
 import { logsDirIn } from './logs-dir.js'
@@ -44,6 +51,28 @@ export type ScenarioId =
   | 'unclean-exit'
   | 'startup-failure'
   | 'open-logs'
+  | 'flood'
+
+/**
+ * The cases that report on each scenario: the names `walkthrough(id, name)` is given. A scenario
+ * is complete when each of them has written its part.
+ */
+export const CASES = {
+  'bad-key': ['存一把错的 key 再发一句话'],
+  lifecycle: ['用完之后正常退出'],
+  'renderer-error': ['界面里同一个错抛三次'],
+  'connector-log': ['连接器的日志权限'],
+  'dev-version': ['用开发的方式启动'],
+  'renderer-crash': ['渲染进程崩一次'],
+  'main-error': ['定时器里抛一个没接住的错', '单独的异步失败'],
+  'unclean-exit': ['强制结束之后再打开', '启动失败之后再打开'],
+  'startup-failure': ['真的提示框', '提示框换成记录（en）', '提示框换成记录（zh-CN）'],
+  'open-logs': ['点帮助菜单里的打开日志文件夹'],
+  flood: ['一分钟里抛几千个不同的错再退出'],
+} as const satisfies Record<ScenarioId, readonly string[]>
+
+/** The name of one case of scenario `I`. */
+export type CaseOf<I extends ScenarioId> = (typeof CASES)[I][number]
 
 interface ScenarioInfo {
   readonly id: ScenarioId
@@ -51,6 +80,8 @@ interface ScenarioInfo {
   readonly title: string
   /** What the owner would have been asked to try, in one sentence. */
   readonly plain: string
+  /** The cases that report on it (`CASES`). */
+  readonly cases: readonly string[]
 }
 
 /** The scenarios, in the order of the page. */
@@ -61,6 +92,7 @@ export const SCENARIOS: readonly ScenarioInfo[] = [
     title: '存一把错的 key，发一句话',
     plain:
       '在设置里存一把错的智谱 key，回到对话发一条消息；日志里该多出一行模型请求失败，里面没有这把 key，也没有这句话。',
+    cases: CASES['bad-key'],
   },
   {
     id: 'lifecycle',
@@ -68,6 +100,7 @@ export const SCENARIOS: readonly ScenarioInfo[] = [
     title: '正常打开、用一会儿、正常关闭',
     plain:
       '打开 Tenon 再正常退出；日志里该有启动、窗口出来了、沙箱状态、退出，文件夹和文件只有你自己能读。',
+    cases: CASES['lifecycle'],
   },
   {
     id: 'renderer-error',
@@ -75,24 +108,28 @@ export const SCENARIOS: readonly ScenarioInfo[] = [
     title: '界面里抛出一个没接住的错',
     plain:
       '界面里连续抛三次同一个错；日志里该是一行报错加一行「共三次」，只记错误级，只带文件名和行号。',
+    cases: CASES['renderer-error'],
   },
   {
     id: 'connector-log',
     segment: '段一',
     title: '连接器的日志只有你自己能读',
     plain: '配一个连接器让它写出日志；新写的日志文件该是只有你能读，启动时已有的旧文件也该被收紧。',
+    cases: CASES['connector-log'],
   },
   {
     id: 'dev-version',
     segment: '段一',
     title: '开发时启动，每一行的版本是 Tenon 的',
     plain: '用平时开发的方式启动；日志每一行里的版本该是 Tenon 的版本，而不是 Electron 的。',
+    cases: CASES['dev-version'],
   },
   {
     id: 'renderer-crash',
     segment: '段二',
     title: '窗口进程崩溃',
     plain: '让窗口的渲染进程崩一次；日志里该多出一行：崩的是窗口进程，原因和退出码。',
+    cases: CASES['renderer-crash'],
   },
   {
     id: 'main-error',
@@ -100,6 +137,7 @@ export const SCENARIOS: readonly ScenarioInfo[] = [
     title: '后台抛一个没接住的错',
     plain:
       '在后台抛一个没接住的错、再让一个异步操作失败而没人处理；日志各多一行，Electron 的英文报错框照旧弹出，Tenon 不退出。',
+    cases: CASES['main-error'],
   },
   {
     id: 'unclean-exit',
@@ -107,6 +145,7 @@ export const SCENARIOS: readonly ScenarioInfo[] = [
     title: '强制退出之后再打开',
     plain:
       '把 Tenon 强制结束，再打开；这一次的日志里该写着「上次没有正常退出」和上次的启动时间；正常退出之后再打开则没有这一行。',
+    cases: CASES['unclean-exit'],
   },
   {
     id: 'startup-failure',
@@ -114,6 +153,7 @@ export const SCENARIOS: readonly ScenarioInfo[] = [
     title: '启动失败时的提示框',
     plain:
       '把数据目录里的一个子文件夹换成同名文件让启动失败；日志里该有这次失败的一行，弹框写明日志在哪个文件夹，Tenon 以退出码 1 结束。',
+    cases: CASES['startup-failure'],
   },
   {
     id: 'open-logs',
@@ -121,6 +161,15 @@ export const SCENARIOS: readonly ScenarioInfo[] = [
     title: '帮助菜单里的「打开日志文件夹」',
     plain:
       '点「帮助 → 打开日志文件夹」；Tenon 该把日志文件夹交给系统去打开，打不开时弹框写出路径。',
+    cases: CASES['open-logs'],
+  },
+  {
+    id: 'flood',
+    segment: '段二',
+    title: '一分钟里刷几千条报错再关掉',
+    plain:
+      '界面一分钟里抛出几千条各不相同的没接住的错，然后正常退出；日志里这一类的行不超过每分钟的上限，有一行写着丢了多少，写下的加丢的正好是抛出的，启动、窗口、退出的行都在，文件没超过大小上限。',
+    cases: CASES.flood,
   },
 ]
 
@@ -144,12 +193,16 @@ interface Box {
 
 interface Fragment {
   readonly id: ScenarioId
+  /** The cases that have written their part (names from `CASES`). */
+  readonly cases: readonly string[]
   readonly did: readonly string[]
   readonly checks: readonly Check[]
   readonly shots: readonly Shot[]
   readonly rawLines: readonly string[]
   readonly notes: readonly { readonly label: string; readonly text: string }[]
   readonly boxes: readonly Box[]
+  /** What this machine could not look at, in words; not checks. */
+  readonly unseen: readonly string[]
   readonly finishedAt: string
 }
 
@@ -197,13 +250,42 @@ function readFragment(id: ScenarioId): Fragment | null {
 
 // ---- recording --------------------------------------------------------------------------------------
 
+/** The home folder as `~`, as the app's own log writes paths: process output and messages say it in full. */
+export function maskHome(text: string): string {
+  let home: string
+  try {
+    home = homedir().replace(/[\\/]+$/u, '')
+  } catch {
+    return text
+  }
+  if (home.length < 2) return text
+  const escaped = home.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  return text.replace(new RegExp(`${escaped}(?![A-Za-z0-9._-])`, 'gu'), '~')
+}
+
+/**
+ * The account and the group of every `ls -l` line, which name the person who ran the test, as
+ * placeholders; the permission bits, the sizes and the names of the files are what a reader needs.
+ */
+export function maskListing(text: string): string {
+  return text.replace(
+    /^([-bcdlps][-rwxsStT]{9}[@+.]?\s+\d+\s+)\S+(\s+)\S+(?=\s)/gmu,
+    '$1<账户>$2<组>',
+  )
+}
+
+/** What every text that came from a process or a folder goes through before it is written into a fragment. */
+export function maskText(text: string): string {
+  return maskListing(maskHome(text))
+}
+
 /** The first lines of an error's message: what a cross says went wrong, not the whole dump. */
 function shortMessage(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
   // Playwright's messages carry colour escapes.
   // oxlint-disable-next-line no-control-regex -- the escape character is what is being removed
   const plain = text.replace(/\u001b\[[0-9;]*m/gu, '')
-  return plain.split('\n').slice(0, 14).join('\n').slice(0, 1_500)
+  return maskText(plain.split('\n').slice(0, 14).join('\n').slice(0, 1_500))
 }
 
 export interface Walkthrough {
@@ -217,6 +299,11 @@ export interface Walkthrough {
   note(label: string, text: string): void
   /** What a box said, as it was given to the system (the box itself is the system's, not a page). */
   box(caption: string, title: string, content: string): void
+  /**
+   * Something this machine could not look at, said in a line of its own (the real box on a machine
+   * with no display). It is never a tick and does not count among the checks that passed.
+   */
+  unseen(text: string): void
   /** Runs the assertion; a tick if it holds, a cross with what failed if it does not. */
   check(text: string, assertion: () => void | Promise<void>): Promise<void>
   /**
@@ -233,14 +320,15 @@ export function failIfAny(...problems: Array<Error | null>): void {
   throw new Error(real.map((one) => one.message).join('\n\n'))
 }
 
-/** The report of one scenario of the page; see the file's head. */
-export function walkthrough(id: ScenarioId): Walkthrough {
+/** The report of one case of one scenario of the page; see the file's head. */
+export function walkthrough<I extends ScenarioId>(id: I, caseName: CaseOf<I>): Walkthrough {
   const did: string[] = []
   const checks: Check[] = []
   const shots: Shot[] = []
   const rawLines: string[] = []
   const notes: Array<{ label: string; text: string }> = []
   const boxes: Box[] = []
+  const unseen: string[] = []
 
   const report: Walkthrough = {
     did(sentence) {
@@ -272,10 +360,13 @@ export function walkthrough(id: ScenarioId): Walkthrough {
       }
     },
     note(label, text) {
-      notes.push({ label, text })
+      notes.push({ label, text: maskText(text) })
     },
     box(caption, title, content) {
-      boxes.push({ caption, title, content })
+      boxes.push({ caption, title: maskText(title), content: maskText(content) })
+    },
+    unseen(text) {
+      unseen.push(text)
     },
     async check(text, assertion) {
       try {
@@ -299,13 +390,17 @@ export function walkthrough(id: ScenarioId): Walkthrough {
       }
       write()
       const failed = checks.filter((one) => !one.ok)
-      if (problem !== null) return problem
-      if (failed.length === 0) return null
-      return new Error(
-        `${id}: ${failed.length} check(s) failed:\n${failed
-          .map((one) => `- ${one.text}\n${one.detail ?? ''}`)
-          .join('\n')}`,
-      )
+      const failure =
+        failed.length === 0
+          ? null
+          : new Error(
+              `${id}: ${failed.length} check(s) failed:\n${failed
+                .map((one) => `- ${one.text}\n${one.detail ?? ''}`)
+                .join('\n')}`,
+            )
+      // What was written is the fragment's now: a second `run` on this report adds only its own.
+      for (const part of [did, checks, shots, rawLines, notes, boxes, unseen]) part.length = 0
+      return problem ?? failure
     },
   }
 
@@ -315,12 +410,14 @@ export function walkthrough(id: ScenarioId): Walkthrough {
     const before = readFragment(id)
     const merged: Fragment = {
       id,
+      cases: [...new Set([...(before?.cases ?? []), caseName])],
       did: [...(before?.did ?? []), ...did],
       checks: [...(before?.checks ?? []), ...checks],
       shots: [...(before?.shots ?? []), ...shots],
       rawLines: [...(before?.rawLines ?? []), ...rawLines],
       notes: [...(before?.notes ?? []), ...notes],
       boxes: [...(before?.boxes ?? []), ...boxes],
+      unseen: [...(before?.unseen ?? []), ...unseen],
       finishedAt: new Date().toISOString(),
     }
     writeFileSync(fragmentPath(id), JSON.stringify(merged, null, 2))
@@ -348,13 +445,21 @@ export async function windowPicture(app: ElectronApplication): Promise<Buffer | 
   }
 }
 
+/** Whether this run is a CI run: a `CI` variable that is set to something. */
+function inCi(): boolean {
+  const value = process.env['CI']
+  return value !== undefined && value !== '' && value !== '0' && value.toLowerCase() !== 'false'
+}
+
 /**
- * The whole screen, as far as the machine can give it: on Linux under a display, with ImageMagick's
- * `import`; null anywhere else, or when the tool is not there. What a native box looks like is
- * only ever in this picture, so a case that wants it asks, and says so in the report when it is not.
+ * The whole screen, as far as the machine can give it: in CI, on Linux under a display (there it is
+ * a virtual one), with ImageMagick's `import`; null anywhere else, or when the tool is not there.
+ * On somebody's own desktop it would picture every window that is open. What a native box looks
+ * like is only ever in this picture, so a case that wants it asks, and says so in the report when
+ * it is not given (`Walkthrough.unseen`).
  */
 export function screenPicture(): Buffer | null {
-  if (process.platform !== 'linux' || process.env['DISPLAY'] === undefined) return null
+  if (process.platform !== 'linux' || process.env['DISPLAY'] === undefined || !inCi()) return null
   try {
     return execFileSync('import', ['-window', 'root', 'png:-'], {
       timeout: 10_000,
@@ -451,13 +556,30 @@ function escape(value: string): string {
 function section(info: ScenarioInfo, fragment: Fragment | null, root: string): string {
   const head = `<h2><span class="seg">${info.segment}</span> ${escape(info.title)}</h2><p class="plain">${escape(info.plain)}</p>`
   if (fragment === null) {
-    return `<section id="${info.id}">${head}<p class="empty">还没有运行结果。这一节要等相应的功能做出来、对应的端到端用例跑过才会有内容。</p></section>`
+    return `<section id="${info.id}">${head}<p class="empty">没有运行结果。对应的用例没有跑到写出结果这一步：被跳过了，或者在开始之前就失败了（看 Playwright 的报告）。</p>${missingLine(info.cases)}</section>`
   }
   const failed = fragment.checks.filter((one) => !one.ok).length
+  const missing = missingCases(info, fragment)
+  const unseen = fragment.unseen ?? []
+  // 「全部通过」 is only for a scenario whose every case has reported and none of whose checks failed.
   const state =
-    failed === 0
-      ? `<span class="pill ok">全部通过 · ${fragment.checks.length} 条</span>`
-      : `<span class="pill bad">${failed} 条没通过 · 共 ${fragment.checks.length} 条</span>`
+    failed > 0
+      ? `<span class="pill bad">${failed} 条没通过 · 共 ${fragment.checks.length} 条</span>`
+      : missing.length > 0
+        ? `<span class="pill warn">还缺 ${missing.length} 条用例的结果 · 已有的 ${fragment.checks.length} 条检查都通过</span>`
+        : `<span class="pill ok">全部通过 · ${fragment.checks.length} 条</span>`
+  const stateExtra =
+    (failed > 0 && missing.length > 0
+      ? ` <span class="pill warn">还缺 ${missing.length} 条用例的结果</span>`
+      : '') +
+    (unseen.length > 0
+      ? ` <span class="pill warn">另有 ${unseen.length} 处这台机器上没能看到</span>`
+      : '')
+  const missingNote = missing.length > 0 ? missingLine(missing) : ''
+  const unseenNote =
+    unseen.length > 0
+      ? `<h3>这台机器上没能看到的（不算检查）</h3><ul class="unseen">${unseen.map((one) => `<li>${escape(one)}</li>`).join('')}</ul>`
+      : ''
   const did = fragment.did.map((one) => `<p class="did">做了什么：${escape(one)}</p>`).join('')
   const shots = fragment.shots
     .map((one) => {
@@ -502,7 +624,19 @@ function section(info: ScenarioInfo, fragment: Fragment | null, root: string): s
         `<li class="${one.ok ? 'ok' : 'bad'}"><span class="mark">${one.ok ? '✓' : '✗'}</span> ${escape(one.text)}${one.detail === null ? '' : `<pre class="detail">${escape(one.detail)}</pre>`}</li>`,
     )
     .join('')}</ul>`
-  return `<section id="${info.id}">${head}${state}${did}${shots}${boxes}${raw}${tidy}${notes}${checks}</section>`
+  return `<section id="${info.id}">${head}${state}${stateExtra}${missingNote}${did}${shots}${boxes}${raw}${tidy}${notes}${unseenNote}${checks}</section>`
+}
+
+/** The cases of `info` that have not written their part into `fragment`. */
+function missingCases(info: ScenarioInfo, fragment: Fragment): string[] {
+  const ran = new Set(fragment.cases ?? [])
+  return info.cases.filter((name) => !ran.has(name))
+}
+
+/** The line that names the cases with no result. */
+function missingLine(names: readonly string[]): string {
+  if (names.length === 0) return ''
+  return `<p class="missing">没有运行结果的用例：${names.map(escape).join('；')}（没跑、被跳过，或在写出结果之前就失败了）</p>`
 }
 
 const STYLE = `
@@ -524,8 +658,11 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 .pill { display: inline-block; font-size: 13px; border-radius: 999px; padding: 1px 10px; border: 1px solid currentColor; }
 .pill.ok, li.ok .mark { color: var(--ok); }
 .pill.bad, li.bad .mark { color: var(--bad); }
+.pill.warn { color: var(--warn); }
+.missing { color: var(--warn); margin: 6px 0; }
+ul.unseen { margin: 0; padding-left: 1.2em; color: var(--muted); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; background: var(--muted); }
-.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
 figure { margin: 12px 0; } figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
 figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
 .boxframe { max-width: 460px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--code); }
@@ -547,7 +684,14 @@ export function renderReport(generatedAt: Date): string {
   const fragments = SCENARIOS.map((info) => readFragment(info.id))
   const nav = SCENARIOS.map((info, index) => {
     const fragment = fragments[index] ?? null
-    const kind = fragment === null ? '' : fragment.checks.some((one) => !one.ok) ? 'bad' : 'ok'
+    const kind =
+      fragment === null
+        ? ''
+        : fragment.checks.some((one) => !one.ok)
+          ? 'bad'
+          : missingCases(info, fragment).length > 0
+            ? 'warn'
+            : 'ok'
     return `<li><a href="#${info.id}"><span class="dot ${kind}"></span>${escape(info.title)}</a></li>`
   }).join('')
   const sections = SCENARIOS.map((info, index) =>
@@ -555,12 +699,16 @@ export function renderReport(generatedAt: Date): string {
   ).join('')
   const filled = fragments.filter((one) => one !== null).length
   const failed = fragments.filter((one) => one?.checks.some((check) => !check.ok)).length
+  const incomplete = SCENARIOS.filter((info, index) => {
+    const fragment = fragments[index] ?? null
+    return fragment !== null && missingCases(info, fragment).length > 0
+  }).length
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>错误日志走查报告</title><style>${STYLE}</style></head>
 <body><main>
 <h1>错误日志走查报告</h1>
-<p class="sub">生成于 ${escape(generatedAt.toISOString())} · ${SCENARIOS.length} 个场景，${filled} 个有结果，${failed} 个有没通过的检查。每一节先放日志原始的一行，再放整理后的样子。</p>
+<p class="sub">生成于 ${escape(generatedAt.toISOString())} · ${SCENARIOS.length} 个场景，${filled} 个有结果，${failed} 个有没通过的检查，${incomplete} 个还缺用例的结果。每一节先放日志原始的一行，再放整理后的样子。</p>
 <ul class="nav">${nav}</ul>
 ${sections}
 </main></body></html>

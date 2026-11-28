@@ -33,25 +33,14 @@ import {
 const child = vi.hoisted(() => ({ execFileSync: vi.fn<(...args: unknown[]) => Buffer>() }))
 vi.mock('node:child_process', () => ({ execFileSync: child.execFileSync }))
 
-// What the report gets in the fix that follows these tests, typed loosely so that they compile until
-// then; the fix drops the loose typing.
-
-/** `walkthrough(id, name)`: the case's own name is the second argument. */
+/** `walkthrough(id, name)` with a name read from `SCENARIOS` at run time, so not one of the literal names its types allow. */
 function open(id: ScenarioId, name: string): Walkthrough {
-  return (walkthrough as (id: ScenarioId, name?: string) => Walkthrough)(id, name)
+  return (walkthrough as (id: ScenarioId, name: string) => Walkthrough)(id, name)
 }
 
 /** The names of the cases a scenario expects, in order. */
 function casesOf(id: string): readonly string[] {
-  const info = SCENARIOS.find((one) => one.id === id) as
-    | { readonly cases?: readonly string[] }
-    | undefined
-  return info?.cases ?? []
-}
-
-/** The line for what this machine could not look at. */
-function unseen(r: Walkthrough, text: string): void {
-  ;(r as Walkthrough & { unseen?: (text: string) => void }).unseen?.(text)
+  return SCENARIOS.find((one) => one.id === id)?.cases ?? []
 }
 
 let cwd = ''
@@ -174,7 +163,7 @@ describe('error-logs 验收 19: what the machine could not look at is not a chec
     const sentence = '这台机器上看不到真的提示框，框里的文字来自记录'
     await open('open-logs', name).run(async (r) => {
       await r.check('the line is in the log', () => {})
-      unseen(r, sentence)
+      r.unseen(sentence)
     })
     const markup = sectionOf(page(), 'open-logs')
     const text = textOf(markup)

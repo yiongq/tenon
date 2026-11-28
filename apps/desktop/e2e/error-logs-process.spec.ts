@@ -63,10 +63,10 @@ async function errorBoxes(
 test('error-logs 验收 8: a crashed renderer adds a process.gone line', async () => {
   const userData = makeUserDataDir('log-renderer-crash')
   seedConfig(userData, { locale: 'en' })
-  const { app, page } = await launchTenon({ userData })
-  const report = walkthrough('renderer-crash')
+  const report = walkthrough('renderer-crash', '渲染进程崩一次')
   const problem = await report.run(async (r) => {
     r.did('让窗口的渲染进程崩一次（用 Electron 自己的强制崩溃），再正常退出。')
+    const { app, page } = await launchTenon({ userData })
     let before: AppLogRecord[] = []
     try {
       await expect.poll(() => appLogEvents(userData), { timeout: 15_000 }).toContain('window.shown')
@@ -106,12 +106,12 @@ test('error-logs 验收 8: a crashed renderer adds a process.gone line', async (
 test('error-logs 验收 9: a thrown main error is logged and Electron still shows its dialog without quitting', async () => {
   const userData = makeUserDataDir('log-main-throw')
   seedConfig(userData, { locale: 'en' })
-  const { app, page } = await launchTenon({ userData })
-  const report = walkthrough('main-error')
+  const report = walkthrough('main-error', '定时器里抛一个没接住的错')
   const problem = await report.run(async (r) => {
     r.did(
       '在后台的一个定时器里抛出一个没接住的错，看日志、看 Electron 弹的报错框、看 Tenon 还在不在。',
     )
+    const { app, page } = await launchTenon({ userData })
     let boxes: Array<{ title: string; content: string }> = []
     let windows = 0
     let exitCode: number | null = null
@@ -169,12 +169,12 @@ test('error-logs 验收 9: a thrown main error is logged and Electron still show
 test('error-logs 验收 9: a lone rejection is logged and nothing else changes', async () => {
   const userData = makeUserDataDir('log-main-reject')
   seedConfig(userData, { locale: 'en' })
-  const { app, page } = await launchTenon({ userData })
-  const report = walkthrough('main-error')
+  const report = walkthrough('main-error', '单独的异步失败')
   const problem = await report.run(async (r) => {
     r.did(
       '在后台让一个异步操作失败、没有人处理它（单独的 Promise 拒绝），看日志、看有没有报错框、看 Tenon 还在不在。',
     )
+    const { app, page } = await launchTenon({ userData })
     let boxes: Array<{ title: string; content: string }> = []
     let windows = 0
     let exitCode: number | null = null
@@ -225,10 +225,10 @@ test('error-logs 验收 9: a lone rejection is logged and nothing else changes',
 test('error-logs 验收 12: the Help menu item hands the logs folder to the system, and shows its path when the system cannot', async () => {
   const userData = makeUserDataDir('log-open-folder')
   seedConfig(userData, { locale: 'en' })
-  const { app } = await launchTenon({ userData })
-  const report = walkthrough('open-logs')
+  const report = walkthrough('open-logs', '点帮助菜单里的打开日志文件夹')
   const problem = await report.run(async (r) => {
     r.did('点「帮助 → Open Logs Folder」两次：第一次系统打开了；第二次让系统回一句打不开。')
+    const { app } = await launchTenon({ userData })
     const folder = logsDirIn(userData)
     /** The Help menu's item, clicked as the menu clicks it; false when the menu has none. */
     const clickItem = async (): Promise<boolean> =>
