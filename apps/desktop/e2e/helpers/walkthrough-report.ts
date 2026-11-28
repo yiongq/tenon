@@ -31,7 +31,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page, TestInfo } from '@playwright/test'
-import { logsDirIn } from './launch.js'
+import { logsDirIn } from './logs-dir.js'
 
 export type ScenarioId =
   | 'bad-key'
