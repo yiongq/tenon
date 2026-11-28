@@ -138,3 +138,56 @@
 - 走查补记（2026-11-28）：owner 自己 `cat` 了日志原文，先说「好像不太一样」——lead 给看的是整理过的表（去掉了 `v`、`ver`、`pid` 和转义的反斜杠），和文件里一行一条 JSON 的样子对不上；对照讲清之后，owner 对场景二、三的 6 条回答：「对」。段一走查的 9 条都有了明确回答，全部是对；场景四留到段二走查补看。
 - 试点记数更新：「这不是我以为的」1 次（展示的样子和真实文件不一样，不是功能不对）。以后走查先给原始的一行，再给整理过的表。
 - 走查方式改了（2026-11-28）：owner「这一步是否能做成回归测试啥的呢 用playwright 我这样去看太累了」，之后回「做，段二一起」。段二起走查由 Playwright 在 CI 跑并出一页报告，owner 只读报告逐条回答（plan 3.2.1、3.2.2、3.6）。
+
+## 实施 · 段二
+
+- 第 3.0 步（2026-11-28；新子 agent，先交测试再改）：测试 eb83866；修复 060cb84（沙箱自检按预期被拦时不记那一行）；注释 1f6eab3；删探针 63f59ec。没有削弱测试，只追加了用例和一句断言。
+- 更正上面段一评审记录里的一句：N2（长值重复登记）那条写了「实现也不对」，不成立——e737d7b 之后查重和存放用的都是截过的值，HEAD 上没有缺陷；那个存活的突变只说明当时没有用例盯着。这一步补了 3 条用例（重做的 N2 突变会让其中两条红），没改 `registry.ts`。
+- 自检那一行的做法：每次启动生成的自检 id 既交给沙箱、也记在启动结果上，「对不上命令的违规」里 key 与它完全相等的不记（不用前缀匹配，免得沙箱里的程序伪造 key 把自己的行压掉）。代价：自检因别的原因失败时，它名下的违规行也不记，但失败本身仍报 `unavailable (self-test-failed)`。
+- 测试作者提交：063cc60（2026-11-28；新子 agent，只读 spec、evidence、plan，没看段二的实现）。验收 8、9、11、12 的单元用例红在找不到模块或函数；验收 9、15 的静态扫描与验收 17 登记之后那一支的用例现在就绿（守已有行为）；e2e（验收 8–11、15、走查）只写了文件，等 CI。走查报告的生成代码在 `apps/desktop/e2e/helpers/walkthrough-report.ts`，十个场景各一节，页面写到 `apps/desktop/reports/walkthrough/index.html`，随 CI 的 e2e-report 产物带出。
+- 测试作者指出 spec 说不清的八处（`openLogsFolder` 的 `dir` 为 null、「日志也没能写下」的英文文案、失败框里的路径写不写成 `~`、`zh-TW` 与混排的优先级、`showErrorBox` 抛错时退不退、Help 项的键名、`process.gone` 没有 `name` 时、渲染进程 `clean-exit`）：测试都没把它们写死；实现时按最保守的做，做完连同别的小决定一起列给 owner。
+- 测试改动：apps/desktop/test/menu-template.test.ts · 「packaged, … no Reload, no Toggle Developer Tools, no Help」改名为「…Help holds only Open Logs Folder」，「development, … keeps Reload, Toggle Developer Tools and Help」改名为「…and the Learn More placeholder」 · spec §打开日志文件夹、验收 12 要求菜单模板在两种构建下都带「打开日志文件夹」：打包构建的 Help 原先断言没有，现改成断言有且只有 `help.openLogs`；开发构建的 Help 原先只有 `help.learnMore`，现在是 `help.openLogs` 在前、`help.learnMore`（仍不可点）在后。只改与新菜单项冲突的断言；其余断言没动，`build` 助手多传一个 `onOpenLogs`（`MenuOptions` 多了这个成员）。
+- 测试改动：apps/desktop/test/menu.test.ts · 「a packaged app gets the user menu: full screen only under View, no Help」改名为「…Help holds only Open Logs Folder」，「an unpackaged app keeps Reload, Toggle Developer Tools and Help」改名为「…and the Learn More placeholder」 · 同上：`buildApplicationMenu` 多了 `onOpenLogs` 参数（调用多传一个空函数），打包构建的 Help 原先断言没有，现改成断言只有 `help.openLogs`；开发构建多断言 Help 里是 `help.openLogs`、`help.learnMore`。`viewRoles` 与 View 菜单的断言没动。
+- 测试改动：apps/desktop/e2e/probe-unhandled-rejection.spec.ts · probe (temporary): an unhandled rejection in the main process, as it is and with an empty listener · 临时探针（plan 2.0），结果已记进本文件、开放问题 1 已关，段二第一步按计划删除（63f59ec）。
+- 测试改动：apps/desktop/e2e/helpers/probe-unhandled-rejection-preload.cjs · （探针的预加载脚本，没有断言） · 随上一条一起删除（63f59ec）。
+- 实现者提交：ee6be10（2026-11-28；另一个新子 agent；中途因网络断线重启过一次，重启时工作区是干净的），菜单两条测试改动记在 05a1ea1。lead 随后删掉两个测试辅助文件头里讲 `@ts-expect-error` 的过期注释，断言没动。
+- 文档同步（plan 3.4）：`SECURITY.md` 加「Error log」一段；overview 模块表加一行、§信任边界「密钥」一句改写；`docs/ux/components.md` 应用菜单一行与修订一行。
+- 段二第一轮评审（审 9f4b0ba，原文另记）：安全（Opus）通过，0 blocker / 0 major / 1 minor / 2 建议 / 2 既有问题；对照 spec（Opus）不通过，1 major（验收 19 的走查不全）/ 5 minor / 10 建议 / 1 既有问题。两条交了 owner：没有日志时点菜单没反应（放宽验收 12）、自检不记那一行改了 04 已验收的行为。owner 2026-11-29 定 D27、D28、D29。CI（run 46151546583）上段二的 16 条 e2e 全过，走查报告十节都有结果。
+- 试新的复审做法（owner 2026-11-29「试新做法：只审改动的部分」，依据是私有笔记里的五路调研汇总）：段二从这一轮修复起，复审只看修复改动的代码与它带来的新风险；只拦挡合并的问题，小问题与既有问题登记；过的标准是验收全绿且没有新的挡合并问题。第一轮的定级规矩（已写进已知限制的不报；要先攻破界面进程、只造成暂时变慢的最高 minor）已经在用。和段一对照的四个数做完再记。
+- 实现者在 ee6be10 删掉的 `// @ts-expect-error`：`test/support/error-logs-seg2.ts` 1 行、`test/support/error-logs-startup.ts` 1 行、`test/error-logs-menu.test.ts` 2 行，只删指令行；它们是测试作者留的、写明「落地后删掉」，断言没动。
+- 测试改动：apps/desktop/test/sandbox/self-test-violation.test.ts · 夹具与用例「复现 a self-test that the sandbox stops as meant leaves no line…」 · spec 改了（D28）：原先的事件只带自检 id、时间固定 `new Date(0)`、行是写死的 `/private/tmp/tenon-sandbox-self-test-0123456789abcdef`，只认 id；新规则要 key 完全相等、行里有本次自检写的随机路径、30 秒内三样都对上才不记，所以夹具从自检交给 srt 的脚本里读出目标路径、行改成带这条路径、事件带自己的时间（默认是「现在」，`Date` 由假计时器定住）。该用例与「晚到的同一条」的断言原样保留（仍是没有任何一行）；另加 5 条用例。
+- 测试改动：apps/desktop/test/error-logs-menu.test.ts · 「Open Logs Folder gives the folder to the system as it is…」「when the system cannot open the folder a box names its path…」 · 安全评审建议 1：`openLogsFolder` 交给系统之前再看一眼那是不是自己的真文件夹，原先用的 `/srv/tenon-e2e/…` 磁盘上没有，现在会被当成打不开；路径换成用例自己建的真文件夹（`beforeAll` 建、`afterAll` 删），断言原样（交给系统的正是这个路径且不弹框；弹框里有这个路径，三种语言）。
+- 测试改动：apps/desktop/e2e/error-logs-restart.spec.ts · 「error-logs 验收 11: a file in place of the mcp folder fails the start and app.startup-failed is written」 · 对照 spec 评审 minor-4（D29）：原检查「提示框弹出后进程停在框里（被我们结束），或者没有显示器时自己以退出码 1 结束」在两种情形都成立，而「被结束的进程信号是 SIGKILL」是我们自己杀出来的，什么也证明不了。改成：整屏截到了图才记一条「提示框弹出后进程停在框里」；截不到时不记检查，写一行「这台机器上看不到真的提示框，框里的文字来自记录」（`unseen`，不算检查）；进程两秒内自己以 1 退出的情形另记一条「没有地方显示提示框时自己以退出码 1 结束」。其余检查与断言没动；该检查的文字里「码（文件已存在）」按实际接受的 EEXIST、ENOTDIR 改写，断言不变。
+- 段二第一轮修复的提交（2026-11-29；新子 agent，先交测试再改）：搬移 b585cfe；测试 efd1bed；修复 3e01358（D27 与打开前重查文件夹）、1f150a2（D28 收窄）、e66f40e（走查报告与刷屏 e2e）；log.md 的测试改动在 46f50fa、bb4d853。交回时带了改动的函数、逐条新风险与边界验证（时间窗 29.999 / 30.000 / 30.001 秒、路径在行里的位置、id 对路径不对、链接与别人的文件夹；9 个突变 8 红 1 等价）。lead 在 spec §对 04 的增补 里补了一句：只增的成员是三个（含自检开始的时间），30 秒含第 30 秒整。
+- 留意：自检的目标路径按整条路径的子串匹配；macOS 上报出来的路径可能带 `/private` 前缀，通常是超串能对上，没法在这台机器上验。owner 合并后看真应用时，顺带看一眼正常启动的日志里还有没有那行 warn。
+
+## 评审 · 2026-11-29 · 审过 a9af80a
+
+结论：通过    评审：段二两轮，每路都是新上下文的子 agent、只读，报告原文在私有笔记（另记）。第一轮审 9f4b0ba，两路：安全（Opus，通过，0 blocker / 0 major / 1 minor / 2 建议）、对照 spec（Opus，不通过，1 major / 5 minor / 10 建议）；两条交了 owner，owner 定 D27–D29。第二轮按 owner 2026-11-29 定的新做法只审修复改动的部分并补做突变（Opus，审 39a7699，通过，这次改动里 0 blocker / 0 major / 4 minor / 7 建议），再核对只有文档的 a9af80a：没有 blocker 与 major。修复先交只含测试的提交（efd1bed）再交修复，交回时带了改动的函数、逐条新风险与边界验证。CI（run 46184462016）上 error-logs 的 17 条 e2e 全过，含刷屏一条（写下 60 条、丢掉 2940 条、合计 3000 条）；同一轮 sandbox-macos 红在一条没碰过的 05 用例超时（`snapshot-preview-boundaries.test.ts`「05 验收 39: B4」，限时 5000 ms、跑了 5629 ms），下一次推送重跑。
+突变：第二轮出了 44 个，红 27 个，存活 17 个，其中等价 4 个；13 个是测试缺口（自检放行 3 个、打开文件夹与启动失败的防御分支 4 个、进程退出记录缺字段时的 5 个、段一文件夹错误文字 1 个），对应的代码行为都是对的，登记在 plan 的 Open，合并后另开只加测试的 PR 补。修复者自己对这一轮的改动另出了 15 个，14 红 1 等价。不登记成能重跑的小块（CI 时限），手跑的表在私有笔记。
+发现：
+- [major] 验收 19 的走查不全：报告里没有刷屏的演示，真的报错框会不会卡住窗口没有任何手段看到，plan 只给 owner 留了「打开日志文件夹」（对照 spec） · 证据：`e2e/helpers/walkthrough-report.ts` 的场景表与 plan 3.2.2、3.6 · 已修 e66f40e（交过 owner，D29：刷屏做成 e2e 并进报告；真框与打开文件夹由 owner 合并后各看一次）
+- [建议] 日志没开时点「打开日志文件夹」没有任何反应，放宽了验收 12（对照 spec 的 minor-1，交 owner） · 证据：`openLogsFolder` 里 `dir === null` 直接返回 · 已修 3e01358（D27：弹框说明这次没有日志）
+- [建议] 「沙箱自检按预期被拦时不记那一行」改了 04 已合入的接口与行为，spec 里查不到，owner 的「没有偏好」不算点名（对照 spec 的 minor-2，交 owner）；放行只认 id、整个进程生命周期有效（安全的 minor-1） · 证据：`host/sandbox.ts` 的 `DesktopSandbox.take` · 已修 1f150a2（D28：owner 点名；id、路径、30 秒三样都对上才不记；spec 加 §对 04 的增补，04 页头记 `Changed by`）
+- [建议] 走查报告把没跑的显示成空、把半数用例显示成全过；启动失败真框那一勾在框弹没弹出时都成立（对照 spec 的 minor-3、4） · 证据：`walkthrough-report.ts` 的 `section` / `run`，`e2e/error-logs-restart.spec.ts` · 已修 e66f40e
+- [建议] 交给系统打开之前不再查一次文件夹（安全的建议 1） · 已修 3e01358
+- [建议] 自检放行的单元用例缺三个形状（真机的 `/private` 写法、只以 id 开头的 key、别的文件夹里的同名文件），突变 S1、S7、S11 存活（第二轮的 minor-1） · 不修：这一轮不动测试，登记在 plan 的 Open，随合并后的补测试 PR 做
+- [建议] spec 正文「打开日志文件夹」没跟上 D27 与重查（第二轮的 minor-2） · 已修 a9af80a
+- [建议] 页头 `Changes` 与 04 的 `Changed by` 只写了 §afterExit、清理与违规，带顿号的节名 spec-check 认不出（警告）；`SandboxStartupRun` 在 04 §启动、自检与姿态（第二轮的 minor-3） · 不修：正文已在 a9af80a 写全，页头的写法等 spec-check 能认带顿号的节名再改，登记在 plan 的 Open
+- [建议] plan 3.6 与验收矩阵 19 行没跟上 D29（第二轮的 minor-4） · 不修：plan 在本记录之后的提交里改（plan 不在「审过」的限制里）
+- 其余建议（两轮合计十几条：注释不准、报告用词、刷屏等式改用主进程自己数的总数、`SECURITY.md` 可补三句、只有「看不到」时导航点仍是绿色等）：已改的在 e66f40e，没改的登记在 plan 的 Open。
+- 既有问题（不计入结论）：srt 在 macOS 上一块输出只解析一条违规，`classify` 会静默丢掉个别行（推理，没有复现）；Electron 默认的主进程报错框把没脱敏的 message 与 stack 显示在屏幕上（spec 选择保留这个框，内容不落盘）；decisions.md 写开日志之前缓存「最多 200 行」而 spec 是 1000 行；段一 `prepareFolder` 的三句错误文字没有用例钉住。都进 plan 第 4 步或 Open。
+- 没发现问题的：没有调 `crashReporter.start`；`uncaughtException` 只用 monitor 式监听；`log/` 之外没有直接写终端；没有新的 IPC 通道；kernel、contracts、preload、renderer 没动；文案 zh-CN 与 en 都有；测试没有被削弱；这一轮没有把新增机制写成澄清。
+
+## 新旧做法对照 · 记数（2026-11-29）
+
+- 段一（旧做法）：全面评审 3 轮，外加收尾核对 1 次、复验 2 次；重要或挡合并的问题 7 个，其中 4 个是修复带出来的；从实现交回到评审通过约 5 小时；ready 之后 owner 补定 6 张卡，被问 6 次；走查 owner 亲手操作十几分钟。
+- 段二（试新做法：第一轮写明定级规矩、修复交回时带风险与边界验证、第二轮只审改动、只拦挡合并的）：全面评审 1 轮，只审改动的复审 1 轮，外加文档核对 1 次；重要问题 1 个，修复带出来的 0 个；从实现交回到评审通过约 1.5 小时（不含等 CI）；owner 补定 3 张卡，被问 2 次；走查 owner 读一页报告。
+- 不可比的地方：段二的代码比段一简单（段一是脱敏的核心）；段一是同一份 spec 的前半，很多歧义已经在段一清掉；「批准前的可测性试译」与「不用问的清单」两条没试到。13 个突变缺口按新做法没挡这一轮，改成登记，这是新做法的代价。
+
+## 走查 · 段二 · 2026-11-29
+
+- 怎么走的：owner 不动手。Playwright 在 CI（run 46184462016）里跑完走查的场景并生成一页报告（十一节：存错的 key 再发消息、正常启动与退出、界面报错、连接器日志只有本人能读、开发启动的版本号、窗口崩溃、主进程没接住的错、被强杀后再开、启动失败的提示框、打开日志文件夹、刷屏），每节是做了什么、截图、日志原始的一行、整理后的表、逐条检查；lead 把页面取下来发给 owner。
+- owner 的回答：问「新走查报告里的十一个场景，是你以为的样子吗」，答「都对」。
+- 还没看的两样（D29，要 owner 合并后亲手看）：点「帮助 → 打开日志文件夹」；真的报错框会不会卡住窗口。报告里启动失败那一节写着「这台机器上看不到真的提示框，框里的文字来自记录」。
+- 试点记数：这一次走查「这不是我以为的」0 次；owner 没有再问「在哪看」。和段一那次（亲手操作，1 次对不上、1 次问在哪看）相比，owner 的回答是一句话；它是对整页回的一句「都对」，不是逐条回的，按「笼统的通过不算」的规矩这一点要记下——报告里没有做逐条作答的地方，是报告的缺口。
