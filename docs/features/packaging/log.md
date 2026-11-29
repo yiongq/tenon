@@ -42,9 +42,20 @@
 - 机制 6（开发版的 Electron 同样认 `ELECTRON_RUN_AS_NODE`）：碰安全、属于既有问题、没复现 → plan 的 Open，请 owner 看。
 - 测试 1（`pull_request_target`）→ E18 已核、规矩 5 禁用；测试 3（界面文件缺失时 `window.shown` 照不照发）→ spec 开放问题 6；测试 4（主目录带空格时栈帧的脱敏）→ 不修：属 error-logs 的代码，CI 的主目录没有空格、本 spec 测不到，交 lead 记进「以后再说」；测试 5（runner 上的 GPU 进程退出）→ P8 (b) 记下所有 warn 与 error 行；测试 6（helper 是链接）→ 验收 3 写成「普通文件，不是链接」；测试 7（`CFBundleVersion`）→ P8 (g)、验收 9 的写法。
 
+## 挑刺评审 · 增量复审 · 2026-11-29 · 审过 9568714（只看 09a7c97..9568714）
+
+做法：原来的三位评审各自只看改动，只报 blocker 与 major。上一轮的 7 条 blocker、21 条 major（三个视角合计，没去重）全部核为已解决，其中 2 条的修法带出新问题。新报 1 条 blocker、4 条 major（去重后）：
+- [blocker] 测试·N3 / 机制·N1（机制定为 major，按定级表「沙箱里的命令能改应用目录里的文件」一行取 blocker）验收 13 只测路径怎么推、不测接线 · 证据：`createDesktopSandboxRuntime` 的 `srtPackageDir: helpers.packageDir` 原样留着时全绿 · 已改进 验收 13 加接线断言，矩阵 13 升到集成层
+- [major] 测试·N1 验收 1 没人看比对那一步会不会真的让 job 失败 · 证据：`continue-on-error`、`|| true`、入口不设退出码都能放行 · 已改进 验收 1、矩阵 1
+- [major] 测试·N2 渲染进程的断言碰到空集照样过 · 证据：Linux 上渲染进程挂在 zygote 下 · 已改进 验收 2、4（至少找到一个 `--type=renderer`）
+- [major] 规则·N1（机制也列为建议）「没法开调试端口」写得太宽 · 证据：Chromium 的 `--remote-debugging-port` 不归 fuse 管 · 已改进 §防谁和怎么定级 的措辞、一页的场景、开放问题 7、P8 (c) 加试
+- [major] 规则·N2 D33 的代价写错，owner 是照错的代价选的 · 证据：fork PR 能改工作流文件（E18） · 交 owner：更正后重问，仍选 A，并由 owner 改仓库设置（D33 更正）
+结论：规则、机制两位「通过」；测试一位「不通过」（N3）。N3 改完后只请这一位核这一处。
+
 ## 试验记数
 
-- 评审轮数：待填
+- 评审轮数：1 轮全面 + 1 轮增量（+ 对 1 条 blocker 的单点核对）
 - 试译报出的问题数（A 24、B 21）与其中被评审也报了的条数：待填
-- 打断 owner 的次数：这一轮 1 次问卷 4 问
+- 打断 owner 的次数：2 次问卷，共 7 问（第二次的 3 问里 1 问是更正我写错的代价后重问）
+- 发现数（没去重）：第一轮 blocker 7、major 21、建议 23；增量 blocker 1、major 4；修复带出的 2 条（都是「规则改对了但没有测试守住接线或失败路径」）
 - ready 之后的修订数：待填

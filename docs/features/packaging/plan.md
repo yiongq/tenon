@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 draft，16 张卡都已定（2026-11-29 owner 新定 D30–D33，D11 被 D31 取代）。第一轮挑刺评审（三个视角）与两路可测性试译做完，带证据的发现已修进 spec，处置记在 log.md；新加探针 P8（关掉三个 fuse 后包还能用），P7 改用 P8 的产物。代码没动，修订没提交。
-需要你：lead 把 P8 的探针分支与脚本备好后，请你推那个只放探针 workflow 的草稿 PR（改 `.github/workflows/**` 的推送要你来）。P8 跑完、产物出来后（保留 14 天），在自己的 Mac 上做 P7（做法见 evidence P7）。批 ready 之前还要你定两件：共用钥匙串的范围变大了，D9 改不改（spec 开放问题 3）；01 那一句「签名公证」本 spec 不改 01，认不认（spec 开放问题 5）。增量复审过了、P7 做完之后，请回一句「packaging 改 ready」。
+当前：spec 是 draft，18 张卡都已定（2026-11-29 owner 新定 D30–D35，D11 被 D31 取代）。第一轮挑刺评审（三个视角）、两路可测性试译与一轮增量复审做完，带证据的发现已修进 spec，处置记在 log.md；增量复审报的 1 条 blocker 与 4 条 major 已改，blocker 那一处待原评审核一眼。新加探针 P8，探针分支 `probe/packaging-p8` 已在本地备好（提交 7185fac，没推）。代码没动。
+需要你：一、推探针分支并开草稿 PR（改 `.github/workflows/**` 的推送要你来）：`git push origin probe/packaging-p8`，再开一个 base 为 dev 的草稿 PR，标题注明「探针，不合并」，不开自动合并。二、P8 跑完、产物出来后（保留 14 天），在自己的 Mac 上做 P7（做法见 evidence P7）。三、在 GitHub 仓库设置 Actions 里，把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D33）。P8 的结果处理完、P7 做完之后，请回一句「packaging 改 ready」。
 
 ## 分段
 
@@ -19,7 +19,7 @@
   - [x] 1.3 探针 P1–P6（四轮 CI 跑完，2026-11-28；结论在 evidence.md）：在 CI 草稿 PR 里跑（owner 已同意，D14；草稿 PR 只放探针用的 workflow 与脚本，不合并、不开自动合并；不在 owner 的 Mac 上起 Electron）。原始输出进私有笔记。
   - [ ] 1.4 P7（人工，等 1.7 的产物）：owner 在自己的 Mac 上用 P8 的两个 zip 做（做法见 evidence P7），批 ready 之前做完，结果写进 evidence.md、发布说明与已知限制。
   - [x] 1.5（2026-11-29 核完：五种事件与运行标记都在、名字没变；「上次没正常退出」那一行叫 `app.unclean-exit`；登记信号排在写沙箱状态之前，等那一行再发 SIGTERM 是对的；helper 路径在日志里写成 `<app>/…`）对照 error-logs 最后的 §接口「日志行」与验收 17，核一遍冒烟要读的事件与 SIGTERM 的时机。
-  - [ ] 1.6 再跑 spec-check；请 owner 批 ready（连同 spec 开放问题 3、5 的答复）。
+  - [ ] 1.6 再跑 spec-check；请 owner 批 ready。
   - [ ] 1.7 P8（CI，等 owner 推临时工作流）：lead 在探针分支上照 evidence P8 的「做什么」备好 workflow 与脚本（照 §安装包怎么打 改好的打包配置，含挪好的依赖分类）；草稿 PR 不合并、不开自动合并。跑完按「结果是 X 就改什么」改 spec，结论写进 evidence，原始输出进私有笔记；见到的 warn 行逐条定去向。
 - [ ] 2. 段一 · 安装包与草稿发布（守验收 1–13）
   - [ ] 2.10（段一最先做）测试作者先提交：新上下文的测试作者，只读 spec 与本 plan 的验收矩阵，按矩阵写用例并提交：版本比对的逐例用例（字面量见验收 1）、读工作流与打包配置的用例（用 `yaml` 解析）、`sandboxPathsFor` 与 denyWrite 的用例、两种连接的 `clientVersion` 用例、desktop 接线的 e2e、冒烟文件的全部断言（fuse 的期望字节、OFL 的 sha256 与三行版权都写成字面量，sha256 的推导脚本一起提交）。单元与 e2e 用例在现有代码上要红；冒烟用 P8 的包在草稿 PR 上手跑一次，红在版本号与许可证文件的断言上，运行号记进 log.md。log.md 记一行 `测试作者提交：<提交号>`。
@@ -56,7 +56,6 @@
 
 - P8 待 owner 推临时工作流；P7 待 P8 的产物（spec 开放问题 1）。
 - 冒烟进不进 `ci-ok`（spec 开放问题 2）：owner 定，合并后至少跑过两次 tag 再定。
-- 共用钥匙串范围比 D9 写的大，改不改 D9（spec 开放问题 3）；01 的「签名公证」不改 01（spec 开放问题 5）：都待 owner，批 ready 时一起答。
 - 第 6 步「准备走查」排在倒数第二，是 2026-11-29 交代的做法；本项目补充第 8 条写的尾部是「对照验收核对、清理、owner 验收」三项，两者不一致，批 ready 时请 owner 定按哪个。
 - 开发版的 Electron 同样认 `ELECTRON_RUN_AS_NODE`，沙箱里的命令可能借它读开发版存的 key：评审列为未证实、属既有问题，没复现，碰安全，请 owner 看要不要另起一份（关 fuse 只管安装版）。
 - 总参考行数余量：上限 1200，现在 1168（1.1 的一行已加）；2.6 要加约 11 行，够用，之后的 spec 余量更小。
@@ -69,7 +68,7 @@
 
 | 验收号 | 层 | 测试用例名 | 门禁命令 | 突变 | 平台 |
 |---|---|---|---|---|---|
-| 1 | 单元 | packaging 验收 1: only a tag equal to v plus a three-part version passes, and every other literal fails<br>packaging 验收 1: the version job always runs, both builds need it and the release job needs all three | test | — | 任意 |
+| 1 | 单元 | packaging 验收 1: only a tag equal to v plus a three-part version passes, and every other literal fails<br>packaging 验收 1: the version job always runs, both builds need it and the release job needs all three<br>packaging 验收 1: the tag check exits non-zero on a mismatch and nothing in the workflow swallows it | test | — | 任意 |
 | 2 | e2e | packaging 验收 2: the unzipped app opened with open -n -a logs start, window, active sandbox and helpers, then quits cleanly with no warn or error（冒烟） | —（release 工作流） | — | macOS |
 | 3 | e2e | packaging 验收 3: helpers are plain files outside the asar, native modules sit in app.asar.unpacked and the logged helper paths are under <app>（冒烟） | —（release 工作流） | — | macOS、Linux |
 | 4 | e2e | packaging 验收 4: the deb depends on bubblewrap, socat and ripgrep, installs in one go on a clean runner and runs with the Chromium sandbox on（冒烟） | —（release 工作流） | — | Linux |
@@ -81,4 +80,4 @@
 | 10 | 你用 | （人工） | — | — | macOS |
 | 11 | e2e | packaging 验收 11: the packaged log has no raw home or resources path and does show ~ and <app>（冒烟） | —（release 工作流） | — | macOS、Linux |
 | 12 | e2e | packaging 验收 12: the packaged Electron binary has the runAsNode, NODE_OPTIONS and inspect fuses off and the rest at their defaults（冒烟） | —（release 工作流） | — | macOS、Linux |
-| 13 | 单元 | packaging 验收 13: packaged builds deny writes to the whole app folder and development builds ignore resourcesPath | test | — | 任意 |
+| 13 | 集成 | packaging 验收 13: packaged builds deny writes to the whole app folder and development builds ignore resourcesPath<br>packaging 验收 13: the packaged runtime hands srt a denyWrite that holds the app root | test | — | 任意 |

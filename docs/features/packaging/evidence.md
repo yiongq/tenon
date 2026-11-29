@@ -199,7 +199,7 @@
 - 做什么：在探针分支上照 §安装包怎么打 改好的配置打包：`electronFuses` 关 runAsNode、NODE_OPTIONS、命令行 inspect 三项，其余不写；依赖照「依赖」一条挪好；`deb.depends` 写全十二项；mac 的 `artifactName`。`macos-15` 打 zip、`ubuntu-24.04` 打 deb，启动与收尾照 P1，读 `<userData>/profiles/local/personal/logs/main.jsonl`。草稿 PR 只放探针用的 workflow 与脚本，不合并；workflow 文件由 owner 推。逐项看：
   - (a) 用 @electron/fuses 的读取命令读两个包的 fuse：三项关、其余是默认。
   - (b) 两个原生模块能加载（Tape 打开、keyring 能构造 Entry），沙箱姿态 active，日志里有 `app.start`、`window.shown`、`sandbox.posture`、`sandbox.helpers`、`app.quit`；记下所有 warn 与 error 行。
-  - (c) 一次只起一个实例、前一个退出后再起下一个：`ELECTRON_RUN_AS_NODE=1 <主程序> -e 'process.stdout.write("node-mode")'`，`NODE_OPTIONS=--require=<探针脚本> <主程序>`，`<主程序> --inspect=9229`；看它当不当 Node 跑、探针脚本有没有被加载、调试端口开没开。
+  - (c) 一次只起一个实例、前一个退出后再起下一个：`ELECTRON_RUN_AS_NODE=1 <主程序> -e 'process.stdout.write("node-mode")'`，`NODE_OPTIONS=--require=<探针脚本> <主程序>`，`<主程序> --inspect=9229`，`<主程序> --remote-debugging-port=9222 --user-data-dir=<临时目录>`（沙箱外起一次，再照 (h) 的办法在沙箱里起一次）；看它当不当 Node 跑、探针脚本有没有被加载、Node 调试端口开没开、9222 端口开没开（spec 开放问题 7）。
   - (d) deb：`dpkg-deb -f <deb> Depends` 的实际内容；装之前 bubblewrap、socat、ripgrep 都没装，装完都在，沙箱 active。
   - (e) Chromium 沙箱：Linux 渲染进程 `/proc/<pid>/status` 的 `Seccomp` 与 `NoNewPrivs`；两个平台上主进程与渲染进程的命令行。
   - (f) `.node`：两个原生模块的 `.node` 在包里的路径；macOS 上每个 `.node` 的 `codesign -dv`，整包 `codesign --verify --deep --strict`。
@@ -212,7 +212,7 @@
 - 结果是 X 就改什么：
   - (a) 不是预期：查 `electronFuses` 有没有生效，改打包配置，spec 不动。
   - (b) 任一项不过：逐项打开重打，找出是哪一个 fuse 弄坏的，那一项改回默认、在 E19 记理由，D30 的结果交回 owner 重定；有 warn 行：逐条看，属于预期的点名列进验收 2，不放宽成「warn 不算」，不属于的当缺陷查。
-  - (c) 还当 Node 跑、加载了探针脚本或开了端口：fuse 没生效，同 (a)。
+  - (c) 还当 Node 跑、加载了探针脚本或开了端口：fuse 没生效，同 (a)。9222 端口在沙箱里开得了：照 spec 开放问题 7 出卡给 owner；只在沙箱外开得了：写进已知限制（那是本机用户自己，归不防（二））。
   - (d) Depends 少了某项，改 `deb.depends`；装上之后沙箱不是 active，回来改 §安装包怎么打 与验收 4。
   - (e) `Seccomp` 不是 2 或 `NoNewPrivs` 不是 1：停下出卡给 owner，不靠 `--no-sandbox` 绕过。
   - (f) `.node` 落在 app.asar 里：加 `asarUnpack`；签名校验不过：停下查，改打包配置；结果写进 E21。
