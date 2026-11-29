@@ -25,15 +25,15 @@ Changes: 04 §依赖（增补：打包版的 helper 路径）；04 §档位到 s
 - 你在安装版里点「帮助 → 打开日志文件夹」→ 访达打开安装版自己的日志文件夹（验收 9）
 - 你在 Ubuntu 24.04 上装 Linux 包 → 一条命令连同沙箱要的三个工具一起装好，从应用菜单打开，沙箱生效（GitHub 的 24.04 机器上另装这三样时看过；别的机器看设置里的沙箱状态）（验收 4）
 - 你打开安装版 → 会话和设置是空的，开发版的不受影响；开发版存过的 key，安装版第一次用时钥匙串弹框问你，允许之后能用（验收 5、10）
-- 沙箱里的命令想改 Tenon 自己的程序文件，或借 Tenon 的主程序跑别的代码 → 做不到（验收 12、13）
+- 沙箱里的命令想改 Tenon 自己的程序文件，或让 Tenon 的主程序当普通 Node 去跑它给的脚本 → 做不到（验收 12、13）
 - 你翻装好的包 → 里面有许可证和三套字体的许可文本（验收 6）
 
 不做：签名和公证；自动更新；Windows 包；其他 Linux 格式和 Intel Mac 包；升级沙箱组件。
 
 代价和已知限制：Mac 包没签名，第一次打开要去「隐私与安全性」放行；别人没法验证这个包真是你发的，包发布后被换掉也看不出来；能推 tag 的人就能发包。依赖或 CI 机器本身被动手脚，只靠钉版本兜一部分。电脑上已经在跑的别的程序能改装好的应用、看你的会话和日志、冒名向钥匙串要你存的 key，这一份不防。从「下载」里直接打开时，沙箱的保护到不了原件，所以要先拖进「应用程序」。
-每装一个新版本，钥匙串很可能对每把 key 再问一次（弹几次，等你在自己的 Mac 上试过才确定）。两边共用 key 的范围比原先想的大：名字相同的连接器共用凭据，在一边删掉连接器会删掉另一边还在用的凭据，会话专用文件夹两边也共用；要不要因此改，等你定。安装版不能挂调试器，靠环境变量加公司根证书的做法在安装版里不起作用。Ubuntu 26.04 上沙箱用不了，命令每条都问。Linux 没有钥匙串服务时，key 重启就丢，也不提示。包里还没有第三方依赖的许可证汇总，发给别人之前要补。
+每装一个新版本，钥匙串很可能对每把 key 再问一次（弹几次，等你在自己的 Mac 上试过才确定）。两边共用 key 的范围比原先想的大：名字相同的连接器共用凭据，在一边删掉连接器会删掉另一边还在用的凭据，会话专用文件夹两边也共用；你定了不因此改。外人的 PR 能改工作流文件，「PR 上不留安装包」只管得住正常的 PR；要挡住，得你在仓库设置里把外部贡献者的工作流都设成要你批准才跑。安装版不能挂调试器，靠环境变量加公司根证书的做法在安装版里不起作用。Ubuntu 26.04 上沙箱用不了，命令每条都问。Linux 没有钥匙串服务时，key 重启就丢，也不提示。包里还没有第三方依赖的许可证汇总，发给别人之前要补。
 
-要你定的：这一份 16 张卡都已定，每张都标了推荐，你都选了推荐项（D11 后来被 D31 取代）；没有难退的，4 张选错不太好退（D2、D7、D9、D12）。lead 还替你定了 25 项，写在决策记录里，你不推翻就算认可；最要紧的列在最后一条。共用钥匙串范围变大这件事还要你定（开放问题 3）。
+要你定的：这一份 18 张卡都已定，每张都标了推荐，你都选了推荐项（D11 后来被 D31 取代；D33 的代价写错过，改对后你重选了一次，仍是原来那项）；没有难退的，4 张选错不太好退（D2、D7、D9、D12）。lead 还替你定了 25 项，写在决策记录里，你不推翻就算认可；最要紧的列在最后一条。
 - 你定了：打成草稿，你看过再公开；只打 Apple 芯片的 Mac 和 x64 的 Linux；Linux 只发 Ubuntu、Debian 用的那种包（不是再加 Intel Mac、Windows，或会关掉浏览器沙箱的便携格式）。
 - 你定了：安装版叫 Tenon，数据和开发版分开；钥匙串里的 key 两边共用（不是安装版另起一份）。
 - 你新定的：这一版就关掉能让别的代码借 Tenon 主程序运行的三个开关；沙箱禁止写的范围扩大到整个应用。
@@ -103,14 +103,14 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 - 保护什么：发布出去的包（怕被改）；装好的应用本体与里面的沙箱（怕被改、怕悄悄失效：下次在沙箱外运行的程序文件，显示生效而 helper 不可用）；发布权限与钥匙串里的 key（怕泄漏）。
 - 边界：PR 里的代码与配置（不可信）进 release 工作流，由 GitHub 给 fork PR 的只读 token 把关；tag 名（外部输入）只经环境变量进脚本，先过 `version` job 的比对；沙箱里的命令（不可信）碰应用本体，由 denyWrite 里的整个应用目录与关掉的三个 fuse 把关。
 - 防谁（一）提 PR 的外人：控制 PR 里的全部文件，包括 `release.yml` 本身；拿不到能写仓库的 token 和任何 secrets，推不了 tag。依据：GitHub 对 fork 来的 PR 只给只读 token、不给 secrets（E18）；工作流里写的 job 权限挡不住他（他能改那份文件），只约束同仓库的推送，那归不防（四）。
-- 防谁（二）沙箱里被带偏的命令：控制沙箱内自己起的进程，能设任意环境变量、能执行沙箱里看得见的程序，包括 Tenon 自己的主程序；改不了应用目录里的文件，也没法让主程序当 Node 跑、加载它塞的脚本或开调试端口。依据：整个应用目录进 srt 的 denyWrite（§对 04 的增补，D31）；三个 fuse 关掉（D30、E19，P8 确认）。借 runAsNode 读钥匙串这条路只有推理与源码依据、没实跑（E19）。
+- 防谁（二）沙箱里被带偏的命令：控制沙箱内自己起的进程，能设任意环境变量、能执行沙箱里看得见的程序，包括 Tenon 自己的主程序；改不了应用目录里的文件，也没法让主程序当 Node 跑、加载它塞的脚本或开 Node 的调试端口（`--inspect`）。Chromium 自己的 `--remote-debugging-port` 不归 fuse 管，沙箱里起的那一份 Tenon 开不开得了、开了能做什么没核（开放问题 7），核完之前不算已防。依据：整个应用目录进 srt 的 denyWrite（§对 04 的增补，D31）；三个 fuse 关掉（D30、E19，P8 确认）。借 runAsNode 读钥匙串这条路只有推理与源码依据、没实跑（E19）。
 - 不防（一）包发布之后被换掉，或别人冒充你发包：为什么不防：没签名、没公证，签名要付费的开发者账号；兜底：GitHub 的仓库权限与 HTTPS，签名公证登记在「以后再说」。
 - 不防（二）本机上已经能以你的身份运行的别的程序：它能改装好的应用、读数据目录里的会话和日志、冒名向钥匙串要 key。为什么不防：它和 Tenon 同一个用户、同样的权限，应用这一层挡不住，04 也没写防它；兜底：操作系统与钥匙串弹框上你自己的判断（它先改了 Tenon 再借 Tenon 的名义要，框上写的也是 Tenon，分不出来）。
 - 不防（三）依赖或 CI runner 镜像本身被动了手脚：为什么不防：验证上游的构建链超出单人项目能做的；兜底：锁文件钉版、runner 标签钉死、01 的构建脚本白名单，只挡一部分。
 - 不防（四）你的 GitHub 账号或有写权限的人作恶：能推 tag、能改工作流的人就能发包。为什么不防：这正是仓库写权限的含义；兜底：草稿要你点「发布」才公开，账号的两步验证。
 - 不防（五）从「下载」里就地打开：系统在随机的只读镜像路径运行它，denyWrite 盖的是镜像，原件不在里面（E22）。为什么不防：要在应用里另加检测与提示，这一版不做；兜底：发布说明第一步叫用户先拖进「应用程序」。
 - 资源预算：运行时没有新的外部输入入口。CI 上：冒烟分两段等日志、各 60 秒，超时算失败、不重试；构建 job 上限 45 分钟，`version` 与 `release` 各 10 分钟；tag 名只和版本号做一次逐字比对，不等就停在打包之前。
-- 定级 blocker：不用仓库写权限就能改变发布出的包、或让 PR 触发的 job 拿到写权限或任何密钥；沙箱里的命令能改应用目录里的文件，或能让安装版的主程序当 Node 跑、加载外来脚本、开调试端口；安装版沙箱状态写着生效而 helper 实际不可用；安装版把机密或没替换的路径写进日志；违反 AGENTS.md 的硬规则。
+- 定级 blocker：不用仓库写权限就能改变发布出的包、或让 PR 触发的 job 拿到写权限或任何密钥；沙箱里的命令能改应用目录里的文件，或能让安装版的主程序当 Node 跑、加载外来脚本、开 Node 调试端口；安装版沙箱状态写着生效而 helper 实际不可用；安装版把机密或没替换的路径写进日志；违反 AGENTS.md 的硬规则。
 - 定级 major：违反任何一条验收或规矩；安装版起不来、或沙箱在装好即应生效的平台上降级；安装版读写了开发版的数据目录；包是坏的而冒烟仍然通过。
 - 定级 建议：要先有仓库写权限或本机用户权限才做得到的（前提落在「不防」里）；只影响 CI 时长、发布说明措辞的；CI 没覆盖的更新系统上的行为（进已知限制，不挡）。
 
@@ -153,7 +153,7 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 - 安装版关了三个 fuse：不能用 `--inspect` 调试；`NODE_OPTIONS` 与 `NODE_EXTRA_CA_CERTS` 在安装版里不起作用，靠后者加公司根证书的用户要另想办法（E19）。
 - Ubuntu 26.04：GitHub 的 26.04 镜像上三种系统设置都是 `userns-restricted`，先卸掉系统自带的 `bwrap-userns-restrict` 再装 bwrap 的配置才生效（E17）；04 在 Lima 的 arm64 26.04 上只装那份配置就是 active，两处结果相反，原因没查清，修法不归本 spec，登记进「以后再说」（E6、P3）。Ubuntu 24.04 上「装好即生效」只在 GitHub 的镜像上见过，很可能是 deb 自带的 AppArmor 配置连带放行了沙箱起的 bwrap，用户机器上不保证（P3）。
 - Linux 没有 Secret Service 时 key 存进内核钥匙环，重启即失、不提示（E4）；Debian / Ubuntu 系以外没有包。包里没有第三方依赖的许可证汇总，草稿发给别人之前要补。
-- 两边共用钥匙串的范围比 D9 写的大（要不要改 D9 待 owner，开放问题 3）：两边账户名相同，名字相同的连接器（名字由用户自取）共用环境变量、请求头里的机密与 OAuth 令牌；在一边删掉连接器，会删掉另一边配置里还在引用的凭据；两边能同时开，令牌存法只在各自进程里加锁。会话专用文件夹两边都在 `~/Tenon/workspaces/` 下，名字不会撞。
+- 两边共用钥匙串的范围比 D9 写的大（owner 定了不改 D9，D34；照这里写进发布说明）：两边账户名相同，名字相同的连接器（名字由用户自取）共用环境变量、请求头里的机密与 OAuth 令牌；在一边删掉连接器，会删掉另一边配置里还在引用的凭据；两边能同时开，令牌存法只在各自进程里加锁。会话专用文件夹两边都在 `~/Tenon/workspaces/` 下，名字不会撞。
 - CI 冒烟只在 `macos-15` 与 `ubuntu-24.04` 上跑，更新的 macOS 靠 P7 与走查；测不到 Gatekeeper、App Translocation（E14、E22）与有桌面的 Linux 上的钥匙串（E4）。
 - 冒烟不在 `ci-ok` 里：改打包的 PR 冒烟红了不挡合并；评审在开自动合并之前看这个 PR 上 release 工作流的结果，红的不开（没自动化，靠评审）。
 
@@ -166,10 +166,10 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 
 ## 验收标准
 
-1. tag 逐字等于 `v` 加 `apps/desktop/package.json` 的版本号、且版本号是三段数字 `X.Y.Z` 才算一致；预发布后缀、多一段或少一段、前后带空格、`refs/tags/` 前缀都算不一致。不一致时 `version` job 失败，两个构建与建草稿都不跑；一致时往下走；不是 tag 触发时 `version` 照常成功、不比对，构建照跑（比对脚本逐例测，工作流的 job 依赖由读工作流的测试查）。
-2. macOS 包：CI 在 `macos-15` 上打出文件名带版本号与 arm64 的 zip，`ditto` 解开后是能过 `codesign --verify --deep --strict` 的 ad-hoc 签名的 Tenon.app，Info.plist 的 `CFBundleShortVersionString` 等于版本号；按解开处的绝对路径用 `open -n -a` 起，这次启动的日志里，启动（安装版、版本号对）是第一行（上次没正常退出时 `app.unclean-exit` 可以排在它前面），窗口出来了、沙箱生效（state 为 active）、交给沙箱的 helper 路径都出现；收到 SIGTERM 后正常退出是最后一行、运行标记被删、进程不在了；期间没有 warn 与 error 级的行（P8 见到的预期内的 warn 会逐条点名列在这里，不放宽成「warn 不算」；Chromium 自己打到 stderr 的 runner 环境报错不进日志）；应用各进程的命令行里都没有 `--no-sandbox`（平台：macOS）。
+1. tag 逐字等于 `v` 加 `apps/desktop/package.json` 的版本号、且版本号是三段数字 `X.Y.Z` 才算一致；预发布后缀、多一段或少一段、前后带空格、`refs/tags/` 前缀都算不一致。不一致时 `version` job 失败，两个构建与建草稿都不跑；一致时往下走；不是 tag 触发时 `version` 照常成功、不比对，构建照跑（比对脚本逐例测，工作流的 job 依赖由读工作流的测试查）。比对那一步真的会让 job 失败：`check-tag.mjs` 的命令行入口在不一致时退出码非 0（测试起子进程实跑）；工作流里这一步的 `if` 逐字等于 spec 写的条件，这一步与 `version` job 都不带 `continue-on-error`，`run:` 里比对命令后面不接 `||`（读工作流的测试查）。
+2. macOS 包：CI 在 `macos-15` 上打出文件名带版本号与 arm64 的 zip，`ditto` 解开后是能过 `codesign --verify --deep --strict` 的 ad-hoc 签名的 Tenon.app，Info.plist 的 `CFBundleShortVersionString` 等于版本号；按解开处的绝对路径用 `open -n -a` 起，这次启动的日志里，启动（安装版、版本号对）是第一行（上次没正常退出时 `app.unclean-exit` 可以排在它前面），窗口出来了、沙箱生效（state 为 active）、交给沙箱的 helper 路径都出现；收到 SIGTERM 后正常退出是最后一行、运行标记被删、进程不在了；期间没有 warn 与 error 级的行（P8 见到的预期内的 warn 会逐条点名列在这里，不放宽成「warn 不算」；Chromium 自己打到 stderr 的 runner 环境报错不进日志）；应用各进程的命令行里都没有 `--no-sandbox`，进程按命令行里的应用路径在全部进程里找、不只看主进程的直接子进程，至少找到主进程和一个 `--type=renderer` 的进程，找不到算失败（平台：macOS）。
 3. 两个包里的两个沙箱 helper 都是 asar 外的普通文件（不是链接），apply-seccomp 有执行位；app.asar 里没有 sandbox-runtime 的 vendor 目录；两个原生模块的 `.node` 都在 `app.asar.unpacked` 下；这次启动日志里 `sandbox.helpers` 的三条路径是 `<app>`、`<app>/sandbox/seccomp/<架构>/apply-seccomp` 与 `<app>/sandbox/java-proxy-agent/srt-proxy-agent.jar`，架构是 arm64 或 x64，都不含 `.asar`（平台：macOS、Linux）。
-4. Linux 包：CI 在 `ubuntu-24.04` 上打出 x64 的 deb，它的 Depends 含 bubblewrap、socat、ripgrep 与 §安装包怎么打 列的其余九项；装之前这三样都没装，一条 `apt-get install` 装成（前面可以先 `apt-get update`），装完三样都在；桌面入口的启动命令不带 `--no-sandbox`，照它启动、sysctl 与 AppArmor 都不改，日志的断言同验收 2；渲染进程的 `/proc/<pid>/status` 是 `Seccomp: 2`、`NoNewPrivs: 1`，即 Chromium 沙箱开着（平台：Linux）。
+4. Linux 包：CI 在 `ubuntu-24.04` 上打出 x64 的 deb，它的 Depends 含 bubblewrap、socat、ripgrep 与 §安装包怎么打 列的其余九项；装之前这三样都没装，一条 `apt-get install` 装成（前面可以先 `apt-get update`），装完三样都在；桌面入口的启动命令不带 `--no-sandbox`，照它启动、sysctl 与 AppArmor 都不改，日志的断言同验收 2；找进程的办法同验收 2，至少找到一个 `--type=renderer` 的进程，找不到算失败；找到的每个渲染进程的 `/proc/<pid>/status` 都是 `Seccomp: 2`、`NoNewPrivs: 1`，即 Chromium 沙箱开着（平台：Linux）。
 5. 数据目录：`apps/desktop/package.json` 的 name 是 `@tenon-app/desktop`、没有 productName；冒烟里这次启动的 `app.start.userData` 逐字等于 `~/Library/Application Support/Tenon`（Linux `~/.config/Tenon`）；起包之前在开发版数据目录 `@tenon-app/desktop` 下放的哨兵，冒烟之后那个目录的内容哈希不变（平台：macOS、Linux）。
 6. 两个包的资源目录里有 `LICENSE`、`NOTICE` 与 `licenses/OFL-1.1.txt`，与仓库里的 `LICENSE`、`NOTICE`、`apps/desktop/resources/licenses/OFL-1.1.txt` 逐字节相同；仓库那份 OFL 文件以 NOTICE 里三套字体的版权行开头（三行在测试里写成字面量），其后的正文与 SIL 官方的 OFL 1.1 全文逐字节相同（sha256 由独立脚本算出、写死在测试里）（平台：macOS、Linux）。
 7. 版本号处处一致：两个平台上这次启动的每一行日志的 `ver` 都等于 `apps/desktop/package.json` 的版本；MCP 握手时报的版本，经 stdio 与 HTTP 两种连接都等于连接池收到的 `clientVersion`，不给时仍是 `0.0.0`；desktop 起的连接池拿到的是应用的版本（e2e 用版本取 package.json 的起法，接一个记下握手信息的 stdio 桩 server）。
@@ -178,16 +178,17 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 10. owner 在开发版里存过 key、建过会话后打开安装版：侧栏没有会话，设置里没选过厂商；不重新填 key，选同一个厂商发一句话（真调用），钥匙串的授权框写的是 Tenon，允许之后有回复；记下弹了几次、点「始终允许」后重开还弹不弹；关掉安装版再开开发版，会话与 key 都还在（人工）。
 11. 安装版的日志里没有未替换的路径：冒烟跑完后，`main.jsonl` 的原文里找不到 runner 主目录的绝对路径，也找不到包的资源目录的绝对路径（两样都连同 realpath 后的写法一起查）；正向对照：`app.start.userData` 以 `~/` 开头、`sandbox.helpers.packageDir` 逐字等于 `<app>`，缺一样这条就算失败（平台：macOS、Linux）。
 12. 两个包里 runAsNode、NODE_OPTIONS（连同 NODE_EXTRA_CA_CERTS）与命令行 inspect 参数三个 fuse 是关的，其余 fuse 是 Electron 的默认值：冒烟从包里的 Electron 二进制（macOS 是 `Electron Framework`，Linux 是 `/opt/Tenon/tenon`）读出 fuse 那一段，逐个比对测试里写死的期望值（平台：macOS、Linux）。
-13. 打包版交给 srt 的 denyWrite 含整个应用目录：资源目录 `/x/Tenon.app/Contents/Resources` 在 macOS 上推出 `/x/Tenon.app`，`/opt/Tenon/resources` 在 Linux 上推出 `/opt/Tenon`；开发构建（isPackaged 为假，哪怕 resourcesPath 有值）照 04 不变，仍是 srt 的包目录。
+13. 打包版交给 srt 的 denyWrite 含整个应用目录：资源目录 `/x/Tenon.app/Contents/Resources` 在 macOS 上推出 `/x/Tenon.app`，`/opt/Tenon/resources` 在 Linux 上推出 `/opt/Tenon`；开发构建（isPackaged 为假，哪怕 resourcesPath 有值）照 04 不变，仍是 srt 的包目录。接线也要测：`createDesktopSandboxRuntime` 在 `isPackaged` 为真时交给 srt 的 denyWrite 里有应用根目录（照 `apps/desktop/test/sandbox/self-test-violation.test.ts` 的办法拿到交给 srt 的配置再断言），只留资源目录算失败。
 
 ## 开放问题
 
 1. 钥匙串弹框的实际样子：P4 测得签名身份每版都变，按 E5 推出每装一个新版本都会对每把 key 再问；弹几次、框上写谁、要不要输密码、点「始终允许」后还弹不弹，由 owner 用 P8 的两个包做 P7，批 ready 之前做完，结果写进发布说明。
 2. 打包冒烟进不进 `ci-ok`：owner 定（要改分支保护与 `ci.yml`），合并后至少跑过两次 tag 再定；改 implemented 时没定就进「以后再说」。
-3. 共用钥匙串的范围比 D9 写的大（待 owner）：同名连接器共用凭据、一边删掉会删另一边还在用的、`~/Tenon/workspaces/` 两边共用（§已知限制与代价）。改不改 D9（比如安装版换服务名，或连接器的账户名带上应用名）由 owner 在批 ready 时定；不改就照已知限制写进发布说明。
+3. 已定（D34，2026-11-29，不改 D9，写进已知限制与发布说明）。原问题：共用钥匙串的范围比 D9 写的大：同名连接器共用凭据、一边删掉会删另一边还在用的、`~/Tenon/workspaces/` 两边共用（§已知限制与代价）。改不改 D9（比如安装版换服务名，或连接器的账户名带上应用名）由 owner 在批 ready 时定；不改就照已知限制写进发布说明。
 4. 沙箱里的命令能不能借正常启动的安装版间接拿到 key（换一个数据目录起一份 Tenon，让它照自己的配置把共用的连接器凭据交给指定的程序）：没核。P8 先看换数据目录这一步行不行，行就出卡给 owner。
-5. 01 §SQLite 实现约束 写「随应用一起签名公证」，本 spec 只做 ad-hoc 签名、不公证：lead 读作「公证」随「以后再说」的签名公证走、不改 01；owner 批 ready 时认可，或要求页头 Changes 列上 01。
+5. 已定（D35，2026-11-29，不改 01，公证随「以后再说」的签名公证走）。原问题：01 §SQLite 实现约束 写「随应用一起签名公证」，本 spec 只做 ad-hoc 签名、不公证：lead 读作「公证」随「以后再说」的签名公证走、不改 01；owner 批 ready 时认可，或要求页头 Changes 列上 01。
 6. 还没排探针的未证实项：Linux 退到内核钥匙环时沙箱里的命令能不能读到 key；deb 自带的 AppArmor 配置会不会让 24.04 上沙箱里的命令也能建 user namespace；ad-hoc 包每换一版，访问文稿等文件夹的授权会不会也再问（P7 顺带记）；界面文件缺失、显示的是错误页时，`window.shown` 还会不会照发。增量复审时定排探针还是写进已知限制。
+7. Chromium 的 `--remote-debugging-port`：沙箱里的命令起一份 Tenon 并带上这个开关，端口开不开得了（04 在 macOS 上不许沙箱里的进程监听本地端口，Linux 上有自己的网络命名空间）、开了能不能借它在 Tenon 里执行代码，没核。P8 (c) 加试；开得了且能用，就出卡给 owner（在主进程启动时拒绝这个开关，或写进已知限制）。
 
 ## 修订记录
 
