@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# sdd:spec-check v=2.2.1 hash=e84c5706eb71
+# sdd:spec-check v=2.3.0 hash=09c16efb4f79
 """sdd spec-check：规格驱动开发（sdd）的检查脚本。
 
 单文件，只用 Python 标准库（兼容 3.9），调子进程和 git，不联网。
@@ -32,7 +32,7 @@ import time
 import traceback
 import unicodedata
 
-VERSION = "2.2.1"
+VERSION = "2.3.0"
 TIERS = ("lite", "standard", "heavy")
 TIER_RANK = {"lite": 0, "standard": 1, "heavy": 2}
 BLOCK = "block"
@@ -1938,6 +1938,11 @@ def chk_shape(ctx, pj):
                 # 没有 baseline_commit 的项目是 init 起步的，所有 spec 都按 v2 写，照新 spec 查
                 is_new = s.path in pj.new_paths or sc.mode == "all" or not ctx.cfg.get("baseline_commit")
                 shape_intro(ctx, pj, s, is_new)
+                # heavy 的草稿缺「防谁和怎么定级」一节：只警。只在起草时提醒（Status: draft 的新 spec），
+                # 批过 ready 和已冻结的不追究，免得对改不了的老 spec 反复报
+                if tier == "heavy" and is_new and s.status == "draft" and not any(
+                        t.strip().startswith("防谁") for _, _, t in s.sections()):
+                    ctx.warn("shape", s.path, "heavy 的 spec 缺「防谁和怎么定级」一节；评审要照它定级，批 ready 之前补上")
         ppath = s.dir + "/plan.md"
         if ppath in sc.changes and sc.status(ppath) != "D":
             ptext = sc.read_after(ppath) or ""
