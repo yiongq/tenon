@@ -53,7 +53,7 @@ import type * as FsModule from 'node:fs'
 import type { Stats } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { makeTempRoot, openLog, readText, sweepTempRoots } from './support/error-logs.js'
+import { makeTempRoot, openLog, ownUid, readText, sweepTempRoots } from './support/error-logs.js'
 import type { OpenedLog } from './support/error-logs.js'
 
 vi.mock('node:fs', { spy: true })
@@ -753,6 +753,45 @@ describe('a file or a folder that is somebody else’s', () => {
     refused.log.close()
     expect(readdirSync(logs)).toEqual([])
     expect(mode(logs)).toBe(0o755)
+  })
+})
+
+/** A real folder at 0755 with nothing in it, to be refused by one means or another. */
+function emptyFolder(tag: string): { root: string; real: string } {
+  const root = makeTempRoot(tag)
+  const real = join(root, 'real')
+  mkdirSync(real, { mode: 0o755 })
+  chmodSync(real, 0o755)
+  return { root, real }
+}
+
+describe('what is wrong with a log folder is said in words', () => {
+  it('error-logs 验收 13: a log folder that is a link is refused as a link, and the folder it leads to is not touched', () => {
+    const { root, real } = emptyFolder('reason-link')
+    const link = join(root, 'link')
+    symlinkSync(real, link)
+    const refused = openLog({ dir: link, makeDir: false, packaged: true })
+    expect(refused.result).toEqual({ ok: false, reason: 'the log folder is a symbolic link' })
+    expect(readdirSync(real)).toEqual([])
+    expect(mode(real)).toBe(0o755)
+  })
+
+  it('error-logs 验收 13: a log folder that is a file is refused as not a folder, and the file is left as it is', () => {
+    const { root } = emptyFolder('reason-file')
+    const file = join(root, 'file')
+    writeFileSync(file, 'not a folder\n')
+    const refused = openLog({ dir: file, makeDir: false, packaged: true })
+    expect(refused.result).toEqual({ ok: false, reason: 'the log folder is not a folder' })
+    expect(readText(file)).toBe('not a folder\n')
+  })
+
+  it('error-logs 验收 13: a log folder of another user is refused as theirs, and nothing is written or changed', () => {
+    const { real } = emptyFolder('reason-owner')
+    // The log is told another user's id, as it would be when the folder is somebody else's.
+    const refused = openLog({ dir: real, makeDir: false, packaged: true, uid: ownUid() + 1 })
+    expect(refused.result).toEqual({ ok: false, reason: 'the log folder belongs to another user' })
+    expect(readdirSync(real)).toEqual([])
+    expect(mode(real)).toBe(0o755)
   })
 })
 

@@ -30,6 +30,14 @@
  * - The fragments are cleared at the start of each run (Playwright's runner process is the run:
  *   its pid is what a worker's parent is), so a page never mixes two runs.
  *
+ * - The end of every section is an answer area for the owner: three options (对 / 不对 / 有疑问) and a
+ *   box for a note; at the bottom, a button that copies the answers as a text to paste back into the
+ *   conversation (`walkthrough-answers.ts` makes the text). The page has one `<script>` for this and
+ *   for nothing else: it keeps the answers in the browser's `localStorage` (the key carries the
+ *   report's time), shows how many sections are answered, and copies. Nothing that is written
+ *   into the page is put into the script: the script reads the sections' titles from the page's own
+ *   `data-` attributes, which is escaped text.
+ *
  * The page is in Chinese, for a reader who does not read the code: no function names; the log's
  * own event names appear because they are what the log says.
  */
@@ -39,6 +47,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication, Page, TestInfo } from '@playwright/test'
 import { logsDirIn } from './logs-dir.js'
+import { formatAnswers, summarizeAnswers } from './walkthrough-answers.js'
 
 export type ScenarioId =
   | 'bad-key'
@@ -74,7 +83,7 @@ export const CASES = {
 /** The name of one case of scenario `I`. */
 export type CaseOf<I extends ScenarioId> = (typeof CASES)[I][number]
 
-interface ScenarioInfo {
+export interface ScenarioInfo {
   readonly id: ScenarioId
   readonly segment: '段一' | '段二'
   readonly title: string
@@ -168,7 +177,7 @@ export const SCENARIOS: readonly ScenarioInfo[] = [
     segment: '段二',
     title: '一分钟里刷几千条报错再关掉',
     plain:
-      '界面一分钟里抛出几千条各不相同的没接住的错，然后正常退出；日志里这一类的行不超过每分钟的上限，有一行写着丢了多少，写下的加丢的正好是抛出的，启动、窗口、退出的行都在，文件没超过大小上限。',
+      '界面一分钟里抛出几千条各不相同的没接住的错，然后正常退出；日志里这一类的行不超过每分钟的上限，有一行写着丢了多少，写下的加丢的正好是主进程自己数到的，启动、窗口、退出的行都在，文件没超过大小上限。',
     cases: CASES.flood,
   },
 ]
@@ -553,21 +562,27 @@ function escape(value: string): string {
     .replaceAll('"', '&quot;')
 }
 
+/** What a section says of itself when nothing in it can be checked by the machine. */
+const UNCHECKABLE = '没法自动看'
+
 function section(info: ScenarioInfo, fragment: Fragment | null, root: string): string {
   const head = `<h2><span class="seg">${info.segment}</span> ${escape(info.title)}</h2><p class="plain">${escape(info.plain)}</p>`
   if (fragment === null) {
-    return `<section id="${info.id}">${head}<p class="empty">没有运行结果。对应的用例没有跑到写出结果这一步：被跳过了，或者在开始之前就失败了（看 Playwright 的报告）。</p>${missingLine(info.cases)}</section>`
+    return `<section id="${info.id}">${head}<p class="empty">没有运行结果。对应的用例没有跑到写出结果这一步：被跳过了，或者在开始之前就失败了（看 Playwright 的报告）。</p>${missingLine(info.cases)}${answerBox(info)}</section>`
   }
   const failed = fragment.checks.filter((one) => !one.ok).length
   const missing = missingCases(info, fragment)
   const unseen = fragment.unseen ?? []
-  // 「全部通过」 is only for a scenario whose every case has reported and none of whose checks failed.
+  // 「全部通过」 is only for a scenario whose every case has reported and none of whose checks failed;
+  // one that has nothing to check but what the machine could not look at is not a pass either.
   const state =
     failed > 0
       ? `<span class="pill bad">${failed} 条没通过 · 共 ${fragment.checks.length} 条</span>`
       : missing.length > 0
         ? `<span class="pill warn">还缺 ${missing.length} 条用例的结果 · 已有的 ${fragment.checks.length} 条检查都通过</span>`
-        : `<span class="pill ok">全部通过 · ${fragment.checks.length} 条</span>`
+        : onlyUnseen(fragment)
+          ? `<span class="pill neutral">${UNCHECKABLE} · 这一节没有检查可跑</span>`
+          : `<span class="pill ok">全部通过 · ${fragment.checks.length} 条</span>`
   const stateExtra =
     (failed > 0 && missing.length > 0
       ? ` <span class="pill warn">还缺 ${missing.length} 条用例的结果</span>`
@@ -624,7 +639,26 @@ function section(info: ScenarioInfo, fragment: Fragment | null, root: string): s
         `<li class="${one.ok ? 'ok' : 'bad'}"><span class="mark">${one.ok ? '✓' : '✗'}</span> ${escape(one.text)}${one.detail === null ? '' : `<pre class="detail">${escape(one.detail)}</pre>`}</li>`,
     )
     .join('')}</ul>`
-  return `<section id="${info.id}">${head}${state}${stateExtra}${missingNote}${did}${shots}${boxes}${raw}${tidy}${notes}${unseenNote}${checks}</section>`
+  return `<section id="${info.id}">${head}${state}${stateExtra}${missingNote}${did}${shots}${boxes}${raw}${tidy}${notes}${unseenNote}${checks}${answerBox(info)}</section>`
+}
+
+/** A section that has no check at all and only says what the machine could not look at. */
+function onlyUnseen(fragment: Fragment): boolean {
+  return fragment.checks.length === 0 && (fragment.unseen ?? []).length > 0
+}
+
+/**
+ * The owner's answer to one section: 对 / 不对 / 有疑问, and a box for a note. Nothing is picked at
+ * the start. The page's script reads the section's id and title from the `data-` attributes of the
+ * fieldset (escaped here, once), and the options and the box from the fieldset's own inputs. The
+ * browser is told not to put the controls back itself (`autocomplete="off"`): what the script keeps
+ * is the one record of the answers, so the page shows the same after a reload in every browser.
+ */
+function answerBox(info: ScenarioInfo): string {
+  const id = escape(info.id)
+  const option = (value: string, label: string): string =>
+    `<label class="choice"><input type="radio" name="answer-${id}" value="${value}" autocomplete="off"> ${label}</label>`
+  return `<fieldset class="answer" data-answer="${id}" data-title="${escape(info.title)}"><legend>你的回答：这一节对不对？</legend>${option('right', '对')}${option('wrong', '不对')}${option('doubt', '有疑问')}<label class="notelabel" for="note-${id}">说明（可不填）</label><textarea id="note-${id}" rows="3" autocomplete="off" placeholder="想说明的写在这里（可不填）"></textarea></fieldset>`
 }
 
 /** The cases of `info` that have not written their part into `fragment`. */
@@ -663,6 +697,9 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 ul.unseen { margin: 0; padding-left: 1.2em; color: var(--muted); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; background: var(--muted); }
 .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
+.dot.neutral { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
+ul.nav small { color: var(--muted); margin-left: 4px; }
+.pill.neutral { color: var(--muted); }
 figure { margin: 12px 0; } figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
 figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
 .boxframe { max-width: 460px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--code); }
@@ -676,43 +713,199 @@ td small { color: var(--muted); }
 .lv-error { color: var(--bad); font-weight: 600; } .lv-warn { color: var(--warn); font-weight: 600; }
 ul.checks { list-style: none; padding: 0; margin: 0; }
 ul.checks li { padding: 3px 0; } .mark { font-weight: 700; display: inline-block; width: 1.3em; }
+fieldset.answer { margin: 18px 0 0; padding: 8px 14px 12px; border: 1px dashed var(--line); border-radius: 8px; }
+fieldset.answer legend { padding: 0 6px; font-weight: 600; font-size: 14px; }
+label.choice { display: inline-flex; align-items: center; gap: 5px; margin-right: 20px; padding: 3px 0; cursor: pointer; }
+label.notelabel { display: block; margin: 8px 0 4px; font-size: 13px; color: var(--muted); }
+textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+textarea[readonly] { background: var(--code); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+button { font: inherit; padding: 5px 16px; color: inherit; background: var(--card); border: 1px solid var(--fg); border-radius: 6px; cursor: pointer; }
+.progress { margin: 0 0 20px; } .sum { margin: 0 0 4px; font-weight: 600; }
+section.reply label[for] { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 `
 
+/**
+ * The page's one script: it keeps the owner's answers, says how many sections are answered, and
+ * copies them as text. The two functions it uses are the exported ones, written in as they are;
+ * the rest is plain DOM, with no text of any section in it (the titles are read from the page).
+ * Reading and writing `localStorage` are each in a `try`: a page that cannot keep its answers works
+ * all the same. No backslash, backtick or dollar-brace in it: it is a template literal's text.
+ */
+const PAGE_SCRIPT = `(function () {
+${String(formatAnswers)}
+${String(summarizeAnswers)}
+var root = document.getElementById('answers');
+if (!root) return;
+var generatedAt = root.dataset.generatedAt || '';
+var commit = root.dataset.commit || '';
+var storeKey = 'tenon-walkthrough-answers:' + generatedAt;
+var areas = Array.prototype.slice.call(document.getElementsByTagName('fieldset'));
+var progress = document.getElementById('answer-progress');
+var summary = document.getElementById('answer-summary');
+var missing = document.getElementById('answer-missing');
+var output = document.getElementById('answer-text');
+var status = document.getElementById('answer-status');
+var button = document.getElementById('answer-copy');
+
+function radiosOf(area) { return Array.prototype.slice.call(area.getElementsByTagName('input')); }
+function boxOf(area) { return area.getElementsByTagName('textarea')[0]; }
+
+function read() {
+  return areas.map(function (area) {
+    var choice = '';
+    radiosOf(area).forEach(function (radio) { if (radio.checked) choice = radio.value; });
+    return { id: area.dataset.answer || '', title: area.dataset.title || '', choice: choice, note: boxOf(area).value };
+  });
+}
+
+function show() {
+  var sections = read();
+  var how = summarizeAnswers(sections);
+  progress.textContent = how.line;
+  summary.textContent = how.line;
+  missing.textContent = how.missing;
+  output.value = formatAnswers(generatedAt, commit, sections);
+  return sections;
+}
+
+function keep(sections) {
+  try {
+    window.localStorage.setItem(storeKey, JSON.stringify(sections.map(function (one) {
+      return { id: one.id, choice: one.choice, note: one.note };
+    })));
+  } catch (error) { /* the answers work without being kept */ }
+}
+
+function restore() {
+  var saved = null;
+  try { saved = JSON.parse(window.localStorage.getItem(storeKey) || 'null'); } catch (error) { saved = null; }
+  if (!Array.isArray(saved)) return;
+  saved.forEach(function (one) {
+    if (!one || typeof one !== 'object') return;
+    areas.forEach(function (area) {
+      if (area.dataset.answer !== one.id) return;
+      radiosOf(area).forEach(function (radio) { radio.checked = radio.value === one.choice; });
+      if (typeof one.note === 'string') boxOf(area).value = one.note;
+    });
+  });
+}
+
+function changed() {
+  keep(show());
+  status.textContent = '';
+}
+
+areas.forEach(function (area) {
+  radiosOf(area).forEach(function (radio) { radio.addEventListener('change', changed); });
+  boxOf(area).addEventListener('input', changed);
+});
+
+button.addEventListener('click', function () {
+  show();
+  var text = output.value;
+  var byHand = function () {
+    output.focus();
+    output.select();
+    status.textContent = '没能自动复制：文字已选中，请按 Ctrl+C（Mac 上按 Command+C）复制。';
+  };
+  var clipboard = window.navigator && window.navigator.clipboard;
+  if (!clipboard || typeof clipboard.writeText !== 'function') { byHand(); return; }
+  try {
+    clipboard.writeText(text).then(function () { status.textContent = '已复制，可以贴回对话了。'; }, byHand);
+  } catch (error) { byHand(); }
+});
+
+restore();
+show();
+})();`
+
 /** The page, from every fragment of this run. */
-export function renderReport(generatedAt: Date): string {
+export function renderReport(
+  generatedAt: Date,
+  options: {
+    /** The short number of the commit the run was on; left out of the answers when null. */
+    readonly commit?: string | null
+    /** The scenarios to show; default `SCENARIOS` (a case of the tests gives others). */
+    readonly scenarios?: readonly ScenarioInfo[]
+  } = {},
+): string {
+  const scenarios = options.scenarios ?? SCENARIOS
+  const commit = options.commit ?? ''
+  const time = generatedAt.toISOString()
   const root = ROOT()
-  const fragments = SCENARIOS.map((info) => readFragment(info.id))
-  const nav = SCENARIOS.map((info, index) => {
-    const fragment = fragments[index] ?? null
-    const kind =
-      fragment === null
-        ? ''
-        : fragment.checks.some((one) => !one.ok)
-          ? 'bad'
-          : missingCases(info, fragment).length > 0
-            ? 'warn'
-            : 'ok'
-    return `<li><a href="#${info.id}"><span class="dot ${kind}"></span>${escape(info.title)}</a></li>`
-  }).join('')
-  const sections = SCENARIOS.map((info, index) =>
-    section(info, fragments[index] ?? null, root),
-  ).join('')
+  const fragments = scenarios.map((info) => readFragment(info.id))
+  const nav = scenarios
+    .map((info, index) => {
+      const fragment = fragments[index] ?? null
+      const kind =
+        fragment === null
+          ? ''
+          : fragment.checks.some((one) => !one.ok)
+            ? 'bad'
+            : missingCases(info, fragment).length > 0
+              ? 'warn'
+              : onlyUnseen(fragment)
+                ? 'neutral'
+                : 'ok'
+      const hint = kind === 'neutral' ? `<small>${UNCHECKABLE}</small>` : ''
+      return `<li><a href="#${escape(info.id)}"><span class="dot ${kind}"></span>${escape(info.title)}${hint}</a></li>`
+    })
+    .join('')
+  const sections = scenarios
+    .map((info, index) => section(info, fragments[index] ?? null, root))
+    .join('')
   const filled = fragments.filter((one) => one !== null).length
   const failed = fragments.filter((one) => one?.checks.some((check) => !check.ok)).length
-  const incomplete = SCENARIOS.filter((info, index) => {
+  const incomplete = scenarios.filter((info, index) => {
     const fragment = fragments[index] ?? null
     return fragment !== null && missingCases(info, fragment).length > 0
   }).length
+  // Nothing is answered when the page is made; the script shows the real state once it runs.
+  const none = scenarios.map((info) => ({ title: info.title, choice: '', note: '' }))
+  const start = summarizeAnswers(none)
+  const panel = `<section id="answers" class="reply" data-generated-at="${escape(time)}" data-commit="${escape(commit)}">
+<h2>复制我的回答</h2>
+<p id="answer-summary" class="sum">${escape(start.line)}</p>
+<p id="answer-missing" class="missing">${escape(start.missing)}</p>
+<p class="plain">没答完也可以复制：没答的节会写成「（没答）」。点下面的按钮，再把复制出来的文字贴回对话。回答存在这个浏览器里，刷新页面不会丢。</p>
+<p><button type="button" id="answer-copy">复制我的回答</button> <span id="answer-status" role="status" aria-live="polite"></span></p>
+<label for="answer-text">会复制的文字（也可以自己选中复制）</label>
+<textarea id="answer-text" readonly autocomplete="off" rows="${Math.min(scenarios.length + 3, 18)}">${escape(formatAnswers(time, commit, none))}</textarea>
+</section>`
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>错误日志走查报告</title><style>${STYLE}</style></head>
 <body><main>
 <h1>错误日志走查报告</h1>
-<p class="sub">生成于 ${escape(generatedAt.toISOString())} · ${SCENARIOS.length} 个场景，${filled} 个有结果，${failed} 个有没通过的检查，${incomplete} 个还缺用例的结果。每一节先放日志原始的一行，再放整理后的样子。</p>
+<p class="sub">生成于 ${escape(time)} · ${scenarios.length} 个场景，${filled} 个有结果，${failed} 个有没通过的检查，${incomplete} 个还缺用例的结果。每一节先放日志原始的一行，再放整理后的样子。</p>
+<p class="progress">每一节的末尾可以选「对 / 不对 / 有疑问」，并写几句说明。<b id="answer-progress">${escape(start.line)}</b> · <a href="#answers">去页面底部复制回答</a></p>
 <ul class="nav">${nav}</ul>
 ${sections}
-</main></body></html>
+${panel}
+</main>
+<script>${PAGE_SCRIPT}</script>
+</body></html>
 `
+}
+
+/**
+ * The short number of the commit this run is on, for the answers to say which report they are about:
+ * CI's `GITHUB_SHA`, else git's own answer here; null when neither is to be had.
+ */
+function currentCommit(): string | null {
+  const fromCi = process.env['GITHUB_SHA']
+  if (fromCi !== undefined && /^[0-9a-f]{7,40}$/iu.test(fromCi)) return fromCi.slice(0, 7)
+  try {
+    const short = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+      encoding: 'utf8',
+      timeout: 3_000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    return /^[0-9a-f]{7,40}$/iu.test(short) ? short : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -722,7 +915,7 @@ ${sections}
 export async function publishWalkthroughReport(info?: TestInfo): Promise<void> {
   try {
     startRun()
-    const html = renderReport(new Date())
+    const html = renderReport(new Date(), { commit: currentCommit() })
     writeFileSync(join(ROOT(), 'index.html'), html)
     if (info === undefined) return
     try {
