@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 draft，12 张卡都已定。CI 上能跑的探针（P1–P6，四轮）都跑完了，结果已写进 evidence 并照各自的分支改了 spec；只剩标了人工的 P7。代码没动。
-需要你：现在不用批。P7 要你在自己的 Mac 上做，按「探针在批 ready 之前跑完」的规矩排在批 ready 之前：趁探针的 CI 产物还在（保留 14 天，约到 2026-12-12），用浏览器下载第二轮与第四轮的 zip（两份 CDHash 不同），先装一份存过 key 再装另一份，记下弹框的样子；产物过期了，就等 release 工作流在草稿 PR 上出包再做。冒烟要读错误日志那份写出的日志，所以等 error-logs implemented 后再请 owner 批 ready；到时请回一句「packaging 改 ready」。
+当前：spec 是 draft，12 张卡都已定；error-logs 已 implemented，1.5 核完，「防谁和怎么定级」一节已补（2026-11-29）。CI 上能跑的探针（P1–P6，四轮）都跑完了，结果已写进 evidence 并照各自的分支改了 spec；只剩标了人工的 P7。代码没动。
+需要你：现在不用批。P7 要你在自己的 Mac 上做，按「探针在批 ready 之前跑完」的规矩排在批 ready 之前：趁探针的 CI 产物还在（保留 14 天，约到 2026-12-12），用浏览器下载第二轮与第四轮的 zip（两份 CDHash 不同），先装一份存过 key 再装另一份，记下弹框的样子；产物过期了，就等 release 工作流在草稿 PR 上出包再做。P7 做完、1.2 的挑刺评审过了之后，请回一句「packaging 改 ready」。
 
 ## 分段
 
@@ -18,7 +18,7 @@
   - [ ] 1.2 挑刺评审（heavy）：新上下文，至少「规则与证据」「机制与安全」「测试」三个视角，只给代码与文档、不给起草者的结论；带证据的发现修进 spec，结论与处置记进 log.md。
   - [x] 1.3 探针 P1–P6（四轮 CI 跑完，2026-11-28；结论在 evidence.md）：在 CI 草稿 PR 里跑（owner 已同意，D14；草稿 PR 只放探针用的 workflow 与脚本，不合并、不开自动合并；不在 owner 的 Mac 上起 Electron）。不必等 error-logs：先看 stderr 与静态检查。原始输出进私有笔记，结论写进 evidence.md 的「实际结果」，按「结果是 X 就改什么」改 spec 与开放问题。
   - [ ] 1.4 P7（人工）：owner 在自己的 Mac 上做（做法见「需要你」），批 ready 之前做完，结果写进 evidence.md 与发布说明。
-  - [ ] 1.5 等 error-logs implemented；对照它最后的 §接口「日志行」与验收 17，核一遍本 spec 冒烟要读的那几种事件还在不在、名字对不对，SIGTERM 的时机对不对。
+  - [x] 1.5（2026-11-29 核完：五种事件与运行标记都在、名字没变；「上次没正常退出」那一行叫 `app.unclean-exit`；登记信号排在写沙箱状态之前，等那一行再发 SIGTERM 是对的；helper 路径在日志里写成 `<app>/…`，验收 3 已写明）等 error-logs implemented；对照它最后的 §接口「日志行」与验收 17，核一遍本 spec 冒烟要读的那几种事件还在不在、名字对不对，SIGTERM 的时机对不对。
   - [ ] 1.6 再跑 spec-check；请 owner 批 ready。
 - [ ] 2. 段一 · 安装包与草稿发布（守验收 1–11）
   - [ ] 2.1 打包配置：electron-builder 26.18.0 精确钉版；`apps/desktop/electron-builder.yml`；依赖分类调整；`apps/desktop/package.json` 改 0.1.0，加 `repository` 与作者（D12）；`licenses/OFL-1.1.txt`。`pnpm-workspace.yaml` 只在需要时往 `ignoredBuiltDependencies` 追加（它在 architecture_paths 里，按架构改动评审）。验收 5、6、7 的单元部分。
@@ -47,6 +47,8 @@
 ## 交接
 
 2026-11-28：探针四轮全部跑完（只剩人工的 P7），结果写进 evidence.md，照分支改了 spec；四个文件随 daae933 提交，在 PR #98，总参考阶段表加了一行（1.1 做完）。#98 的合并前评审指出的几处（冒烟命令统一成 `open -n -a`、E5/E8/E15/E16 跟上探针结果、验收 2 的「第一行」说清）已改。没写代码。下一步：owner 做 P7；error-logs implemented 后做 1.5，再请 owner 批 ready。
+
+2026-11-29：error-logs 已 implemented。1.5 核完（结果写在该步骤里），spec 补了「防谁和怎么定级」一节，「给你看的一页」的代价跟着加了三句，验收 2、3 各澄清一处，工作流加一条「tag 名经环境变量进脚本」。还差：1.2 挑刺评审（新增的一节也要过）、owner 的 P7、1.6。
 
 ## Open
 
