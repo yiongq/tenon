@@ -49,7 +49,7 @@
 ### E8 · electron-builder 的 Linux 目标
 - 结论：deb 的安装后脚本在 AppArmor 启用、且支持 `abi/4.0` 时，给 `/opt/<产品名>/<可执行文件>` 装一份带 `userns` 的 profile（`flags=(unconfined)`）；只在内核不支持用户命名空间时才给 `chrome-sandbox` 设 SUID。P3 实测：24.04 与 26.04 上装了 deb 之后 Chromium 沙箱都开着。deb 必须有作者邮箱或 `linux.maintainer`，还要 homepage 或 repository 之一（读不到 .git 时）；构建时下载 fpm。AppImage（26 默认的 legacy 运行时）生成的桌面入口无条件带 `--no-sandbox`，还要 FUSE。
 - 一手来源：https://registry.npmjs.org/app-builder-lib/-/app-builder-lib-26.18.0.tgz （`templates/linux/after-install.tpl`、`templates/linux/apparmor-profile.tpl`、`out/targets/FpmTarget.js`、`out/appInfo.js`、`out/targets/AppImageTarget.js`）
-- 核查：确认；「必须有 homepage」更正为 homepage 或 repository 之一（核实文件 01 的 (9) 与 C48）。
+- 核查：确认；「必须有 homepage」更正为 homepage 或 repository 之一（核实文件 01 的 (9) 与 C48）。`deb.depends` 写了就整表替换默认列表，见 E20。
 - 什么时候重核：升 electron-builder 时。
 
 ### E9 · 依赖与原生模块
@@ -61,8 +61,10 @@
 ### E10 · 草稿 Release 的建法
 - 结论：electron-builder 的 GitHub 发布是「先查有没有同 tag 的草稿、没有再建」，不是原子的，两个矩阵 job 各自发布会建出两个草稿（两个第三方项目实发过）。`gh release create` 有 `--draft`、`--verify-tag`（tag 不在远端就中止），可以直接带文件。建 Release 要 `contents: write`；写了 `permissions` 后没列出的都是 none。electron-builder 取应用 package.json 的 version，tag 是 `v` 加版本。
 - 一手来源：https://cli.github.com/manual/gh_release_create ；https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax ；electron-publish 26.18.0 的 `out/gitHubPublisher.js`（`getOrCreateRelease`）；https://github.com/sorenwacker/ordo/pull/75 ；https://www.electron.build/v26/docs/publish
-- 核查：确认（核实文件 01 的 (11)、C53–C58）。
-- 什么时候重核：改 release 工作流时。
+- 2026-11-29 补：`gh release create` 带 `--draft` 时不查同 tag 有没有已存在的发布，上传附件失败也不删已建的草稿（只有不带 `--draft` 时才先建草稿、失败再删）；所以重跑或重推 tag 会多出草稿，中途断掉会留下只附了一部分的草稿。`gh release view <tag>` 同时按 tag 查已发布的与草稿，能取 `isDraft`、`name`、`assets`。GitHub 的 REST 文档写明草稿只列给有推送权限的人。
+- 一手来源（补）：https://github.com/cli/cli/blob/trunk/pkg/cmd/release/create/create.go （查重与清理都在 `hasAssets && !opts.Draft` 分支里）；https://github.com/cli/cli/blob/trunk/pkg/cmd/release/shared/fetch.go （`FetchRelease`、`fetchDraftRelease`）；https://docs.github.com/en/rest/releases/releases 原句「Only users with push access will receive listings for draft releases.」
+- 核查：确认（核实文件 01 的 (11)、C53–C58）；补的三条 2026-11-29 读 gh 的 trunk 源码与 GitHub 文档核过，runner 上装的 gh 版本没核。
+- 什么时候重核：改 release 工作流时；runner 镜像升级 gh 时。
 
 ### E11 · Playwright 启动 Electron 的两个默认
 - 结论：`_electron.launch` 在 Linux 上默认给应用加 `--no-sandbox`，除非传 `chromiumSandbox: true`；传 `executablePath` 时不注入自己的 loader，改靠 `--inspect` 的输出连上，要求 `nodeCliInspect` 这个 fuse 开着（默认开，electron-builder 不配 `electronFuses` 就不动）。Playwright 对 Electron 的支持是实验性的。
@@ -106,9 +108,51 @@
 - 核查：GitHub 的 26.04 镜像（内核 7.0.0-1020-azure）上两轮实测；用户机器上没测。
 - 什么时候重核：改 04 的修法说明时；Ubuntu 更新 `bwrap-userns-restrict` 时。
 
+### E18 · GitHub 对 fork 来的 PR 给什么、job 之间怎么连
+- 结论：`pull_request` 跑的是 PR 合并提交里的工作流文件，所以提 PR 的人能改工作流本身，包括 `permissions` 与 `if`。fork 来的 PR 拿到的 `GITHUB_TOKEN` 只读，除它以外的 secrets 都不给 runner；挡住外人的是 GitHub 的这条限制，不是工作流里写的 job 权限。`pull_request_target` 跑在基础分支的上下文里，官方警告在它上面跑不可信代码可能出安全问题。一个 job 失败或被跳过，`needs` 它的 job 都被跳过（除非用 `always()` 这类条件）；被跳过的 job 报的状态是「Success」，作为必需检查也不挡合并。所以 `version` job 不能带 job 级的 `if`，否则非 tag 触发时构建被连带跳过、却显示成功。
+- 一手来源：
+  - https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target 原句「it runs the workflow file from the merge commit of the pull request」「GitHub restricts these events to a read-only GITHUB_TOKEN, withholds access to other secrets」
+  - https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows 原句「The `GITHUB_TOKEN` has read-only permissions in pull requests from forked repositories.」「Running untrusted code on the `pull_request_target` trigger may lead to security vulnerabilities.」
+  - https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs 原句「If a job fails or is skipped, all jobs that need it are skipped」
+  - https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions 原句「A job that is skipped will report its status as "Success".」
+- 核查：2026-11-29 读上述官方文档，原句照录。「仓库管理员打开某个设置后 fork PR 也能拿到写权限 token」只在评审转述里见过，没核；Tenon 不打开它。
+- 什么时候重核：改 release 工作流的触发方式时。
+
+### E19 · Electron 44 的 fuse，与 electron-builder 26.18 怎么写
+- 结论：fuse 是打包时写进 Electron 二进制的开关。默认：runAsNode 开（认不认 `ELECTRON_RUN_AS_NODE`）、cookieEncryption 关、nodeOptions 开（同时管 `NODE_OPTIONS` 与 `NODE_EXTRA_CA_CERTS`）、nodeCliInspect 开（认不认 `--inspect` 这类参数）、embeddedAsarIntegrityValidation 关（只在 macOS 与 Windows 上有）、onlyLoadAppFromAsar 关、loadBrowserProcessSpecificV8Snapshot 关、grantFileProtocolExtraPrivileges 开、wasmTrapHandlers 开。cookieEncryption 在 macOS 上要像 safeStorage 一样访问钥匙串，且要求应用签了名。官方建议不从 `file://` 加载页面时关掉 grantFileProtocolExtraPrivileges；Tenon 的界面正是从 `file://` 加载（`apps/desktop/src/main/index.ts` 的 `appUrl`），所以留着。
+- 结论（续）：electron-builder 26.18.0 的 `electronFuses` 认前八项（没有 wasmTrapHandlers），在签名之前改写（源码注释「the fuses MUST be flipped right before signing」），所以 ad-hoc 签名盖的是改过之后的二进制。它依赖 @electron/fuses ^1.8.0：macOS 上 fuse 写在 `Contents/Frameworks/Electron Framework.framework/Electron Framework` 里，别的平台写在主程序里；格式是一段哨兵串之后的版本、长度与每项一个状态字节。Tenon 自己的代码不用 runAsNode、`NODE_OPTIONS` 与 `--inspect`（`apps/desktop/src/main/host/shell-env.ts` 还把 `ELECTRON_*` 从命令的环境里删掉），关掉不影响它。
+- 结论（续）：「沙箱里的命令设 `ELECTRON_RUN_AS_NODE=1` 执行安装版的主程序，借 Tenon 的签名身份读钥匙串」只有推理与源码依据：runAsNode 默认开；srt 0.0.79 的 macOS 配置无条件放行钥匙串服务（`SECURITY.md`「macOS privacy and tool compatibility」同记）；钥匙串按签名身份放行（E5）。没实跑；关掉之后不再当 Node 跑由 P8 确认。asar 完整性校验与只从 asar 加载两项防的是改 app.asar，沙箱里的命令已由整个应用目录的 denyWrite 挡住，剩下的是本机别的程序（不防）；文档没写完整性校验管不管 `app.asar.unpacked` 里的 `.node` 与 asar 外的 helper，所以这两项留到「以后再说」，P8 附带试一次能不能起。
+- 一手来源：https://www.electronjs.org/docs/latest/tutorial/fuses ；app-builder-lib 26.18.0 的 `out/platformPackager.js`（`generateFuseConfig`、`doPack`）与 `package.json`，https://unpkg.com/app-builder-lib@26.18.0/ ；@electron/fuses 1.8.0 的 `dist/index.js`，https://unpkg.com/@electron/fuses@1.8.0/dist/index.js
+- 核查：2026-11-29 读文档与上述源码。哨兵串的字面值与各项的字节值在 @electron/fuses 的 `constants` 里，这次没读，实现冒烟时照它抄进测试；关掉后包能不能用，P8。
+- 什么时候重核：升 Electron 或 electron-builder 时。
+
+### E20 · electron-builder 的 `deb.depends` 是整表替换
+- 结论：app-builder-lib 26.18.0 里，`depends` 不为 null 就整表当作依赖（字符串包成一项，空数组也算，结果是没有依赖），为 null 才用默认列表；没有合并，也没有表示「默认」的特殊值。deb 的默认九项是 `libgtk-3-0`、`libnotify4`、`libnss3`、`libxss1`、`libxtst6`、`xdg-utils`、`libatspi2.0-0`、`libuuid1`、`libsecret-1-0`。GitHub 的 24.04 镜像本来就装着这九样（P1），所以只写三项的 deb 在 runner 上照样装得上、起得来，冒烟测不出漏项；spec 写全十二项，冒烟断言 Depends 含新加的三项。
+- 一手来源：https://unpkg.com/app-builder-lib@26.18.0/out/targets/FpmTarget.js （`build` 里的 `customDepends`、`getDefaultDepends`）
+- 核查：2026-11-29 读源码。探针打的 deb 用的是默认列表，不含这三样（P1）。
+- 什么时候重核：升 electron-builder 时，照新版的默认列表重抄。
+
+### E21 · 原生模块在包里落在哪（接 01 §SQLite 实现约束）
+- 结论：01 §SQLite 实现约束 把「`.node` 要 asar unpack、随应用签名公证」留给打包 spec 实测。P1 第三轮看到 better-sqlite3 的 8 个平台预编译件都被 electron-builder 放进了 `app.asar.unpacked`（约 16 MB，darwin、win32 的那几份在 Linux 包里用不上）；macOS 整包 `codesign --verify --deep --strict` 通过（P2），即 `.node` 作为包里的文件随整包 ad-hoc 签名。@napi-rs/keyring 的 `.node` 落在哪、每个 `.node` 自己有没有签名，探针没记，P8 看。本 spec 不公证。
+- 一手来源：探针第三轮（run 46087221328）的产物列表与 P2 的签名校验（另记）；01 §SQLite 实现约束。
+- 核查：一轮 CI 实测；keyring 那一半未核。
+- 什么时候重核：升 electron-builder 或这两个原生模块时。
+
+### E22 · macOS 的 App Translocation
+- 结论：在 Mac App Store 以外分发的应用，刚从磁盘映像、压缩包或「下载」文件夹里打开时，Gatekeeper 把它搬到随机的只读位置运行；要用户先把它拖到安装位置（通常是「应用程序」）再打开。这时 `process.resourcesPath` 指向那个镜像，按它推出的 denyWrite 盖的是镜像，`~/Downloads/Tenon.app` 原件不在里面；日志里镜像路径也写成 `<app>`，看日志分不出来。CI 用 `ditto` 解压，不带隔离属性，测不到这一步。
+- 一手来源：https://developer.apple.com/documentation/fileprovider/nsfileprovidererror/code/providertranslocated 原句「Gatekeeper translocates recently downloaded apps from a disk image, archive, or the `Downloads` directory to a randomized read-only location」
+- 核查：2026-11-29 读 Apple 文档；真机上的路径由 P7 看。
+- 什么时候重核：P7 跑完时；macOS 大版本更新时。
+
+### E23 · 读工作流用的 YAML 解析库
+- 结论：`apps/desktop` 与根目录 package.json 的依赖里没有 YAML 解析库；锁文件里只有间接装进来的 js-yaml 4.3.2，没有类型声明，pnpm 的严格布局下 desktop 的测试 import 不到它。npm 上 `yaml` 的 latest 是 2.9.1，ISC 许可，没有运行时依赖，自带类型声明。读工作流的断言要看 job 依赖、权限与触发方式，按文字匹配会假绿或假红，所以加它作 devDependency。
+- 一手来源：仓库 `apps/desktop/package.json`、`package.json`、`pnpm-lock.yaml`；https://registry.npmjs.org/yaml/latest
+- 核查：2026-11-29 查。
+- 什么时候重核：开工前。
+
 ## 探针
 
-都在 CI 的草稿 PR 里跑，不在 owner 的 Mac 上起 Electron（owner 已同意开草稿 PR，D14）。草稿 PR 只放探针用的 workflow 与脚本，不合并。P7 是 owner 在自己的 Mac 上手动做。探针已全部跑完（四轮 CI：run 46082661569、46084382965、46087221328、46089532804；记录在 `../tenon-notes/2026-11-28-packaging-and-logs/research/05-probe-results.md`，另记）；那时错误日志那份还没做，探针看的是 stderr 与应用内自检，日志那份做完后冒烟改读日志文件。
+都在 CI 的草稿 PR 里跑，不在 owner 的 Mac 上起 Electron（owner 已同意开草稿 PR，D14）。草稿 PR 只放探针用的 workflow 与脚本，不合并。P7 是 owner 在自己的 Mac 上手动做。P1–P6 已跑完（四轮 CI：run 46082661569、46084382965、46087221328、46089532804；记录在 `../tenon-notes/2026-11-28-packaging-and-logs/research/05-probe-results.md`，另记）；那时错误日志那份还没做，探针看的是 stderr 与应用内自检。那四轮的 CI 产物只有几十 KB 的输出记录，没有安装包，P7 用不上。P8 是 2026-11-29 新加的，还没跑；它跑时错误日志已 implemented，改读日志文件。
 
 ### P1 · 两个平台在 CI 上打出包，用系统方式启动
 - 做什么：装上 electron-builder 26.18.0 后 `pnpm install --frozen-lockfile`（`strictDepBuilds` 不动）；在 `macos-15` 打 zip、在 `ubuntu-24.04` 打 deb。macOS：`ditto` 解压后 `open -n -a <Tenon.app> --stdout <文件> --stderr <文件>`；Linux：`apt-get install ./<deb>` 后按桌面入口里的 Exec 在 `xvfb-run` 下启动（不带 `--no-sandbox`），输出重定向到文件。都用默认的数据目录（runner 用完即弃）。60 秒内看输出，再发 SIGTERM，看退出。顺带看：两个原生模块能不能加载（Tape 打开成功）、首次启动读钥匙串会不会卡住、输出里有没有报错；对渲染进程发一次 `SIGSEGV` 后数据目录里有没有 `.dmp`（安装版也照错误日志那份「不留转储」）。
@@ -146,7 +190,36 @@
 - 结果是 X 就改什么：开发模式仍是 `@tenon-app/desktop`、安装版是 `Tenon`，照现稿；安装版不是 `Tenon`，查 `extraMetadata` 的注入有没有生效；开发模式变了，说明 productName 漏进了源码的 package.json，修掉。
 - 实际结果：走「经 `extraMetadata` 注入」那一支，现稿已这样写。2026-11-28 第二至四轮：开发模式的 `app.name` 仍是 `@tenon-app/desktop`（数据目录 `~/Library/Application Support/@tenon-app/desktop`，Linux `~/.config/@tenon-app/desktop`）。打包版只在配置里写 productName 时，`app.name` 还是 `@tenon-app/desktop`；加上 `extraMetadata.productName` 后是 `Tenon`，数据目录 macOS `~/Library/Application Support/Tenon`、Linux `~/.config/Tenon`。
 
-### P7 · （人工）owner 的 Mac：Gatekeeper 与钥匙串弹框
-- 做什么：P1 出包后，owner 用浏览器下载 zip（探针 PR 的 CI 产物，或之后的草稿 Release），记下 Gatekeeper 的框写了什么、经「仍要打开」能不能打开；在开发版里存过 key 的前提下打开安装版，看弹几次框、框上写谁；再装一个新打的包，看还弹不弹。
-- 结果是 X 就改什么：出现「已损坏」，发布说明加去掉隔离属性的步骤，并出卡问 owner 要不要提前做签名；弹框次数与 P4 对不上，以真机为准改发布说明与 D9 的代价。
-- 实际结果：未跑。要 owner 在自己的 Mac 上做，批 ready 之前做完（见 plan「当前 / 需要你」）。
+### P7 · （人工）owner 的 Mac：Gatekeeper、就地打开与钥匙串弹框
+- 做什么：P8 出包后，owner 用浏览器从 P8 那次运行的产物下载两个 macOS 的 zip（主包与 (j) 那份，CDHash 不同；Actions 产物保留 14 天）。先在「下载」里就地打开主包一次：记下 Gatekeeper 的框写了什么、经「仍要打开」能不能打开，用活动监视器看主程序的路径里有没有 `AppTranslocation`；退出后把它拖进「应用程序」再打开，看路径是不是 `/Applications/Tenon.app`。在开发版里存过 key 的前提下，在安装版里用那把 key：看弹几次框、框上写谁、要不要输登录密码；点「始终允许」后重开还弹不弹。再装 (j) 那份（覆盖「应用程序」里的那个），看还弹不弹；顺带记访问文稿、桌面、下载这类文件夹的授权会不会也再问。
+- 结果是 X 就改什么：出现「已损坏」，发布说明加去掉隔离属性的步骤，并出卡问 owner 要不要提前做签名；就地打开时路径不含 `AppTranslocation`，E22 与发布说明里「先拖进应用程序」的理由照实改；弹框次数、要不要密码与 P4 推出的不同，以真机为准改发布说明、D9 的代价与已知限制；文件夹授权也每版再问，写进已知限制。
+- 实际结果：未跑。等 P8 的产物（见 plan「当前 / 需要你」），批 ready 之前做完。
+
+### P8 · 关掉三个 fuse 之后，包还能不能用（CI，等 owner 推临时工作流）
+- 做什么：在探针分支上照 §安装包怎么打 改好的配置打包：`electronFuses` 关 runAsNode、NODE_OPTIONS、命令行 inspect 三项，其余不写；依赖照「依赖」一条挪好；`deb.depends` 写全十二项；mac 的 `artifactName`。`macos-15` 打 zip、`ubuntu-24.04` 打 deb，启动与收尾照 P1，读 `<userData>/profiles/local/personal/logs/main.jsonl`。草稿 PR 只放探针用的 workflow 与脚本，不合并；workflow 文件由 owner 推。逐项看：
+  - (a) 用 @electron/fuses 的读取命令读两个包的 fuse：三项关、其余是默认。
+  - (b) 两个原生模块能加载（Tape 打开、keyring 能构造 Entry），沙箱姿态 active，日志里有 `app.start`、`window.shown`、`sandbox.posture`、`sandbox.helpers`、`app.quit`；记下所有 warn 与 error 行。
+  - (c) 一次只起一个实例、前一个退出后再起下一个：`ELECTRON_RUN_AS_NODE=1 <主程序> -e 'process.stdout.write("node-mode")'`，`NODE_OPTIONS=--require=<探针脚本> <主程序>`，`<主程序> --inspect=9229`；看它当不当 Node 跑、探针脚本有没有被加载、调试端口开没开。
+  - (d) deb：`dpkg-deb -f <deb> Depends` 的实际内容；装之前 bubblewrap、socat、ripgrep 都没装，装完都在，沙箱 active。
+  - (e) Chromium 沙箱：Linux 渲染进程 `/proc/<pid>/status` 的 `Seccomp` 与 `NoNewPrivs`；两个平台上主进程与渲染进程的命令行。
+  - (f) `.node`：两个原生模块的 `.node` 在包里的路径；macOS 上每个 `.node` 的 `codesign -dv`，整包 `codesign --verify --deep --strict`。
+  - (g) 附带：macOS 上 `ps -E` 读不读得到应用进程的环境；Info.plist 的 `CFBundleShortVersionString` 与 `CFBundleVersion`；两个产物的实际文件名；deb 装上的桌面入口文件的路径。
+  - (h) 附带（只在 macOS 上有意义，Linux 的 `/opt/Tenon` 本来归 root）：探针分支里照 §对 04 的增补 临时改 denyWrite 的取法，让沙箱里的命令往 `Tenon.app/Contents/MacOS/` 里写一个文件，看被不被拒。
+  - (i) 附带：`<主程序> --user-data-dir=<临时目录>` 起来时，日志里的 `userData` 是不是那个目录（spec 开放问题 4）。
+  - (j) 附带：另打一份 macOS 包，再开 asar 完整性校验与只从 asar 加载两项，只看能不能起、两个原生模块能不能加载。
+  - (k) 附带：起之前在安装版的数据目录里写一份只含一个 stdio 桩 server 的连接器配置，看连接器能不能列出工具（MCP 的 schema 校验 worker 要从 app.asar 里起），桩 server 记下握手里的版本。
+  - (l) 把两个 macOS 的 zip（主包与 (j) 那份）作为产物上传，保留 14 天，供 P7。
+- 结果是 X 就改什么：
+  - (a) 不是预期：查 `electronFuses` 有没有生效，改打包配置，spec 不动。
+  - (b) 任一项不过：逐项打开重打，找出是哪一个 fuse 弄坏的，那一项改回默认、在 E19 记理由，D30 的结果交回 owner 重定；有 warn 行：逐条看，属于预期的点名列进验收 2，不放宽成「warn 不算」，不属于的当缺陷查。
+  - (c) 还当 Node 跑、加载了探针脚本或开了端口：fuse 没生效，同 (a)。
+  - (d) Depends 少了某项，改 `deb.depends`；装上之后沙箱不是 active，回来改 §安装包怎么打 与验收 4。
+  - (e) `Seccomp` 不是 2 或 `NoNewPrivs` 不是 1：停下出卡给 owner，不靠 `--no-sandbox` 绕过。
+  - (f) `.node` 落在 app.asar 里：加 `asarUnpack`；签名校验不过：停下查，改打包配置；结果写进 E21。
+  - (g) `ps -E` 读不到：规矩 3 在 macOS 上只断言命令行；`CFBundleVersion` 是运行号：验收 9 的写法照实；文件名或入口路径和 spec 写的不同：照实改 spec。
+  - (h) 没被拒：停下，查 srt 对这条路径的处理，回来改 §对 04 的增补。
+  - (i) 是那个目录：开放问题 4 的前提成立，出卡给 owner；不是：开放问题 4 写明已排除。
+  - (j) 只记结果，供「以后再说」里两项 asar fuse 那一条。
+  - (k) worker 起不来：加 `asarUnpack` 或出卡；版本不对：查 desktop 的接线。
+  - (l) 产物没传上：P7 等草稿 Release。
+- 实际结果：未跑。等 owner 推临时工作流（plan「当前 / 需要你」）。

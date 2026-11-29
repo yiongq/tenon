@@ -2,7 +2,7 @@
 
 每张卡写明：编号、问题、每个选项的代价、★ 推荐、选错了难不难退。agent 自定的选择列在「agent 自定」一节，owner 批 ready 时一并看，可以推翻。
 
-这一份原先和错误日志写在同一份 spec 里，2026-11-28 owner 定了拆开（D13）。卡号沿用拆开之前的编号，所以不连续；错误日志那份 spec（`docs/features/error-logs/`）用 D5、D8、D15–D20。D1、D4、D13、D14 两份都用到，两边各记一次，文字相同。12 张卡都已定。
+这一份原先和错误日志写在同一份 spec 里，2026-11-28 owner 定了拆开（D13）。卡号沿用拆开之前的编号，所以不连续；错误日志那份 spec（`docs/features/error-logs/`）用 D5、D8、D15–D29。D1、D4、D13、D14 两份都用到，两边各记一次，文字相同。2026-11-29 新加的四张从 D30 起编，避开错误日志那份已用到的 D29。共 16 张，都已定；D11 被 D31 取代，原文留着。原先记成自定的「Release 谁建」「release 工作流什么时候跑」碰权限，改记成 D32、D33。
 
 ## 2026-11-28 · owner 定的
 
@@ -56,7 +56,7 @@
 - B 安装版换一个服务名，从空的钥匙串开始。代价：要改 00 已 implemented 的服务名那一句（写增补并点名）；你要在安装版里把 key 重新填一遍。
 
 选错难退吗：中等。换方向时，已经存在另一边的 key 要搬或重填。
-结果：A · 2026-11-28（问卷）。P4 实测：同一份源码重打 CDHash 不变，改版本号、productName、内容或开 hardened runtime 都变，所以每装一个新版本，钥匙串都会对每把 key 再问一次；上面「直到下一次重新打包」那句照此读。
+结果：A · 2026-11-28（问卷）。P4 实测：同一份源码重打 CDHash 不变，改版本号、productName、内容或开 hardened runtime 都变；按 E5 的规则推出每装一个新版本，钥匙串都会对每把 key 再问一次（推断，P7 在真机上确认）；上面「直到下一次重新打包」那句照此读。2026-11-29 评审另发现共用的范围比这里写的大（同名连接器共用凭据、一边删掉会删另一边还在用的、`~/Tenon/workspaces/` 两边共用），改不改这张卡待 owner（spec 开放问题 3）。
 
 ### D10 · MCP 连接器看到的 Tenon 版本号跟不跟着变
 背景：kernel 握手时报给 MCP server 的版本写死成 0.0.0；kernel 不能读进程信息，要由 desktop 传进去（E13）。
@@ -74,7 +74,7 @@
 - C 把整个沙箱组件解出 asar，用解出后的目录。代价：包里多一份代码；路径要从 app.asar 手工换成 app.asar.unpacked，正是 E1 说的易错处。
 
 选错难退吗：不难。只改打包版取路径的一处。
-结果：A · 2026-11-28（问卷）。
+结果：A · 2026-11-28（问卷）。2026-11-29 被 D31 取代：评审发现 macOS 上资源目录只是 `Tenon.app/Contents/Resources`，主程序与 Electron 框架在它外面，A 的代价里「连 Tenon 自己的程序文件也写不了」在 macOS 上不成立。
 
 ### D12 · Linux 包上写谁的名字和邮箱
 背景：deb 必须写维护者的名字和邮箱，没有就打不出来，它随包公开（E8）。这要 owner 才知道。
@@ -100,6 +100,43 @@
 选错难退吗：不难。
 结果：A · 2026-11-28（问卷）。
 
+## 2026-11-29 · owner 定的
+
+### D30 · 这一版要不要关掉 Electron 的 runAsNode 等入口
+背景：Electron 默认认 `ELECTRON_RUN_AS_NODE`、`NODE_OPTIONS` 与 `--inspect`，同一个主程序能被当成 Node 跑任意代码（E19）。评审发现：沙箱里的命令可以借安装版自己的主程序这样跑，跑起来的进程签名身份就是 Tenon，钥匙串按身份放行（E5），你点过「始终允许」之后可能不弹框就读到 key。这一条只有推理和源码依据，没实跑。原先登记在「以后再说」，和签名公证一起做。
+- A ★ 这一版就关：打包配置写 `electronFuses`，至少关 runAsNode、NODE_OPTIONS、命令行 inspect 三项，其余逐项按官方文档判断；新加探针 P8 确认关掉后包还能用。代价：安装版不能用 `--inspect` 调试；安装版里 `NODE_OPTIONS`、`NODE_EXTRA_CA_CERTS` 不再生效（靠后者加公司根证书的用户受影响）；多跑一次探针。
+- B 和签名公证一起再关。代价：在那之前，沙箱里的命令可能借 Tenon 的身份读到钥匙串里的 key。
+
+选错难退吗：不难。只改打包配置。
+结果：A · 2026-11-29（问卷）。其余几个 fuse 怎么设见「agent 自定」与 E19。
+
+### D31 · 沙箱禁止写的范围要不要扩大到整个应用（取代 D11）
+背景：D11 选了资源目录。评审发现 macOS 上资源目录只是 `Tenon.app/Contents/Resources`，主程序（`Contents/MacOS`）、Electron 框架和它的 V8 启动快照（`Contents/Frameworks`）都在外面；工作区包含应用所在的位置时（比如选了主目录，应用在「下载」里），沙箱里的命令能改它们，下次启动在沙箱外执行。另外从「下载」里就地打开时，系统在随机的只读镜像路径运行，原件不在保护里（E22）。
+- A ★ 扩大到整个应用：macOS 取 `.app` 包的根目录，Linux 取安装目录 `/opt/Tenon`，从资源目录按固定规则推出；发布说明加一句「先拖进『应用程序』再打开」。代价：就地从「下载」打开时原件仍保护不到，只靠发布说明那一句；Linux 上 `/opt/Tenon` 本来归 root，这一条在那里多余但无害。
+- B 照 D11 只取资源目录。代价：macOS 上主程序与框架可被沙箱里的命令改写，下次启动在沙箱外执行。
+
+选错难退吗：不难。只改打包版取路径的一处。
+结果：A · 2026-11-29（问卷）。取代 D11。
+
+### D32 · 发布工作流里，谁能拿到能写发布页的权限
+背景：建草稿要 `contents: write`。fork 来的 PR 只拿到只读 token（E18），但同仓库的推送、tag 与手动触发拿到什么，由工作流自己写；没写的 job 拿仓库的默认权限。原先记成自定「Release 谁建」。
+- A ★ 只有最后建草稿的那一步，且只在推 tag 时：工作流顶层只读，每个 job 显式写权限，只有 `release` 有 `contents: write`、`if` 钉在推 tag 上；版本号对不上时后面全部不跑。代价：手动触发与 PR 上永远不建草稿；草稿建坏了要删掉再重跑那个 job。
+- B 两个构建 job 各自用 electron-builder 自带的发布。代价：两个构建 job 都拿写权限；两个 job 竞态会建出两个草稿（E10）。
+- C 手动触发时也建草稿。代价：多一条能写发布页的入口；手动触发能选任意分支，草稿可能来自没打 tag 的提交。
+
+选错难退吗：不难。只改工作流。
+结果：A · 2026-11-29（问卷）。
+
+### D33 · 改了打包相关文件的 PR，要不要也自动打包、装上、冒烟
+背景：冒烟只能在打出的包上跑。原先记成自定「release 工作流什么时候跑」，里面含「改了打包相关文件的 PR」，但没写用哪种事件、留不留安装包。
+- A ★ 跑，但 PR 上不留安装包：用 `pull_request` 事件（明确不用 `pull_request_target`），只打包、装上、冒烟，不上传安装包，失败时可以传诊断日志；触发的路径列在 spec 里。代价：碰到这些路径的 PR 每次多跑一台 macOS 机器（分钟数贵）；冒烟红了不挡合并（不进 `ci-ok`），靠评审看。
+- B 跑，并把安装包留作产物。代价：外人 PR 打出的包挂在官方仓库名下，能拿去冒充正式包。
+- C 不在 PR 上跑，只在 tag 与手动时跑。代价：打包改坏了，合进 dev 之后到推 tag 才第一次变红。
+
+最小方案为什么不行：C 让打包相关的改动先合进 dev、到发版时才验，红了要回头查是哪个提交改坏的。
+选错难退吗：不难。只改工作流的触发。
+结果：A · 2026-11-29（问卷）。路径集合由 lead 列，见「agent 自定」。
+
 ## agent 自定
 
 起草者（lead）事先定的六项：
@@ -114,19 +151,24 @@
 - 自定：macOS 发什么文件 · 只发 zip，不发 dmg · 冒烟只要解压，少一个产物；探针里 dmg 也打得出、挂得上、能启动（P1 附加），以后要发随时加
 - 自定：冒烟怎么起应用 · 照用户的方式（macOS `open -n -a`，Linux 用应用菜单里的那条启动命令），读日志判断，不用 Playwright · Playwright 在 Linux 默认加 `--no-sandbox`，会盖住 Chromium 沙箱这一项；打包版也不认测试接缝（E11、E12）
 - 自定：冒烟测试放哪 · vitest 用例，没给出包的路径就跳过，在打包 job 里带路径跑 · 用例名能被 spec-check 点名，平时的 CI 里按（平台）跳过
-- 自定：Release 谁建 · 两个构建 job 只构建，最后一个 job 用 `gh release create --draft --verify-tag` 一次建好 · 两个 job 各自发布会竞态建出两个草稿（E10）
-- 自定：release 工作流什么时候跑 · 推 `v*` tag、手动触发、改了打包相关文件的 PR；只有 tag 才建 Release；不进 `ci-ok` · 打包的改动在 PR 上就看得见；进不进 `ci-ok` 要改分支保护，归 owner
-- 自定：版本号对不上 · tag 与 `apps/desktop/package.json` 的版本不一致就在打包前失败 · 版本只在一处改（E10）
+- 自定：版本号对不上 · 只有版本号是三段数字、tag 逐字等于 `v` 加它才算一致，预发布后缀、多一段、少一段都算不一致；不一致就在打包前失败 · 版本只在一处改（E10）；规则越宽，越容易让草稿标题和包里的版本对不上，单人项目用不到预发布号
 - 自定：哪些包改版本号 · 只改 `apps/desktop`；根目录、kernel、contracts 仍 0.0.0 · 后三个是私有包，不单独发布
-- 自定：deb 的依赖 · 在默认列表上加 bubblewrap、socat、ripgrep · 沙箱要用它们，装包时一并装上（E2）
+- 自定：deb 的依赖 · `deb.depends` 写全：electron-builder 的默认九项加 bubblewrap、socat、ripgrep · 沙箱要用这三样，装包时一并装上（E2）；写了 depends 就整表替换默认，只写三项会丢掉默认的九项（E20）
 - 自定：依赖分类 · kernel、contracts 与只进打包产物的依赖挪到 devDependencies · 它们已打进 bundle；electron-builder 对 `workspace:`、`catalog:` 的收集没核实过，挪走就不经过它（E9）
 - 自定：productName 写在哪 · 不写进 `apps/desktop/package.json`，只写在打包配置里，经 `extraMetadata` 注入包内的 package.json · Electron 优先取 productName，写进源码的 package.json 会让开发模式的应用名和数据目录跟着变（E15；P6 实测）
 - 自定：许可证文件 · LICENSE、NOTICE 和一份「三行字体版权 + OFL 1.1 全文」放进包的资源目录 · NOTICE 要求随包附 OFL 全文（E13）
 - 自定：package.json 的 repository 与版权 · repository 写 GitHub 仓库地址；版权沿用 NOTICE 第二行 · deb 要 homepage 或 repository 之一；两样都已在仓库里公开（E8）
-- 自定：发布说明 · 仓库里放一份模板：未签名、macOS 怎么「仍要打开」、Linux 怎么装、日志在哪、已知限制 · 总参考里「首次打开需右键」在 macOS 15 起已失效（E14）
+- 自定：发布说明 · 仓库里放一份模板：未签名、macOS 先拖进「应用程序」（D31）再「仍要打开」、Linux 怎么装、日志在哪、已知限制 · 总参考里「首次打开需右键」在 macOS 15 起已失效（E14）
 - 自定：srt 的 vendor 目录 · 不进 app.asar，只在资源目录下留一份 · 免得包里两份、路径交错（E1）
-- 自定：Linux 打包与冒烟的 runner · 钉 `ubuntu-24.04` · `ubuntu-latest` 已是 26.04，04 实测那里沙箱自检失败（E6）
-- 自定：Linux 产物的文件名 · `linux.artifactName` 写成 `tenon_${version}_${arch}.${ext}` · 默认文件名带包名里的斜杠，deb 打不出来（E16）
+- 自定：runner · 构建与冒烟钉 `macos-15`、`ubuntu-24.04`，`version` 与 `release` 也钉 `ubuntu-24.04` · `ubuntu-latest` 已是 26.04，04 实测那里沙箱自检失败（E6）；整份工作流都不用 `*-latest`，测试好查
+- 自定：产物的文件名 · `linux.artifactName` 与 `mac.artifactName` 都写成 `tenon_${version}_${arch}.${ext}` · 默认文件名带包名里的斜杠，deb 打不出来（E16）；两边同一个式子，冒烟好断言；mac 那一份的实际名字由 P8 看
+
+2026-11-29 评审后定的：
+- 自定：其余 fuse 怎么设 · cookie 加密不开、`file://` 的额外权限留着、主进程专用快照不开，都是 Electron 的默认；asar 完整性校验与只从 asar 加载进「以后再说」 · 界面从 `file://` 加载，关掉额外权限很可能加载不了；Tenon 不在 cookie 里放凭据，开加密要多访问一次钥匙串；两项 asar 的防的是本机别的程序（不防），且文档没写它们管不管 asar 外的文件（E19）
+- 自定：读工作流用什么解析 · `apps/desktop` 加 devDependency `yaml` 2.9.1，精确钉版 · desktop 没有 YAML 解析库，锁文件里的 js-yaml 是间接的、没有类型；按文字匹配查 job 依赖与权限会假绿（E23）
+- 自定：重跑 release 时 · 先查同 tag 有没有发布（含草稿），有就失败、不自动删，由 owner 删掉旧的再重跑；建完自查一次 · `gh release create --draft` 不查重、上传失败也不清理（E10）；自动删可能删掉 owner 已经改过说明的草稿
+- 自定：job 的时长上限 · 构建 job 45 分钟，`version` 与 `release` 各 10 分钟 · 不写就是 6 小时；冒烟卡住时早点失败，少烧 macOS 分钟数
+- 自定：PR 上哪些路径触发打包 · `release.yml`、`electron-builder.yml`、`apps/desktop/package.json`、`electron.vite.config.ts`、`apps/desktop/packaging/**`、`apps/desktop/resources/**`、`apps/desktop/src/main/**`、冒烟目录、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`LICENSE`、`NOTICE` · 这些改了，打出的包就可能变；kernel 打进 bundle 但改它很少只坏打包版，不列，省 macOS 分钟数
 
 ## owner 原话
 
@@ -137,3 +179,4 @@
 - 2026-11-28 · 问卷：界面报错选「只记第一行 (Recommended)」；钥匙串选「共用 (Recommended)」；沙箱保护范围选「整个应用资源目录 (Recommended)」；维护者邮箱选「GitHub 的 noreply 地址 (Recommended)」 · 对话
 - 2026-11-28 · 问卷：03 接口增补选「跟着变，03 加可选项 (Recommended)」；拆不拆选「拆成两份 (Recommended)」；探针 PR 选「可以开 (Recommended)」 · 对话
 - 2026-11-28 · 问卷：03 再加一项选「加这个可选项 (Recommended)」；两道保护选「都认可 (Recommended)」 · 对话
+- 2026-11-29 · 问卷：问「要不要在这一版就把这个开关关掉？」答「这一版就关（推荐）」；问「禁止写的范围要不要扩大到整个应用？」答「扩大到整个应用（推荐）」；问「发布工作流里，谁能拿到能写发布页的权限？」答「只有最后建草稿的那一步，且只在推 tag 时（推荐）」；问「改了打包相关文件的 PR，要不要也自动跑一遍打包＋装上＋冒烟？」答「跑，但 PR 上不留安装包（推荐）」 · 对话
