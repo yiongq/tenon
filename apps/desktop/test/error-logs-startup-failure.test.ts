@@ -245,6 +245,75 @@ it('error-logs 验收 11: whatever the start failed with, even a thing that is n
   }
 })
 
+// spec 没逐字规定，钉住现有做法：a box that cannot be shown does not keep the exit from happening (the code's own words: every step is guarded).
+it('error-logs 验收 11: a box that cannot be shown does not stop the exit: the function ends, the line is written, exit 1 follows', async () => {
+  const opened = logUnderHome()
+  const h = harness(opened)
+  const broken = {
+    ...h.q,
+    showErrorBox: (): void => {
+      h.trace.push('box')
+      throw new Error('E2E_NO_DISPLAY')
+    },
+  }
+  h.ready.resolve()
+  await expect(reportStartupFailure(broken)).resolves.toBeUndefined()
+  expect(h.exits).toEqual([1])
+  expect(h.trace.indexOf('box')).toBeLessThan(h.trace.indexOf('exit(1)'))
+  expect(
+    readRecords(h.file).filter((record) => record.event === 'app.startup-failed'),
+  ).toHaveLength(1)
+})
+
+// spec 没逐字规定，钉住现有做法：a fallback that throws costs neither the line, the box nor the exit.
+it('error-logs 验收 11: a fallback that cannot open the log does not stop the line, the box or the exit', async () => {
+  // It throws before it opened anything: the log stays closed and the line waits in its buffer.
+  const root = makeTempRoot('startup-fallback-throws')
+  const dir = join(root, 'profiles', 'local', 'personal', 'logs')
+  const opened = openLog({ dir, home: root, deferOpen: true })
+  const h = harness(opened, { error: new RangeError('E2E_FALLBACK_THROWS') })
+  h.openFallback.mockImplementation(() => {
+    h.trace.push('openFallback')
+    throw new Error('E2E_FALLBACK_BROKEN')
+  })
+  h.ready.resolve()
+  await expect(reportStartupFailure(h.q)).resolves.toBeUndefined()
+
+  expect(h.openFallback).toHaveBeenCalledTimes(1)
+  // No folder to name: the box says so with the error's name, and the exit follows it.
+  expect(h.boxes).toHaveLength(1)
+  expect(h.boxes[0]?.content).toContain('RangeError')
+  expect(h.boxes[0]?.content).not.toContain('~/')
+  expect(h.exits).toEqual([1])
+  expect(h.trace).toEqual(['openFallback', 'whenReady', 'box', 'exit(1)'])
+  // The line was not lost: it was in the buffer, and is in the file once the log opens.
+  expect(opened.log.dir).toBeNull()
+  opened.open()
+  const failed = readRecords(h.file).filter((record) => record.event === 'app.startup-failed')
+  expect(failed).toHaveLength(1)
+  expect(failed[0]?.['error']).toMatchObject({ name: 'RangeError', message: 'E2E_FALLBACK_THROWS' })
+})
+
+it('error-logs 验收 11: a fallback that opens the log and then throws still leaves the line in the file', async () => {
+  const root = makeTempRoot('startup-fallback-late')
+  const dir = join(root, 'profiles', 'local', 'personal', 'logs')
+  const opened = openLog({ dir, home: root, deferOpen: true })
+  const h = harness(opened)
+  h.openFallback.mockImplementation(() => {
+    h.trace.push('openFallback')
+    opened.open()
+    throw new Error('E2E_FALLBACK_LATE')
+  })
+  h.ready.resolve()
+  await expect(reportStartupFailure(h.q)).resolves.toBeUndefined()
+
+  const failed = readRecords(h.file).filter((record) => record.event === 'app.startup-failed')
+  expect(failed).toHaveLength(1)
+  expect(h.boxes).toHaveLength(1)
+  expect(h.boxes[0]?.content).toContain('~/profiles/local/personal/logs')
+  expect(h.exits).toEqual([1])
+})
+
 it('error-logs 验收 11: a secret in the failure is redacted in the line', async () => {
   const SECRET = 'wrong-key-start-failed-TR5N8'
   const opened = logUnderHome()

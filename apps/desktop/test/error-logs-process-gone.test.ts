@@ -19,6 +19,11 @@
  *     through either of them, and a normal quit makes neither event fire (P3): so nothing here
  *     emits for a process Electron does not report.
  *  5. The events fire as often as processes go away, and Electron never removes the listener.
+ *  6. `renderGoneRaw` and `childGoneRaw` hand the listener whatever they are given, as `emit` does:
+ *     Electron never sends a details object without a `reason`, with a fractional exit code or with
+ *     an empty `type`, but a listener is a plain function that anyone can call with anything, and
+ *     the cases that use them are the defensive branches (they pin today's practice; the spec says
+ *     only what a normal exit and a crash leave).
  *
  * The log is the real one, on a real folder; what is read back is the file. The real events are the
  * e2e case of the same number (`e2e/error-logs-process.spec.ts`).
@@ -36,6 +41,16 @@ class FakeApp extends EventEmitter {
   /** What Electron does when a renderer goes: `(event, webContents, details)`. */
   renderGone(details: { reason: string; exitCode: number }): void {
     this.emit('render-process-gone', { preventDefault() {} }, { id: 1 }, details)
+  }
+
+  /** `render-process-gone` with details of any shape (point 6 of the header). */
+  renderGoneRaw(details: unknown): void {
+    this.emit('render-process-gone', { preventDefault() {} }, { id: 1 }, details)
+  }
+
+  /** `child-process-gone` with details of any shape (point 6 of the header). */
+  childGoneRaw(details: unknown): void {
+    this.emit('child-process-gone', { preventDefault() {} }, details)
   }
 
   /** What Electron does when any other child goes: `(event, details)`. */
@@ -158,4 +173,121 @@ it('error-logs 验收 8: process exits are not capped like other sources: a stor
     app.childGone({ type: 'Utility', reason: 'crashed', exitCode: i })
   expect(goneLines(dir)).toHaveLength(150)
   expect(readRecords(join(dir, 'main.jsonl')).filter((r) => r.event === 'log.dropped')).toEqual([])
+})
+
+// ---- details Electron does not send, and what is logged for them ---------------------------------------
+
+/** The `process.gone` lines of a log, as [process, reason, exitCode, name]. */
+const gone = (dir: string) =>
+  goneLines(dir).map((r) => [r['process'], r['reason'], r['exitCode'], r['name']])
+
+// spec 没逐字规定，钉住现有做法：an exit code that is not an integer is logged as -1.
+it('error-logs 验收 8: an exit code that is not an integer is logged as -1, from a child and from a renderer', () => {
+  const { log, dir } = openLog({ packaged: true })
+  const app = new FakeApp()
+  watchProcessExits(app, log)
+  const odd: unknown[] = [undefined, 1.5, '9', Number.NaN, null]
+  for (const exitCode of odd) {
+    app.childGoneRaw({ type: 'GPU', reason: 'crashed', exitCode })
+    app.renderGoneRaw({ reason: 'crashed', exitCode })
+  }
+  expect(gone(dir)).toEqual(
+    odd.flatMap(() => [
+      ['GPU', 'crashed', -1, undefined],
+      ['renderer', 'crashed', -1, undefined],
+    ]),
+  )
+  // An integer is kept as it is, 0 and negative ones included.
+  app.childGoneRaw({ type: 'GPU', reason: 'crashed', exitCode: 0 })
+  app.childGoneRaw({ type: 'GPU', reason: 'crashed', exitCode: -7 })
+  expect(gone(dir).slice(-2)).toEqual([
+    ['GPU', 'crashed', 0, undefined],
+    ['GPU', 'crashed', -7, undefined],
+  ])
+})
+
+// spec 没逐字规定，钉住现有做法：a process that went away with no reason given is still a line, reason `unknown`.
+it('error-logs 验收 8: a process that went away without a reason is still logged, with the reason unknown', () => {
+  const { log, dir } = openLog({ packaged: true })
+  const app = new FakeApp()
+  watchProcessExits(app, log)
+  app.childGoneRaw({ type: 'Utility', exitCode: 3 })
+  app.renderGoneRaw({ exitCode: 4 })
+  app.childGoneRaw({ type: 'GPU', reason: 7, exitCode: 5 })
+  app.childGoneRaw({ type: 'GPU', reason: null, exitCode: 6 })
+  expect(gone(dir)).toEqual([
+    ['Utility', 'unknown', 3, undefined],
+    ['renderer', 'unknown', 4, undefined],
+    ['GPU', 'unknown', 5, undefined],
+    ['GPU', 'unknown', 6, undefined],
+  ])
+  // It is a line at error level like the others, not a quiet one.
+  expect(goneLines(dir).map((r) => r.level)).toEqual(['error', 'error', 'error', 'error'])
+})
+
+// spec 没逐字规定，钉住现有做法：an empty string is no text, so it is `unknown` or left out.
+it('error-logs 验收 8: an empty reason is logged as unknown, and an empty type or name is no type or name', () => {
+  const { log, dir } = openLog({ packaged: true })
+  const app = new FakeApp()
+  watchProcessExits(app, log)
+  app.childGoneRaw({ type: 'GPU', reason: '', exitCode: 1 })
+  app.renderGoneRaw({ reason: '', exitCode: 2 })
+  app.childGoneRaw({ type: '', reason: 'crashed', exitCode: 3 })
+  app.childGoneRaw({ type: 'Utility', reason: 'crashed', exitCode: 4, name: '' })
+  expect(gone(dir)).toEqual([
+    ['GPU', 'unknown', 1, undefined],
+    ['renderer', 'unknown', 2, undefined],
+    ['unknown', 'crashed', 3, undefined],
+    ['Utility', 'crashed', 4, undefined],
+  ])
+  // No `name` key at all, not an empty one.
+  expect(goneLines(dir).every((r) => !('name' in r))).toBe(true)
+})
+
+// spec 没逐字规定，钉住现有做法：a child with no usable type is logged as `process: 'unknown'`.
+it('error-logs 验收 8: a child that gives no type is logged as the process unknown, whatever else it gives', () => {
+  const { log, dir } = openLog({ packaged: true })
+  const app = new FakeApp()
+  watchProcessExits(app, log)
+  app.childGoneRaw({ reason: 'crashed', exitCode: 1 })
+  app.childGoneRaw({ type: 42, reason: 'killed', exitCode: 9 })
+  app.childGoneRaw(null)
+  app.childGoneRaw(undefined)
+  app.childGoneRaw('crashed')
+  expect(gone(dir)).toEqual([
+    ['unknown', 'crashed', 1, undefined],
+    ['unknown', 'killed', 9, undefined],
+    ['unknown', 'unknown', -1, undefined],
+    ['unknown', 'unknown', -1, undefined],
+    ['unknown', 'unknown', -1, undefined],
+  ])
+})
+
+// spec 没逐字规定，钉住现有做法：the listeners never throw (the code's own words), whatever the details do when read.
+it('error-logs 验收 8: details that throw when they are read do not make a listener throw', () => {
+  const { log, dir } = openLog({ packaged: true })
+  const app = new FakeApp()
+  watchProcessExits(app, log)
+  const typeThrows = {
+    get type(): string {
+      throw new Error('E2E_TYPE_GETTER')
+    },
+    reason: 'crashed',
+    exitCode: 5,
+  }
+  expect(() => app.childGoneRaw(typeThrows)).not.toThrow()
+  // The type is not known, the rest of what Electron said is still a line.
+  expect(gone(dir)).toEqual([['unknown', 'crashed', 5, undefined]])
+
+  const reasonThrows = {
+    type: 'GPU',
+    get reason(): string {
+      throw new Error('E2E_REASON_GETTER')
+    },
+    exitCode: 6,
+  }
+  expect(() => app.childGoneRaw(reasonThrows)).not.toThrow()
+  expect(() => app.renderGoneRaw(reasonThrows)).not.toThrow()
+  // Nothing can be said of those, and nothing is.
+  expect(gone(dir)).toHaveLength(1)
 })
