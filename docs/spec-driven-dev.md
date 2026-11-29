@@ -2,7 +2,7 @@
 
 > 下面两个标记之间的内容由 sdd skill 管理，升级时会被整块换掉，不要手改。本项目自己的规则写在后面的「本项目补充」。
 
-<!-- sdd:process v=2.3.0 tier=standard modules=roadmap,architecture,index,decisions,replace,notes hash=623a09073372 -->
+<!-- sdd:process v=2.3.1 tier=standard modules=roadmap,architecture,index,decisions,replace,notes hash=e24da069f1b9 -->
 ## 术语
 
 - **owner**：本项目的主人。**agent**：在本项目里干活的 Claude，包括主会话和它派出的子 agent。
@@ -58,8 +58,9 @@ draft ──owner 批──► ready ──owner 验收──► implemented（�
 - owner 说「继续」「开工」，或者没有指令时，跑 `python3 .sdd/spec-check.py --status`。它按开工规则挑 `Status: ready`、plan 里还有没勾步骤的 spec（开了路线图时先挑 architecture 下编号最小的，没有再看 features），打印选中了哪份、哪一步，还列出「要你做的」：所有「需要你」不为空的 spec、挡上线的「以后再说」、还没回的「交 owner」。选中多份就问 owner。
 - 动手前说清挑了哪份、哪一步。停下前重写 plan 的「当前 / 需要你」和「交接」：「需要你」写清现在要 owner 做什么，「交接」写清下一个会话从哪里接。
 - 在等 owner 验收时，也不去选下一份 spec。
-- 验收时 owner 不亲手操作：agent 让自动化把「怎么算做完」的场景跑一遍，生成一页走查报告，owner 只读、逐节回答「对 / 不对 / 有疑问」。每节先放原始的产物（截图、日志原样的一行），再放整理后的样子和逐条检查。对整页回一句「通过」不算逐条回答。
-- 只有机器判不了的才请 owner 亲手看：手感、文案观感、真的系统弹框，和报告里证据不够判断的（人工）条目；报告里单独列出。没有界面的项目，截图换成命令输出、请求和返回这类原始产物。报告怎么做、owner 的回答怎么记，见 skill 的 `references/walkthrough.md`。
+- 验收时，agent 操作真的应用或产物，带 owner 把「怎么算做完」和所有（人工）条目走一遍，owner 在旁边看。每做一步，agent 说一句现在做什么、该看到什么；owner 觉得不对就当场说，agent 停下来记下。每个场景要 owner 明确说对或不对，笼统的一句「通过」不算。
+- 走查全程录制、可以回放，当作依据：有界面的用测试工具自带的录制；没有界面的项目，agent 当着 owner 的面跑命令，命令和原始输出原样留档。有问题就改，改完只重放受影响的那一段。录制不进仓库，放 `.sdd/local/walkthrough/<spec 目录名>/`，留到这份 spec 改成 implemented。
+- 走查要 owner 在场，应用要在 owner 看得到的地方跑起来；项目里有「不在 owner 的机器上起应用」这类规矩的，这一步要 owner 当次同意。走查用到的场景同时要有自动测试守着。自动生成的报告可以当 CI 的附带产物，不是验收的依据，也不要求做。细则见 skill 的 `references/walkthrough.md`。
 - 验收时顺带核对 README 里的启动命令还能跑；`--status` 同时列出这份 spec 放宽过的测试和理由。要留底的截图放 `<spec 文件夹>/walkthrough/`，文件名带验收号，log.md 按文件名引用；公开仓库里只放用假数据拍的。
 
 ### 3. 状态与批准
