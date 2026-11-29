@@ -3,7 +3,7 @@
 ## 当前 / 需要你
 
 当前：error-logs 已 implemented（2026-11-29 owner 验收，log 同日）。第 1 到 7 步都做完，两段在 dev 上（PR #101、#106）。
-需要你：无。合并后的补测试 PR（Open 第一、二条）与 packaging 的后续另行推进。
+需要你：无。验收之后的补测试与走查报告的作答位在 PR #108（评审通过）。
 
 ## 分段
 
@@ -55,9 +55,13 @@
 
 ## 交接
 
-2026-11-29：error-logs 验收通过，Status 改 implemented；收尾的文档在分支 `docs/error-logs-accept`（PR 见 log）。之后的事不在这份 plan 里推进：① 只加测试的小 PR（Open 第一、二条：13 个突变缺口、走查报告每节加「对 / 不对 / 有疑问」与输入框）；② packaging：做它的 1.5（对照 error-logs 最后的日志行核冒烟要读的事件）与 owner 的 P7，再请 owner 批 ready；③ 流程优化的建议稿在私有笔记，sdd 是否照改等 owner 定。
+2026-11-29：error-logs 已 implemented。验收之后的收尾在 PR #108（`test/error-logs-gaps`）：13 个突变缺口的用例、走查报告每节的「对 / 不对 / 有疑问」与输入框、`SECURITY.md` 三句，评审通过（log.md「评审 · 2026-11-29 · 审过 a6ababf」）。这份 plan 之后不再推进；Open 里剩下的是以后顺手做的小事。接下来的事在别处：packaging 的 1.5 与 owner 的 P7；sdd 的流程修改（第一批已在 sdd 仓库本地提交，第二、三批等 owner 定）。
 
 ## Open
+
+- 下一次动 `apps/desktop/src/main/log/watch.ts` 时：读进程退出详情抛错时也记一行（原因记 unknown），并把 `error-logs-process-gone.test.ts` 里钉住「一行都不记」的那条用例改过来（#108 评审的 minor-1；Electron 的详情是普通对象，实际不会抛）。
+- 走查报告的小尾巴（#108 评审）：恢复回答时对说明类型的检查补一条用例；一节既没有检查也没有「看不到」时不该显示「全部通过 · 0 条」；PR 上页面写的提交短号是合并提交；标题里有换行时复制出的文字；页面脚本经 Playwright 转译后能不能跑没有用例守。
+- `error-logs-menu.test.ts` 第一条用例尾部的路径与注释已经不对；log.md 里「没法在这台机器上验」那句其实单元测试能验（段二复审的两条建议，没做）。
 
 - （已做，同一个 PR）走查报告每节加了「对 / 不对 / 有疑问」与输入框，顶部和底部有已答几节的汇总，底部「复制我的回答」生成一段文字贴回对话；回答存在浏览器本地，刷新不丢。
 
