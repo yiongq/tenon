@@ -1,0 +1,146 @@
+# PROBE (probe/packaging-p8, never merged, never enters dev): docs/features/packaging/evidence.md P8.
+# It builds the desktop app with electron-builder 26.18.0 and the packaging config the spec writes
+# (three fuses off, the twelve-item deb Depends, the helpers in the resources dir, denyWrite on the
+# whole application dir), installs the packages the way a user would, starts them one at a time,
+# reads the app's own log (main.jsonl) and prints one conclusion per item as an annotation and in
+# the job summary. The raw output of every item is the probe-out artifact; the two macOS zips are
+# a separate artifact (P7). No secrets, no release; the only token is the read-only GITHUB_TOKEN.
+# The draft PR carrying this file is closed once the runs are read.
+name: Probe packaging P8
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: probe-packaging-p8-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  LEFTHOOK: '0'
+  ELECTRON_GET_NO_PROGRESS: '1'
+
+jobs:
+  p8-macos:
+    name: p8-macos
+    # Never on a PR that is not the probe's own: the file is not meant to live anywhere else.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.head_ref == 'probe/packaging-p8' }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # The main package and the (j) package, both zips.
+      - name: Build the two zips (g, l)
+        timeout-minutes: 30
+        run: bash .github/probe/p8/mac.sh build
+      # (l) the two zips, 14 days, for P7.
+      - name: Upload the two zips (l)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: p8-macos-zips
+          path: probe-out/zips/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Fuses, native modules, signing, plist (a, f, g)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash .github/probe/p8/mac.sh static
+      - name: Start the app the way a user does (b, e, g)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash .github/probe/p8/mac.sh l1
+      - name: Node mode, NODE_OPTIONS, inspect, remote debugging, data dir (c, i)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: bash .github/probe/p8/mac.sh c
+      - name: In-app probe, connector, denyWrite, sandboxed launch (b, c, h, k)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: bash .github/probe/p8/mac.sh probe
+      - name: The package with asar integrity on (j)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash .github/probe/p8/mac.sh j
+      - name: All conclusions
+        if: ${{ !cancelled() }}
+        run: bash .github/probe/p8/mac.sh summary
+      - name: Upload the raw output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: p8-macos-raw
+          path: |
+            probe-out/
+            !probe-out/zips/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  p8-linux:
+    name: p8-linux
+    if: ${{ github.event_name == 'workflow_dispatch' || github.head_ref == 'probe/packaging-p8' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # xvfb only; nothing here installs bubblewrap, socat or ripgrep, and sysctl and AppArmor stay as the image has them.
+      - name: Virtual display, and what the image has
+        run: |
+          command -v xvfb-run >/dev/null || sudo apt-get install -y xvfb
+          echo "bwrap=$(command -v bwrap || echo none) socat=$(command -v socat || echo none) rg=$(command -v rg || echo none)"
+          echo "kernel.apparmor_restrict_unprivileged_userns=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the deb (g)
+        timeout-minutes: 25
+        run: bash .github/probe/p8/linux.sh build
+      - name: Depends, install, desktop entry (d, g)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash .github/probe/p8/linux.sh install
+      - name: Fuses and native modules (a, f)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash .github/probe/p8/linux.sh static
+      - name: Start the app the way the desktop entry does (b, d, e, g)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash .github/probe/p8/linux.sh l1
+      - name: Node mode, NODE_OPTIONS, inspect, remote debugging, data dir (c, i)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: bash .github/probe/p8/linux.sh c
+      - name: In-app probe, connector, denyWrite, sandboxed launch (b, c, h, k)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: bash .github/probe/p8/linux.sh probe
+      - name: All conclusions
+        if: ${{ !cancelled() }}
+        run: bash .github/probe/p8/linux.sh summary
+      - name: Upload the raw output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: p8-linux-raw
+          path: probe-out/
+          retention-days: 14
+          if-no-files-found: ignore

@@ -1,0 +1,71 @@
+# PROBE (probe/packaging-p8, never merged): the packaging config as docs/features/packaging/spec.md
+# §安装包怎么打 writes it, for evidence.md P8. productName stays out of the source package.json;
+# the packaged copy gets it through extraMetadata (P6).
+appId: com.yiongspace.tenon
+productName: Tenon
+extraMetadata:
+  productName: Tenon
+# Both native modules are Node-API prebuilds; @electron/rebuild would only run node-gyp for nothing.
+npmRebuild: false
+publish: null
+directories:
+  output: dist
+files:
+  - out/**/*
+  - package.json
+  # The two helpers ship through extraResources, outside app.asar; the copy in the asar is redundant.
+  - '!node_modules/@anthropic-ai/sandbox-runtime/vendor/**'
+asar: true
+# Three fuses off (D30, E19); every other fuse keeps Electron's default.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+mac:
+  target:
+    - target: zip
+      arch: [arm64]
+  artifactName: 'tenon_${version}_${arch}.${ext}'
+  # "-" is ad-hoc: electron-builder 26 signs nothing without it.
+  identity: '-'
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  category: public.app-category.developer-tools
+  # sandbox-runtime's two helpers, outside app.asar: an asar path cannot be spawned or read by java.
+  extraResources:
+    - from: node_modules/@anthropic-ai/sandbox-runtime/vendor/seccomp/arm64
+      to: sandbox/seccomp/arm64
+    - from: node_modules/@anthropic-ai/sandbox-runtime/vendor/java-proxy-agent
+      to: sandbox/java-proxy-agent
+linux:
+  target:
+    - target: deb
+      arch: [x64]
+  maintainer: yiongq <11135932+yiongq@users.noreply.github.com>
+  category: Development
+  executableName: tenon
+  # The default file name starts with the scoped package name, whose slash makes fpm write into a
+  # folder that does not exist (E16).
+  artifactName: 'tenon_${version}_${arch}.${ext}'
+  extraResources:
+    - from: node_modules/@anthropic-ai/sandbox-runtime/vendor/seccomp/x64
+      to: sandbox/seccomp/x64
+    - from: node_modules/@anthropic-ai/sandbox-runtime/vendor/java-proxy-agent
+      to: sandbox/java-proxy-agent
+deb:
+  packageName: tenon
+  # Writing it replaces electron-builder's default list as a whole (E20): its nine, then the three
+  # the sandbox needs.
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - bubblewrap
+    - socat
+    - ripgrep

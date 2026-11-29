@@ -455,7 +455,19 @@ export function protectionList(input: Pick<SandboxHostPaths, 'home' | 'zdotdir' 
  * srt's package dir (a real path) and the two helpers in it, passed to srt explicitly rather than
  * left to its `import.meta.url` lookup, which goes wrong once bundled (spec §依赖; T31, srt-m5).
  */
-export function helperPaths(arch: string = process.arch): HelperPaths {
+export function helperPaths(
+  arch: string = process.arch,
+  resourcesPath: string | null = null,
+): HelperPaths {
+  // PROBE (probe/packaging-p8, never merged; packaging spec §接口): a packaged build ships the two
+  // helpers outside app.asar, in <resourcesPath>/sandbox/ (extraResources).
+  if (resourcesPath !== null) {
+    return {
+      packageDir: resourcesPath as AbsolutePath,
+      applySeccomp: under(resourcesPath, `sandbox/seccomp/${arch}/apply-seccomp`),
+      javaAgentJar: under(resourcesPath, 'sandbox/java-proxy-agent/srt-proxy-agent.jar'),
+    }
+  }
   const manifest = createRequire(import.meta.url).resolve(
     '@anthropic-ai/sandbox-runtime/package.json',
   )
@@ -464,6 +476,31 @@ export function helperPaths(arch: string = process.arch): HelperPaths {
     packageDir,
     applySeccomp: under(packageDir, `vendor/seccomp/${arch}/apply-seccomp`),
     javaAgentJar: under(packageDir, 'vendor/java-proxy-agent/srt-proxy-agent.jar'),
+  }
+}
+
+/**
+ * PROBE (probe/packaging-p8, never merged; packaging spec §对 04 的增补): the helpers and the
+ * "srt package dir" that denyWrite carries. A packaged build takes the helpers from the resources
+ * dir and denies writes to the whole application dir: the `.app` root on macOS (two levels above
+ * `<x>/Tenon.app/Contents/Resources`), the install dir on Linux (one level above `/opt/Tenon/resources`).
+ */
+export function sandboxPathsFor(q: {
+  readonly isPackaged: boolean
+  readonly resourcesPath: string | undefined
+  readonly platform: 'darwin' | 'linux'
+  readonly arch: string
+}): { readonly helpers: HelperPaths; readonly srtPackageDir: AbsolutePath } {
+  // The spec throws on a packaged build without a resourcesPath; the probe falls back instead, so
+  // that the unit tests that call createDesktopHost with isPackaged: true outside Electron still run.
+  if (!q.isPackaged || q.resourcesPath === undefined || q.resourcesPath === '') {
+    const helpers = helperPaths(q.arch)
+    return { helpers, srtPackageDir: helpers.packageDir }
+  }
+  const up = q.platform === 'darwin' ? '../..' : '..'
+  return {
+    helpers: helperPaths(q.arch, q.resourcesPath),
+    srtPackageDir: posix.resolve(q.resourcesPath, up) as AbsolutePath,
   }
 }
 

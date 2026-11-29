@@ -767,6 +767,8 @@ describe('04 desktop sandbox wiring', () => {
       'apps/desktop/src/main/host/shell-env.ts',
       // Spec 05 D57: snapshot git and xcode-select use the full-access wrapper too.
       'apps/desktop/src/main/host/snapshot-git.ts',
+      // PROBE (probe/packaging-p8, never merged): the in-app probe runs commands through the wrapper.
+      'apps/desktop/src/main/probe-p8.ts',
       'packages/kernel/src/mcp/connection.ts',
       'packages/kernel/src/tools/builtin/bash.ts',
     ])

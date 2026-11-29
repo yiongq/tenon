@@ -50,6 +50,7 @@ import { createLocaleController } from './locale.js'
 import { buildApplicationMenu } from './menu.js'
 import { hardenWebContents, isSameDocument } from './navigation.js'
 import { preferredSystemLanguages } from './preferred-languages.js'
+import { runP8Probe } from './probe-p8.js'
 import { registerProviderRoutes } from './provider-routes.js'
 import { createRunConnector } from './run-assembly.js'
 import { registerSessionRoutes } from './session.js'
@@ -534,6 +535,9 @@ async function main(): Promise<void> {
     sandboxRoutes.changed()
     appLog.write('info', { event: 'sandbox.helpers', ...host.sandbox.helpers })
   })
+  // PROBE (probe/packaging-p8, never merged): the in-app half of P8; nothing happens without
+  // <userData>/p8-trigger.json, which only the probe workflow writes.
+  void runP8Probe({ userData, host, mcp, isPackaged: app.isPackaged })
   win.webContents.on('did-finish-load', () => {
     win.webContents.send(configLocale.channel, { locale: locale.current })
   })

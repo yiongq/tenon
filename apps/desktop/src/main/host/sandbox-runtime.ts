@@ -22,7 +22,7 @@ import {
 } from './sandbox.js'
 import {
   credentialPaths,
-  helperPaths,
+  sandboxPathsFor,
   sandboxPreset,
   sessionConfig,
   type HelperPaths,
@@ -325,7 +325,14 @@ export async function createDesktopSandboxRuntime(q: {
   let folders: (sessionId: string) => Promise<readonly AbsolutePath[]> = noFolders
   const home = homedir() as AbsolutePath
   const platform = process.platform === 'darwin' ? 'darwin' : 'linux'
-  const helpers = helperPaths()
+  // PROBE (probe/packaging-p8): a packaged build takes the helpers from the resources dir and denies
+  // writes to the whole application dir (packaging spec §对 04 的增补).
+  const { helpers, srtPackageDir } = sandboxPathsFor({
+    isPackaged: q.isPackaged,
+    resourcesPath: process.resourcesPath,
+    platform,
+    arch: process.arch,
+  })
   const fs = desktopSandboxFs()
   const paths = {
     platform,
@@ -336,7 +343,7 @@ export async function createDesktopSandboxRuntime(q: {
     profileDir: q.host.identity.profileDir as AbsolutePath,
     cacheDir: posix.join(q.userDataDir, 'sandbox-cache') as AbsolutePath,
     chdirDir: posix.join(q.userDataDir, 'sandbox-cwd') as AbsolutePath,
-    srtPackageDir: helpers.packageDir,
+    srtPackageDir,
     credentials: credentialPaths(platform, home),
     uid: process.getuid?.() ?? 0,
     xdgRuntimeDir: q.startupEnv['XDG_RUNTIME_DIR'] ?? null,
