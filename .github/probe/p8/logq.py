@@ -13,6 +13,8 @@ usage:
   logq.py has <file> <offset> <pid> <event>  exit 0 when that pid wrote that event
   logq.py field <file> <offset> <event> <field>   the field of the first such line
   logq.py report <file> <offset>             the launch as text: events in order, warn and error lines
+  logq.py odd <file> <from> <to> <pid>       the warn and error lines of that pid between two byte
+        offsets (to = 0 means the end of the file), one per line, then a count on the last line
 """
 import json
 import os
@@ -35,6 +37,27 @@ def read_lines(path, offset):
             row = json.loads(raw.decode("utf-8", "replace"))
         except ValueError:
             row = {"event": "(not json)", "level": "?", "raw": raw[:200].decode("utf-8", "replace")}
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def read_range(path, start, end):
+    """The rows between two byte offsets (end 0 = to the end of the file)."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(start)
+            data = handle.read() if end == 0 else handle.read(max(0, end - start))
+    except OSError:
+        return []
+    rows = []
+    for raw in data.split(b"\n"):
+        if not raw.strip():
+            continue
+        try:
+            row = json.loads(raw.decode("utf-8", "replace"))
+        except ValueError:
+            continue
         if isinstance(row, dict):
             rows.append(row)
     return rows
@@ -81,6 +104,16 @@ elif mode == "field":
         if row.get("event") == sys.argv[4]:
             print(row.get(sys.argv[5], ""))
             break
+elif mode == "odd":
+    end, pid = int(sys.argv[4]), int(sys.argv[5])
+    rows = [
+        r
+        for r in read_range(path, offset, end)
+        if r.get("pid") == pid and r.get("level") in ("warn", "error")
+    ]
+    for row in rows:
+        print(f"[{row.get('level')}] {brief(row)}")
+    print(f"count={len(rows)}")
 elif mode == "report":
     pid, mine = launch(read_lines(path, offset))
     print(f"launch pid: {pid}; {len(mine)} lines")

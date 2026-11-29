@@ -135,6 +135,77 @@ check_main_fuses() { # file → prints what differs; returns 0 when it is as exp
   [ -z "$bad" ]
 }
 
+asar_dir() {
+  ls -d "$ROOT"/node_modules/.pnpm/@electron+asar@*/node_modules/@electron/asar | head -1
+}
+
+# (f), the part both platforms share: where the .node files are. Whether one is really inside
+# app.asar comes from the unpacked flag in the asar header: an asar listing also names the files
+# that were moved out to app.asar.unpacked, so it cannot say.
+# usage: nodes_check <resources dir> <regex of this platform's own .node files>
+# sets NODES_TOTAL, NODES_INSIDE, NODES_MODULES_OK (yes/no) and writes the conclusion lines f and f-prebuilds.
+nodes_check() {
+  local res=$1 mine=$2 header other count bytes list
+  {
+    echo "== .node files on disk under Resources"
+    find "$res" -name '*.node' | sed "s#$res/##"
+    echo "== .node entries in the app.asar header (unpacked flag read from the header)"
+    node "$PROBE/asar-nodes.cjs" "$(asar_dir)" "$res/app.asar" 2>&1
+  } 2>&1 | raw f
+  header="$(node "$PROBE/asar-nodes.cjs" "$(asar_dir)" "$res/app.asar" 2>&1 | grep ' unpacked=')"
+  NODES_TOTAL="$(printf '%s\n' "$header" | grep -c ' unpacked=')"
+  NODES_INSIDE="$(printf '%s\n' "$header" | grep -c ' unpacked=false')"
+  NODES_MODULES_OK=no
+  if printf '%s\n' "$header" | grep sqlite3 | grep -q 'unpacked=true' &&
+    printf '%s\n' "$header" | grep keyring | grep -q 'unpacked=true'; then
+    NODES_MODULES_OK=yes
+  fi
+  other="$(printf '%s\n' "$header" | grep -Ev "$mine")"
+  count="$(printf '%s\n' "$other" | grep -c ' unpacked=')"
+  bytes="$(printf '%s\n' "$other" | sed -n 's/.* size=\([0-9]*\)$/\1/p' | awk '{ total += $1 } END { print total + 0 }')"
+  list="$(printf '%s\n' "$other" | sed -E 's#^.*/(node_modules/)?([^ ]*/)?([^/ ]+\.node) unpacked=[a-z]+ size=([0-9]+)$#\3 \4 B#' | tr '\n' ';' | cut -c1-600)"
+  {
+    echo "== .node files for other platforms (not matching: $mine)"
+    printf '%s\n' "$other"
+  } | raw f
+  verdict f-prebuilds INFO "$count .node files for other platforms ride along in the package, ${bytes:-0} bytes in all: $list"
+}
+
+# The app log's warn and error lines of one launch, kept apart: those before the SIGTERM that ends
+# it, and those after (the app logs a warn when its signal handler resets the sandbox).
+# usage: warn_split <log> <offset> <offset just before the SIGTERM> <pid>; sets ODD_TEXT
+warn_split() {
+  local before after nb na
+  before="$(logq odd "$1" "$2" "$3" "$4")"
+  after="$(logq odd "$1" "$3" 0 "$4")"
+  nb="$(printf '%s\n' "$before" | sed -n 's/^count=//p')"
+  na="$(printf '%s\n' "$after" | sed -n 's/^count=//p')"
+  {
+    echo "== warn and error lines before the SIGTERM (${nb:-?})"
+    printf '%s\n' "$before" | grep '^\['
+    echo "== warn and error lines after the SIGTERM (${na:-?})"
+    printf '%s\n' "$after" | grep '^\['
+  } | raw b-log
+  ODD_TEXT="warn/error lines before SIGTERM: ${nb:-?}$([ "${nb:-0}" -gt 0 ] && echo " ($(printf '%s\n' "$before" | grep '^\[' | cut -c1-260 | head -n 3 | tr '\n' '|'))"); after SIGTERM: ${na:-?}$([ "${na:-0}" -gt 0 ] && echo " ($(printf '%s\n' "$after" | grep '^\[' | cut -c1-260 | head -n 3 | tr '\n' '|'))")"
+}
+
+# The app log writes the home directory as "~" (error-logs spec): a path in that spelling, so that a
+# requested path and a logged one can be compared. A path that already starts with ~ is left alone.
+tilde_of() {
+  python3 -c '
+import os
+import sys
+
+path = sys.argv[1]
+if not path.startswith("~"):
+    path = os.path.realpath(path)
+home = os.path.realpath(os.path.expanduser("~"))
+if path == home or path.startswith(home + os.sep):
+    path = "~" + path[len(home):]
+print(path)
+' "$1"
+}
+
 # What `curl http://127.0.0.1:<port>/json/version` says, for up to <seconds>; prints one line.
 port_answer() { # port seconds
   local waited=0 answer
@@ -189,8 +260,8 @@ wait_result() { # data dir seconds
 }
 
 # The conclusions that come out of an in-app result file.
-p8_verdicts() { # result.json stub.out the-sandboxed-child's-data-dir
-  local r=$1 stub=$2 child=${3:-/nonexistent} text child_events
+p8_verdicts() { # result.json stub.out prefix-of-the-sandboxed-children's-data-dirs (<prefix>-c5, <prefix>-c6)
+  local r=$1 stub=$2 prefix=${3:-/nonexistent}
   # (b) the two native modules
   if [ "$(jqr '.native.sqlite.row.two' "$r")" = 2 ] && [ "$(jqr '.native.keyring.constructed' "$r")" = true ]; then
     verdict b-native PASS "better-sqlite3 opened a database and ran a query (sqlite $(jqr '.native.sqlite.row.version' "$r")); @napi-rs/keyring constructed an Entry (no read or write); $(jqr '.native.keyring.resolved' "$r" | sed 's#.*/node_modules/##')"
@@ -220,25 +291,55 @@ p8_verdicts() { # result.json stub.out the-sandboxed-child's-data-dir
     verdict h INFO "no file appeared in the application dir ($denied_n tries) but only $refused came with a refusal message: see raw/h.txt"
   fi
   # (k) the connector
-  local phase tools call_error echoed version
+  local phase tools is_error call_err echoed version
   phase="$(jqr '.connector.status.phase' "$r")"
   tools="$(jqr '.connector.status.tools | join(",")' "$r")"
-  call_error="$(jqr '.connector.call.isError // .connector.call.error' "$r")"
+  # isError is a boolean: jq's `//` would treat false as missing, so read it as text on its own.
+  is_error="$(jqr '.connector.call.isError | tostring' "$r")"
+  call_err="$(jqr '.connector.call.error // empty' "$r")"
   echoed="$(jqr '.connector.call.structuredContent.echoed' "$r")"
   version="$(jq -r 'select(.clientVersion != null) | "\(.clientVersion.name) \(.clientVersion.version)"' "$stub" 2>/dev/null | head -1)"
   jq -c '.connector' "$r" 2>&1 | raw k
-  if [ "$phase" = connected ] && [[ ",$tools," == *,echo,* ]] && [ "$call_error" = false ] && [ "$echoed" = p8 ]; then
-    verdict k PASS "connector connected, listed tools [$tools], and a tool call with an output schema went through the schema worker (structuredContent ok); the stub saw the client as '${version:-?}' (era $(jqr '.connector.status.era' "$r"), protocol $(jqr '.connector.status.protocolVersion' "$r"))"
+  if [ "$phase" = connected ] && [[ ",$tools," == *,echo,* ]] && [ "$is_error" = false ] && [ -z "$call_err" ] && [ "$echoed" = p8 ]; then
+    verdict k PASS "connector connected, listed tools [$tools], and a tool call with an output schema went through the schema worker (isError=false, structuredContent.echoed=p8); the stub saw the client as '${version:-?}' (era $(jqr '.connector.status.era' "$r"), protocol $(jqr '.connector.status.protocolVersion' "$r"))"
   elif [ "$phase" = connected ]; then
-    verdict k FAIL "connected, tools [$tools], but the call failed: isError/error=$call_error echoed=$echoed — the schema worker is the first suspect ($(jqr '.connector.call | tostring' "$r" | cut -c1-300))"
+    verdict k FAIL "connected, tools [$tools], but the call did not come back as expected: isError=$is_error error='${call_err:-none}' echoed='$echoed' — the schema worker is the first suspect ($(jqr '.connector.call | tostring' "$r" | cut -c1-300))"
   else
     verdict k FAIL "the connector did not connect: phase=$phase error=$(jqr '.connector.status.error | tostring' "$r" | cut -c1-300); stub saw '${version:-nothing}'"
   fi
-  # (c5) the app started inside its own sandbox with a remote debugging port
-  jq '.sandbox.debugLaunch' "$r" 2>&1 | raw c5
-  # What the child, started inside the sandbox, wrote to its own log (the workflow knows the folder).
-  logq report "$(log_of "$child")" 0 2>&1 | raw c5
-  child_events="$(logq report "$(log_of "$child")" 0 2>/dev/null | sed -n 2p | cut -c1-200)"
-  text="$(jq -r --arg events "${child_events:-no log in its data dir}" '.sandbox.debugLaunch | if .error then "did not start: " + .error elif .skipped then "skipped" else "port 9222: " + (if .port.listening then "LISTENING " + (.port.body // "" | .[0:200]) else "no answer (" + (.port.error // "-") + ")" end) + "; child exited before it was ended: " + (.exitedBeforeKill | tostring) + "; after SIGTERM: " + (.afterSigterm | tostring) + "; its own log: " + $events + "; stderr: " + ((.stderr // "") | gsub("\n"; " ") | .[0:200]) end' "$r" 2>&1)"
-  verdict c5 INFO "--remote-debugging-port=9222 started through the app's own sandbox (as (h)): $text"
+  # (c5) the app started inside its own sandbox with a remote debugging port, (c6) without one
+  jq '.sandbox.launches' "$r" 2>&1 | raw c5
+  logq report "$(log_of "$prefix-c5")" 0 2>&1 | raw c5
+  logq report "$(log_of "$prefix-c6")" 0 2>&1 | raw c6
+  verdict c5 INFO "through sh -c inside the app's own sandbox (as (h)), <app> --remote-debugging-port=9222 --user-data-dir=<dir>: $(launch_text "$r" c5 "$prefix-c5")"
+  verdict c6 INFO "through sh -c inside the app's own sandbox, <app> --user-data-dir=<dir> (no debugging port; the first step of open question 4): $(launch_text "$r" c6 "$prefix-c6")"
+}
+
+# One sentence about one sandboxed launch of the app (c5, c6), from the in-app result and from the
+# child's own log, which only the workflow can read.
+launch_text() { # result.json launch-id the-child's-data-dir
+  local r=$1 id=$2 dir=$3 base log refused userdata events parts
+  base=".sandbox.launches.$id"
+  log="$(log_of "$dir")"
+  if [ "$(jqr "$base | type" "$r")" = null ]; then
+    echo "no result (the in-app probe did not get as far as this launch)"
+    return
+  fi
+  refused="$(jqr "$base.refused // empty" "$r")"
+  if [ -n "$refused" ]; then
+    echo "the sandbox refused the command before anything started: $refused"
+    return
+  fi
+  if [ -n "$(jqr "$base.error // empty" "$r")" ]; then
+    echo "the in-app launch failed: $(jqr "$base.error" "$r" | cut -c1-300)"
+    return
+  fi
+  userdata="$(logq field "$log" 0 app.start userData)"
+  events="$(logq report "$log" 0 2>/dev/null | sed -n 2p | cut -c1-160)"
+  parts="process started (pid $(jqr "$base.pid" "$r")); did the app come up inside the sandbox: $([ -n "$userdata" ] && echo "YES, app.start in its own log with userData '$userdata'" || echo "NO app.start in its log under that dir ($events)")"
+  if [ "$(jqr "$base.port | type" "$r")" != null ]; then
+    parts="$parts; port 9222: $(jqr "$base.port | if .listening then \"LISTENING \" + ((.body // \"\") | .[0:160]) else \"no answer (\" + (.error // \"-\") + \")\" end" "$r")"
+  fi
+  parts="$parts; exit: before it was ended $(jqr "$base.exitedBeforeKill | tostring" "$r"), after SIGTERM $(jqr "$base.afterSigterm | tostring" "$r"); sandbox violations: $(jqr "[$base.violations[]? | .kind + \":\" + (.target // \"-\")] | .[0:5] | join(\" \")" "$r") (count $(jqr "$base.violations | length" "$r")); stderr: $(jqr "($base.stderr // \"\") | gsub(\"\\n\"; \" \") | .[0:200]" "$r")"
+  echo "$parts"
 }

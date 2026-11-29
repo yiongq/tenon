@@ -44,6 +44,11 @@ jobs:
       # The main package and the (j) package, both zips.
       - name: Build the two zips (g, l)
         timeout-minutes: 30
+        # electron-builder skips code signing on a pull request unless this is set; the first probe
+        # ran on a push, the second on a PR, and the PR build came out unsigned (linker-signed
+        # Electron only). Ad-hoc signing needs no certificate and no secret.
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'
         run: bash .github/probe/p8/mac.sh build
       # (l) the two zips, 14 days, for P7.
       - name: Upload the two zips (l)

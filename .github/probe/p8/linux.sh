@@ -124,38 +124,27 @@ phase_static() {
   else
     verdict a FAIL "not as the spec writes in: $FUSE_BAD (see raw/a.txt; if the three are not Disabled, check whether electronFuses took effect)"
   fi
+  nodes_check /opt/Tenon/resources 'linux-x64\.node$|keyring\.linux-x64-gnu\.node$'
   {
-    echo "== .node files in the package"
-    find /opt/Tenon/resources -name '*.node' | sed 's#/opt/Tenon/##'
-    echo "== .node entries inside app.asar (must be none)"
-    local asar_dir
-    asar_dir="$(ls -d "$ROOT"/node_modules/.pnpm/@electron+asar@*/node_modules/@electron/asar | head -1)"
-    node "$PROBE/asar-list.cjs" "$asar_dir" /opt/Tenon/resources/app.asar '\.node$' 2>&1 | head -n 20
     echo "== helpers in the resources dir"
     ls -l /opt/Tenon/resources/sandbox/seccomp/x64/apply-seccomp /opt/Tenon/resources/sandbox/java-proxy-agent/ 2>&1
     echo "== chrome-sandbox"
     stat -c '%a %U:%G %n' /opt/Tenon/chrome-sandbox /opt/Tenon/tenon 2>&1
     echo "== sandbox-runtime vendor in app.asar (the spec excludes it)"
-    node "$PROBE/asar-list.cjs" "$asar_dir" /opt/Tenon/resources/app.asar 'sandbox-runtime/vendor' 2>&1 | sed -n '3,6p'
+    node "$PROBE/asar-list.cjs" "$(asar_dir)" /opt/Tenon/resources/app.asar 'sandbox-runtime/vendor' 2>&1 | sed -n '3,6p'
     echo "unpacked vendor: $(find /opt/Tenon/resources/app.asar.unpacked -path '*sandbox-runtime/vendor*' 2>/dev/null | wc -l | tr -d ' ') files"
   } 2>&1 | raw f
-  local nodes unpacked inasar
-  nodes="$(find /opt/Tenon/resources -name '*.node' | wc -l | tr -d ' ')"
-  unpacked="$(find /opt/Tenon/resources/app.asar.unpacked -name '*.node' 2>/dev/null | wc -l | tr -d ' ')"
-  inasar="$(awk '/inside app.asar/{on=1} on && /entries matching/{print $NF; exit}' "$RAW/f.txt")"
-  if find /opt/Tenon/resources/app.asar.unpacked -name '*sqlite3*.node' 2>/dev/null | grep -q . &&
-    find /opt/Tenon/resources/app.asar.unpacked -name '*keyring*.node' 2>/dev/null | grep -q . &&
-    [ "$nodes" = "$unpacked" ] && [ "${inasar:-x}" = 0 ]; then
-    verdict f PASS "$nodes .node files, all in app.asar.unpacked (better-sqlite3 and keyring among them); none inside app.asar (no signing on Linux)"
+  if [ "$NODES_MODULES_OK" = yes ] && [ "$NODES_INSIDE" = 0 ]; then
+    verdict f PASS "$NODES_TOTAL .node files, all unpacked (the asar header marks none as inside the archive), better-sqlite3 and keyring among them (no signing on Linux)"
   else
-    verdict f FAIL ".node files: $nodes in the package, $unpacked outside the asar, $inasar listed inside it; see raw/f.txt"
+    verdict f FAIL "$NODES_TOTAL .node files in the asar header, $NODES_INSIDE not marked unpacked (really inside the archive); better-sqlite3 and keyring both unpacked: $NODES_MODULES_OK; see raw/f.txt"
   fi
   phase_status
 }
 
 phase_l1() {
   have_package b-log || return 1
-  local offset pid found posture exit_state exec_line missing odd quit_state
+  local offset pid found posture exit_state exec_line missing quit_state before_term
   exec_line="$(grep -m1 '^Exec=' "$(dpkg -L tenon | grep '\.desktop$' | head -1)" | sed 's/^Exec=//; s/ %[UuFf]//g')"
   assert_none l1
   offset="$(logq size "$LOG")"
@@ -199,6 +188,7 @@ phase_l1() {
     verdict e PASS "renderer(s) $renderers: Seccomp 2 and NoNewPrivs 1; no --no-sandbox on any command line; main: $(tr '\0' ' ' </proc/"$pid"/cmdline | cut -c1-120)"
   fi
   verdict g-psE INFO "Linux: /proc/$pid/environ is readable by the same user ($(tr '\0' '\n' </proc/"$pid"/environ 2>/dev/null | wc -l | tr -d ' ') variables); the smoke can assert the environment here (ps -E is a macOS question)"
+  before_term="$(logq size "$LOG")"
   rawl b-log "== SIGTERM"
   exit_state="$(term_app "$pid")"
   rawl b-log "exit: $exit_state"
@@ -209,11 +199,11 @@ phase_l1() {
   posture="$(logq field "$LOG" "$offset" sandbox.posture state)"
   quit_state="$(logq has "$LOG" "$offset" "$pid" app.quit && echo yes || echo no)"
   missing="$(printf '%s' "$found" | jq -r '.missing | join(",")')"
-  odd="$(logq report "$LOG" "$offset" | grep -c '^  \[')"
+  warn_split "$LOG" "$offset" "$before_term" "$pid"
   if [ -z "$missing" ] && [ "$posture" = active ] && [ "$quit_state" = yes ]; then
-    verdict b-log PASS "app.start, window.shown, sandbox.posture(active), sandbox.helpers, app.quit all in this launch's log; SIGTERM: $exit_state; $odd warn/error line(s)$([ "$odd" -gt 0 ] && echo ": $(logq report "$LOG" "$offset" | grep '^  \[' | cut -c1-260 | head -n 3 | tr '\n' '|')")"
+    verdict b-log PASS "app.start, window.shown, sandbox.posture(active), sandbox.helpers, app.quit all in this launch's log; SIGTERM: $exit_state; $ODD_TEXT"
   else
-    verdict b-log FAIL "missing events: '${missing:-none}'; sandbox.posture state: '${posture:-none}'; app.quit: $quit_state; SIGTERM: $exit_state; $odd warn/error line(s)"
+    verdict b-log FAIL "missing events: '${missing:-none}'; sandbox.posture state: '${posture:-none}'; app.quit: $quit_state; SIGTERM: $exit_state; $ODD_TEXT"
   fi
   if [ "$posture" = active ]; then
     verdict d-sandbox PASS "bubblewrap, socat and ripgrep came only from the deb's Depends, and the sandbox posture is active at first start (no sysctl or AppArmor change)"
@@ -266,7 +256,7 @@ phase_c() {
   rm -f "$DATA/profiles/local/personal/logs/running.json"
   assert_none c1-control
   rawl c1 "== control, the stock Electron (default fuses)"
-  python3 "$PROBE/run-timeout.py" 25 xvfb-run -a env ELECTRON_RUN_AS_NODE=1 "$STOCK" --no-sandbox -e 'process.stdout.write("node-mode")' \
+  python3 "$PROBE/run-timeout.py" 25 xvfb-run -a env ELECTRON_RUN_AS_NODE=1 "$STOCK" -e 'process.stdout.write("node-mode")' \
     >"$OUT/c1c.out" 2>&1
   rawl c1 "exit=$?; output: $(head -c 300 "$OUT/c1c.out" | tr '\n' ' ')"
   c_node_mode="$(grep -q 'node-mode' "$OUT/c1c.out" && echo yes || echo no)"
@@ -306,14 +296,15 @@ phase_c() {
     verdict c2 INFO "the packaged app did not load the script, but the control did not either: inconclusive"
   fi
   local want got
-  want="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$WORK/ud-c2")"
-  got="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]) if sys.argv[1] else "")' "$ud_logged")"
+  want="$(tilde_of "$WORK/ud-c2")"
+  got=""
+  [ -n "$ud_logged" ] && got="$(tilde_of "$ud_logged")"
   if [ -n "$got" ] && [ "$got" = "$want" ]; then
-    verdict i INFO "with --user-data-dir=<tmp> the log's userData IS that directory ($ud_logged): open question 4's premise (another data dir can be started) holds, so the owner gets a card (spec: P8 (i))"
+    verdict i INFO "--user-data-dir IS honoured: the log's userData is '$ud_logged', the requested $WORK/ud-c2 with the home directory written as ~ (as the log does); open question 4's premise (another data dir can be started) holds, so the owner gets a card (spec: P8 (i))"
   elif [ -z "$got" ]; then
     verdict i NOT-RUN "no userData in the log of the --user-data-dir launch"
   else
-    verdict i INFO "the log's userData is '$ud_logged', NOT the requested '$WORK/ud-c2': --user-data-dir is not honoured, so open question 4 is excluded (spec: P8 (i))"
+    verdict i INFO "--user-data-dir is NOT honoured: the log's userData is '$ud_logged', the requested one is '$want' in the log's spelling; open question 4 is excluded (spec: P8 (i))"
   fi
 
   # ---- (c3)
@@ -368,7 +359,10 @@ json.dump(
         "workspace": workspace,
         "denied": ["/opt/Tenon/p8-denied-opt.txt", "/opt/Tenon/resources/p8-denied-resources.txt"],
         "connector": "p8stub",
-        "debug": {"exe": "/opt/Tenon/tenon", "userDataDir": f"{workspace}/p8-sandboxed-ud", "port": 9222},
+        "launches": [
+            {"id": "c5", "exe": "/opt/Tenon/tenon", "userDataDir": f"{workspace}/p8-sandboxed-ud-c5", "port": 9222},
+            {"id": "c6", "exe": "/opt/Tenon/tenon", "userDataDir": f"{workspace}/p8-sandboxed-ud-c6", "port": None},
+        ],
     },
     open(path, "w"),
     indent=2,

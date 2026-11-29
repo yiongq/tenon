@@ -117,40 +117,54 @@ phase_static() {
   fi
 
   # (f) where the two native modules are, and how the package is signed
+  nodes_check "$APP/Contents/Resources" 'darwin-arm64\.node'
   {
-    echo "== .node files in the package"
-    find "$APP/Contents/Resources" -name '*.node' | sed "s#$APP/##"
-    echo "== .node entries inside app.asar (must be none)"
-    local asar_dir
-    asar_dir="$(ls -d "$ROOT"/node_modules/.pnpm/@electron+asar@*/node_modules/@electron/asar | head -1)"
-    node "$PROBE/asar-list.cjs" "$asar_dir" "$APP/Contents/Resources/app.asar" '\.node$' 2>&1 | head -n 20
     echo "== codesign of each .node"
     while IFS= read -r file; do
       echo "-- ${file#"$APP"/}"
       codesign -dvv "$file" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Signature|TeamIdentifier|Authority)|not signed' | head -n 6
     done < <(find "$APP/Contents/Resources" -name '*.node')
-    echo "== codesign --verify --deep --strict of the package"
-    codesign --verify --deep --strict --verbose=2 "$APP" 2>&1 | tail -n 4
-    echo "verify exit=${PIPESTATUS[0]}"
-    echo "== codesign -dvvv of the package"
-    codesign -dvvv "$APP" 2>&1 | grep -E '^(Identifier|CodeDirectory|CDHash|Signature|TeamIdentifier)'
     echo "== helpers in the resources dir"
     ls -l "$APP/Contents/Resources/sandbox/seccomp/arm64/apply-seccomp" "$APP/Contents/Resources/sandbox/java-proxy-agent/" 2>&1
     echo "== sandbox-runtime vendor in app.asar (the spec excludes it)"
-    node "$PROBE/asar-list.cjs" "$asar_dir" "$APP/Contents/Resources/app.asar" 'sandbox-runtime/vendor' 2>&1 | sed -n '3,6p'
+    node "$PROBE/asar-list.cjs" "$(asar_dir)" "$APP/Contents/Resources/app.asar" 'sandbox-runtime/vendor' 2>&1 | sed -n '3,6p'
     echo "unpacked vendor: $(find "$APP/Contents/Resources/app.asar.unpacked" -path '*sandbox-runtime/vendor*' 2>/dev/null | wc -l | tr -d ' ') files"
   } 2>&1 | raw f
-  local nodes unpacked inasar verify
-  nodes="$(find "$APP/Contents/Resources" -name '*.node' | wc -l | tr -d ' ')"
-  unpacked="$(find "$APP/Contents/Resources/app.asar.unpacked" -name '*.node' 2>/dev/null | wc -l | tr -d ' ')"
-  inasar="$(awk '/inside app.asar/{on=1} on && /entries matching/{print $NF; exit}' "$RAW/f.txt")"
-  verify="$(grep -o 'verify exit=[0-9]*' "$RAW/f.txt" | head -1)"
-  if find "$APP/Contents/Resources/app.asar.unpacked" -name '*sqlite3*.node' 2>/dev/null | grep -q . &&
-    find "$APP/Contents/Resources/app.asar.unpacked" -name '*keyring*.node' 2>/dev/null | grep -q . &&
-    [ "$verify" = 'verify exit=0' ] && [ "$nodes" = "$unpacked" ] && [ "${inasar:-x}" = 0 ]; then
-    verdict f PASS "$nodes .node files, all in app.asar.unpacked (better-sqlite3 and keyring among them); $verify; per-.node signatures and helper files in raw/f.txt"
+  if [ "$NODES_MODULES_OK" = yes ] && [ "$NODES_INSIDE" = 0 ]; then
+    verdict f PASS "$NODES_TOTAL .node files, all unpacked (the asar header marks none as inside the archive), better-sqlite3 and keyring among them; per-.node signatures and helper files in raw/f.txt"
   else
-    verdict f FAIL ".node files: $nodes in the package, $unpacked outside the asar, $inasar listed inside it; $verify; see raw/f.txt"
+    verdict f FAIL "$NODES_TOTAL .node files in the asar header, $NODES_INSIDE not marked unpacked (really inside the archive); better-sqlite3 and keyring both unpacked: $NODES_MODULES_OK; see raw/f.txt"
+  fi
+  # The signing of the whole package, on its own: electron-builder skips signing on a pull request
+  # unless CSC_FOR_PULL_REQUEST is set, and then the app is only the linker-signed Electron.
+  local skip_main skip_j id_main flags_main verify_main verify_j id_j flags_j
+  skip_main="$(grep -c 'code signing will be skipped' "$OUT/build-main.log")"
+  skip_j="$(grep -c 'code signing will be skipped' "$OUT/build-j.log")"
+  codesign --verify --deep --strict --verbose=2 "$APP" >"$WORK/verify-main.txt" 2>&1
+  verify_main=$?
+  codesign --verify --deep --strict --verbose=2 "$JAPP" >"$WORK/verify-j.txt" 2>&1
+  verify_j=$?
+  id_main="$(codesign -dvvv "$APP" 2>&1 | sed -n 's/^Identifier=//p')"
+  flags_main="$(codesign -dvvv "$APP" 2>&1 | sed -n 's/^CodeDirectory .*flags=\([^ ]*\) .*/\1/p')"
+  id_j="$(codesign -dvvv "$JAPP" 2>&1 | sed -n 's/^Identifier=//p')"
+  flags_j="$(codesign -dvvv "$JAPP" 2>&1 | sed -n 's/^CodeDirectory .*flags=\([^ ]*\) .*/\1/p')"
+  {
+    echo "== build logs: lines about code signing"
+    grep -n -i 'signing' "$OUT/build-main.log" "$OUT/build-j.log" | cut -c1-300
+    echo "== codesign --verify --deep --strict of the main package (exit $verify_main)"
+    cat "$WORK/verify-main.txt"
+    echo "== codesign --verify --deep --strict of the (j) package (exit $verify_j)"
+    cat "$WORK/verify-j.txt"
+    echo "== codesign -dvvv of the main package"
+    codesign -dvvv "$APP" 2>&1 | grep -E '^(Identifier|CodeDirectory|CDHash|Signature|TeamIdentifier|Info.plist|Sealed)'
+    echo "== codesign -dvvv of the (j) package"
+    codesign -dvvv "$JAPP" 2>&1 | grep -E '^(Identifier|CodeDirectory|CDHash|Signature|TeamIdentifier|Info.plist|Sealed)'
+  } 2>&1 | raw f-sign
+  if [ "$skip_main" = 0 ] && [ "$skip_j" = 0 ] && [ "$verify_main" = 0 ] && [ "$verify_j" = 0 ] &&
+    [ "$id_main" != Electron ] && [[ "$flags_main" == *runtime* ]]; then
+    verdict f-sign PASS "signing ran (no 'code signing will be skipped' line in either build log); both packages pass codesign --verify --deep --strict; main package Identifier=$id_main flags=$flags_main; (j) package Identifier=$id_j flags=$flags_j"
+  else
+    verdict f-sign FAIL "the whole package is not signed as the spec writes: build log skip line main=$skip_main (j)=$skip_j (1 = signing was skipped); verify exit main=$verify_main (j)=$verify_j; main Identifier=${id_main:-none} flags=${flags_main:-none}; (j) Identifier=${id_j:-none} flags=${flags_j:-none}"
   fi
 
   # (g) the plist, and the file name (checked in the build phase)
@@ -167,7 +181,7 @@ phase_static() {
 
 phase_l1() {
   have_package b-log || return 1
-  local offset pid found posture quit_state exit_state
+  local offset pid found posture quit_state exit_state before_term
   assert_none l1
   offset="$(logq size "$LOG")"
   rawl b-log "== launch the way a user does: open -n -a (log offset $offset, leftover processes: $LEFTOVER)"
@@ -213,6 +227,7 @@ phase_l1() {
   else
     verdict e INFO "no --no-sandbox anywhere, but no renderer process found by --type=renderer; main: ${main_cmd:0:200}"
   fi
+  before_term="$(logq size "$LOG")"
   rawl b-log "== SIGTERM"
   exit_state="$(term_app "$pid")"
   rawl b-log "exit: $exit_state"
@@ -222,15 +237,15 @@ phase_l1() {
   logq report "$LOG" "$offset" | raw b-log
   posture="$(logq field "$LOG" "$offset" sandbox.posture state)"
   quit_state="$(logq has "$LOG" "$offset" "$pid" app.quit && echo yes || echo no)"
-  local missing odd
+  local missing
   missing="$(printf '%s' "$found" | jq -r '.missing | join(",")')"
-  odd="$(logq report "$LOG" "$offset" | grep -c '^  \[')"
+  warn_split "$LOG" "$offset" "$before_term" "$pid"
   local helpers
   helpers="$(logq field "$LOG" "$offset" sandbox.helpers applySeccomp)"
   if [ -z "$missing" ] && [ "$posture" = active ] && [ "$quit_state" = yes ]; then
-    verdict b-log PASS "app.start, window.shown, sandbox.posture(active), sandbox.helpers, app.quit all in this launch's log; SIGTERM: $exit_state; $odd warn/error line(s)$([ "$odd" -gt 0 ] && echo ": $(logq report "$LOG" "$offset" | grep '^  \[' | cut -c1-260 | head -n 3 | tr '\n' '|')"); applySeccomp=$helpers"
+    verdict b-log PASS "app.start, window.shown, sandbox.posture(active), sandbox.helpers, app.quit all in this launch's log; SIGTERM: $exit_state; $ODD_TEXT; applySeccomp=$helpers"
   else
-    verdict b-log FAIL "missing events: '${missing:-none}'; sandbox.posture state: '${posture:-none}'; app.quit: $quit_state; SIGTERM: $exit_state; $odd warn/error line(s)"
+    verdict b-log FAIL "missing events: '${missing:-none}'; sandbox.posture state: '${posture:-none}'; app.quit: $quit_state; SIGTERM: $exit_state; $ODD_TEXT"
   fi
   assert_none after-l1
   rawl b-log "processes left after the launch: $LEFTOVER"
@@ -328,14 +343,15 @@ phase_c() {
   fi
   # (i)
   local want got
-  want="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$WORK/ud-c2")"
-  got="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]) if sys.argv[1] else "")' "$ud_logged")"
+  want="$(tilde_of "$WORK/ud-c2")"
+  got=""
+  [ -n "$ud_logged" ] && got="$(tilde_of "$ud_logged")"
   if [ -n "$got" ] && [ "$got" = "$want" ]; then
-    verdict i INFO "with --user-data-dir=<tmp> the log's userData IS that directory ($ud_logged): open question 4's premise (another data dir can be started) holds, so the owner gets a card (spec: P8 (i))"
+    verdict i INFO "--user-data-dir IS honoured: the log's userData is '$ud_logged', the requested $WORK/ud-c2 with the home directory written as ~ (as the log does); open question 4's premise (another data dir can be started) holds, so the owner gets a card (spec: P8 (i))"
   elif [ -z "$got" ]; then
     verdict i NOT-RUN "no userData in the log of the --user-data-dir launch"
   else
-    verdict i INFO "the log's userData is '$ud_logged', NOT the requested '$WORK/ud-c2': --user-data-dir is not honoured, so open question 4 is excluded (spec: P8 (i))"
+    verdict i INFO "--user-data-dir is NOT honoured: the log's userData is '$ud_logged', the requested one is '$want' in the log's spelling; open question 4 is excluded (spec: P8 (i))"
   fi
 
   # ---- (c3) <main> --inspect=9229
@@ -396,11 +412,11 @@ trigger = {
 }
 if with_extras:
     trigger["connector"] = "p8stub"
-    trigger["debug"] = {
-        "exe": f"{app}/Contents/MacOS/Tenon",
-        "userDataDir": f"{workspace}/p8-sandboxed-ud",
-        "port": 9222,
-    }
+    exe = f"{app}/Contents/MacOS/Tenon"
+    trigger["launches"] = [
+        {"id": "c5", "exe": exe, "userDataDir": f"{workspace}/p8-sandboxed-ud-c5", "port": 9222},
+        {"id": "c6", "exe": exe, "userDataDir": f"{workspace}/p8-sandboxed-ud-c6", "port": None},
+    ]
 json.dump(trigger, open(path, "w"), indent=2)
 PY
 }
@@ -415,7 +431,7 @@ phase_probe() {
   node "$PROBE/mk-config.mjs" "$ROOT/packages/kernel/dist/index.js" "$DATA/profiles/local/personal/config.json" \
     "$(command -v node)" "$ROOT/packages/kernel/test/support/fixtures/p8-stub.mjs" "$stub_out" 2>&1 | raw k
   write_trigger "$DATA" extras
-  rm -rf "$MAIN_DIR/p8-sandboxed-ud"
+  rm -rf "$MAIN_DIR/p8-sandboxed-ud-c5" "$MAIN_DIR/p8-sandboxed-ud-c6"
   assert_none probe
   offset="$(logq size "$LOG")"
   rawl k "== launch with the trigger file (open -n -a), log offset $offset"

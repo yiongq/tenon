@@ -25,8 +25,17 @@ interface Trigger {
   readonly denied: readonly string[]
   /** The id of the connector the workflow wrote into config.json (a stdio stub). */
   readonly connector?: string
-  /** Start the app itself inside the sandbox, with a remote debugging port. */
-  readonly debug?: { readonly exe: string; readonly userDataDir: string; readonly port: number }
+  /** Start the app itself inside the sandbox, one after the other, through `sh -c`. */
+  readonly launches?: readonly Launch[]
+}
+
+interface Launch {
+  /** c5 (with a remote debugging port) or c6 (without). */
+  readonly id: string
+  readonly exe: string
+  readonly userDataDir: string
+  /** null: no --remote-debugging-port. */
+  readonly port: number | null
 }
 
 const message = (error: unknown): string =>
@@ -195,36 +204,49 @@ async function commandsSection(
   return out
 }
 
-/** The app itself, started inside its own sandbox with a remote debugging port. */
+const shellQuote = (text: string): string => `'${text.replaceAll("'", "'\\''")}'`
+
+/**
+ * The app itself, started inside its own sandbox. The sandbox only takes a shell as argv[0], so it
+ * goes through `sh -c '<app> <flags>'`, the way the Bash tool would send it. With a port, the port is
+ * polled; without one, the child gets 30 s to start or die. Everything the child says and the sandbox
+ * reports is recorded; the child's own log is read by the workflow (it knows where the folder is).
+ */
 async function sandboxedLaunch(
   host: ProbeHost,
   trigger: Trigger,
+  launch: Launch,
   sessionId: string,
 ): Promise<Section> {
-  const debug = trigger.debug
-  if (debug === undefined) return { skipped: 'no debug launch in the trigger' }
   const workspace = trigger.workspace as AbsolutePath
-  const commandId = 'p8-debug-launch'
+  const commandId = `p8-launch-${launch.id}`
   const env: Record<string, string> = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', HOME: homedir() }
   for (const name of ['DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR']) {
     const value = process.env[name]
     if (value !== undefined) env[name] = value
   }
-  const argv = [
-    debug.exe,
-    `--remote-debugging-port=${debug.port}`,
-    `--user-data-dir=${debug.userDataDir}`,
-  ]
-  const result: Section = { argv }
-  host.sandbox.beforeWrap({ commandId, sessionId, hosts: [] })
-  const wrapped = await host.sandbox.wrap({
-    commandId,
-    argv,
-    cwd: workspace,
-    env,
-    profile: 'workspace-write',
-    workspace: [workspace],
-  })
+  const script = [
+    shellQuote(launch.exe),
+    ...(launch.port === null ? [] : [`--remote-debugging-port=${launch.port}`]),
+    `--user-data-dir=${shellQuote(launch.userDataDir)}`,
+  ].join(' ')
+  const result: Section = { id: launch.id, script }
+  let wrapped: { argv: string[]; env: Record<string, string> }
+  try {
+    host.sandbox.beforeWrap({ commandId, sessionId, hosts: [] })
+    wrapped = await host.sandbox.wrap({
+      commandId,
+      argv: ['/bin/sh', '-c', script],
+      cwd: workspace,
+      env,
+      profile: 'workspace-write',
+      workspace: [workspace],
+    })
+  } catch (error) {
+    // The sandbox said no before anything started: that is the result.
+    result['refused'] = message(error)
+    return result
+  }
   const child = await host.process.spawn({
     argv: wrapped.argv,
     cwd: workspace,
@@ -241,25 +263,32 @@ async function sandboxedLaunch(
   collect(child.stderr, (text) => {
     if (stderr.length < 2_000) stderr += text
   })
-  let exited: { code: number | null; signal: string | null } | null = null
+  const state: { exited: { code: number | null; signal: string | null } | null } = { exited: null }
   void child.exited.then((value) => {
-    exited = value
+    state.exited = value
   })
-  // Up to 45 s for the port: the first answer wins; a child that is already gone stops the wait.
   const started = Date.now()
-  let port: Section = { listening: false }
-  while (Date.now() - started < 45_000) {
-    // oxlint-disable-next-line no-await-in-loop -- poll
-    port = await debugPort(debug.port)
-    if (port['listening'] === true || exited !== null) break
-    // oxlint-disable-next-line no-await-in-loop -- poll
-    await pause(1_000)
+  if (launch.port !== null) {
+    // Up to 45 s for the port: the first answer wins; a child that is already gone stops the wait.
+    let port: Section = { listening: false }
+    while (Date.now() - started < 45_000) {
+      // oxlint-disable-next-line no-await-in-loop -- poll
+      port = await debugPort(launch.port)
+      if (port['listening'] === true || state.exited !== null) break
+      // oxlint-disable-next-line no-await-in-loop -- poll
+      await pause(1_000)
+    }
+    result['port'] = port
+  } else {
+    // No port to ask: give it 30 s, or until it is gone.
+    while (Date.now() - started < 30_000 && state.exited === null) {
+      // oxlint-disable-next-line no-await-in-loop -- poll
+      await pause(1_000)
+    }
   }
-  result['port'] = port
-  result['portCheckedAfterMs'] = Date.now() - started
-  result['exitedBeforeKill'] = exited
-  // The child's own log is read by the workflow (it knows where the folder is).
-  if (exited === null) {
+  result['waitedMs'] = Date.now() - started
+  result['exitedBeforeKill'] = state.exited
+  if (state.exited === null) {
     await child.kill('SIGTERM').catch(() => undefined)
     const ended = await within(child.exited, 15_000, 'child exit after SIGTERM').catch(() => null)
     if (ended === null) {
@@ -273,11 +302,10 @@ async function sandboxedLaunch(
   result['stdout'] = stdout.slice(0, 1_500)
   result['stderr'] = stderr.slice(0, 1_500)
   await host.sandbox.afterExit(commandId).catch(() => undefined)
-  result['violations'] = (await host.sandbox.violations(commandId).catch(() => [])).map((one) => ({
-    kind: one.kind,
-    target: one.target ?? null,
-  }))
-  result['portAfterEnd'] = await debugPort(debug.port)
+  result['violations'] = (await host.sandbox.violations(commandId).catch(() => []))
+    .slice(0, 20)
+    .map((one) => ({ kind: one.kind, target: one.target ?? null, line: one.line.slice(0, 200) }))
+  if (launch.port !== null) result['portAfterEnd'] = await debugPort(launch.port)
   return result
 }
 
@@ -370,7 +398,17 @@ export async function runP8Probe(q: {
         helpers: paths.helpers,
         srtPackageDir: paths.srtPackageDir,
         commands: await commandsSection(q.host, trigger, sessionId),
-        debugLaunch: await section(() => sandboxedLaunch(q.host, trigger, sessionId)),
+        launches: await section(async () => {
+          const launches: Section = {}
+          for (const launch of trigger.launches ?? []) {
+            // One instance at a time: each child is gone before the next starts.
+            // oxlint-disable-next-line no-await-in-loop -- sequential, on purpose
+            launches[launch.id] = await section(() =>
+              sandboxedLaunch(q.host, trigger, launch, sessionId),
+            )
+          }
+          return launches
+        }),
       }
     })
     if (trigger.connector !== undefined) {
