@@ -33,7 +33,7 @@ Changes: 04 §依赖（增补：打包版的 helper 与沙箱组件目录）；0
 
 不做：签名和公证；自动更新；Windows 包；其他 Linux 格式和 Intel Mac 包；升级沙箱组件。错误日志在另一份 spec 里，这一份等它做完再开工。
 
-代价和已知限制：Mac 包没签名，第一次打开要去「隐私与安全性」放行。每装一个新版本，钥匙串都会对每把 key 再问一次。Ubuntu 26.04 上沙箱用不了，命令每条都问。Linux 没有钥匙串服务时，key 重启就丢，也不提示。包里还没有第三方依赖的许可证汇总，发给别人之前要补。
+代价和已知限制：Mac 包没签名，第一次打开要去「隐私与安全性」放行；别人也没法验证这个包真是你发的，能推 tag 的人就能发包。电脑上已经在跑的别的程序能改装好的应用，这一份不防。依赖或 CI 机器本身被动手脚，只靠钉版本兜一部分。每装一个新版本，钥匙串都会对每把 key 再问一次。Ubuntu 26.04 上沙箱用不了，命令每条都问。Linux 没有钥匙串服务时，key 重启就丢，也不提示。包里还没有第三方依赖的许可证汇总，发给别人之前要补。
 
 要你定的：这一份的 12 张卡都已定。lead 还替你定了 22 项，都写在决策记录里，你不推翻就算认可；最要紧的 5 项列在最后。
 - 你定了：打成草稿，你看过再公开（不是直接公开，也不是只留在 CI 里）。
@@ -45,7 +45,7 @@ Changes: 04 §依赖（增补：打包版的 helper 与沙箱组件目录）；0
 
 ## 外部依据
 
-- 依赖错误日志那一份（`docs/features/error-logs/`）：冒烟读日志判断「启动、窗口出来了、沙箱生效、正常退出」，靠的是那一份 §接口「日志行」里的 `app.start`、`window.shown`、`sandbox.posture`、`sandbox.helpers`、`app.quit` 与运行标记，由它的验收 17 保证写得出；SIGTERM 在 srt 装上信号监听之后、Tenon 登记之前只让 srt 复位、不退出，所以冒烟等沙箱状态那一行出来再发（那一份的 §日志怎么写「SIGTERM」）。读日志一律按 JSON 逐行解析、看 `event` 字段。打包版的启动失败弹框与登记值的替换，代码与开发构建相同，由那一份测，这里不另测。所以这一份等 error-logs implemented 才开工。探针不必等它：P1–P6 先看 stderr 里已有的沙箱一行和静态检查。
+- 依赖错误日志那一份（`docs/features/error-logs/`）：冒烟读日志判断「启动、窗口出来了、沙箱生效、正常退出」，靠的是那一份 §接口「日志行」里的 `app.start`、`window.shown`、`sandbox.posture`、`sandbox.helpers`、`app.quit` 与运行标记，由它的验收 17 保证写得出；SIGTERM 在 srt 装上信号监听之后、Tenon 登记之前只让 srt 复位、不退出，所以冒烟等沙箱状态那一行出来再发（那一份的 §日志怎么写「SIGTERM」；`apps/desktop/src/main/index.ts` 里 `registerSandboxSignals` 的登记排在写 `sandbox.posture` 之前，2026-11-29 对照已合入的代码核过）。读日志一律按 JSON 逐行解析、看 `event` 字段。打包版的启动失败弹框与登记值的替换，代码与开发构建相同，由那一份测，这里不另测。所以这一份等 error-logs implemented 才开工。探针不必等它：P1–P6 先看 stderr 里已有的沙箱一行和静态检查。
 - helper 必须在 asar 外、按资源目录拼路径：Electron 对 asar 路径的「文件在」回答证明不了沙箱可用，apply-seccomp 在 bwrap 里执行（E1、E2）；macOS 上 helper 路径错了姿态照样「生效」，要另查（E3、P2）。
 - 钥匙串：macOS 按签名身份放行，ad-hoc 的身份随重新打包变化（E4、E5、P4）；Linux 没有 Secret Service 时静默退到 keyutils，CI 上的钥匙串往返测试是假绿（E4）。
 - runner：`ubuntu-latest` 已是 26.04，04 实测那里沙箱自检失败，Linux job 钉 24.04（E6、P3）；26.04 上 04 的「写一份 bwrap 的 AppArmor 配置」不够，要先卸掉系统自带的那份（E17）。
@@ -84,6 +84,21 @@ export interface McpPoolOptions { /* 已有成员不动 */ readonly clientVersio
 - 只有建 Release 的那个 job 有 `contents: write`，构建 job 只有 `contents: read`（由测试守：读 release 工作流断言）。
 - 改 `.github/workflows/**` 或测试运行配置的 PR 不开自动合并，等 owner 点名合并（AGENTS.md「Git」；没自动化，靠评审）。
 
+## 防谁和怎么定级
+
+- 保护什么：发布出去的包（怕被改：草稿里附的就是 CI 从那个 tag 打出的那一份）；安装版里的沙箱（怕悄悄失效：显示生效、实际没生效）；发布权限与钥匙串里的 key（怕泄漏：能写 Release 的 token、用户存的 key）。
+- 边界：PR 里的代码与配置（不可信）进 release 工作流，由 job 权限把关：构建 job 只读，能写 Release 的 job 只在 tag 时跑。tag 名（外部输入）只经环境变量进脚本、不拼进命令，先过 `version` job 的比对。包里的 helper 路径交给 srt 之前，由「资源目录下、不含 `.asar`」的规矩把关。
+- 防谁（一）提 PR 的外人：控制 PR 里的全部文件，包括打包配置与冒烟用例；拿不到能写 Release 的 token，推不了 tag。依据：规矩「只有建 Release 的那个 job 有 `contents: write`」，且它只在 tag 时跑；fork 来的 PR 拿到的 token 只读这一条，在写工作流那一步照 GitHub 官方文档核一遍、记进 evidence。
+- 防谁（二）沙箱里被带偏的命令：控制沙箱内自己起的进程；改不了随包的 helper。依据：打包版把资源目录写进 srt 的 denyWrite（§对 04 的增补，D11）。
+- 不防（一）包在发布之后被换掉，或别人冒充你发包：没签名、没公证，用户没法验证包是谁打的。兜底是 GitHub 的仓库权限与 HTTPS；签名公证登记在「以后再说」。
+- 不防（二）本机上已经能以用户身份运行的别的程序：它能改装好的应用、读数据目录、冒名要钥匙串。前提同 04；兜底是操作系统与钥匙串弹框上用户自己的判断。
+- 不防（三）依赖或 CI runner 镜像本身被动了手脚：只有锁文件钉版与 01 的构建脚本白名单兜一部分，不另防。
+- 不防（四）owner 的 GitHub 账号或有写权限的人作恶：能推 tag 的人就能发包。
+- 资源预算：运行时没有新的外部输入入口。CI 上：冒烟等日志每步 60 秒，超时算失败、不重试；tag 名只和版本号做一次全等比对，不等就停在打包之前。
+- 定级 blocker：不用仓库写权限就能改变发布出的包、或让 PR 触发的 job 拿到写权限或任何密钥；安装版沙箱状态写着生效而 helper 实际不可用；安装版把机密或没替换的路径写进日志；违反 AGENTS.md 的硬规则。
+- 定级 major：违反任何一条验收或规矩；安装版起不来、或沙箱在装好即应生效的平台上降级；安装版读写了开发版的数据目录；包是坏的而冒烟仍然通过。
+- 定级 建议：要先有仓库写权限或本机用户权限才做得到的（前提落在「不防」里）；只影响 CI 时长、发布说明措辞的；CI 没覆盖的更新系统上的行为（进已知限制，不挡）。
+
 ## 安装包怎么打
 
 - 工具：electron-builder 26.18.0，devDependency，精确钉版（E7、E9）。配置在 `apps/desktop/electron-builder.yml`：`appId: com.yiongspace.tenon`，`productName: Tenon`，`extraMetadata.productName: Tenon`；`directories.output: dist`；`files` 只收 `out/**` 与 package.json，排除 sandbox-runtime 的 `vendor/**`；`asar: true`；`npmRebuild: false`；`publish: null`；不配 `electronFuses`。
@@ -94,7 +109,7 @@ export interface McpPoolOptions { /* 已有成员不动 */ readonly clientVersio
 - 版本：`apps/desktop/package.json` 改成 0.1.0；日志每行的 `ver` 与 MCP 握手的版本都取 `app.getVersion()`。
 - macOS：只打 arm64 的 zip；`mac.identity: "-"`；`hardenedRuntime: true`，entitlements 用 electron-builder 26 的默认三项（P5：两个 `.node` 能加载、沙箱姿态生效）；不公证。
 - Linux：只打 x64 的 deb；`executableName: tenon`；`linux.artifactName: tenon_${version}_${arch}.${ext}`（E16）；deb 的依赖在默认列表上加 bubblewrap、socat、ripgrep；维护者 `yiongq <11135932+yiongq@users.noreply.github.com>`（D12）；package.json 写 `repository`（GitHub 仓库地址）、版权沿用 NOTICE 第二行（E8）。装到 `/opt/Tenon/`，桌面入口不带 `--no-sandbox`。
-- 工作流：新建 `.github/workflows/release.yml`（门禁文件）。触发：推 `v*` tag、手动、改了打包相关文件的 PR。job：`version` 在 tag 时比对 tag 与版本号；`build-mac`（`macos-15`）与 `build-linux`（`ubuntu-24.04`）各自 `--publish never` 打包、装上、跑冒烟、上传产物，只给 `contents: read`；`release` 只在 tag 时跑，`needs` 两个构建，只有它有 `contents: write`，执行 `gh release create "$tag" --draft --verify-tag --title "$tag" --notes-file <说明模板> <两个包>`（E10）。不进 `ci-ok`。
+- 工作流：新建 `.github/workflows/release.yml`（门禁文件）。触发：推 `v*` tag、手动、改了打包相关文件的 PR。job：`version` 在 tag 时比对 tag 与版本号；`build-mac`（`macos-15`）与 `build-linux`（`ubuntu-24.04`）各自 `--publish never` 打包、装上、跑冒烟、上传产物，只给 `contents: read`；`release` 只在 tag 时跑，`needs` 两个构建，只有它有 `contents: write`，tag 名经环境变量进脚本、不拼进命令，执行 `gh release create "$tag" --draft --verify-tag --title "$tag" --notes-file <说明模板> <两个包>`（E10）。不进 `ci-ok`。
 - 冒烟：`apps/desktop/test/package-smoke/` 下的 vitest 用例，没设 `PACKAGE_SMOKE_DIR` 时整组跳过，构建 job 装好包后带上路径跑。macOS 用 `open -n -a` 起，Linux 按桌面入口的 Exec 在 `xvfb-run` 下起，都用默认数据目录。60 秒内等日志里出现 `app.start`、`window.shown`、state 为 active 的 `sandbox.posture`；等到这一行之后才发 SIGTERM（沙箱登记过信号，SIGTERM 才走正常退出），再等 `app.quit` 且运行标记被删；最后查日志里没有未替换的主目录与应用目录。Linux 上什么系统设置都不改（P3 的 (a)）：装 deb 时由依赖装上 bubblewrap、socat、ripgrep，就这样冒烟。
 - 发布说明：模板 `apps/desktop/packaging/release-notes.md`，写这是没签名的预览版；macOS 怎么经「系统设置 → 隐私与安全性 → 仍要打开」打开（E14）；Linux 怎么装（`sudo apt install ./<文件>`），Ubuntu 24.04 上装好后沙箱在 GitHub 的镜像上直接生效（别的机器上不保证，看设置里的沙箱状态），Ubuntu 26.04 上沙箱不可用、命令每条都问（P3、E17）；日志在哪、里面没有什么；已知限制（§已知限制与代价）。
 
@@ -128,8 +143,8 @@ export interface McpPoolOptions { /* 已有成员不动 */ readonly clientVersio
 ## 验收标准
 
 1. tag 与 `apps/desktop/package.json` 的版本号不一致时，release 工作流在打包之前失败、不建 Release；一致时往下走。
-2. macOS 包：CI 在 `macos-15` 上打出文件名带版本号的 arm64 zip，解开是 ad-hoc 签名、能过 `codesign --verify` 的 Tenon.app；用 `open -n -a` 起，日志里启动（安装版、版本号对）是这次启动的第一行（上次没正常退出时，「上次没正常退出」那一行可以排在它前面），窗口出来了、沙箱生效都出现；收到 SIGTERM 后正常退出是最后一行、运行标记被删；期间日志里没有错误级的行（Chromium 自己打到 stderr 的 runner 环境报错，如 macOS 的 XPC、Linux 的 DBus，不进日志，不算）（平台：macOS）。
-3. macOS 包里两个沙箱 helper 是 asar 外、有执行位的真实文件，app.asar 里没有 sandbox-runtime 的 vendor 目录；日志里交给沙箱的三条路径是包的资源目录本身或它下面的文件、都不含 `.asar`（平台：macOS）。
+2. macOS 包：CI 在 `macos-15` 上打出文件名带版本号的 arm64 zip，解开是 ad-hoc 签名、能过 `codesign --verify` 的 Tenon.app；用 `open -n -a` 起，日志里启动（安装版、版本号对）是这次启动的第一行（上次没正常退出时，`app.unclean-exit` 那一行可以排在它前面），窗口出来了、沙箱生效都出现；收到 SIGTERM 后正常退出是最后一行、运行标记被删；期间日志里没有错误级的行（Chromium 自己打到 stderr 的 runner 环境报错，如 macOS 的 XPC、Linux 的 DBus，不进日志，不算）（平台：macOS）。
+3. macOS 包里两个沙箱 helper 是 asar 外、有执行位的真实文件，app.asar 里没有 sandbox-runtime 的 vendor 目录；日志里交给沙箱的三条路径是包的资源目录本身或它下面的文件（日志里资源目录写成 `<app>`，所以是 `<app>` 与 `<app>/sandbox/…`）、都不含 `.asar`（平台：macOS）。
 4. Linux 包：CI 在 `ubuntu-24.04` 上打出 x64 的 deb，`apt-get install` 一次装成（连同 bubblewrap、socat、ripgrep）；桌面入口的启动命令不带 `--no-sandbox`，照它启动、什么系统设置都不改，Chromium 沙箱开着，日志里有启动、窗口出来了、沙箱生效和正常退出，期间日志里没有错误级的行（Chromium 自己打到 stderr 的 runner 环境报错，如 macOS 的 XPC、Linux 的 DBus，不进日志，不算）（平台：Linux）。
 5. 安装版的数据在名为 Tenon 的目录（macOS `~/Library/Application Support/Tenon`，Linux `~/.config/Tenon`）；开发模式的应用名与数据目录照旧是 `@tenon-app/desktop`（平台：macOS、Linux）。
 6. 两个包的资源目录里都有 LICENSE、NOTICE 和 OFL 1.1 全文，NOTICE 列的三行字体版权在全文前面（平台：macOS、Linux）。
