@@ -18,19 +18,24 @@
  * The log path comes from `logsDirIn` of `e2e/helpers/logs-dir.ts`, not from `e2e/helpers/app-log.ts`,
  * which would pull Playwright in.
  */
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
+  closeSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
+  openSync,
+  readSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, isAbsolute, join, relative } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { logsDirIn } from '../../e2e/helpers/logs-dir.js'
@@ -772,7 +777,8 @@ describe.skipIf(SMOKE_DIR === undefined)('package smoke', { concurrent: false },
 })
 
 // ---------------------------------------------------------------------------------------------
-// Support code: the implementer fills these in; the cases above do not change.
+// Support code: unpacking, installing, starting, finding the processes, reading the log from an
+// offset, cleaning up, collecting diagnostics. The cases above read what these leave.
 
 /** What `launchApp` starts. */
 interface LaunchRequest {
@@ -785,20 +791,106 @@ interface LaunchRequest {
   readonly outputFile: string
 }
 
+/** A process as `ps` lists it. */
+interface PsRow extends AppProcess {
+  readonly ppid: number
+}
+
+/** `sh` with a time limit of its own, for the long steps (an unzip, an apt run). */
+function shFor(
+  ms: number,
+  command: string,
+  args: readonly string[],
+): { status: number | null; stdout: string; stderr: string } {
+  const result = spawnSync(command, [...args], {
+    encoding: 'utf8',
+    timeout: ms,
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
+}
+
+/** What a failed command said, cut to the end of it. */
+function tailOf(result: { stdout: string; stderr: string }): string {
+  return `${result.stderr}\n${result.stdout}`.trim().split('\n').slice(-12).join('\n')
+}
+
+/** Every process on the machine: the same `ps` call on macOS and on Linux. */
+function processTable(): PsRow[] {
+  const listing = sh('ps', ['-axww', '-o', 'pid=,ppid=,command=']).stdout
+  return listing.split('\n').flatMap((line) => {
+    const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(line)
+    return match === null
+      ? []
+      : [{ pid: Number(match[1]), ppid: Number(match[2]), command: match[3] as string }]
+  })
+}
+
+/** The words of an `Exec` value (Desktop Entry spec quoting), the field codes `%U`, `%f`, ... left out. */
+function execWords(value: string): string[] {
+  const words: string[] = []
+  let current = ''
+  let inWord = false
+  let quoted = false
+  for (let at = 0; at < value.length; at += 1) {
+    const char = value[at] as string
+    if (quoted) {
+      if (char === '"') quoted = false
+      else if (char === '\\') {
+        at += 1
+        current += value[at] ?? ''
+      } else current += char
+    } else if (char === '"') {
+      quoted = true
+      inWord = true
+    } else if (char === ' ' || char === '\t') {
+      if (inWord) words.push(current)
+      current = ''
+      inWord = false
+    } else {
+      current += char
+      inWord = true
+    }
+  }
+  if (inWord) words.push(current)
+  return words
+    .filter((word) => !/^%[fFuUdDnNickvm]$/u.test(word))
+    .map((word) => word.replaceAll('%%', '%'))
+}
+
 /**
  * macOS: unpack `zip` into `into` with `ditto -x -k` (the way a user's system would, no quarantine
  * attribute) and return the absolute path of `<into>/Tenon.app`.
  */
-function unpackMacApp(_zip: string, _into: string): Promise<string> {
-  throw new Error('not implemented')
+async function unpackMacApp(zip: string, into: string): Promise<string> {
+  mkdirSync(into, { recursive: true })
+  const result = shFor(SETUP_MS, 'ditto', ['-x', '-k', zip, into])
+  if (result.status !== 0) {
+    throw new Error(
+      `ditto -x -k ${zip} ${into} failed (${String(result.status)}): ${tailOf(result)}`,
+    )
+  }
+  const app = join(into, 'Tenon.app')
+  if (!existsSync(app)) {
+    throw new Error(`${zip} holds no Tenon.app: ${readdirSync(into).join(', ') || 'nothing'}`)
+  }
+  return app
 }
 
 /**
  * Linux: `sudo apt-get update`, then ONE `sudo apt-get install -y <deb>` of the file. Throws when
  * either fails. Nothing else is installed first.
  */
-function installDebWithApt(_deb: string): Promise<void> {
-  throw new Error('not implemented')
+async function installDebWithApt(deb: string): Promise<void> {
+  for (const args of [
+    ['apt-get', 'update'],
+    ['apt-get', 'install', '-y', deb],
+  ]) {
+    const result = shFor(SETUP_MS / 2, 'sudo', args)
+    if (result.status !== 0) {
+      throw new Error(`sudo ${args.join(' ')} failed (${String(result.status)}): ${tailOf(result)}`)
+    }
+  }
 }
 
 /**
@@ -806,8 +898,26 @@ function installDebWithApt(_deb: string): Promise<void> {
  * (throws unless there is exactly one), and its `Exec` line as words with field codes (`%U`, `%F`,
  * ...) taken off.
  */
-function desktopEntryCommand(): Promise<DesktopEntry> {
-  throw new Error('not implemented')
+async function desktopEntryCommand(): Promise<DesktopEntry> {
+  const listed = sh('dpkg', ['-L', 'tenon'])
+  if (listed.status !== 0) throw new Error(`dpkg -L tenon failed: ${tailOf(listed)}`)
+  const files = listed.stdout.split('\n').filter((line) => line.endsWith('.desktop'))
+  if (files.length !== 1) {
+    throw new Error(`dpkg -L tenon lists ${files.length} .desktop files: ${files.join(', ')}`)
+  }
+  const file = files[0] as string
+  // The first `Exec` of the `[Desktop Entry]` group (an `[Desktop Action ...]` group has its own).
+  let group = ''
+  let exec: string | null = null
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    const header = /^\[(.+)\]\s*$/u.exec(line)
+    if (header !== null) group = header[1] as string
+    else if (group === 'Desktop Entry' && exec === null && line.startsWith('Exec=')) {
+      exec = line.slice('Exec='.length)
+    }
+  }
+  if (exec === null) throw new Error(`${file} has no Exec line in its Desktop Entry group`)
+  return { file, exec: execWords(exec) }
 }
 
 /**
@@ -816,21 +926,61 @@ function desktopEntryCommand(): Promise<DesktopEntry> {
  * entry's `Exec` words, the output written to `outputFile`, the app left running in the background.
  * The default data folder, no arguments, no environment variable of ours (规矩 3).
  */
-function launchApp(_q: LaunchRequest): Promise<void> {
-  throw new Error('not implemented')
+async function launchApp(q: LaunchRequest): Promise<void> {
+  if (q.platform === 'darwin') {
+    const result = sh('open', ['-n', '-a', q.appRoot])
+    if (result.status !== 0) {
+      throw new Error(
+        `open -n -a ${q.appRoot} failed (${String(result.status)}): ${tailOf(result)}`,
+      )
+    }
+    return
+  }
+  if (q.exec.length === 0) throw new Error('the desktop entry gave no command to start')
+  const output = openSync(q.outputFile, 'a')
+  try {
+    const child = spawn('xvfb-run', ['-a', ...q.exec], {
+      detached: true,
+      stdio: ['ignore', output, output],
+    })
+    await new Promise<void>((resolve, reject) => {
+      child.once('error', reject)
+      child.once('spawn', () => resolve())
+    })
+    child.unref()
+  } finally {
+    closeSync(output)
+  }
 }
 
 /** The size in bytes of the log file now; 0 when it is not there. */
-function logFileSize(_file: string): number {
-  throw new Error('not implemented')
+function logFileSize(file: string): number {
+  return existsSync(file) ? statSync(file).size : 0
 }
 
 /**
  * The lines of the log file from byte `offset` on, each with the byte offset where its line begins.
  * A line that is not (yet) complete JSON, like the last one of a file being written, is left out.
  */
-function readLogEntries(_file: string, _offset: number): LogEntry[] {
-  throw new Error('not implemented')
+function readLogEntries(file: string, offset: number): LogEntry[] {
+  if (!existsSync(file)) return []
+  const bytes = readFileSync(file).subarray(offset)
+  const entries: LogEntry[] = []
+  for (let start = 0; start < bytes.length;) {
+    const newline = bytes.indexOf(0x0a, start)
+    const end = newline < 0 ? bytes.length : newline
+    const text = bytes.subarray(start, end).toString('utf8')
+    try {
+      const record = JSON.parse(text) as LogRecord
+      if (typeof record.event === 'string' && typeof record.pid === 'number') {
+        entries.push({ offset: offset + start, record })
+      }
+    } catch {
+      // Not (yet) a whole line of JSON: the writer is in the middle of it, or the line is empty.
+    }
+    start = end + 1
+  }
+  return entries
 }
 
 /**
@@ -838,30 +988,77 @@ function readLogEntries(_file: string, _offset: number): LogEntry[] {
  * helper processes, wherever they hang in the process tree (not only the direct children of the
  * main one).
  */
-function listAppProcesses(_appRoot: string): Promise<AppProcess[]> {
-  throw new Error('not implemented')
+async function listAppProcesses(appRoot: string): Promise<AppProcess[]> {
+  return processTable()
+    .filter((row) => row.pid !== process.pid && row.command.includes(appRoot))
+    .map(({ pid, command }) => ({ pid, command }))
 }
 
 /**
  * The environment of a process as it was started: Linux reads `/proc/<pid>/environ`, macOS `ps -E`.
  * Name and value of every variable.
  */
-function readProcessEnvironment(_pid: number): Promise<Record<string, string>> {
-  throw new Error('not implemented')
+async function readProcessEnvironment(pid: number): Promise<Record<string, string>> {
+  const environment: Record<string, string> = {}
+  if (LINUX) {
+    for (const entry of readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0')) {
+      const at = entry.indexOf('=')
+      if (at > 0) environment[entry.slice(0, at)] = entry.slice(at + 1)
+    }
+    return environment
+  }
+  // `ps -E` prints the command line, then the variables as `NAME=value`, all on one line: a word
+  // that starts like an assignment begins a variable, any other word after it continues its value.
+  const words = sh('ps', ['-E', '-ww', '-p', String(pid), '-o', 'command='])
+    .stdout.trim()
+    .split(/\s+/u)
+  let name: string | null = null
+  for (const word of words) {
+    const assignment = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/u.exec(word)
+    if (assignment !== null) {
+      name = assignment[1] as string
+      environment[name] = assignment[2] as string
+    } else if (name !== null) environment[name] += ` ${word}`
+  }
+  return environment
 }
 
 /** Linux: the text of `/proc/<pid>/status`. */
-function procStatusOf(_pid: number): Promise<string> {
-  throw new Error('not implemented')
+async function procStatusOf(pid: number): Promise<string> {
+  return readFileSync(`/proc/${pid}/status`, 'utf8')
 }
 
 /** Whether `pid` is a live process (a zombie waiting to be reaped is not). */
-function isProcessRunning(_pid: number): boolean {
-  throw new Error('not implemented')
+function isProcessRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+  } catch (error) {
+    // EPERM: it is there, it is only not ours to signal; ESRCH: it is gone.
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+  const state = sh('ps', ['-o', 'stat=', '-p', String(pid)]).stdout.trim()
+  return state !== '' && !state.startsWith('Z')
 }
 
-function sendSignal(_pid: number, _signal: 'SIGTERM' | 'SIGKILL'): void {
-  throw new Error('not implemented')
+function sendSignal(pid: number, signal: 'SIGTERM' | 'SIGKILL'): void {
+  process.kill(pid, signal)
+}
+
+/** One read of `length` bytes at `position` of an open file, all of them or an error. */
+function readExactly(fd: number, length: number, position: number): Buffer {
+  const buffer = Buffer.alloc(length)
+  for (let done = 0; done < length;) {
+    const count = readSync(fd, buffer, done, length - done, position + done)
+    if (count === 0)
+      throw new Error(`the file ends after ${position + done} bytes, not ${position + length}`)
+    done += count
+  }
+  return buffer
+}
+
+/** A folder or a file of an asar header: a folder has `files`. */
+interface AsarNode {
+  readonly files?: Readonly<Record<string, AsarNode>>
 }
 
 /**
@@ -869,19 +1066,54 @@ function sendSignal(_pid: number, _signal: 'SIGTERM' | 'SIGKILL'): void {
  * the archive's header. Files that were moved out to `app.asar.unpacked` are listed too: the
  * archive still names them.
  */
-function listAsarEntries(_asarFile: string): Promise<readonly string[]> {
-  throw new Error('not implemented')
+async function listAsarEntries(asarFile: string): Promise<readonly string[]> {
+  const fd = openSync(asarFile, 'r')
+  try {
+    // 16 bytes of two nested size fields (Chromium's Pickle), then the header as JSON text: the
+    // first word is 4, the last word is the length of the JSON.
+    const sizes = readExactly(fd, 16, 0)
+    if (sizes.readUInt32LE(0) !== 4) throw new Error(`${asarFile} is not an asar archive`)
+    const header = JSON.parse(
+      readExactly(fd, sizes.readUInt32LE(12), 16).toString('utf8'),
+    ) as AsarNode
+    const found: string[] = []
+    const walk = (node: AsarNode, prefix: string): void => {
+      for (const [name, child] of Object.entries(node.files ?? {})) {
+        found.push(`${prefix}${name}`)
+        walk(child, `${prefix}${name}/`)
+      }
+    }
+    walk(header, '')
+    return found
+  } finally {
+    closeSync(fd)
+  }
 }
 
 /**
  * After the cases, success or not: ends `pid` and every process whose command line holds `appRoot`
  * that is still there. Does nothing for a `null`.
  */
-function killLeftovers(_q: {
+async function killLeftovers(q: {
   readonly appRoot: string | null
   readonly pid: number | null
 }): Promise<void> {
-  throw new Error('not implemented')
+  const kill = (pid: number): void => {
+    try {
+      sendSignal(pid, 'SIGKILL')
+    } catch {
+      // Already gone.
+    }
+  }
+  if (q.pid !== null) kill(q.pid)
+  if (q.appRoot === null) return
+  // The app's own processes first, so that xvfb-run (Linux) can put its X server away when the
+  // app is gone; then whatever is still there.
+  for (const one of await listAppProcesses(q.appRoot)) {
+    if (!one.command.includes('xvfb-run')) kill(one.pid)
+  }
+  await new Promise((resolve) => setTimeout(resolve, 1_000))
+  for (const one of await listAppProcesses(q.appRoot)) kill(one.pid)
 }
 
 /**
@@ -889,9 +1121,30 @@ function killLeftovers(_q: {
  * app's own output, the `ps` lines of the app's processes and, on macOS, the files of
  * `~/Library/Logs/DiagnosticReports/Tenon*`. The build job uploads that folder.
  */
-function collectDiagnostics(
-  _into: string,
-  _q: { readonly appRoot: string | null; readonly userData: string; readonly pid: number | null },
+async function collectDiagnostics(
+  into: string,
+  q: { readonly appRoot: string | null; readonly userData: string; readonly pid: number | null },
 ): Promise<void> {
-  throw new Error('not implemented')
+  mkdirSync(into, { recursive: true })
+  const logs = logsDirIn(q.userData)
+  if (existsSync(logs)) cpSync(logs, join(into, 'logs'), { recursive: true })
+  // `startAndWatch` writes the app's output beside the folder this goes to.
+  const output = join(dirname(into), 'app-output.txt')
+  if (LINUX && existsSync(output)) cpSync(output, join(into, 'app-output.txt'))
+  const mine = processTable().filter(
+    (row) =>
+      row.pid === q.pid ||
+      (q.appRoot !== null && row.command.includes(q.appRoot)) ||
+      row.command.includes('Tenon'),
+  )
+  writeFileSync(
+    join(into, 'ps.txt'),
+    `${mine.map((row) => `${row.pid} ${row.ppid} ${row.command}`).join('\n')}\n`,
+  )
+  const reports = join(homedir(), 'Library', 'Logs', 'DiagnosticReports')
+  if (MAC && existsSync(reports)) {
+    for (const name of readdirSync(reports).filter((one) => one.startsWith('Tenon'))) {
+      cpSync(join(reports, name), join(into, 'DiagnosticReports', name), { recursive: true })
+    }
+  }
 }
