@@ -17,7 +17,7 @@
 - [custom-vendors](features/custom-vendors/spec.md) · implemented · 自定义厂商（M6） · 需要你：—
 - [error-logs](features/error-logs/spec.md) · implemented · 把 Tenon 今天只打到控制台的报错写进本地日志文件，写之前去掉机密；启动失败时告诉你日志在哪。 · 需要你：无。验收之后的补测试与走查报告的作答位在 PR #108（评审通过）。
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
-- [packaging](features/packaging/spec.md) · draft · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个只有你看得见的草稿发布。 · 需要你：现在不用批。P7 要你在自己的 Mac 上做，按「探针在批 ready 之前跑完」的规矩排在批 ready 之前：趁探…
+- [packaging](features/packaging/spec.md) · ready · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：一、在 GitHub 仓库设置 Actions 里，把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（…
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
 
 ## 被改过的节
@@ -66,7 +66,7 @@
 - 03 §本地 server：进程与环境 ← error-logs
 - 04 §档位计划写进判决 ← 06
 - 04 §告诉模型 ← 06
-- 04 §档位到 srt 配置 ← auto-tier-hardening
+- 04 §档位到 srt 配置 ← auto-tier-hardening ← packaging
 - 04 §已知限制 ← auto-tier-hardening
 - 04 §afterExit ← error-logs
 - 04 §依赖 ← packaging
