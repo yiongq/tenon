@@ -242,9 +242,16 @@ describe('when the seam is on (M6 不变量 19)', () => {
       await expect(createDesktopHost({ ...options, isPackaged: false })).rejects.toThrow(
         ORIGIN_MAP_ENV,
       )
-      // A packaged build never reads it, whatever it holds.
+      // A packaged build never reads it, whatever it holds. Electron gives a packaged build its
+      // resources folder, which the sandbox's helper paths are made from (packaging spec §接口).
+      Object.defineProperty(process, 'resourcesPath', {
+        value: '/x/Tenon.app/Contents/Resources',
+        configurable: true,
+        writable: true,
+      })
       await expect(createDesktopHost({ ...options, isPackaged: true })).resolves.toBeDefined()
     } finally {
+      Reflect.deleteProperty(process, 'resourcesPath')
       await rm(root, { recursive: true, force: true })
     }
   })

@@ -264,6 +264,7 @@ async function main(): Promise<void> {
     baseEnv: commandShell.env,
     uuid: randomUUID,
     schemaValidator,
+    clientVersion: app.getVersion(),
     changed: () => broadcast(mcpChanged.channel, mcpChanged.payload.parse({})),
   })
   const pathProtection = createSensitivePathProvider(

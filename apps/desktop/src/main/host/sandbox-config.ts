@@ -454,8 +454,20 @@ export function protectionList(input: Pick<SandboxHostPaths, 'home' | 'zdotdir' 
 /**
  * srt's package dir (a real path) and the two helpers in it, passed to srt explicitly rather than
  * left to its `import.meta.url` lookup, which goes wrong once bundled (spec §依赖; T31, srt-m5).
+ * A packaged build gives its resources folder as `resourcesPath`: the two helpers are then the
+ * plain files under `<resourcesPath>/sandbox/`, outside the asar (packaging spec §对 04 的增补).
  */
-export function helperPaths(arch: string = process.arch): HelperPaths {
+export function helperPaths(
+  arch: string = process.arch,
+  resourcesPath: string | null = null,
+): HelperPaths {
+  if (resourcesPath !== null) {
+    return {
+      packageDir: resourcesPath as AbsolutePath,
+      applySeccomp: under(resourcesPath, `sandbox/seccomp/${arch}/apply-seccomp`),
+      javaAgentJar: under(resourcesPath, 'sandbox/java-proxy-agent/srt-proxy-agent.jar'),
+    }
+  }
   const manifest = createRequire(import.meta.url).resolve(
     '@anthropic-ai/sandbox-runtime/package.json',
   )
@@ -464,6 +476,40 @@ export function helperPaths(arch: string = process.arch): HelperPaths {
     packageDir,
     applySeccomp: under(packageDir, `vendor/seccomp/${arch}/apply-seccomp`),
     javaAgentJar: under(packageDir, 'vendor/java-proxy-agent/srt-proxy-agent.jar'),
+  }
+}
+
+/**
+ * Where the two helpers are and which folder is srt's "package dir", the one folder of the
+ * application that goes into denyWrite (packaging spec §接口, §对 04 的增补). A development build
+ * (`isPackaged` false) is 04 as it was, whatever `resourcesPath` holds. A packaged build takes the
+ * helpers from its resources folder, and denies writes to the WHOLE application folder: the `.app`
+ * root on macOS (two levels above `<x>/Tenon.app/Contents/Resources`), the install folder on Linux
+ * (one level above `/opt/Tenon/resources`). A packaged build with no resources folder is an error,
+ * never a fall back to node_modules: there is none next to the asar, and an asar path is no answer
+ * (E1).
+ */
+export function sandboxPathsFor(q: {
+  readonly isPackaged: boolean
+  readonly resourcesPath: string | undefined
+  readonly platform: SandboxPlatform
+  readonly arch: string
+}): { readonly helpers: HelperPaths; readonly srtPackageDir: AbsolutePath } {
+  if (!q.isPackaged) {
+    const helpers = helperPaths(q.arch)
+    return { helpers, srtPackageDir: helpers.packageDir }
+  }
+  if (q.resourcesPath === undefined || !posix.isAbsolute(q.resourcesPath)) {
+    throw new Error(
+      'a packaged build needs process.resourcesPath, an absolute path, for its helpers',
+    )
+  }
+  return {
+    helpers: helperPaths(q.arch, q.resourcesPath),
+    srtPackageDir: posix.resolve(
+      q.resourcesPath,
+      q.platform === 'darwin' ? '../..' : '..',
+    ) as AbsolutePath,
   }
 }
 

@@ -30,6 +30,8 @@ import type { ChildStdioTransportOptions } from './stdio-transport.js'
 
 export interface McpStdioServerSpec {
   readonly handshakeTimeoutMs?: number
+  /** The version the handshake reports for this client; `0.0.0` when not given. */
+  readonly clientVersion?: string
   readonly listChanged?: ListChangedHandlers
   readonly log?: (line: string) => void
 
@@ -84,7 +86,10 @@ export interface McpConnection {
   readonly exited: Promise<{ code: number | null; signal: string | null }>
 }
 
-const CLIENT_INFO = { name: 'tenon-kernel', version: '0.0.0' }
+/** The client info a handshake carries: our name, and the host's version when it gave one. */
+function clientInfo(version: string | undefined): { name: string; version: string } {
+  return { name: 'tenon-kernel', version: version ?? '0.0.0' }
+}
 
 /**
  * Phase 0 MCP host: spawn one stdio server through the HostAdapter, negotiate, and
@@ -113,7 +118,7 @@ export async function connectStdioServer(
   void child.exited.then(() => host.sandbox.afterExit(commandId)).catch(() => {})
   const transport = new ChildStdioTransport(child, host.clock, spec.transport)
   const client = new Client(
-    CLIENT_INFO,
+    clientInfo(spec.clientVersion),
     mcpClientOptions({
       era: 'legacy',
       ...(spec.listChanged === undefined ? {} : { listChanged: spec.listChanged }),
@@ -187,6 +192,8 @@ function modernVersionsOnly(data: unknown): boolean {
 }
 export interface McpHttpServerSpec {
   readonly name: string
+  /** The version the handshake reports for this client; `0.0.0` when not given. */
+  readonly clientVersion?: string
   readonly url: string
   readonly fetch: FetchLike
   readonly staticHeaders?: Readonly<Record<string, string>>
@@ -202,7 +209,7 @@ export async function connectHttpServer(
   signal?: AbortSignal,
 ): Promise<McpConnection> {
   const client = new Client(
-    CLIENT_INFO,
+    clientInfo(spec.clientVersion),
     mcpClientOptions({
       era: spec.protocol ?? 'auto',
       ...(spec.listChanged === undefined ? {} : { listChanged: spec.listChanged }),
