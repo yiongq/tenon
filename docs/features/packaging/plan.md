@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 draft，18 张卡都已定（2026-11-29 owner 新定 D30–D35，D11 被 D31 取代）。第一轮挑刺评审（三个视角）、两路可测性试译与一轮增量复审做完，带证据的发现已修进 spec，处置记在 log.md；增量复审报的 1 条 blocker 与 4 条 major 已改，blocker 那一处原评审已核过，三位评审结论都是通过。探针 P8 两轮跑完、全部通过（2026-12-01），结果已写进 evidence 并照分支改了 spec；只剩人工的 P7。代码没动。
-需要你：一、在自己的 Mac 上做 P7（做法见 evidence P7）：包是 PR 111 第二轮运行的产物 `p8-macos-zips`，保留到约 2026-12-15。二、在 GitHub 仓库设置 Actions 里，把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D33）。三、P7 做完后请回一句「packaging 改 ready」；批的时候请一并看 log.md 里那份「不用问就能定」清单认不认。四、探针 PR 111 读完结果可以关（plan 第 4 步清理时关也行）。
+当前：spec 是 draft，18 张卡都已定（2026-11-29 owner 新定 D30–D35，D11 被 D31 取代）。第一轮挑刺评审（三个视角）、两路可测性试译与一轮增量复审做完，带证据的发现已修进 spec，处置记在 log.md；增量复审报的 1 条 blocker 与 4 条 major 已改，blocker 那一处原评审已核过，三位评审结论都是通过。探针 P8 两轮跑完、全部通过（2026-12-01），结果已写进 evidence 并照分支改了 spec；P7 也做完了（2026-12-01，lead 操作、owner 看着），探针全部跑完。代码没动。
+需要你：一、在 GitHub 仓库设置 Actions 里，把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D33）。二、探针都跑完了，请回一句「packaging 改 ready」；批的时候请一并看 log.md 里那份「不用问就能定」清单认不认。三、探针 PR 111 可以关（plan 第 4 步清理时关也行）；你 Mac 上「应用程序」里的 Tenon 与废纸篓里的那份、`~/Library/Application Support/Tenon` 是这次试装留下的，要不要删由你定。
 
 ## 分段
 
@@ -17,7 +17,7 @@
   - [x] 1.1 lead 把四个文件放进仓库的那个 PR 里：总参考阶段表加一行（目录 `docs/features/packaging`，一句话「安装包与草稿发布，从阶段 7 提前的部分」，状态 draft，关键决策「草稿 Release、ad-hoc 签名、只发 zip 与 deb（D2、D6）」）；跑 `python3 .sdd/spec-check.py` 与 `python3 .sdd/spec-check.py --index`。总参考有行数上限 1200，加完这一行是 1168 行。
   - [x] 1.2 挑刺评审（heavy）：第一轮已做（2026-11-29，审过 09a7c97：「规则与证据」「机制与安全」「测试」三个视角，加两路可测性试译；处置见 log.md）。待增量复审：新上下文，只给这次修订的差异、log.md 的处置清单与四个文件，不给起草者的结论；核对每条「已改进」是否属实、新加的 D30–D33 与 P8 有没有带出新问题。同一份 spec 的挑刺评审超过三轮就停，交 owner。（2026-11-29 增量复审与单点核对都过了，三位评审结论都是通过；记录在 log.md）
   - [x] 1.3 探针 P1–P6（四轮 CI 跑完，2026-11-28；结论在 evidence.md）：在 CI 草稿 PR 里跑（owner 已同意，D14；草稿 PR 只放探针用的 workflow 与脚本，不合并、不开自动合并；不在 owner 的 Mac 上起 Electron）。原始输出进私有笔记。
-  - [ ] 1.4 P7（人工，等 1.7 的产物）：owner 在自己的 Mac 上用 P8 的两个 zip 做（做法见 evidence P7），批 ready 之前做完，结果写进 evidence.md、发布说明与已知限制。
+  - [x] 1.4（2026-12-01 做完，结果在 evidence P7）P7（人工，等 1.7 的产物）：owner 在自己的 Mac 上用 P8 的两个 zip 做（做法见 evidence P7），批 ready 之前做完，结果写进 evidence.md、发布说明与已知限制。
   - [x] 1.5（2026-11-29 核完：五种事件与运行标记都在、名字没变；「上次没正常退出」那一行叫 `app.unclean-exit`；登记信号排在写沙箱状态之前，等那一行再发 SIGTERM 是对的；helper 路径在日志里写成 `<app>/…`）对照 error-logs 最后的 §接口「日志行」与验收 17，核一遍冒烟要读的事件与 SIGTERM 的时机。
   - [ ] 1.6 再跑 spec-check；请 owner 批 ready。
   - [x] 1.7（2026-12-01 两轮跑完，全部通过，结果在 evidence P8）P8（CI，等 owner 推临时工作流）：lead 在探针分支上照 evidence P8 的「做什么」备好 workflow 与脚本（照 §安装包怎么打 改好的打包配置，含挪好的依赖分类）；草稿 PR 不合并、不开自动合并。跑完按「结果是 X 就改什么」改 spec，结论写进 evidence，原始输出进私有笔记；见到的 warn 行逐条定去向。
@@ -39,6 +39,8 @@
     - CHANGELOG 由提交生成（总参考「版本」那一格的 release-please 或 changesets） · lead · 有外部用户之后 · packaging 决策卡「agent 自定」
     - 再开两项 asar 相关的 fuse（完整性校验、只从 asar 加载）；三项入口 fuse 已在本 spec 关掉 · lead · 和签名公证一起，先看 P8 的 (j) · packaging E19
     - 应用里检测「从下载里就地打开」并在沙箱状态里提示（现在只靠发布说明） · lead · 给别人发包之前 · packaging E22
+    - 安装版配 Tenon 自己的图标（现在是 Electron 默认图标） · owner · 把包发给别人之前 · packaging P7
+    - 保存默认模型后输入框仍停在原来的模型，要再点一次切换 · lead · 下一次动模型选择时 · packaging P7
     - 去掉包里别的平台的原生模块预编译件（macOS 包约 15 MB、Linux 包约 20 MB 用不上） · lead · 下一次动打包配置时 · packaging P8 (f)
     - asar 完整性校验与只从 asar 加载两项 fuse（P8 (j) 实测开着也能起、签名校验通过） · lead · 和签名公证一起，或更早 · packaging P8 (j)
     - Ubuntu 26.04 上 04 的「写一份 bwrap 的 AppArmor 配置」在 GitHub 镜像上不够，要先卸掉系统自带的 `bwrap-userns-restrict`（这一步削弱系统自带的防护，另写 spec 前先查清和 04 在 Lima 上相反的结果） · lead · 有人在 26.04 上用 Tenon 之前 · packaging E17

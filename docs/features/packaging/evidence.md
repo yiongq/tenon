@@ -193,7 +193,13 @@
 ### P7 · （人工）owner 的 Mac：Gatekeeper、就地打开与钥匙串弹框
 - 做什么：P8 出包后，owner 用浏览器从 P8 那次运行的产物下载两个 macOS 的 zip（主包与 (j) 那份，CDHash 不同；Actions 产物保留 14 天）。先在「下载」里就地打开主包一次：记下 Gatekeeper 的框写了什么、经「仍要打开」能不能打开，用活动监视器看主程序的路径里有没有 `AppTranslocation`；退出后把它拖进「应用程序」再打开，看路径是不是 `/Applications/Tenon.app`。在开发版里存过 key 的前提下，在安装版里用那把 key：看弹几次框、框上写谁、要不要输登录密码；点「始终允许」后重开还弹不弹。再装 (j) 那份（覆盖「应用程序」里的那个），看还弹不弹；顺带记访问文稿、桌面、下载这类文件夹的授权会不会也再问。
 - 结果是 X 就改什么：出现「已损坏」，发布说明加去掉隔离属性的步骤，并出卡问 owner 要不要提前做签名；就地打开时路径不含 `AppTranslocation`，E22 与发布说明里「先拖进应用程序」的理由照实改；弹框次数、要不要密码与 P4 推出的不同，以真机为准改发布说明、D9 的代价与已知限制；文件夹授权也每版再问，写进已知限制。
-- 实际结果：未跑。包已有：PR 111 第二轮运行（46550890741）的产物 `p8-macos-zips`，里面两个 zip（主包与多开两项校验的那份，内容不同），保留到约 2026-12-15。批 ready 之前做完。
+- 实际结果：2026-12-01 做了，走查方式是 lead 操作、owner 看着并自己点系统的安全框（录屏在 owner 手里）。包是 PR 111 第二轮运行的两个 zip，owner 用 Brave 下载（带 `com.apple.quarantine`），解开后拖进「应用程序」再打开；「就地从下载里打开」那一步没做（见下）。macOS 版本没记。
+  - Gatekeeper：两个包第一次打开都被拦，框是「"Tenon" Not Opened / Apple could not verify "Tenon" is free of malware that may harm your Mac or compromise your privacy」，按钮 Move to Trash 与 Done，不是「已损坏」。「系统设置 → 隐私与安全性」的 Security 一栏出现「"Tenon" was blocked to protect your Mac」与 Open Anyway，owner 点后能打开。换第二个包（CDHash 不同）后要重新走一遍，上一个包的放行不延续。点 Open Anyway 之后有没有再确认、要不要密码，没记到。
+  - 钥匙串：框是「Tenon wants to use your confidential information stored in "com.yiongspace.tenon" in your keychain. To allow this, enter the "login" keychain password」，带 Tenon 的图标，要输登录钥匙串的密码，按钮 Always Allow、Deny、Allow。owner 只存过一把 key（智谱）。第一个包：打开「Models and keys」时弹 1 次，点 Always Allow 后不再弹。第二个包（CDHash `e1fb…`，第一个是 `5b25…`）：打开后又弹，共 3 次——第 1 次 owner 按回车（即 Allow，只放行一次），随后连弹 2 次都点 Always Allow。连弹 2 次的原因没核实（推断是两处同时在读同一把 key）。
+  - 结论：每装一个新版本钥匙串都会再问（E5 的推断成立）；次数不是「每把一次」，取决于点 Allow 还是 Always Allow，Always Allow 也可能连弹两次。只有一把 key，分不出「每把各问」还是「一次放行全部」。
+  - 其余：安装版数据是空的（No chats yet），数据目录 `~/Library/Application Support/Tenon`，开发版的目录还在；选智谱后显示「A key is stored」，发一句话得到回复，共用的 key 能用；关于窗口「Version 0.1.0 (0.1.0)」；owner 的 Mac 上日志里 `sandbox.posture` active、没有 warn 或 error 行，退出后 `app.quit` 是最后一行、运行标记被删；第二个包打开后上一轮的对话还在。
+  - 没做的：就地从「下载」里打开看 AppTranslocation 路径（E22 引的是 Apple 文档，没在真机上看）；文稿等文件夹的授权换版后再不再问；「帮助 → 打开日志文件夹」点了，日志文件夹确在预期路径，但访达有没有弹出那个窗口没看。
+  - 顺带看到、不属于本 spec 的：保存默认模型为智谱后输入框那里仍停在 Opus 5.5，要再点一次切换；关于窗口用的是 Electron 默认图标，版权行是「Copyright © 2026 Tenon」。
 
 ### P8 · 关掉三个 fuse 之后，包还能不能用（CI，等 owner 推临时工作流）
 - 做什么：在探针分支上照 §安装包怎么打 改好的配置打包：`electronFuses` 关 runAsNode、NODE_OPTIONS、命令行 inspect 三项，其余不写；依赖照「依赖」一条挪好；`deb.depends` 写全十二项；mac 的 `artifactName`。`macos-15` 打 zip、`ubuntu-24.04` 打 deb，启动与收尾照 P1，读 `<userData>/profiles/local/personal/logs/main.jsonl`。草稿 PR 只放探针用的 workflow 与脚本，不合并；workflow 文件由 owner 推。逐项看：
