@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 draft，18 张卡都已定（2026-11-29 owner 新定 D30–D35，D11 被 D31 取代）。第一轮挑刺评审（三个视角）、两路可测性试译与一轮增量复审做完，带证据的发现已修进 spec，处置记在 log.md；增量复审报的 1 条 blocker 与 4 条 major 已改，blocker 那一处原评审已核过，三位评审结论都是通过。新加探针 P8，探针分支 `probe/packaging-p8` 已在本地备好（提交 7185fac，没推）。代码没动。
-需要你：一、推探针分支并开草稿 PR（改 `.github/workflows/**` 的推送要你来）：`git push origin probe/packaging-p8`，再开一个 base 为 dev 的草稿 PR，标题注明「探针，不合并」，不开自动合并。二、P8 跑完、产物出来后（保留 14 天），在自己的 Mac 上做 P7（做法见 evidence P7）。三、在 GitHub 仓库设置 Actions 里，把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D33）。P8 的结果处理完、P7 做完之后，请回一句「packaging 改 ready」。
+当前：spec 是 draft，18 张卡都已定（2026-11-29 owner 新定 D30–D35，D11 被 D31 取代）。第一轮挑刺评审（三个视角）、两路可测性试译与一轮增量复审做完，带证据的发现已修进 spec，处置记在 log.md；增量复审报的 1 条 blocker 与 4 条 major 已改，blocker 那一处原评审已核过，三位评审结论都是通过。探针 P8 两轮跑完、全部通过（2026-12-01），结果已写进 evidence 并照分支改了 spec；只剩人工的 P7。代码没动。
+需要你：一、在自己的 Mac 上做 P7（做法见 evidence P7）：包是 PR 111 第二轮运行的产物 `p8-macos-zips`，保留到约 2026-12-15。二、在 GitHub 仓库设置 Actions 里，把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D33）。三、P7 做完后请回一句「packaging 改 ready」；批的时候请一并看 log.md 里那份「不用问就能定」清单认不认。四、探针 PR 111 读完结果可以关（plan 第 4 步清理时关也行）。
 
 ## 分段
 
@@ -20,7 +20,7 @@
   - [ ] 1.4 P7（人工，等 1.7 的产物）：owner 在自己的 Mac 上用 P8 的两个 zip 做（做法见 evidence P7），批 ready 之前做完，结果写进 evidence.md、发布说明与已知限制。
   - [x] 1.5（2026-11-29 核完：五种事件与运行标记都在、名字没变；「上次没正常退出」那一行叫 `app.unclean-exit`；登记信号排在写沙箱状态之前，等那一行再发 SIGTERM 是对的；helper 路径在日志里写成 `<app>/…`）对照 error-logs 最后的 §接口「日志行」与验收 17，核一遍冒烟要读的事件与 SIGTERM 的时机。
   - [ ] 1.6 再跑 spec-check；请 owner 批 ready。
-  - [ ] 1.7 P8（CI，等 owner 推临时工作流）：lead 在探针分支上照 evidence P8 的「做什么」备好 workflow 与脚本（照 §安装包怎么打 改好的打包配置，含挪好的依赖分类）；草稿 PR 不合并、不开自动合并。跑完按「结果是 X 就改什么」改 spec，结论写进 evidence，原始输出进私有笔记；见到的 warn 行逐条定去向。
+  - [x] 1.7（2026-12-01 两轮跑完，全部通过，结果在 evidence P8）P8（CI，等 owner 推临时工作流）：lead 在探针分支上照 evidence P8 的「做什么」备好 workflow 与脚本（照 §安装包怎么打 改好的打包配置，含挪好的依赖分类）；草稿 PR 不合并、不开自动合并。跑完按「结果是 X 就改什么」改 spec，结论写进 evidence，原始输出进私有笔记；见到的 warn 行逐条定去向。
 - [ ] 2. 段一 · 安装包与草稿发布（守验收 1–13）
   - [ ] 2.10（段一最先做）测试作者先提交：新上下文的测试作者，只读 spec 与本 plan 的验收矩阵，按矩阵写用例并提交：版本比对的逐例用例（字面量见验收 1）、读工作流与打包配置的用例（用 `yaml` 解析）、`sandboxPathsFor` 与 denyWrite 的用例、两种连接的 `clientVersion` 用例、desktop 接线的 e2e、冒烟文件的全部断言（fuse 的期望字节、OFL 的 sha256 与三行版权都写成字面量，sha256 的推导脚本一起提交）。单元与 e2e 用例在现有代码上要红；冒烟用 P8 的包在草稿 PR 上手跑一次，红在版本号与许可证文件的断言上，运行号记进 log.md。log.md 记一行 `测试作者提交：<提交号>`。
   - [ ] 2.1 打包配置（实现者，不改测试作者的断言）：electron-builder 26.18.0 与 `yaml` 2.9.1 精确钉版；`apps/desktop/electron-builder.yml`（含 `electronFuses`、写全十二项的 `deb.depends`、两个 `artifactName`）；依赖分类调整；`apps/desktop/package.json` 改 0.1.0，加 `repository` 与作者（D12）；`licenses/OFL-1.1.txt`。`pnpm-workspace.yaml` 只在需要时往 `ignoredBuiltDependencies` 追加（它在 architecture_paths 里，按架构改动评审）。
@@ -39,6 +39,8 @@
     - CHANGELOG 由提交生成（总参考「版本」那一格的 release-please 或 changesets） · lead · 有外部用户之后 · packaging 决策卡「agent 自定」
     - 再开两项 asar 相关的 fuse（完整性校验、只从 asar 加载）；三项入口 fuse 已在本 spec 关掉 · lead · 和签名公证一起，先看 P8 的 (j) · packaging E19
     - 应用里检测「从下载里就地打开」并在沙箱状态里提示（现在只靠发布说明） · lead · 给别人发包之前 · packaging E22
+    - 去掉包里别的平台的原生模块预编译件（macOS 包约 15 MB、Linux 包约 20 MB 用不上） · lead · 下一次动打包配置时 · packaging P8 (f)
+    - asar 完整性校验与只从 asar 加载两项 fuse（P8 (j) 实测开着也能起、签名校验通过） · lead · 和签名公证一起，或更早 · packaging P8 (j)
     - Ubuntu 26.04 上 04 的「写一份 bwrap 的 AppArmor 配置」在 GitHub 镜像上不够，要先卸掉系统自带的 `bwrap-userns-restrict`（这一步削弱系统自带的防护，另写 spec 前先查清和 04 在 Lima 上相反的结果） · lead · 有人在 26.04 上用 Tenon 之前 · packaging E17
   - [ ] 2.7 段一收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`。多视角评审：「对照 spec」「安全」「突变」三个视角各派一个新上下文子 agent，只返回发现；只有复现步骤的发现另派反驳者；汇总评审写 log.md 的评审记录并决定开不开自动合并。StrykerJS 只对改动过的文件跑、只出报告（本项目补充第 5 条）。冒烟层的突变由评审手跑：把突变推到改了打包路径的草稿 PR 上，看 release 工作流的冒烟变红，运行号与个数记在评审记录的「突变：」一行，不登记给机器重跑。
   - [ ] 2.8 owner 推 `v0.1.0` tag；CI 出草稿 Release，冒烟在两个平台上都过。

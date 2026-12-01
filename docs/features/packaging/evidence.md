@@ -193,7 +193,7 @@
 ### P7 · （人工）owner 的 Mac：Gatekeeper、就地打开与钥匙串弹框
 - 做什么：P8 出包后，owner 用浏览器从 P8 那次运行的产物下载两个 macOS 的 zip（主包与 (j) 那份，CDHash 不同；Actions 产物保留 14 天）。先在「下载」里就地打开主包一次：记下 Gatekeeper 的框写了什么、经「仍要打开」能不能打开，用活动监视器看主程序的路径里有没有 `AppTranslocation`；退出后把它拖进「应用程序」再打开，看路径是不是 `/Applications/Tenon.app`。在开发版里存过 key 的前提下，在安装版里用那把 key：看弹几次框、框上写谁、要不要输登录密码；点「始终允许」后重开还弹不弹。再装 (j) 那份（覆盖「应用程序」里的那个），看还弹不弹；顺带记访问文稿、桌面、下载这类文件夹的授权会不会也再问。
 - 结果是 X 就改什么：出现「已损坏」，发布说明加去掉隔离属性的步骤，并出卡问 owner 要不要提前做签名；就地打开时路径不含 `AppTranslocation`，E22 与发布说明里「先拖进应用程序」的理由照实改；弹框次数、要不要密码与 P4 推出的不同，以真机为准改发布说明、D9 的代价与已知限制；文件夹授权也每版再问，写进已知限制。
-- 实际结果：未跑。等 P8 的产物（见 plan「当前 / 需要你」），批 ready 之前做完。
+- 实际结果：未跑。包已有：PR 111 第二轮运行（46550890741）的产物 `p8-macos-zips`，里面两个 zip（主包与多开两项校验的那份，内容不同），保留到约 2026-12-15。批 ready 之前做完。
 
 ### P8 · 关掉三个 fuse 之后，包还能不能用（CI，等 owner 推临时工作流）
 - 做什么：在探针分支上照 §安装包怎么打 改好的配置打包：`electronFuses` 关 runAsNode、NODE_OPTIONS、命令行 inspect 三项，其余不写；依赖照「依赖」一条挪好；`deb.depends` 写全十二项；mac 的 `artifactName`。`macos-15` 打 zip、`ubuntu-24.04` 打 deb，启动与收尾照 P1，读 `<userData>/profiles/local/personal/logs/main.jsonl`。草稿 PR 只放探针用的 workflow 与脚本，不合并；workflow 文件由 owner 推。逐项看：
@@ -222,4 +222,13 @@
   - (j) 只记结果，供「以后再说」里两项 asar fuse 那一条。
   - (k) worker 起不来：加 `asarUnpack` 或出卡；版本不对：查 desktop 的接线。
   - (l) 产物没传上：P7 等草稿 Release。
-- 实际结果：未跑。等 owner 推临时工作流（plan「当前 / 需要你」）。
+- 实际结果：跑了两轮（草稿 PR 111，run 46247268886 与 46550890741，2026-11-29 与 2026-12-01；原始输出在私有笔记，另记）。第一轮红在三处：macOS 包没签名（electron-builder 见是 PR 触发就跳过签名）是真问题；(k)、(f) 是探针自己判错。第二轮全部通过：
+  - (a) 两个平台三项都是 Disabled，其余默认。(b) 五种事件齐全、posture active、两个原生模块能加载；SIGTERM 之前没有 warn 或 error 行，之后有一行 `host` 的 warn（`sandbox: reset by a signal; restricted commands are refused from now on`），已点名进验收 2。
+  - (c) 安装版不当 Node 跑、不加载 `NODE_OPTIONS` 的脚本、不开 9229（stock Electron 作对照，三项对照都成立）。`--remote-debugging-port=9222` 在沙箱外开得了；经沙箱里的 `sh -c` 起第二份 Tenon，带不带这个开关都起不来（macOS SIGTRAP，Linux 退出码 133，没有 `app.start`，9222 无监听）。
+  - (d) Depends 十二项齐全；装之前三样工具都没有，一条 `apt-get install` 装成，sysctl 前后都是 1，首次启动沙箱 active。(e) Linux 渲染进程 `Seccomp: 2`、`NoNewPrivs: 1`；两个平台各进程命令行都没有 `--no-sandbox`。
+  - (f) 9 个 `.node` 都在 `app.asar.unpacked`；设了 `CSC_FOR_PULL_REQUEST` 后整包 `codesign --verify --deep --strict` 通过，Identifier 是 `com.yiongspace.tenon`，flags `adhoc,runtime`。包里带着别的平台的预编译件（macOS 包 7 个约 15 MB，Linux 包 9 个约 20 MB），用不上。
+  - (g) 文件名 `tenon_0.1.0_arm64.zip`、`tenon_0.1.0_amd64.deb`；`CFBundleShortVersionString` 与 `CFBundleVersion` 都是 0.1.0；macOS 上 `ps -E` 读得到应用的环境；桌面入口 `/usr/share/applications/tenon.desktop`，`Exec=/opt/Tenon/tenon %U`。
+  - (h) macOS：工作区含 `Tenon.app` 时，沙箱里往 `Contents`、`Contents/MacOS`、`Contents/Resources` 写都被拒，旁边的对照写成功。(i) 沙箱外 `--user-data-dir` 生效。
+  - (j) 多开 asar 完整性与只从 asar 加载的那份也能起、两个原生模块能加载、签名校验通过。(k) 连接器能连上、带输出 schema 的工具调用成功（schema worker 能从 app.asar 起）；握手版本是 `0.0.0`，因为探针分支没接 `clientVersion`，属预期。
+  - (l) 两个 zip 已上传为产物 `p8-macos-zips`（第二轮那次运行，保留 14 天，约到 2026-12-15）。
+  - 照分支改了什么：验收 2 点名那一行 warn；§安装包怎么打「工作流」加 `CSC_FOR_PULL_REQUEST`；spec 开放问题 4、7 写明已排除；「以后再说」加「去掉别的平台的预编译件」「asar 两项 fuse 实测可开」两条（plan 2.6）。
