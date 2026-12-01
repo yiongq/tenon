@@ -174,6 +174,7 @@
 - 自定：版本号对不上 · 只有版本号是三段数字、tag 逐字等于 `v` 加它才算一致，预发布后缀、多一段、少一段都算不一致；不一致就在打包前失败 · 版本只在一处改（E10）；规则越宽，越容易让草稿标题和包里的版本对不上，单人项目用不到预发布号
 - 自定：哪些包改版本号 · 只改 `apps/desktop`；根目录、kernel、contracts 仍 0.0.0 · 后三个是私有包，不单独发布
 - 自定：deb 的依赖 · `deb.depends` 写全：electron-builder 的默认九项加 bubblewrap、socat、ripgrep · 沙箱要用这三样，装包时一并装上（E2）；写了 depends 就整表替换默认，只写三项会丢掉默认的九项（E20）
+- 自定：握手版本怎么从连接池传到两种连接 · kernel 内部的 `McpStdioServerSpec`、`McpHttpServerSpec` 各加一个可选成员 `clientVersion`；`createDesktopMcp` 的 `clientVersion` 做成可选 · 这两个类型不在 03 §接口 里、属内部实现，没有别的通道；做成可选免得改五处已有测试的调用点，漏传由 e2e 兜（2026-12-01，段一实现）
 - 自定：依赖分类 · kernel、contracts 与只进打包产物的依赖挪到 devDependencies · 它们已打进 bundle；electron-builder 对 `workspace:`、`catalog:` 的收集没核实过，挪走就不经过它（E9）
 - 自定：productName 写在哪 · 不写进 `apps/desktop/package.json`，只写在打包配置里，经 `extraMetadata` 注入包内的 package.json · Electron 优先取 productName，写进源码的 package.json 会让开发模式的应用名和数据目录跟着变（E15；P6 实测）
 - 自定：许可证文件 · LICENSE、NOTICE 和一份「三行字体版权 + OFL 1.1 全文」放进包的资源目录 · NOTICE 要求随包附 OFL 全文（E13）

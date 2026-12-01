@@ -846,7 +846,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 绝不入库 | uxkit（Claude 真实 CSS / DOM fixtures / 品牌 token）、`.env`、密钥；开 GitHub secret scanning + push protection | §8、§11 |
 | 仓库标配 | README（中英）、CONTRIBUTING、CODE_OF_CONDUCT、**SECURITY.md**（沙箱产品必须有漏洞披露渠道）、issue / PR 模板、dependabot、`.editorconfig`、oxlint | 两家都有 |
 | CI | `ci.yml`：PR 触发 install / typecheck / lint / test；另起 `release.yml`，打 tag 时打 macOS arm64 与 Linux x64 两个包、建草稿 Release；nightly 可选 | DeepChat `build / prcheck / release / _package-{linux,macos,windows}`；Cherry `ci / nightly-build / release-packages` |
-| 签名与分发 | macOS 公证要 Apple Developer（年费）、Windows 签名证书更贵——**阶段 7 做**，Release 里写明"未签名，首次打开要在系统设置 → 隐私与安全性 → 仍要打开"；sandbox-runtime 三个 helper 放 asar 外 | [sandbox-runtime-mechanisms](../reference/sandbox-runtime-mechanisms.md) §三 |
+| 签名与分发 | macOS 公证要 Apple Developer（年费）、Windows 签名证书更贵——**阶段 7 做**，Release 里写明"未签名，首次打开要在系统设置 → 隐私与安全性 → 仍要打开"；sandbox-runtime 随包的两个 helper（apply-seccomp 与 srt-proxy-agent.jar） 放 asar 外 | [sandbox-runtime-mechanisms](../reference/sandbox-runtime-mechanisms.md) §三 |
 | 版本 | `0.x` semver，tag `v0.1.0`；CHANGELOG 由 commit 生成（release-please 或 changesets） | DeepChat 有 CHANGELOG + commitlint |
 
 ### 阶段 0：地基（半天 + 1 周）
