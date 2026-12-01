@@ -23,12 +23,12 @@
   - [x] 1.7（2026-12-01 两轮跑完，全部通过，结果在 evidence P8）P8（CI，等 owner 推临时工作流）：lead 在探针分支上照 evidence P8 的「做什么」备好 workflow 与脚本（照 §安装包怎么打 改好的打包配置，含挪好的依赖分类）；草稿 PR 不合并、不开自动合并。跑完按「结果是 X 就改什么」改 spec，结论写进 evidence，原始输出进私有笔记；见到的 warn 行逐条定去向。
 - [ ] 2. 段一 · 安装包与草稿发布（守验收 1–13）
   - [x] 2.10（2026-12-01 测试作者提交 12630fa；冒烟的手跑挪到 2.3 填完支撑代码之后）（段一最先做）测试作者先提交：新上下文的测试作者，只读 spec 与本 plan 的验收矩阵，按矩阵写用例并提交：版本比对的逐例用例（字面量见验收 1）、读工作流与打包配置的用例（用 `yaml` 解析）、`sandboxPathsFor` 与 denyWrite 的用例、两种连接的 `clientVersion` 用例、desktop 接线的 e2e、冒烟文件的全部断言（fuse 的期望字节、OFL 的 sha256 与三行版权都写成字面量，sha256 的推导脚本一起提交）。单元与 e2e 用例在现有代码上要红；冒烟用 P8 的包在草稿 PR 上手跑一次，红在版本号与许可证文件的断言上，运行号记进 log.md。log.md 记一行 `测试作者提交：<提交号>`。
-  - [ ] 2.1 打包配置（实现者，不改测试作者的断言）：electron-builder 26.18.0 与 `yaml` 2.9.1 精确钉版；`apps/desktop/electron-builder.yml`（含 `electronFuses`、写全十二项的 `deb.depends`、两个 `artifactName`）；依赖分类调整；`apps/desktop/package.json` 改 0.1.0，加 `repository`（deb 的维护者写在打包配置里，D12）；`licenses/OFL-1.1.txt`。`pnpm-workspace.yaml` 只在需要时往 `ignoredBuiltDependencies` 追加（它在 architecture_paths 里，按架构改动评审）。
-  - [ ] 2.2 §对 04 的增补：`helperPaths` 加 `resourcesPath` 参数，新增 `sandboxPathsFor`，`createDesktopSandboxRuntime` 改由它取 helper 与 `srtPackageDir`。§对 03 的增补：`McpPoolOptions.clientVersion` 接进 stdio 与 HTTP 两种连接，`createDesktopMcp` 传 `app.getVersion()`。
-  - [ ] 2.3 `apps/desktop/packaging/check-tag.mjs`；冒烟文件里测试作者留给实现者的支撑代码（解包、安装、启动、找 pid、按偏移读日志、收尾与诊断），断言不动。要改 vitest 配置的话，那也是门禁文件，同 2.4。
-  - [ ] 2.4 `.github/workflows/release.yml` 与发布说明模板 `apps/desktop/packaging/release-notes.md`。这一步的 PR 改门禁文件：评审通过也不开自动合并，等 owner 点名合并；推送成批，免得互相取消 e2e。
-  - [ ] 2.5 文档同步：照 spec §文档同步 各条（overview 技术栈表加 electron-builder 与 `yaml` 两行；`SECURITY.md`；总参考 §13「签名与分发」与「阶段 0 之前」的「CI」两格）。
-  - [ ] 2.6 「以后再说」登记下面这些，每条一行：
+  - [x] 2.1 打包配置（实现者，不改测试作者的断言）：electron-builder 26.18.0 与 `yaml` 2.9.1 精确钉版；`apps/desktop/electron-builder.yml`（含 `electronFuses`、写全十二项的 `deb.depends`、两个 `artifactName`）；依赖分类调整；`apps/desktop/package.json` 改 0.1.0，加 `repository`（deb 的维护者写在打包配置里，D12）；`licenses/OFL-1.1.txt`。`pnpm-workspace.yaml` 只在需要时往 `ignoredBuiltDependencies` 追加（它在 architecture_paths 里，按架构改动评审）。
+  - [x] 2.2 §对 04 的增补：`helperPaths` 加 `resourcesPath` 参数，新增 `sandboxPathsFor`，`createDesktopSandboxRuntime` 改由它取 helper 与 `srtPackageDir`。§对 03 的增补：`McpPoolOptions.clientVersion` 接进 stdio 与 HTTP 两种连接，`createDesktopMcp` 传 `app.getVersion()`。
+  - [x] 2.3 `apps/desktop/packaging/check-tag.mjs`；冒烟文件里测试作者留给实现者的支撑代码（解包、安装、启动、找 pid、按偏移读日志、收尾与诊断），断言不动。要改 vitest 配置的话，那也是门禁文件，同 2.4。
+  - [x] 2.4 `.github/workflows/release.yml` 与发布说明模板 `apps/desktop/packaging/release-notes.md`。这一步的 PR 改门禁文件：评审通过也不开自动合并，等 owner 点名合并；推送成批，免得互相取消 e2e。
+  - [x] 2.5 文档同步：照 spec §文档同步 各条（overview 技术栈表加 electron-builder 与 `yaml` 两行；`SECURITY.md`；总参考 §13「签名与分发」与「阶段 0 之前」的「CI」两格）。
+  - [x] 2.6 「以后再说」登记下面这些，每条一行：
     - macOS 签名与公证（要 Apple 开发者账号；01 §SQLite 实现约束 的「公证」随这一条） · owner · 决定给别人用时，阶段 7 · packaging §给你看的一页「不做」
     - 自动更新 · lead · 签名之后（macOS 上依赖签名） · packaging §给你看的一页「不做」
     - Windows 安装包 · lead · 上游沙箱在 Windows 上稳定之后，与阶段 7 的 Windows 签名一起 · packaging D3
@@ -62,7 +62,7 @@
 - 冒烟进不进 `ci-ok`（spec 开放问题 2）：owner 定，合并后至少跑过两次 tag 再定。
 - 第 6 步「准备走查」排在倒数第二，是 2026-11-29 交代的做法；本项目补充第 8 条写的尾部是「对照验收核对、清理、owner 验收」三项，两者不一致，批 ready 时请 owner 定按哪个。
 - 开发版的 Electron 同样认 `ELECTRON_RUN_AS_NODE`，沙箱里的命令可能借它读开发版存的 key：评审列为未证实、属既有问题，没复现，碰安全，请 owner 看要不要另起一份（关 fuse 只管安装版）。
-- 总参考行数余量：上限 1200，现在 1168（1.1 的一行已加）；2.6 要加约 11 行，够用，之后的 spec 余量更小。
+- 总参考行数余量：上限 1200，现在 1196，只剩 4 行（1.1 的一行已加）；2.6 要加约 11 行，够用，之后的 spec 余量更小。
 
 ## 验收矩阵
 
