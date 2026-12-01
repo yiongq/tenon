@@ -1,0 +1,467 @@
+/**
+ * docs/features/packaging/spec.md read off `.github/workflows/release.yml` (parsed with `yaml`, never
+ * matched as text): 验收 1 (the `version` job, who needs it, and a failing check that nothing swallows),
+ * 验收 8 (the draft and its self-check), and the rules of 「一直要成立的规矩」 that the workflow itself
+ * has to keep: the runner labels (4), the triggers and permissions and what is uploaded (5), no `${{`
+ * in a script (6), and no sandbox tool or system setting touched before the deb is installed (7).
+ * Also what §安装包怎么打「工作流」 says in words: `--publish never`, `CSC_FOR_PULL_REQUEST` on the
+ * macOS packaging step, the time limits.
+ *
+ * The workflow is written after these tests, so every case starts red with "does not exist yet".
+ * Every expected value is a literal from the spec; none is read from the file under test.
+ */
+import { spawnSync } from 'node:child_process'
+import { expect, it } from 'vitest'
+import {
+  desktopPackageJson,
+  isRec,
+  list,
+  readRepoYaml,
+  rec,
+  REPO_ROOT,
+  repoPath,
+  strings,
+} from '../support/packaging.js'
+import type { Rec } from '../support/packaging.js'
+
+const WORKFLOW = '.github/workflows/release.yml'
+
+/** The step that compares the tag: what spec 验收 1 says its `if` and its `run` are, word for word. */
+const CHECK_STEP_IF = "github.ref_type == 'tag'"
+const CHECK_STEP_RUN = 'node apps/desktop/packaging/check-tag.mjs'
+/** The condition of the release job (spec §安装包怎么打「工作流（建草稿）」), as its two halves. */
+const RELEASE_CONDITIONS = ["github.event_name == 'push'", "github.ref_type == 'tag'"]
+
+const PR_PATHS = [
+  '.github/workflows/release.yml',
+  'apps/desktop/electron-builder.yml',
+  'apps/desktop/package.json',
+  'apps/desktop/electron.vite.config.ts',
+  'apps/desktop/packaging/**',
+  'apps/desktop/resources/**',
+  'apps/desktop/src/main/**',
+  'apps/desktop/test/package-smoke/**',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'LICENSE',
+  'NOTICE',
+]
+
+function workflow(): Rec {
+  return rec(readRepoYaml(WORKFLOW), WORKFLOW)
+}
+
+function jobsOf(flow: Rec): Record<string, Rec> {
+  const found = rec(flow['jobs'], 'jobs')
+  return Object.fromEntries(Object.entries(found).map(([id, one]) => [id, rec(one, `job ${id}`)]))
+}
+
+function job(id: string): Rec {
+  const found = jobsOf(workflow())[id]
+  if (found === undefined) throw new Error(`the workflow has no job named ${id}`)
+  return found
+}
+
+function stepsOf(owner: Rec, id: string): Rec[] {
+  return list(owner['steps'], `${id}.steps`).map((step, index) =>
+    rec(step, `${id}.steps[${index}]`),
+  )
+}
+
+/** Every step of every job, with the job it belongs to. */
+function everyStep(flow: Rec): { job: string; step: Rec; index: number }[] {
+  return Object.entries(jobsOf(flow)).flatMap(([id, one]) =>
+    stepsOf(one, id).map((step, index) => ({ job: id, step, index })),
+  )
+}
+
+/** A `run` script, or an empty string for a step that has none. */
+function runOf(step: Rec): string {
+  return typeof step['run'] === 'string' ? step['run'] : ''
+}
+
+/** A condition without its `${{ }}` wrapper and with one space between words. */
+function condition(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const wrapped = /^\s*\$\{\{([\s\S]*)\}\}\s*$/.exec(value)
+  return (wrapped?.[1] ?? value).trim().replace(/\s+/g, ' ')
+}
+
+/** The halves of a condition that is only `a && b && ...`; null when it has an `||` in it. */
+function conjuncts(value: unknown): string[] | null {
+  const text = condition(value)
+  return text.includes('||') ? null : text.split('&&').map((part) => part.trim())
+}
+
+/** The variables a step sees: the workflow's, its job's and its own, the nearest last. */
+function envOf(flow: Rec, owner: Rec, step: Rec): Rec {
+  return {
+    ...(isRec(flow['env']) ? flow['env'] : {}),
+    ...(isRec(owner['env']) ? owner['env'] : {}),
+    ...(isRec(step['env']) ? step['env'] : {}),
+  }
+}
+
+/** The words of one shell command, quotes taken off; a `\` + newline joins the lines. */
+function words(command: string): string[] {
+  const text = command.replace(/\\\r?\n/g, ' ')
+  const out: string[] = []
+  let current = ''
+  let quote: string | null = null
+  let started = false
+  for (const char of text) {
+    if (quote !== null) {
+      if (char === quote) quote = null
+      else current += char
+    } else if (char === '"' || char === "'") {
+      quote = char
+      started = true
+    } else if (/\s/.test(char)) {
+      if (started) out.push(current)
+      current = ''
+      started = false
+    } else {
+      current += char
+      started = true
+    }
+  }
+  if (started) out.push(current)
+  return out
+}
+
+/** `gh release create`'s own words: the tag, the flags (with their values) and the files. */
+function parseCreate(script: string): {
+  tag: string
+  flags: Map<string, string | true>
+  files: string[]
+} {
+  const line = script
+    .replace(/\\\r?\n/g, ' ')
+    .split('\n')
+    .find((one) => /\bgh\s+release\s+create\b/.test(one))
+  if (line === undefined) throw new Error('no line runs gh release create')
+  const all = words(line)
+  const at = all.findIndex(
+    (word, i) => word === 'gh' && all[i + 1] === 'release' && all[i + 2] === 'create',
+  )
+  const rest = all.slice(at + 3)
+  const withValue = new Set([
+    '--title',
+    '-t',
+    '--notes',
+    '-n',
+    '--notes-file',
+    '-F',
+    '--target',
+    '--repo',
+    '-R',
+  ])
+  const flags = new Map<string, string | true>()
+  const positional: string[] = []
+  for (let i = 0; i < rest.length; i += 1) {
+    const word = rest[i] ?? ''
+    if (!word.startsWith('-')) positional.push(word)
+    else if (word.includes('='))
+      flags.set(word.slice(0, word.indexOf('=')), word.slice(word.indexOf('=') + 1))
+    else if (withValue.has(word)) {
+      flags.set(word, rest[i + 1] ?? '')
+      i += 1
+    } else flags.set(word, true)
+  }
+  return { tag: positional[0] ?? '', flags, files: positional.slice(1) }
+}
+
+it('packaging 验收 1: the version job always runs, both builds need it and the release job needs all three', () => {
+  const flow = workflow()
+  const jobs = jobsOf(flow)
+  expect(Object.keys(jobs)).toEqual(
+    expect.arrayContaining(['version', 'build-mac', 'build-linux', 'release']),
+  )
+  const needs = (id: string): string[] => strings(jobs[id]?.['needs'], `${id}.needs`).toSorted()
+  // `version` has no condition of its own: a skipped job reports success and would let the builds
+  // through (E18); and nothing makes its failure not count.
+  expect(jobs['version'], 'version job').not.toHaveProperty('if')
+  expect(jobs['version'], 'version job').not.toHaveProperty('continue-on-error')
+  expect(needs('build-mac'), 'build-mac needs').toContain('version')
+  expect(needs('build-linux'), 'build-linux needs').toContain('version')
+  expect(jobs['build-mac'], 'build-mac').not.toHaveProperty('if')
+  expect(jobs['build-linux'], 'build-linux').not.toHaveProperty('if')
+  expect(needs('release'), 'release needs').toEqual(['build-linux', 'build-mac', 'version'])
+})
+
+/** The command line entry of the tag check, run for real: TAG from the environment. */
+function runCheckTag(tag: string) {
+  return spawnSync(process.execPath, [repoPath('apps/desktop/packaging/check-tag.mjs')], {
+    cwd: REPO_ROOT,
+    env: { ...process.env, TAG: tag },
+    encoding: 'utf8',
+    timeout: 30_000,
+  })
+}
+
+it('packaging 验收 1: the tag check exits non-zero on a mismatch and nothing in the workflow swallows it', () => {
+  // TAG against the version of apps/desktop/package.json.
+  const version = String(desktopPackageJson()['version'])
+  expect(runCheckTag(`v${version}`).status, 'exit code for the tag of the version').toBe(0)
+  for (const wrong of ['v9.9.9', version, `v${version}-rc.1`, `refs/tags/v${version}`]) {
+    const result = runCheckTag(wrong)
+    expect(result.status, `exit code for TAG=${JSON.stringify(wrong)}`).toBe(1)
+    // Both values go to stderr, so that the log of a red job says what was compared.
+    expect(result.stderr, `stderr for TAG=${JSON.stringify(wrong)}`).toContain(version)
+    expect(result.stderr, `stderr for TAG=${JSON.stringify(wrong)}`).toContain(wrong)
+  }
+  // The step in the version job: its `if` and `run` word for word, no `shell:`, nothing that lets a
+  // failure pass (`continue-on-error` on the step or the job, `|| true`), a checkout before it, and
+  // the tag name coming through the environment variable TAG.
+  const flow = workflow()
+  const versionJob = job('version')
+  const steps = stepsOf(versionJob, 'version')
+  const checks = steps.filter((step) => runOf(step).includes('check-tag.mjs'))
+  expect(checks, 'steps of the version job that run check-tag.mjs').toHaveLength(1)
+  const check = checks[0] as Rec
+  expect(condition(check['if']), 'its if').toBe(CHECK_STEP_IF)
+  expect(runOf(check).trim(), 'its run').toBe(CHECK_STEP_RUN)
+  expect(check, 'the check step').not.toHaveProperty('shell')
+  expect(check, 'the check step').not.toHaveProperty('continue-on-error')
+  expect(versionJob, 'version job').not.toHaveProperty('continue-on-error')
+  expect(versionJob, 'version job').not.toHaveProperty('defaults')
+  expect(condition(envOf(flow, versionJob, check)['TAG']), 'its TAG').toBe('github.ref_name')
+  const checkout = steps.findIndex((step) =>
+    String(step['uses'] ?? '').startsWith('actions/checkout@'),
+  )
+  expect(checkout, 'a checkout step before the check').toBeGreaterThanOrEqual(0)
+  expect(checkout).toBeLessThan(steps.indexOf(check))
+  // No step after it turns a failure around, and no `|| true` anywhere in the job's scripts.
+  for (const [index, step] of steps.entries()) {
+    expect(runOf(step), `version.steps[${index}] run`).not.toMatch(/\|\|\s*(true|:|exit\s+0)\b/)
+    expect(condition(step['if']), `version.steps[${index}] if`).not.toMatch(/\balways\(\)/)
+  }
+})
+
+it('packaging 验收 1: on a run that is not a tag the version job says so and succeeds, so the builds are not skipped', () => {
+  const steps = stepsOf(job('version'), 'version')
+  const notTag = steps.filter((step) => condition(step['if']) === "github.ref_type != 'tag'")
+  expect(notTag, 'steps that run only when the ref is not a tag').toHaveLength(1)
+  expect(runOf(notTag[0] as Rec)).toContain('不是 tag，不比对')
+  expect(runOf(notTag[0] as Rec)).not.toMatch(/\bexit\s+[1-9]/)
+})
+
+it('packaging 规矩 4: every job runs on the literal macos-15 or ubuntu-24.04, never a latest label or an expression', () => {
+  const jobs = jobsOf(workflow())
+  expect(
+    Object.fromEntries(
+      ['version', 'build-mac', 'build-linux', 'release'].map((id) => [id, jobs[id]?.['runs-on']]),
+    ),
+  ).toEqual({
+    version: 'ubuntu-24.04',
+    'build-mac': 'macos-15',
+    'build-linux': 'ubuntu-24.04',
+    release: 'ubuntu-24.04',
+  })
+  for (const [id, one] of Object.entries(jobs)) {
+    expect(['macos-15', 'ubuntu-24.04'], `runs-on of ${id}`).toContain(one['runs-on'])
+  }
+  // Nothing anywhere in the file (comments aside) names a latest label.
+  expect(JSON.stringify(workflow())).not.toMatch(/-latest\b/)
+})
+
+it('packaging 规矩 5: the triggers are tag pushes, manual runs and pull requests on the listed paths, and never pull_request_target', () => {
+  const flow = workflow()
+  const triggers = rec(flow['on'], 'on')
+  expect(Object.keys(triggers).toSorted()).toEqual(['pull_request', 'push', 'workflow_dispatch'])
+  expect(rec(triggers['push'], 'on.push')).toEqual({ tags: ['v*'] })
+  const pullRequest = rec(triggers['pull_request'], 'on.pull_request')
+  expect(strings(pullRequest['paths'], 'on.pull_request.paths').toSorted()).toEqual(
+    [...PR_PATHS].toSorted(),
+  )
+  expect(pullRequest).not.toHaveProperty('paths-ignore')
+  expect(JSON.stringify(flow)).not.toContain('pull_request_target')
+})
+
+it('packaging 规矩 5: the workflow reads and every job states its own permissions, and only release writes, only on a tag push', () => {
+  const flow = workflow()
+  expect(flow['permissions'], 'the workflow-level permissions').toEqual({ contents: 'read' })
+  const jobs = jobsOf(flow)
+  expect(jobs['version']?.['permissions'], 'version').toEqual({ contents: 'read' })
+  expect(jobs['build-mac']?.['permissions'], 'build-mac').toEqual({ contents: 'read' })
+  expect(jobs['build-linux']?.['permissions'], 'build-linux').toEqual({ contents: 'read' })
+  expect(jobs['release']?.['permissions'], 'release').toEqual({ contents: 'write' })
+  for (const [id, one] of Object.entries(jobs)) {
+    expect(one, `job ${id} states permissions`).toHaveProperty('permissions')
+  }
+  // The release job only runs on a push of a tag: both halves, and nothing joined by `||`.
+  const halves = conjuncts(jobs['release']?.['if'])
+  expect(halves, 'the release job has an if made of && only').not.toBeNull()
+  expect([...(halves ?? [])].toSorted()).toEqual([...RELEASE_CONDITIONS].toSorted())
+  // Only `release` is given a write of any kind.
+  for (const [id, one] of Object.entries(jobs)) {
+    if (id === 'release') continue
+    expect(
+      Object.values(rec(one['permissions'], `${id}.permissions`)),
+      `${id}: permission values`,
+    ).not.toContain('write')
+  }
+})
+
+it('packaging 规矩 5: an installer is uploaded as an artifact only on a tag push, and only the diagnostics on a failure', () => {
+  const flow = workflow()
+  const uploads = everyStep(flow)
+    .filter(({ step }) => String(step['uses'] ?? '').startsWith('actions/upload-artifact@'))
+    .map(({ job: id, step }) => ({
+      id,
+      step,
+      path: String(rec(step['with'], `${id} upload with`)['path']),
+    }))
+  expect(uploads.length, 'upload steps in the workflow').toBeGreaterThan(0)
+  const diagnostics = uploads.filter((one) => one.path.includes('diagnostics'))
+  const installers = uploads.filter((one) => !one.path.includes('diagnostics'))
+  // The diagnostics go up when something failed.
+  for (const { id, step } of diagnostics) {
+    expect(condition(step['if']), `${id}: the diagnostics upload runs on failure`).toContain(
+      'failure()',
+    )
+  }
+  // Anything else that is uploaded is the installer: only a push of a tag, and kept 7 days.
+  for (const { id, step } of installers) {
+    expect(
+      [...(conjuncts(step['if']) ?? [])].toSorted(),
+      `${id}: the installer upload's if`,
+    ).toEqual([...RELEASE_CONDITIONS].toSorted())
+    expect(rec(step['with'], 'with')['retention-days'], `${id}: retention`).toBe(7)
+  }
+  // Each build job has both kinds, and nothing else uploads.
+  for (const id of ['build-mac', 'build-linux']) {
+    expect(
+      diagnostics.filter((one) => one.id === id),
+      `${id} uploads diagnostics`,
+    ).toHaveLength(1)
+    expect(
+      installers.filter((one) => one.id === id),
+      `${id} uploads the installer`,
+    ).toHaveLength(1)
+  }
+  expect(
+    uploads
+      .filter((one) => one.id !== 'build-mac' && one.id !== 'build-linux')
+      .map((one) => one.id),
+  ).toEqual([])
+})
+
+it('packaging 规矩 6: no run script holds a GitHub expression, and the tag name reaches a script only through the environment', () => {
+  const flow = workflow()
+  const steps = everyStep(flow)
+  expect(steps.length).toBeGreaterThan(0)
+  for (const { job: id, step, index } of steps) {
+    expect(runOf(step), `${id}.steps[${index}].run`).not.toContain('${{')
+  }
+  // Wherever a script names the tag it was handed, TAG is an env of that step, the job or the file,
+  // and it is the ref name.
+  for (const { job: id, step, index } of steps) {
+    if (!/\$\{?TAG\b/.test(runOf(step))) continue
+    const own = envOf(flow, job(id), step)
+    expect(condition(own['TAG']), `${id}.steps[${index}] env TAG`).toBe('github.ref_name')
+  }
+})
+
+it('packaging 规矩 7: the workflow installs no sandbox tool and changes no sysctl or AppArmor setting before the deb is installed', () => {
+  const flow = workflow()
+  for (const { job: id, step, index } of everyStep(flow)) {
+    // A comment may name the tools (to say the deb brings them); a command may not.
+    const script = runOf(step)
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('#'))
+      .join('\n')
+    expect(script, `${id}.steps[${index}].run`).not.toMatch(/\b(bubblewrap|bwrap|socat|ripgrep)\b/)
+    expect(script, `${id}.steps[${index}].run`).not.toMatch(/\bsysctl\b[^\n]*(-w\b|--write\b|=)/)
+    expect(script, `${id}.steps[${index}].run`).not.toMatch(
+      /apparmor_parser|\/etc\/apparmor\.d|\baa-(enforce|complain|disable)\b/,
+    )
+  }
+  expect(JSON.stringify(flow)).not.toContain('--no-sandbox')
+})
+
+it('packaging 验收 8: the release job creates a draft with --draft and --verify-tag and two files, then checks it with gh release view', () => {
+  const release = job('release')
+  const steps = stepsOf(release, 'release')
+  const creating = steps.filter((step) => /\bgh\s+release\s+create\b/.test(runOf(step)))
+  expect(creating, 'steps that run gh release create').toHaveLength(1)
+  const create = parseCreate(runOf(creating[0] as Rec))
+  expect(create.tag, 'the tag').toMatch(/^\$(TAG|\{TAG\})$/)
+  expect(create.flags.get('--draft'), '--draft').toBe(true)
+  expect(create.flags.get('--verify-tag'), '--verify-tag').toBe(true)
+  expect(create.flags.get('--title'), '--title').toMatch(/^\$(TAG|\{TAG\})$/)
+  expect(create.flags.get('--notes-file'), '--notes-file').toBe(
+    'apps/desktop/packaging/release-notes.md',
+  )
+  expect(create.flags.has('--generate-notes'), 'no generated notes').toBe(false)
+  expect(create.flags.has('--prerelease'), 'no --prerelease').toBe(false)
+  // Exactly the two installers, nothing else (GitHub adds the two source archives by itself).
+  expect(create.files, 'files attached').toHaveLength(2)
+  expect(new Set(create.files).size).toBe(2)
+  // The release is looked for first, and looked at again after it is made: the second look asks
+  // for isDraft, name and assets, and a failing look fails the job.
+  const views = steps
+    .map((step, index) => ({ index, script: runOf(step), step }))
+    .filter(({ script }) => /\bgh\s+release\s+view\b/.test(script))
+  const at = steps.indexOf(creating[0] as Rec)
+  expect(views.length, 'steps that run gh release view').toBeGreaterThanOrEqual(2)
+  expect(views[0]?.index, 'a look before the release is created').toBeLessThan(at)
+  const last = views.at(-1)
+  expect(last?.index, 'a look after the release is created').toBeGreaterThan(at)
+  const json = /--json\s+(\S+)/.exec(last?.script ?? '')?.[1] ?? ''
+  expect(json.replace(/["']/g, '').split(',').toSorted(), 'the fields it asks for').toEqual([
+    'assets',
+    'isDraft',
+    'name',
+  ])
+  for (const { step, script } of views) {
+    expect(step, 'a gh release view step').not.toHaveProperty('continue-on-error')
+    expect(script).not.toMatch(/\|\|\s*(true|:|exit\s+0)\b/)
+  }
+  expect(steps[at], 'the create step').not.toHaveProperty('continue-on-error')
+  // Nothing in the job deletes or publishes a release: the owner does that.
+  for (const step of steps) {
+    expect(runOf(step)).not.toMatch(/\bgh\s+release\s+(delete|edit|upload)\b/)
+    expect(runOf(step)).not.toMatch(/--draft(=|\s+)false/)
+  }
+})
+
+it('packaging 工作流: the macOS packaging step sets CSC_FOR_PULL_REQUEST and both builds package with --publish never', () => {
+  const flow = workflow()
+  for (const id of ['build-mac', 'build-linux']) {
+    const packaging = stepsOf(job(id), id).filter((step) =>
+      /\belectron-builder\b/.test(runOf(step)),
+    )
+    expect(packaging, `${id}: steps that run electron-builder`).toHaveLength(1)
+    expect(runOf(packaging[0] as Rec), `${id}: its command`).toContain('--publish never')
+  }
+  const mac = stepsOf(job('build-mac'), 'build-mac').find((step) =>
+    /\belectron-builder\b/.test(runOf(step)),
+  ) as Rec
+  expect(String(envOf(flow, job('build-mac'), mac)['CSC_FOR_PULL_REQUEST'])).toBe('true')
+})
+
+it('packaging 工作流: both builds run the smoke on PACKAGE_SMOKE_DIR with two vitest workers', () => {
+  const flow = workflow()
+  for (const id of ['build-mac', 'build-linux']) {
+    const smoke = stepsOf(job(id), id).filter((step) => runOf(step).includes('package-smoke'))
+    expect(smoke, `${id}: steps that run the smoke`).toHaveLength(1)
+    const step = smoke[0] as Rec
+    expect(runOf(step)).toContain('vitest')
+    expect(runOf(step)).toContain('--maxWorkers=2')
+    expect(
+      String(envOf(flow, job(id), step)['PACKAGE_SMOKE_DIR'] ?? ''),
+      `${id}: PACKAGE_SMOKE_DIR`,
+    ).not.toBe('')
+  }
+})
+
+it('packaging 工作流: the time limits are 45 minutes for a build and 10 for version and release', () => {
+  const jobs = jobsOf(workflow())
+  expect({
+    version: jobs['version']?.['timeout-minutes'],
+    'build-mac': jobs['build-mac']?.['timeout-minutes'],
+    'build-linux': jobs['build-linux']?.['timeout-minutes'],
+    release: jobs['release']?.['timeout-minutes'],
+  }).toEqual({ version: 10, 'build-mac': 45, 'build-linux': 45, release: 10 })
+})
