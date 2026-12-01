@@ -129,11 +129,18 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 - 工作流（触发与权限）：新建 `.github/workflows/release.yml`（门禁文件），触发只有推 `v*` tag、手动与 `pull_request`（不用 `pull_request_target`，D33）。PR 只在改了这些路径时触发：`.github/workflows/release.yml`、`apps/desktop/electron-builder.yml`、`apps/desktop/package.json`、`apps/desktop/electron.vite.config.ts`、`apps/desktop/packaging/**`、`apps/desktop/resources/**`、`apps/desktop/src/main/**`、`apps/desktop/test/package-smoke/**`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`LICENSE`、`NOTICE`。顶层 `permissions: contents: read`；不进 `ci-ok`。
 - 工作流（比对与构建）：`version`（`ubuntu-24.04`）不带 job 级 `if`、每次都跑：`github.ref_type` 是 tag 时跑 `check-tag.mjs`，tag 名经环境变量 `TAG`（取 `github.ref_name`）进脚本，不一致就失败；不是 tag 时打一行「不是 tag，不比对」后成功，免得构建被连带跳过却显示成功（E18）。`build-mac`（`macos-15`）与 `build-linux`（`ubuntu-24.04`）都 `needs: version`，`--publish never` 打包后跑冒烟；只在推 tag 时把那个包上传成产物（保留 7 天），PR 与手动触发不上传安装包，失败时上传诊断目录。 `build-mac` 的打包步骤设环境变量 `CSC_FOR_PULL_REQUEST: 'true'`：electron-builder 发现是 PR 触发的构建会跳过签名（P8 第一轮实测，整包 `codesign --verify` 失败），不设的话 PR 上的冒烟测的不是签过名的包（读工作流的测试查这个变量在）。
 - 工作流（建草稿）：`release`（`ubuntu-24.04`）`needs: [version, build-mac, build-linux]`，`if: github.event_name == 'push' && github.ref_type == 'tag'`，只有它 `contents: write`（D32）。先用 `gh release view "$TAG"` 查同 tag 有没有发布（含草稿），有、或查询出错（不是「找不到」）就失败、不自动删；再 `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file apps/desktop/packaging/release-notes.md <两个包>`；最后 `gh release view "$TAG" --json isDraft,name,assets` 自查：草稿、标题等于 tag、附件正好两个且都带版本号，不对就失败（E10）。
-- 冒烟（组织）：一个文件 `apps/desktop/test/package-smoke/package-smoke.test.ts`，`describe.sequential`，没设 `PACKAGE_SMOKE_DIR` 时整组跳过；每个平台只起一次应用，所有断言读这一次。`PACKAGE_SMOKE_DIR` 是构建 job 新建的空目录的绝对路径，里面只放这次打出、要上传（或 PR 上本来要上传）的那一个 zip 或 deb；冒烟只从它出发，不碰 `dist/` 里的中间产物。用例上显式设超时，不改 vitest 配置；日志路径用 `e2e/helpers/logs-dir.ts` 的 `logsDirIn` 算，不 import 会带进 Playwright 的 `e2e/helpers/app-log.ts`。
+- 冒烟（组织）：一个文件 `apps/desktop/test/package-smoke/package-smoke.test.ts`，同一文件里的用例顺序执行（`{ concurrent: false }`；Vitest 5 没有 `describe.sequential`），没设 `PACKAGE_SMOKE_DIR` 时整组跳过；每个平台只起一次应用，所有断言读这一次。`PACKAGE_SMOKE_DIR` 是构建 job 新建的空目录的绝对路径，里面只放这次打出、要上传（或 PR 上本来要上传）的那一个 zip 或 deb；冒烟只从它出发，不碰 `dist/` 里的中间产物。用例上显式设超时，不改 vitest 配置；日志路径用 `e2e/helpers/logs-dir.ts` 的 `logsDirIn` 算，不 import 会带进 Playwright 的 `e2e/helpers/app-log.ts`。
 - 冒烟（起之前）：macOS 用 `ditto -x -k` 把 zip 解到 `PACKAGE_SMOKE_DIR/unpacked/`，起的就是那里的 `Tenon.app`（绝对路径）。Linux 先断言 bubblewrap、socat、ripgrep 都没装、sysctl 是 1，再 `sudo apt-get update`，然后一条 `sudo apt-get install -y <deb>`；从 `dpkg -L tenon` 找出唯一的桌面入口文件，取 Exec、去掉 `%U` 这类字段码。两边都先断言安装版的数据目录还不存在，并在开发版的数据目录 `@tenon-app/desktop` 下放一个哨兵文件、记下目录内容的哈希。
 - 冒烟（起与等）：macOS `open -n -a <绝对路径>`，Linux 在 `xvfb-run -a` 下按 Exec 起、输出落文件；都用默认数据目录，不加参数。第一段 60 秒从启动命令返回起算，等这次启动的 `app.start`、`window.shown`、state 为 active 的 `sandbox.posture` 与 `sandbox.helpers` 四行；见到 state 不是 active 就立刻失败并打出 reasons。「这次启动」是启动前日志文件长度（没有文件就是 0）之后的行；pid 取这次 `app.start` 那一行的 `pid`，此后只看这个 pid 的行。
 - 冒烟（停与收尾）：四行都到之后，读那个 pid 的环境与命令行、Linux 上读它的渲染进程的 `/proc/<pid>/status`，再发 SIGTERM；第二段 60 秒，等 `app.quit`、运行标记被删、那个 pid 不在了。不论成败，`afterAll` 杀掉那个 pid 与按应用路径找到的残留进程；失败时把日志文件夹、Linux 应用的输出、`ps` 里 Tenon 的进程、macOS `~/Library/Logs/DiagnosticReports/Tenon*` 拷进 `PACKAGE_SMOKE_DIR/diagnostics/`，由 job 上传。
 - 发布说明：模板 `apps/desktop/packaging/release-notes.md`，各项依次是：第一句写这是没签名的预览版；macOS 先把 Tenon.app 拖进「应用程序」再打开（E22），再经「系统设置 → 隐私与安全性 → 仍要打开」放行（E14）；Linux 怎么装（`sudo apt install ./<文件>`），Ubuntu 24.04 上沙箱在 GitHub 的镜像上装好即生效（别的机器看设置里的沙箱状态），26.04 上不可用、命令每条都问（P3、E17）；日志在 `~/Library/Application Support/Tenon/profiles/local/personal/logs`（Linux `~/.config/Tenon/…`），里面没有什么；钥匙串弹框（P7 的结果）；已知限制（§已知限制与代价）。
+- 写明的字面量（测试照这些断言；2026-12-01 测试作者反馈后补，都是把原来的话写具体）：
+  - 比对步骤：`if: github.ref_type == 'tag'`，`run: node apps/desktop/packaging/check-tag.mjs`，env `TAG: ${{ github.ref_name }}`；不是 tag 的那一步 `if: github.ref_type != 'tag'`，输出里有「不是 tag，不比对」。
+  - 建草稿：`gh release create` 在 tag 之后恰好两个位置参数（两个包各一个）；之前有一次 `gh release view` 查重，之后一次 `gh release view --json isDraft,name,assets` 自查；release job 里不出现 `gh release delete`、`edit`、`upload` 与 `--draft=false`。
+  - 产物文件名：`tenon_<版本>_arm64.zip` 与 `tenon_<版本>_amd64.deb`（P8 实测）。
+  - OFL 正文：取 Google Fonts 与 Adobe source-serif 发布的那一份 OFL.txt，从 `-----` 分隔线起到末尾，sha256 `f05e84c3000faf09cf8e445d35018b01fc0d6026953840e9398aeab501b86da2`；`@fontsource-variable` 包里的 LICENSE 与 rsms/Inter 仓库的那份字节不同，不用。三行版权写不写字体名都可以。
+  - fuse：Electron 44 有九个，第九个（WasmTrapHandlers）electron-builder 26.18 不管、保持默认开；三项关掉后的状态字节是 `000000011`。
+  - desktop 的握手版本：`createDesktopMcp` 的选项里收 `clientVersion`，由 `index.ts` 传 `app.getVersion()`；`controller.ts` 不直接 import electron 的 `app`。除矩阵里的 e2e 外，再有一条单元用例守「选项里的版本原样交给连接池」。
 
 ## 对 04 的增补
 
@@ -194,3 +201,6 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 ## 修订记录
 
 从 ready 起每次改动记一行：日期 · 哪一节 · 为什么 · 相关的提交号或 PR 号。
+
+- 2026-12-01 · §安装包怎么打「冒烟（组织）」 · Vitest 5 没有 `describe.sequential`，改成写明顺序执行（澄清） · 段一 PR
+- 2026-12-01 · §安装包怎么打 新增「写明的字面量」一条 · 测试作者写断言时规格没给出具体字面量（比对步骤、建草稿命令、文件名、OFL 取哪一份、第九个 fuse、握手版本怎么注入），照原意写具体（澄清与收紧，不放宽） · 段一 PR
