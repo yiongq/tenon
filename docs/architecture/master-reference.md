@@ -845,8 +845,8 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 许可证 | **Apache-2.0**，首个 commit 就带 `LICENSE` + `NOTICE`；从 DeepChat / Goose / sandbox-runtime 抄的文件保留原版权头并在 NOTICE 列出 | 抄的都是 Apache；**Cherry 是 AGPL，一行都不能抄** |
 | 绝不入库 | uxkit（Claude 真实 CSS / DOM fixtures / 品牌 token）、`.env`、密钥；开 GitHub secret scanning + push protection | §8、§11 |
 | 仓库标配 | README（中英）、CONTRIBUTING、CODE_OF_CONDUCT、**SECURITY.md**（沙箱产品必须有漏洞披露渠道）、issue / PR 模板、dependabot、`.editorconfig`、oxlint | 两家都有 |
-| CI | `ci.yml`：PR 触发 install / typecheck / lint / test；打 tag 触发三平台 electron-builder 打包 + GitHub Release；nightly 可选 | DeepChat `build / prcheck / release / _package-{linux,macos,windows}`；Cherry `ci / nightly-build / release-packages` |
-| 签名与分发 | macOS 公证要 Apple Developer（年费）、Windows 签名证书更贵——**阶段 7 做**，Release 里写明"未签名，首次打开需右键"；sandbox-runtime 三个 helper 放 asar 外 | [sandbox-runtime-mechanisms](../reference/sandbox-runtime-mechanisms.md) §三 |
+| CI | `ci.yml`：PR 触发 install / typecheck / lint / test；另起 `release.yml`，打 tag 时打 macOS arm64 与 Linux x64 两个包、建草稿 Release；nightly 可选 | DeepChat `build / prcheck / release / _package-{linux,macos,windows}`；Cherry `ci / nightly-build / release-packages` |
+| 签名与分发 | macOS 公证要 Apple Developer（年费）、Windows 签名证书更贵——**阶段 7 做**，Release 里写明"未签名，首次打开要在系统设置 → 隐私与安全性 → 仍要打开"；sandbox-runtime 三个 helper 放 asar 外 | [sandbox-runtime-mechanisms](../reference/sandbox-runtime-mechanisms.md) §三 |
 | 版本 | `0.x` semver，tag `v0.1.0`；CHANGELOG 由 commit 生成（release-please 或 changesets） | DeepChat 有 CHANGELOG + commitlint |
 
 ### 阶段 0：地基（半天 + 1 周）
@@ -1180,3 +1180,17 @@ Claude Desktop 的概念 → Tenon 的实现：
 - `kernel` 来源的日志行把提示与错误分开两个级别 · lead · 下一次动 kernel 的 log 回调时 · error-logs 段一评审（另记）
 - macOS 上沙箱的违规日志一块只解析一条、个别行会被静默丢掉，伪造的行可能遮住真实违规（推理，没有复现） · lead · 下一次动 04 的违规处理时 · error-logs 段二评审（另记）
 - Electron 自带的主进程报错框把没脱敏的错误文字显示在屏幕上（不落盘） · lead · 做自己的报错界面时 · error-logs 段二评审（另记）
+- macOS 签名与公证（要 Apple 开发者账号；01 §SQLite 实现约束 的「公证」随这一条） · owner · 决定给别人用时，阶段 7 · packaging §给你看的一页「不做」
+- 自动更新 · lead · 签名之后（macOS 上依赖签名） · packaging §给你看的一页「不做」
+- Windows 安装包 · lead · 上游沙箱在 Windows 上稳定之后，与阶段 7 的 Windows 签名一起 · packaging D3
+- AppImage 等其他 Linux 格式、macOS Intel 包 · lead · 有人要时；AppImage 先解决桌面入口带 `--no-sandbox` · packaging D3、D6
+- 升级 sandbox-runtime 0.0.79 到 0.0.83（0.0.80 起 Linux 沙箱里不能再建命名空间，随包的 helper 每版都变） · lead · 另走依赖升级，照 04 重跑验收 10–16 · packaging §给你看的一页「不做」
+- 包里补第三方依赖的许可证汇总 · lead · 挡上线：草稿发给别人之前 · packaging §已知限制与代价
+- Linux 没有 Secret Service 时 key 存进内核钥匙环、重启即失、不提示 · lead · 给别人发 Linux 包之前 · packaging E4
+- CHANGELOG 由提交生成（总参考「版本」那一格的 release-please 或 changesets） · lead · 有外部用户之后 · packaging 决策卡「agent 自定」
+- 再开两项 asar 相关的 fuse（完整性校验、只从 asar 加载；三项入口 fuse 已在本 spec 关掉；P8 (j) 实测开着也能起、签名校验通过） · lead · 和签名公证一起，或更早；先看 P8 的 (j) · packaging E19、P8 (j)
+- 应用里检测「从下载里就地打开」并在沙箱状态里提示（现在只靠发布说明） · lead · 给别人发包之前 · packaging E22
+- 安装版配 Tenon 自己的图标（现在是 Electron 默认图标） · owner · 把包发给别人之前 · packaging P7
+- 保存默认模型后输入框仍停在原来的模型，要再点一次切换 · lead · 下一次动模型选择时 · packaging P7
+- 去掉包里别的平台的原生模块预编译件（macOS 包约 15 MB、Linux 包约 20 MB 用不上） · lead · 下一次动打包配置时 · packaging P8 (f)
+- Ubuntu 26.04 上 04 的「写一份 bwrap 的 AppArmor 配置」在 GitHub 镜像上不够，要先卸掉系统自带的 `bwrap-userns-restrict`（这一步削弱系统自带的防护，另写 spec 前先查清和 04 在 Lima 上相反的结果） · lead · 有人在 26.04 上用 Tenon 之前 · packaging E17
