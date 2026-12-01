@@ -1,6 +1,7 @@
 # 安装包
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-01 · 「packaging 改 ready」 · 对话
 Tier: heavy — 沙箱 helper 在包里的路径、钥匙串在打包后的身份都要先实测，而且第一次对外发布安装包
 Changes: 04 §依赖（增补：打包版的 helper 路径）；04 §档位到 srt 配置（增补：打包版的「srt 包目录」取整个应用目录）；03 §接口（增补：McpPoolOptions 只增可选成员 clientVersion）
 
