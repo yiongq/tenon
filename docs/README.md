@@ -17,7 +17,7 @@
 - [custom-vendors](features/custom-vendors/spec.md) · implemented · 自定义厂商（M6） · 需要你：—
 - [error-logs](features/error-logs/spec.md) · implemented · 把 Tenon 今天只打到控制台的报错写进本地日志文件，写之前去掉机密；启动失败时告诉你日志在哪。 · 需要你：无。验收之后的补测试与走查报告的作答位在 PR #108（评审通过）。
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
-- [packaging](features/packaging/spec.md) · draft · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：一、推探针分支并开草稿 PR（改 `.github/workflows/**` 的推送要你来）：`git push o…
+- [packaging](features/packaging/spec.md) · draft · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：一、在自己的 Mac 上做 P7（做法见 evidence P7）：包是 PR 111 第二轮运行的产物 `p8-ma…
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
 
 ## 被改过的节
