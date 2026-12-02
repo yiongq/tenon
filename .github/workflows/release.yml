@@ -88,6 +88,8 @@ jobs:
           CSC_FOR_PULL_REQUEST: 'true'
         run: pnpm exec electron-builder --mac --arm64 --publish never
       # The folder holds the one package that is smoked and, on a tag, uploaded; nothing else of dist/.
+      # The upload of the installer is kept one day: it only goes from this job to `release`, and
+      # anyone who can read the repository can download an artifact, a draft is seen by writers only.
       - name: Put the zip in the smoke folder
         env:
           PACKAGE_SMOKE_DIR: ${{ runner.temp }}/package-smoke
@@ -105,7 +107,7 @@ jobs:
         with:
           name: installer-mac
           path: ${{ runner.temp }}/package-smoke/tenon_*_arm64.zip
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
       - name: Keep the diagnostics
         if: failure()
@@ -159,7 +161,7 @@ jobs:
         with:
           name: installer-linux
           path: ${{ runner.temp }}/package-smoke/tenon_*_amd64.deb
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
       - name: Keep the diagnostics
         if: failure()
@@ -172,6 +174,8 @@ jobs:
 
   # The only job that writes, and only on a tag push (D32). It makes a draft and stops there:
   # the owner reads it and presses Publish. It never deletes, edits or publishes a release.
+  # The write token (GH_TOKEN) is in the env of the three steps that run `gh`, not of the job: the
+  # checkout and the two downloads do not get it.
   release:
     name: release
     needs: [version, build-mac, build-linux]
@@ -181,7 +185,6 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
@@ -198,6 +201,8 @@ jobs:
       # A tag that already has a release, a draft included, stops the run: nothing is overwritten and
       # nothing is deleted for you. A failed look that is not "not found" stops it as well.
       - name: No release with this tag yet
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if found="$(gh release view "$TAG" 2>&1)"; then
             echo "A release named $TAG exists already (a draft counts). Delete it on GitHub, then run this again." >&2
@@ -211,6 +216,8 @@ jobs:
               ;;
           esac
       - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="${TAG#v}"
           gh release create "$TAG" --draft --verify-tag --title "$TAG" \
@@ -219,6 +226,8 @@ jobs:
             "installers/tenon_${version}_amd64.deb"
       # Read it back: a draft, titled with the tag, with exactly two files, both carrying the version.
       - name: Check the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="${TAG#v}"
           gh release view "$TAG" --json isDraft,name,assets > "$RUNNER_TEMP/draft.json"
