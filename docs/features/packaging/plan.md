@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：段一的代码、测试、文档同步都做完了，在分支 `feat/packaging-seg1`（本地，没推）；独立评审两轮加两次单点核对，结论通过，记录在 log.md。冒烟与 e2e 还没在 CI 上跑过。20 张卡都已定（ready 之后加了 D36、D37）。
-需要你：一、推分支（含 `.github/workflows/release.yml`，要你来推）：`git push origin feat/packaging-seg1`；PR 由 lead 开。二、PR 上 release 工作流的冒烟跑绿之后，请点名合并（改了门禁文件，不开自动合并）。三、合并后推 `v0.1.0`。四、仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D33）。五、log.md 里那份「不用问就能定」清单你还没表态，没认之前不生效。
+当前：段一在 PR 112，CI 全绿（含两个平台的冒烟），评审通过，冒烟层突变做完。等 owner 点名合并。
+需要你：一、点名合并 PR 112（改了门禁文件，不开自动合并）。二、合并后推 `v0.1.0`，看草稿 Release。三、仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D33）。四、临时分支 `mut/packaging-smoke`、`probe/packaging-p8` 与草稿 PR 111 可以删、可以关。五、log.md 里那份「不用问就能定」清单你还没表态，没认之前不生效。
 
 ## 分段
 
@@ -44,7 +44,7 @@
     - 去掉包里别的平台的原生模块预编译件（macOS 包约 15 MB、Linux 包约 20 MB 用不上） · lead · 下一次动打包配置时 · packaging P8 (f)
     - asar 完整性校验与只从 asar 加载两项 fuse（P8 (j) 实测开着也能起、签名校验通过） · lead · 和签名公证一起，或更早 · packaging P8 (j)
     - Ubuntu 26.04 上 04 的「写一份 bwrap 的 AppArmor 配置」在 GitHub 镜像上不够，要先卸掉系统自带的 `bwrap-userns-restrict`（这一步削弱系统自带的防护，另写 spec 前先查清和 04 在 Lima 上相反的结果） · lead · 有人在 26.04 上用 Tenon 之前 · packaging E17
-  - [ ] 2.7 段一收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`。多视角评审：「对照 spec」「安全」「突变」三个视角各派一个新上下文子 agent，只返回发现；只有复现步骤的发现另派反驳者；汇总评审写 log.md 的评审记录并决定开不开自动合并。StrykerJS 只对改动过的文件跑、只出报告（本项目补充第 5 条）。冒烟层的突变由评审手跑：把突变推到改了打包路径的草稿 PR 上，看 release 工作流的冒烟变红，运行号与个数记在评审记录的「突变：」一行，不登记给机器重跑。
+  - [x] 2.7（2026-12-02：评审两轮通过，冒烟层突变 3 个红 3 个，记录在 log.md）段一收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`。多视角评审：「对照 spec」「安全」「突变」三个视角各派一个新上下文子 agent，只返回发现；只有复现步骤的发现另派反驳者；汇总评审写 log.md 的评审记录并决定开不开自动合并。StrykerJS 只对改动过的文件跑、只出报告（本项目补充第 5 条）。冒烟层的突变由评审手跑：把突变推到改了打包路径的草稿 PR 上，看 release 工作流的冒烟变红，运行号与个数记在评审记录的「突变：」一行，不登记给机器重跑。
   - [ ] 2.8 owner 推 `v0.1.0` tag；CI 出草稿 Release，冒烟在两个平台上都过。
   - [ ] 2.9 把 2.8 那次运行的运行号、两个构建 job 的冒烟报告（通过的用例名）记进 log.md：冒烟用例在平时的 CI 里只被跳过，改 implemented 时 trace 以这一条为准。
 - [ ] 3. 对照验收逐条核对；spec 的开放问题与本 plan 的 Open 要么写明已定，要么挪进「以后再说」；数验收条数与改动行数（本项目补充第 6 条「预算检查点」）。
