@@ -245,7 +245,11 @@ describe('when the seam is on (M6 不变量 19)', () => {
       // A packaged build never reads it, whatever it holds. Electron gives a packaged build its
       // resources folder, which the sandbox's helper paths are made from (packaging spec §接口).
       Object.defineProperty(process, 'resourcesPath', {
-        value: '/x/Tenon.app/Contents/Resources',
+        // The shape the folder has on this platform: the sandbox refuses any other.
+        value:
+          process.platform === 'darwin'
+            ? '/x/Tenon.app/Contents/Resources'
+            : '/opt/Tenon/resources',
         configurable: true,
         writable: true,
       })
