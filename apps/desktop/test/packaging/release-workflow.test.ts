@@ -9,8 +9,18 @@
  *
  * The workflow is written after these tests, so every case starts red with "does not exist yet".
  * Every expected value is a literal from the spec; none is read from the file under test.
+ *
+ * Added after the first review of the segment: the scripts of the release job are RUN, the text
+ * taken from the workflow itself, with a fake `gh` in front of PATH (the look for a release of the
+ * same tag, the draft, the self-check of the draft, which also needs the real `jq`); and the file
+ * names, globs and artifact names the jobs hand to each other are held against each other and
+ * against the spec's literals, since they are only used on a tag, where nothing but a real tag
+ * would show a slip.
  */
 import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   desktopPackageJson,
@@ -321,13 +331,15 @@ it('packaging 规矩 5: an installer is uploaded as an artifact only on a tag pu
       'failure()',
     )
   }
-  // Anything else that is uploaded is the installer: only a push of a tag, and kept 7 days.
+  // Anything else that is uploaded is the installer: only a push of a tag, and kept one day (it
+  // only goes from the build job to the release job; once the draft exists, the draft is the copy,
+  // and anyone who can read a public repository can download an artifact).
   for (const { id, step } of installers) {
     expect(
       [...(conjuncts(step['if']) ?? [])].toSorted(),
       `${id}: the installer upload's if`,
     ).toEqual([...RELEASE_CONDITIONS].toSorted())
-    expect(rec(step['with'], 'with')['retention-days'], `${id}: retention`).toBe(7)
+    expect(rec(step['with'], 'with')['retention-days'], `${id}: retention`).toBe(1)
   }
   // Each build job has both kinds, and nothing else uploads.
   for (const id of ['build-mac', 'build-linux']) {
@@ -464,4 +476,371 @@ it('packaging 工作流: the time limits are 45 minutes for a build and 10 for v
     'build-linux': jobs['build-linux']?.['timeout-minutes'],
     release: jobs['release']?.['timeout-minutes'],
   }).toEqual({ version: 10, 'build-mac': 45, 'build-linux': 45, release: 10 })
+})
+
+// ---------------------------------------------------------------------------------------------
+// Added after the first review of segment 1
+
+/** What each build job packages, as the spec writes the file names (`tenon_<版本>_arm64.zip`, `…_amd64.deb`). */
+const BUILDS = [
+  {
+    id: 'build-mac',
+    glob: 'tenon_*_arm64.zip',
+    file: (version: string) => `tenon_${version}_arm64.zip`,
+  },
+  {
+    id: 'build-linux',
+    glob: 'tenon_*_amd64.deb',
+    file: (version: string) => `tenon_${version}_amd64.deb`,
+  },
+] as const
+
+/** A `*` glob (nothing else of a glob is used in the workflow) as a regular expression. */
+function globMatches(glob: string, name: string): boolean {
+  const source = glob.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')
+  return new RegExp(`^${source}$`, 'u').test(name)
+}
+
+/** `job.steps[index]`, for a message and for comparing two lists of steps. */
+function label({ job: id, index }: { job: string; index: number }): string {
+  return `${id}.steps[${index}]`
+}
+
+function usesOf(flow: Rec, prefix: string): { job: string; step: Rec; index: number }[] {
+  return everyStep(flow).filter(({ step }) => String(step['uses'] ?? '').startsWith(prefix))
+}
+
+it('packaging 规矩 5: no checkout leaves the token in .git/config, in any of the four jobs', () => {
+  const flow = workflow()
+  const checkouts = usesOf(flow, 'actions/checkout@')
+  for (const id of ['version', 'build-mac', 'build-linux', 'release']) {
+    expect(
+      checkouts.filter((one) => one.job === id).length,
+      `${id}: steps that check out`,
+    ).toBeGreaterThanOrEqual(1)
+  }
+  for (const { job: id, step, index } of checkouts) {
+    expect(
+      rec(step['with'], `${id}.steps[${index}].with`)['persist-credentials'],
+      `${id}.steps[${index}]: persist-credentials`,
+    ).toBe(false)
+  }
+})
+
+it('packaging 规矩 5: GH_TOKEN, the write token, is in the env of the steps that run gh release and of no other step or job', () => {
+  const flow = workflow()
+  // Not the file's, not any job's: the checkout and the two downloads do not get it.
+  expect(isRec(flow['env']) ? flow['env'] : {}, 'workflow env').not.toHaveProperty('GH_TOKEN')
+  for (const [id, one] of Object.entries(jobsOf(flow))) {
+    expect(isRec(one['env']) ? one['env'] : {}, `${id}: job env`).not.toHaveProperty('GH_TOKEN')
+  }
+  const all = everyStep(flow)
+  const withToken = all.filter(({ step }) => isRec(step['env']) && 'GH_TOKEN' in step['env'])
+  const runningGh = all.filter(({ step }) => /\bgh\s+release\b/.test(runOf(step)))
+  expect(runningGh.length, 'steps that run gh release').toBeGreaterThanOrEqual(3)
+  expect(withToken.map(label).toSorted(), 'steps with GH_TOKEN').toEqual(
+    runningGh.map(label).toSorted(),
+  )
+  for (const one of withToken) {
+    expect(one.job, `${label(one)} is in the release job`).toBe('release')
+    expect(condition(rec(one.step['env'], 'env')['GH_TOKEN']), `${label(one)}: GH_TOKEN`).toBe(
+      'github.token',
+    )
+  }
+})
+
+it('packaging 验收 2: nothing in the two build jobs lets a red step pass, and the packaging and the smoke are one plain command each', () => {
+  for (const { id } of BUILDS) {
+    const one = job(id)
+    expect(one, `${id}`).not.toHaveProperty('continue-on-error')
+    const steps = stepsOf(one, id)
+    for (const [index, step] of steps.entries()) {
+      expect(step, `${id}.steps[${index}]`).not.toHaveProperty('continue-on-error')
+    }
+    // The packaging and the smoke: always run (no `if`), and the script is one command with no
+    // `||`, no pipe and no `;` that could turn its failure into a success.
+    for (const word of ['electron-builder', 'package-smoke']) {
+      const found = steps.filter(
+        (step) => runOf(step).includes(word) && !/\bcp\b/.test(runOf(step)),
+      )
+      expect(found, `${id}: steps that run ${word}`).toHaveLength(1)
+      const step = found[0] as Rec
+      expect(step, `${id}: the ${word} step`).not.toHaveProperty('if')
+      expect(runOf(step).trim(), `${id}: the ${word} script`).not.toMatch(/[|;&]/)
+      expect(runOf(step).trim().split('\n'), `${id}: the ${word} script is one line`).toHaveLength(
+        1,
+      )
+    }
+  }
+})
+
+it('packaging 验收 8: a tag build keeps the same file it smoked, and the file names, globs and artifact names agree from the build to the draft', () => {
+  const flow = workflow()
+  const uploads = usesOf(flow, 'actions/upload-artifact@').map(({ job: id, step }) => ({
+    id,
+    name: String(rec(step['with'], 'with')['name']),
+    path: String(rec(step['with'], 'with')['path']),
+  }))
+  const installers = uploads.filter((one) => !one.path.includes('diagnostics'))
+  const downloads = usesOf(flow, 'actions/download-artifact@').map(({ job: id, step }) => ({
+    id,
+    name: String(rec(step['with'], 'with')['name']),
+    path: String(rec(step['with'], 'with')['path']),
+  }))
+  // Each build keeps one installer; the release job downloads exactly those, into the folder its
+  // `gh release create` names the files in.
+  expect(installers.map((one) => one.id).toSorted()).toEqual(['build-linux', 'build-mac'])
+  expect(new Set(installers.map((one) => one.name)).size).toBe(2)
+  expect(downloads.map((one) => one.id)).toEqual(['release', 'release'])
+  expect(downloads.map((one) => one.name).toSorted(), 'downloaded artifacts').toEqual(
+    installers.map((one) => one.name).toSorted(),
+  )
+  for (const one of downloads) expect(one.path, `download of ${one.name}`).toBe('installers')
+  // Per build: the package is copied into the smoke folder by the glob the spec names, the smoke
+  // looks in that same folder, and the upload takes that glob from that folder, not from dist/.
+  for (const { id, glob, file } of BUILDS) {
+    const steps = stepsOf(job(id), id)
+    const copy = steps.filter((step) => /\bcp\b/.test(runOf(step)))
+    expect(copy, `${id}: steps that copy`).toHaveLength(1)
+    const line = runOf(copy[0] as Rec)
+      .split('\n')
+      .map((one) => one.trim())
+      .find((one) => one.startsWith('cp '))
+    const [, source, destination] = words(line ?? '')
+    expect(source, `${id}: what is copied`).toBe(`apps/desktop/dist/${glob}`)
+    expect(destination, `${id}: where it is copied to`).toBe('$PACKAGE_SMOKE_DIR/')
+    expect(globMatches(glob, file('0.1.0')), `${id}: the glob matches the file name`).toBe(true)
+    const folder = String(envOf(flow, job(id), copy[0] as Rec)['PACKAGE_SMOKE_DIR'] ?? '')
+    expect(folder, `${id}: PACKAGE_SMOKE_DIR of the copy`).not.toBe('')
+    const smoke = steps.find((step) => runOf(step).includes('package-smoke')) as Rec
+    expect(String(envOf(flow, job(id), smoke)['PACKAGE_SMOKE_DIR']), `${id}: of the smoke`).toBe(
+      folder,
+    )
+    const kept = installers.filter((one) => one.id === id)
+    expect(
+      kept.map((one) => one.path),
+      `${id}: what is uploaded`,
+    ).toEqual([`${folder}/${glob}`])
+  }
+})
+
+// ---------------------------------------------------------------------------------------------
+// The scripts of the release job, run for real
+
+/** A `gh` that records its arguments and says what the test tells it to; it is put first on PATH. */
+const FAKE_GH = `#!/bin/sh
+for argument in "$@"; do printf '%s\\n' "$argument" >> "$GH_CALLS"; done
+printf '%s\\n' '--' >> "$GH_CALLS"
+printf '%s' "$GH_FAKE_STDOUT"
+printf '%s' "$GH_FAKE_STDERR" >&2
+exit "\${GH_FAKE_STATUS:-0}"
+`
+
+interface FakeGh {
+  readonly stdout?: string
+  readonly stderr?: string
+  readonly status?: number
+}
+interface Ran {
+  readonly status: number | null
+  readonly stdout: string
+  readonly stderr: string
+  /** The arguments of each `gh` call, in order. */
+  readonly calls: string[][]
+}
+
+/**
+ * Runs the `run` script of `step` the way the runner does (`bash -e`), with TAG in the environment, in an
+ * empty folder that is also RUNNER_TEMP, and `gh` replaced by the fake above. The real `jq` and
+ * the rest of PATH stay.
+ */
+function runStep(step: Rec, tag: string, fake: FakeGh): Ran {
+  const dir = mkdtempSync(join(tmpdir(), 'release-step-'))
+  try {
+    const gh = join(dir, 'bin', 'gh')
+    mkdirSync(join(dir, 'bin'))
+    writeFileSync(gh, FAKE_GH)
+    chmodSync(gh, 0o755)
+    writeFileSync(join(dir, 'step.sh'), runOf(step))
+    const calls = join(dir, 'calls.txt')
+    const result = spawnSync('bash', ['-e', join(dir, 'step.sh')], {
+      cwd: dir,
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: {
+        PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`,
+        HOME: dir,
+        TAG: tag,
+        RUNNER_TEMP: dir,
+        GH_CALLS: calls,
+        GH_FAKE_STDOUT: fake.stdout ?? '',
+        GH_FAKE_STDERR: fake.stderr ?? '',
+        GH_FAKE_STATUS: String(fake.status ?? 0),
+      },
+    })
+    let recorded = ''
+    try {
+      recorded = readFileSync(calls, 'utf8')
+    } catch {
+      // gh was never called
+    }
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      calls: recorded
+        .split('--\n')
+        .filter((one) => one !== '')
+        .map((one) => one.split('\n').filter((line) => line !== '')),
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** The three steps of the release job that run `gh release`: the look before, the creation, the look after. */
+function releaseSteps(): { lookup: Rec; create: Rec; check: Rec } {
+  const steps = stepsOf(job('release'), 'release')
+  const creating = steps.filter((step) => /\bgh\s+release\s+create\b/.test(runOf(step)))
+  expect(creating, 'steps that run gh release create').toHaveLength(1)
+  const at = steps.indexOf(creating[0] as Rec)
+  const views = steps.filter((step) => /\bgh\s+release\s+view\b/.test(runOf(step)))
+  const before = views.filter((step) => steps.indexOf(step) < at)
+  const after = views.filter((step) => steps.indexOf(step) > at)
+  expect(before, 'steps that look for the release before it is made').toHaveLength(1)
+  expect(after, 'steps that look at the release after it is made').toHaveLength(1)
+  return { lookup: before[0] as Rec, create: creating[0] as Rec, check: after[0] as Rec }
+}
+
+it('packaging 验收 8: a tag that has a release already, a draft included, stops the run; only "release not found" lets it go on', () => {
+  const { lookup } = releaseSteps()
+  // Found (gh view succeeds): the run stops, and says why rather than "could not ask".
+  const found = runStep(lookup, 'v0.1.0', { stdout: '{"tagName":"v0.1.0"}\n', status: 0 })
+  expect(found.status, 'a release of this tag exists').toBe(1)
+  expect(found.stderr).toContain('A release named v0.1.0 exists already')
+  expect(found.stderr).not.toContain('Could not ask')
+  expect(found.calls[0]?.slice(0, 3), 'what was asked').toEqual(['release', 'view', 'v0.1.0'])
+  // Not found: the run goes on.
+  const none = runStep(lookup, 'v0.1.0', { stderr: 'release not found\n', status: 1 })
+  expect(none.status, 'no release of this tag').toBe(0)
+  expect(none.stderr).toBe('')
+  // Any other failure of the look is not an answer: the run stops.
+  for (const stderr of [
+    'HTTP 502: Bad Gateway\n',
+    'gh: To use GitHub CLI, run: gh auth login\n',
+    '',
+  ]) {
+    const other = runStep(lookup, 'v0.1.0', { stderr, status: 1 })
+    expect(other.status, `the look failed with ${JSON.stringify(stderr)}`).toBe(1)
+    expect(other.stderr).toContain('Could not ask GitHub')
+  }
+})
+
+it('packaging 验收 8: the draft is made from the tag, with the installers named from the tag, whatever the version', () => {
+  const { create } = releaseSteps()
+  for (const version of ['0.1.0', '12.3.45']) {
+    const made = runStep(create, `v${version}`, {})
+    expect(made.status, `v${version}: gh release create is run`).toBe(0)
+    expect(made.calls, `v${version}: one call of gh`).toHaveLength(1)
+    const args = made.calls[0] as string[]
+    expect(args.slice(0, 3)).toEqual(['release', 'create', `v${version}`])
+    expect(args).toEqual(expect.arrayContaining(['--draft', '--verify-tag']))
+    // The two files, in this order, and nothing else under installers/.
+    expect(args.filter((one) => one.startsWith('installers/'))).toEqual([
+      `installers/tenon_${version}_arm64.zip`,
+      `installers/tenon_${version}_amd64.deb`,
+    ])
+    expect(args.slice(-2)).toEqual([
+      `installers/tenon_${version}_arm64.zip`,
+      `installers/tenon_${version}_amd64.deb`,
+    ])
+    // They are the files the builds made: each matches its build's glob.
+    for (const { glob } of BUILDS) {
+      expect(
+        args.some((one) => globMatches(glob, one.replace(/^installers\//, ''))),
+        `${glob} matches one of the files`,
+      ).toBe(true)
+    }
+  }
+})
+
+const HAS_JQ = spawnSync('jq', ['--version']).status === 0
+/** Without jq a machine cannot run this one; the runner always has it, and there a missing jq is a failure, not a skip. */
+const SKIP_WITHOUT_JQ = !HAS_JQ && process.env['CI'] === undefined
+
+const DRAFT = {
+  isDraft: true,
+  name: 'v0.1.0',
+  assets: [{ name: 'tenon_0.1.0_arm64.zip' }, { name: 'tenon_0.1.0_amd64.deb' }],
+}
+const NOT_THE_DRAFT: readonly (readonly [string, unknown])[] = [
+  ['already published', { ...DRAFT, isDraft: false }],
+  ['no isDraft field', { name: DRAFT.name, assets: DRAFT.assets }],
+  ['titled with another tag', { ...DRAFT, name: 'v0.1.1' }],
+  ['titled with something else', { ...DRAFT, name: 'Tenon 0.1.0' }],
+  ['no title', { isDraft: true, assets: DRAFT.assets }],
+  ['no files', { ...DRAFT, assets: [] }],
+  ['one file', { ...DRAFT, assets: [{ name: 'tenon_0.1.0_arm64.zip' }] }],
+  [
+    'three files, two of them right',
+    { ...DRAFT, assets: [...DRAFT.assets, { name: 'release-notes.txt' }] },
+  ],
+  [
+    'three files, all of them right',
+    { ...DRAFT, assets: [...DRAFT.assets, { name: 'tenon_0.1.0_arm64.dmg' }] },
+  ],
+  [
+    'two files, neither with the version',
+    { ...DRAFT, assets: [{ name: 'Tenon-arm64.zip' }, { name: 'Tenon-amd64.deb' }] },
+  ],
+  [
+    'two files, one with another version',
+    { ...DRAFT, assets: [{ name: 'tenon_0.1.0_arm64.zip' }, { name: 'tenon_0.2.0_amd64.deb' }] },
+  ],
+  [
+    'two files, the version without its underscore',
+    { ...DRAFT, assets: [{ name: 'tenon_0.1.0.zip' }, { name: 'tenon_0.1.0.deb' }] },
+  ],
+]
+
+it.skipIf(SKIP_WITHOUT_JQ)(
+  `${HAS_JQ ? 'packaging 验收 8: the self-check passes the draft that was asked for and fails each release that is not it' : 'packaging 验收 8: the self-check of the draft [SKIPPED: jq is not installed on this machine; CI always runs it]'}`,
+  () => {
+    const { check } = releaseSteps()
+    const good = runStep(check, 'v0.1.0', { stdout: JSON.stringify(DRAFT) })
+    expect(good.status, `the right draft: ${good.stderr}`).toBe(0)
+    expect(good.calls[0]?.slice(0, 3), 'what was asked').toEqual(['release', 'view', 'v0.1.0'])
+    expect(good.calls[0]?.join(' ')).toMatch(/--json (isDraft,name,assets|assets,isDraft,name)\b/)
+    for (const [what, release] of NOT_THE_DRAFT) {
+      const bad = runStep(check, 'v0.1.0', { stdout: JSON.stringify(release) })
+      expect(bad.status, `${what}: the check fails`).toBe(1)
+    }
+    // And a failing look is a failing check.
+    expect(runStep(check, 'v0.1.0', { status: 1, stderr: 'release not found\n' }).status).not.toBe(
+      0,
+    )
+  },
+)
+
+it('packaging 验收 1: the tag check exits non-zero when TAG is not set or is empty, and does not fall back to the current version', () => {
+  const entry = repoPath('apps/desktop/packaging/check-tag.mjs')
+  const unset = { ...process.env }
+  Reflect.deleteProperty(unset, 'TAG')
+  for (const [what, env] of [
+    ['not set', unset],
+    ['empty', { ...process.env, TAG: '' }],
+    ['blank', { ...process.env, TAG: ' ' }],
+  ] as const) {
+    const result = spawnSync(process.execPath, [entry], {
+      cwd: REPO_ROOT,
+      env,
+      encoding: 'utf8',
+      timeout: 30_000,
+    })
+    expect(result.status, `exit code when TAG is ${what}`).toBe(1)
+    expect(result.stdout, `stdout when TAG is ${what}`).toBe('')
+    expect(result.stderr, `stderr when TAG is ${what}`).toContain(
+      String(desktopPackageJson()['version']),
+    )
+  }
 })

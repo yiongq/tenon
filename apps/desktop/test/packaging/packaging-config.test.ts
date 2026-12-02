@@ -9,6 +9,8 @@
  * None of these files has its final form yet, so the cases start red with "does not exist yet" or with
  * the value that is not there. Every expected value is a literal from the spec.
  */
+import { existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   desktopPackageJson,
@@ -16,6 +18,7 @@ import {
   readRepoText,
   readRepoYaml,
   rec,
+  REPO_ROOT,
   strings,
 } from '../support/packaging.js'
 import type { Rec } from '../support/packaging.js'
@@ -139,6 +142,8 @@ it('packaging 工具: the config names the app, builds into dist, packs only the
     files.some((pattern) => pattern === 'out/**' || pattern.startsWith('out/**/')),
     'files has out/**',
   ).toBe(true)
+  // Not a narrower pattern like out/**/*.js: the window's html, css and fonts are in out/ too.
+  expect(files, 'files has out/**/*, word for word').toContain('out/**/*')
   expect(files, 'files has package.json').toContain('package.json')
   // sandbox-runtime's vendor folder stays out of the asar: the helpers ride beside it (E1).
   expect(
@@ -176,6 +181,8 @@ it('packaging 验收 4: the Linux target is an x64 deb called tenon whose depend
   const deb = rec(flow['deb'], 'deb')
   expect(linux['artifactName']).toBe(ARTIFACT_NAME)
   expect(linux['executableName']).toBe('tenon')
+  // `dpkg -L tenon` and the Depends of the smoke ask for this name (验收 4).
+  expect(deb['packageName']).toBe('tenon')
   expect(linux['maintainer'] ?? deb['maintainer']).toBe(
     'yiongq <11135932+yiongq@users.noreply.github.com>',
   )
@@ -228,6 +235,34 @@ it('packaging 验收 6: LICENSE, NOTICE and licenses/OFL-1.1.txt are copied into
       `${platform}: apps/desktop/resources/licenses/OFL-1.1.txt`,
     ).toBe(true)
   }
+})
+
+it('packaging 验收 3 and 6: every extraResources source is a file or folder that exists, and LICENSE and NOTICE come from the repository root word for word', () => {
+  // `from` is relative to apps/desktop, where electron-builder runs.
+  const desktop = join(REPO_ROOT, 'apps', 'desktop')
+  for (const platform of ['mac', 'linux'] as const) {
+    const entries = extraResources(platform)
+    expect(entries.length, `${platform}: extraResources`).toBeGreaterThan(0)
+    for (const { from } of entries) {
+      expect(existsSync(resolve(desktop, from)), `${platform}: ${from} exists`).toBe(true)
+    }
+    const sources = entries.map(({ from }) => from)
+    expect(sources, `${platform}: LICENSE source`).toContain('../../LICENSE')
+    expect(sources, `${platform}: NOTICE source`).toContain('../../NOTICE')
+    expect(sources, `${platform}: OFL source`).toContain('resources/licenses/OFL-1.1.txt')
+    expect(
+      sources.filter((from) => from.endsWith('LICENSE') || from.endsWith('NOTICE')),
+      `${platform}: no other LICENSE or NOTICE source`,
+    ).toEqual(['../../LICENSE', '../../NOTICE'])
+  }
+})
+
+it('packaging 工具: the copyright line of the config is the second line of NOTICE, word for word', () => {
+  // electron-builder writes `Copyright © <year> <productName>` when none is given, and the mac
+  // About window shows it (E8, P7): the owner's line has to be set.
+  const copyright = 'Copyright 2026 Yiong (yiongq)'
+  expect(config()['copyright']).toBe(copyright)
+  expect(readRepoText('NOTICE').split('\n')[1]).toBe(copyright)
 })
 
 it('packaging 验收 8: the release notes template the draft reads exists and is not empty', () => {

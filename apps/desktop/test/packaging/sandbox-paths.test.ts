@@ -8,10 +8,16 @@
  * - Packaged: both helpers are under `<resourcesPath>/sandbox/…`, never in an asar, and the "package
  *   dir" is the WHOLE application folder: on darwin two levels above the resources folder
  *   (`/x/Tenon.app/Contents/Resources` is `/x/Tenon.app`), on linux one level above (`/opt/Tenon/resources`
- *   is `/opt/Tenon`). A packaged build with no `resourcesPath` is an error, not a fall back.
+ *   is `/opt/Tenon`). A packaged build with no `resourcesPath` is an error, not a fall back; so is one
+ *   whose `resourcesPath` is not absolute or has not the shape of a packaged app (darwin: ends in
+ *   `<name>.app/Contents/Resources`, linux: in `/resources`, and never reaches up to `/`): a wrong
+ *   shape would make a wrong, too wide folder the one that is denied.
  * - The wiring (验收 13, second case): `createDesktopSandboxRuntime` really hands srt that folder, in the
  *   config of `initialize`, the way `test/sandbox/self-test-violation.test.ts` gets at it: the real
- *   desktop startup over fake srt ports. Only the resources folder in denyWrite fails the case.
+ *   desktop startup over fake srt ports. Only the resources folder in denyWrite fails the case. It is
+ *   run once per platform and architecture of the packages (darwin arm64, linux x64) on every host, with
+ *   `process.platform` and `process.arch` set for the run, so that neither branch of the wiring depends on
+ *   the machine the test runs on.
  *
  * `sandboxPathsFor` and the second argument of `helperPaths` do not exist before the work on them
  * starts, so they are reached through the module's namespace: a missing one fails the case ("is not
@@ -99,19 +105,19 @@ describe('sandboxPathsFor and helperPaths', () => {
       const found = sandboxPathsFor({ isPackaged: true, resourcesPath: resources, platform, arch })
       expect(found.srtPackageDir, `${platform}: ${resources}`).toBe(root)
     }
-    // The same folder, on each platform's rule: one more level up on darwin than on linux.
+    // Each platform's own rule: one more level up on darwin than on linux.
     expect(
       sandboxPathsFor({
         isPackaged: true,
-        resourcesPath: '/a/b/c/d',
+        resourcesPath: '/a/b/c.app/Contents/Resources',
         platform: 'darwin',
         arch: 'arm64',
       }).srtPackageDir,
-    ).toBe('/a/b')
+    ).toBe('/a/b/c.app')
     expect(
       sandboxPathsFor({
         isPackaged: true,
-        resourcesPath: '/a/b/c/d',
+        resourcesPath: '/a/b/c/resources',
         platform: 'linux',
         arch: 'x64',
       }).srtPackageDir,
@@ -184,6 +190,84 @@ describe('sandboxPathsFor and helperPaths', () => {
     expect(dev.helpers.javaAgentJar).not.toContain(LINUX_RESOURCES)
   })
 
+  it('packaging 规矩 2: a packaged build whose resourcesPath is not absolute is an error, not a path worked out from the current folder', () => {
+    const relative = [
+      { platform: 'darwin', resources: '' },
+      { platform: 'darwin', resources: 'Resources' },
+      { platform: 'darwin', resources: './Tenon.app/Contents/Resources' },
+      { platform: 'darwin', resources: 'Tenon.app/Contents/Resources' },
+      { platform: 'darwin', resources: '../Tenon.app/Contents/Resources' },
+      { platform: 'linux', resources: '' },
+      { platform: 'linux', resources: 'resources' },
+      { platform: 'linux', resources: './resources' },
+      { platform: 'linux', resources: 'opt/Tenon/resources' },
+      { platform: 'linux', resources: '../Tenon/resources' },
+    ] as const
+    // No resourcesPath at all says so by name too, not with a type error from deep inside.
+    for (const platform of ['darwin', 'linux'] as const) {
+      expect(
+        () =>
+          sandboxPathsFor({ isPackaged: true, resourcesPath: undefined, platform, arch: 'x64' }),
+        `${platform}: undefined`,
+      ).toThrow(/resourcesPath/)
+    }
+    for (const { platform, resources } of relative) {
+      expect(
+        () =>
+          sandboxPathsFor({
+            isPackaged: true,
+            resourcesPath: resources,
+            platform,
+            arch: platform === 'darwin' ? 'arm64' : 'x64',
+          }),
+        `${platform}: ${JSON.stringify(resources)}`,
+      ).toThrow(/resourcesPath/)
+    }
+  })
+
+  it('packaging 规矩 2: a packaged build whose resourcesPath has not the shape of its platform is an error, never a wider folder', () => {
+    const wrong = [
+      // darwin: has to end in `<name>.app/Contents/Resources`
+      { platform: 'darwin', resources: '/a/b' },
+      { platform: 'darwin', resources: '/Resources' },
+      { platform: 'darwin', resources: '/x/Tenon/Contents/Resources' }, // the folder is not an .app
+      { platform: 'darwin', resources: '/x/Tenon.app/Resources' }, // no Contents
+      { platform: 'darwin', resources: '/x/Tenon.app/Contents' },
+      { platform: 'darwin', resources: '/x/Tenon.app/Other/Resources' }, // not Contents
+      { platform: 'darwin', resources: '/x/Tenon.app/contents/Resources' }, // another case
+      { platform: 'darwin', resources: '/x/Tenon.app/Contents/Resources/sandbox' },
+      { platform: 'darwin', resources: '/x/Tenon.app/Contents/resources' }, // another case
+      { platform: 'darwin', resources: '/Contents/Resources' }, // nothing above it, let alone an .app
+      { platform: 'darwin', resources: LINUX_RESOURCES }, // the other platform's shape
+      // linux: has to end in `/resources`, and the folder above it is not `/`
+      { platform: 'linux', resources: '/opt/Tenon' },
+      { platform: 'linux', resources: '/opt/Tenon/resourcesX' },
+      { platform: 'linux', resources: '/opt/Tenon/Resources' },
+      { platform: 'linux', resources: '/opt/Tenon/resources/sandbox' },
+      { platform: 'linux', resources: '/resources' }, // the whole file system would be denied
+      { platform: 'linux', resources: '/' },
+      { platform: 'linux', resources: MAC_RESOURCES }, // the other platform's shape
+    ] as const
+    for (const { platform, resources } of wrong) {
+      expect(
+        () =>
+          sandboxPathsFor({
+            isPackaged: true,
+            resourcesPath: resources,
+            platform,
+            arch: platform === 'darwin' ? 'arm64' : 'x64',
+          }),
+        `${platform}: ${resources}`,
+      ).toThrow(/resourcesPath/)
+    }
+    // The shape is only asked of a packaged build: a development build does not look at it.
+    for (const platform of ['darwin', 'linux'] as const) {
+      expect(() =>
+        sandboxPathsFor({ isPackaged: false, resourcesPath: '/a/b', platform, arch: 'x64' }),
+      ).not.toThrow()
+    }
+  })
+
   it('packaging 规矩 2: helperPaths takes the resources folder as its second argument, and without one is what it was', () => {
     expect(helperPathsIn('arm64', MAC_RESOURCES)).toEqual({
       packageDir: MAC_RESOURCES,
@@ -205,11 +289,33 @@ describe('sandboxPathsFor and helperPaths', () => {
 // ---------------------------------------------------------------------------------------------
 // The wiring: what createDesktopSandboxRuntime hands srt
 
-/** The application folder and its resources folder as the running platform has them. */
-const HERE =
-  process.platform === 'darwin'
-    ? { resources: MAC_RESOURCES, root: '/x/Tenon.app' }
-    : { resources: LINUX_RESOURCES, root: '/opt/Tenon' }
+/** A platform of the packages, its architecture, and its application folder and resources folder. */
+interface Place {
+  readonly platform: 'darwin' | 'linux'
+  readonly arch: 'arm64' | 'x64'
+  readonly resources: string
+  readonly root: string
+}
+const PLACES: readonly Place[] = [
+  { platform: 'darwin', arch: 'arm64', resources: MAC_RESOURCES, root: '/x/Tenon.app' },
+  { platform: 'linux', arch: 'x64', resources: LINUX_RESOURCES, root: '/opt/Tenon' },
+]
+
+/** Runs `body` with `process.platform` and `process.arch` as `place` has them, and puts them back. */
+async function asPlatform<T>(place: Place, body: () => Promise<T>): Promise<T> {
+  const saved = {
+    platform: Object.getOwnPropertyDescriptor(process, 'platform'),
+    arch: Object.getOwnPropertyDescriptor(process, 'arch'),
+  }
+  Object.defineProperty(process, 'platform', { value: place.platform, configurable: true })
+  Object.defineProperty(process, 'arch', { value: place.arch, configurable: true })
+  try {
+    return await body()
+  } finally {
+    if (saved.platform !== undefined) Object.defineProperty(process, 'platform', saved.platform)
+    if (saved.arch !== undefined) Object.defineProperty(process, 'arch', saved.arch)
+  }
+}
 
 interface Started {
   /** The config `initialize` was given: what srt is handed at startup. */
@@ -221,9 +327,9 @@ interface Started {
  * The desktop's real startup over fake srt ports (the wiring of `self-test-violation.test.ts`), with
  * `process.resourcesPath` set the way Electron sets it, and `isPackaged` as given.
  */
-async function start(isPackaged: boolean): Promise<Started> {
+async function start(isPackaged: boolean, place: Place): Promise<Started> {
   Object.defineProperty(process, 'resourcesPath', {
-    value: HERE.resources,
+    value: place.resources,
     configurable: true,
     writable: true,
   })
@@ -311,36 +417,34 @@ function paths(table: readonly (string | { readonly path: string })[] | undefine
   return (table ?? []).map((entry) => (typeof entry === 'string' ? entry : entry.path))
 }
 
-describe.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')(
-  'createDesktopSandboxRuntime',
-  () => {
-    it('packaging 验收 13: the packaged runtime hands srt a denyWrite that holds the app root', async () => {
-      const { session, helpers } = await start(true)
-      // The application folder itself, not only the resources folder inside it.
-      expect(paths(session.filesystem?.denyWrite)).toContain(HERE.root)
-      // And the helpers srt is given are the ones in the resources folder, outside any asar.
-      expect(session.seccomp?.applyPath).toBe(
-        `${HERE.resources}/sandbox/seccomp/${process.arch}/apply-seccomp`,
-      )
-      expect(session.javaAgentJarPath).toBe(
-        `${HERE.resources}/sandbox/java-proxy-agent/srt-proxy-agent.jar`,
-      )
-      expect(helpers).toEqual({
-        packageDir: HERE.resources,
-        applySeccomp: `${HERE.resources}/sandbox/seccomp/${process.arch}/apply-seccomp`,
-        javaAgentJar: `${HERE.resources}/sandbox/java-proxy-agent/srt-proxy-agent.jar`,
-      })
-      expect(JSON.stringify(session)).not.toContain('.asar')
+describe.each(PLACES)('createDesktopSandboxRuntime as $platform $arch', (place) => {
+  it('packaging 验收 13: the packaged runtime hands srt a denyWrite that holds the app root', async () => {
+    const { session, helpers } = await asPlatform(place, () => start(true, place))
+    // The application folder itself, not only the resources folder inside it.
+    expect(paths(session.filesystem?.denyWrite)).toContain(place.root)
+    // And the helpers srt is given are the ones in the resources folder, outside any asar.
+    expect(session.seccomp?.applyPath).toBe(
+      `${place.resources}/sandbox/seccomp/${place.arch}/apply-seccomp`,
+    )
+    expect(session.javaAgentJarPath).toBe(
+      `${place.resources}/sandbox/java-proxy-agent/srt-proxy-agent.jar`,
+    )
+    expect(helpers).toEqual({
+      packageDir: place.resources,
+      applySeccomp: `${place.resources}/sandbox/seccomp/${place.arch}/apply-seccomp`,
+      javaAgentJar: `${place.resources}/sandbox/java-proxy-agent/srt-proxy-agent.jar`,
     })
+    expect(JSON.stringify(session)).not.toContain('.asar')
+  })
 
-    it('packaging 验收 13: a development runtime ignores resourcesPath and denies writes to srt’s own package dir as 04 says', async () => {
-      const { session, helpers } = await start(false)
-      const denied = paths(session.filesystem?.denyWrite)
-      expect(denied).toContain(sandboxConfig.helperPaths().packageDir)
-      expect(denied).not.toContain(HERE.root)
-      expect(denied).not.toContain(HERE.resources)
-      expect(helpers).toEqual(sandboxConfig.helperPaths())
-      expect(JSON.stringify(session)).not.toContain(HERE.resources)
-    })
-  },
-)
+  it('packaging 验收 13: a development runtime ignores resourcesPath and denies writes to srt’s own package dir as 04 says', async () => {
+    const { session, helpers } = await asPlatform(place, () => start(false, place))
+    const denied = paths(session.filesystem?.denyWrite)
+    const development = sandboxConfig.helperPaths(place.arch)
+    expect(denied).toContain(development.packageDir)
+    expect(denied).not.toContain(place.root)
+    expect(denied).not.toContain(place.resources)
+    expect(helpers).toEqual(development)
+    expect(JSON.stringify(session)).not.toContain(place.resources)
+  })
+})
