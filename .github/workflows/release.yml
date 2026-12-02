@@ -4,8 +4,9 @@
 # and smokes the same way but keeps no installer. Not part of `ci-ok`: a red run here does not
 # block a merge, the reviewer looks at it before enabling auto-merge.
 #
-# Every job states its own permissions. Only `release` writes, and only on a tag push; a pull
-# request, a fork's included, gets a read-only token and no secrets from GitHub (E18).
+# Every job states its own permissions. Only `release` writes (the draft, and deleting the installers'
+# artifacts: D37), and only on a tag push; a pull request, a fork's included, gets a read-only token
+# and no secrets from GitHub (E18).
 name: Release
 
 on:
@@ -173,8 +174,11 @@ jobs:
           if-no-files-found: ignore
 
   # The only job that writes, and only on a tag push (D32). It makes a draft and stops there:
-  # the owner reads it and presses Publish. It never deletes, edits or publishes a release.
-  # The write token (GH_TOKEN) is in the env of the three steps that run `gh`, not of the job: the
+  # the owner reads it and presses Publish. It never deletes, edits or publishes a release. Once the
+  # draft is made and checked it deletes the two installer artifacts of this run (D37), which is
+  # what `actions: write` is for: until the owner publishes, the draft is seen by writers only, and
+  # an artifact could be downloaded by anyone who can read the repository.
+  # The write token (GH_TOKEN) is in the env of the four steps that run `gh`, not of the job: the
   # checkout and the two downloads do not get it.
   release:
     name: release
@@ -184,6 +188,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: write
     env:
       TAG: ${{ github.ref_name }}
     steps:
@@ -238,3 +243,35 @@ jobs:
             and (.assets | length) == 2
             and ([.assets[].name | select(startswith("tenon_" + $version + "_"))] | length) == 2
           ' "$RUNNER_TEMP/draft.json" >/dev/null || { echo "The release is not the draft that was asked for." >&2; exit 1; }
+      # Last, and only when everything before it passed: a draft that failed its check keeps the
+      # artifacts for looking into it. The run id and the repository come from the environment the
+      # runner sets. When a deletion fails the draft is made all the same, so the step only fails to
+      # remind the owner to delete them by hand.
+      - name: Delete the installer artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          remind() {
+            echo "The draft is made, but the installer artifacts of this run were not all deleted." >&2
+            echo "Delete installer-mac and installer-linux by hand under this run's Artifacts on the Actions page before you publish; otherwise they stay until the retention period (1 day) ends." >&2
+          }
+          base="repos/$GITHUB_REPOSITORY/actions"
+          list="$(gh api "$base/runs/$GITHUB_RUN_ID/artifacts?per_page=100")" || { echo "Could not list the artifacts of this run." >&2; remind; exit 1; }
+          ids="$(printf '%s' "$list" | jq -r '.artifacts[] | select(.name == "installer-mac" or .name == "installer-linux") | .id')" || { echo "Could not read the list of artifacts." >&2; remind; exit 1; }
+          count=0
+          failed=0
+          for id in $ids; do
+            count=$((count + 1))
+            gh api --method DELETE "$base/artifacts/$id" >/dev/null || failed=1
+          done
+          if [ "$count" -ne 2 ]; then
+            echo "Found $count installer artifacts of this run, two were expected." >&2
+          fi
+          if [ "$failed" -ne 0 ]; then
+            echo "At least one deletion failed." >&2
+          fi
+          if [ "$count" -ne 2 ] || [ "$failed" -ne 0 ]; then
+            remind
+            exit 1
+          fi
+          echo "Deleted the two installer artifacts of this run."
