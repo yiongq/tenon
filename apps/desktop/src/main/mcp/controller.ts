@@ -19,6 +19,12 @@ export function createDesktopMcp(q: {
   uuid: () => string
   changed: () => void
   schemaValidator: SchemaValidatorPort & { close(): Promise<void> }
+  /**
+   * The application's version, which every connection tells its server at the handshake. The caller
+   * passes `app.getVersion()` (this module does not import electron's `app`); without it the
+   * kernel's default `0.0.0` stays.
+   */
+  clientVersion?: string
 }) {
   let config = q.config
   const logs = createMcpLogSink(q.host.identity)
@@ -44,6 +50,7 @@ export function createDesktopMcp(q: {
   }
   pool = createMcpPool({
     host: q.host,
+    ...(q.clientVersion === undefined ? {} : { clientVersion: q.clientVersion }),
     beforeStdioWrap: markConnectorCommand,
     ids: { uuid: q.uuid },
     baseEnv: q.baseEnv,

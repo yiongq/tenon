@@ -83,3 +83,41 @@ ready 之后，下面这些 lead 直接改，改完在「修订记录」记一�
 - 打断 owner 的次数：2 次问卷，共 7 问（第二次的 3 问里 1 问是更正我写错的代价后重问）
 - 发现数（没去重）：第一轮 blocker 7、major 21、建议 23；增量 blocker 1、major 4；修复带出的 2 条（都是「规则改对了但没有测试守住接线或失败路径」）
 - ready 之后的修订数：待填
+
+## 实施记录 · 段一
+
+- 2026-12-01 · 测试作者提交：12630fa。新上下文的测试作者只读 spec 与验收矩阵写用例，没写产品代码、没加桩（被测函数经命名空间与动态 import 访问）；冒烟文件里 14 个支撑函数留给实现者填。现有代码上：kernel 的握手版本、check-tag、读工作流、打包配置、OFL、`sandboxPathsFor` 与接线各用例都红在「功能还没有」；两条回归守卫（开发构建的接线、冒烟源码的静态检查）本来就绿；冒烟整组跳过；e2e 没在本机跑。
+- 2026-12-01 · 测试作者给 spec 的反馈 16 条：6 条写进 §安装包怎么打「写明的字面量」（修订记录两行）；其余是它自己的断言取舍或 plan 的措辞，记在私有笔记，不改 spec。plan 2.10 里「冒烟用 P8 的包手跑一次」现在跑不了（支撑函数未实现），挪到 2.3 之后。
+- 2026-12-01 · 实现者提交：339e215（打包配置）、9569228（04 与 03 的增补）、2304f82（比对脚本与冒烟支撑）、a80da58（release 工作流与发布说明）；文档同步 81e4fed。测试作者的断言没动；7 个测试文件转绿，冒烟整组跳过，e2e 与冒烟要到 CI 才跑。本机全量 vitest 6335 过、6 败，实现者判为本机沙箱限制（`spawn EPERM`、`listen EPERM`），没在改动前对照，以 CI 为准。
+- 测试改动：apps/desktop/test/origin-map-test-seam.test.ts · 「验收 27」里 `createDesktopHost({isPackaged:true})` 那一格 · 规格要求打包版没有资源路径就报错，这一格在 Node 里没有 `process.resourcesPath`，在它前面补设、finally 里删掉，断言没动。
+- 冒烟的手跑（plan 2.10 挪过来的）：等分支推上去后由 release 工作流在 PR 上跑，运行号记在这里。
+
+## 评审 · 2026-12-02 · 审过 f0e22ac
+
+结论：通过    评审：段一合并前的独立评审，三个视角各一个新上下文的子 agent、只读，报告原文在私有笔记（另记）。第一轮全面，审 457e64c：对照 spec（Opus，0 blocker / 1 major / 9 建议）、安全（Opus，0 blocker / 0 major / 4 建议）、突变（Sonnet，在独立工作树里）。第二轮只看 457e64c..f03ee6e：两位都通过，没有新的 blocker 或 major。之后 owner 定了 D37，安全一位单点核对 f03ee6e..d76bdb1（通过），再确认 d76bdb1..f0e22ac 只有三处措辞、没有行为改动（通过）。冒烟与 e2e 还没在 CI 上跑过，本记录不包括它们的结果。
+突变：第一轮手工 192 个（TS 与 mjs 77、配置 115），红 148，存活 44：等价 16、只有 e2e 能杀 3、只有构建能杀 2、测试缺口 23；23 个缺口都补了断言（37a209d），修复者复跑后点到的全红。D37 那一步另出 13 个，红 12，存活 1 个是等价的。冒烟层的突变还没跑，等 PR 上有 release 工作流的运行后由评审手跑。仓库里没有 Stryker 配置，都是手跑，不登记成能重跑的小块。
+发现：
+- [major] 打包配置没写版权行，关于窗口显示的是打包工具的缺省值（对照 spec） · 证据：`apps/desktop/electron-builder.yml` 没有 `copyright`，P7 在关于窗口看到「Copyright © 2026 Tenon」 · 已修 c325ae4
+- [建议] 推 tag 后安装包作为产物留 7 天，草稿公开之前能从 Actions 页下到（安全 S1） · 已修 d3d7091（保留期先改 1 天 c325ae4；交过 owner，D37：建完草稿就删）
+- [建议] 有写权限的 `GH_TOKEN` 放在 job 级（安全 S2） · 已修 c325ae4
+- [建议] `sandboxPathsFor` 不查资源路径的形状，畸形输入会推出过宽的目录（安全 S4，突变 S5） · 已修 c325ae4
+- [建议] 读工作流的测试不管「冒烟红了草稿照建」、查重与自查只查有没有这一步、上传的路径没和冒烟目录绑定（对照 spec 的建议 1–3，突变 R8、R9、R19–R31） · 已修 37a209d
+- [建议] kernel 对外导出的两个类型加了可选成员，决策记录里写成「内部实现」（对照 spec 的建议 4） · 已修 f03ee6e（交过 owner，D36）
+- [建议] 握手版本由谁传的两处说法不一致、冒烟文件头注释过时、`readLogEntries` 悄悄丢掉读不了的行、Linux 起应用时带着测试运行器的环境变量 · 已修 c325ae4
+- [建议] 构建用的第三方 action 没钉到提交（安全 S3） · 不修：现有的 `ci.yml` 也是这样，和它一起改，登记在 plan 的 Open
+- [建议] 发布说明只有英文；extraResources 把 `java-proxy-agent/build.ts` 也带进了包；打包配置里有规格没列但无害的三个键；Linux 上个别形状的路径会多拦一层目录；扩展名大小写不同的 `Tenon.App` 会被拒；`..` 不跟符号链接 · 不修：都只会多拦或不影响行为，登记在 plan 的 Open
+- [建议] `release` job 的 checkout 用的也是带两项写权限的 job 令牌（安全，D37 核对） · 不修：前提是官方 action 被换，归不防（三）；说法已写准 f0e22ac
+
+## 评审 · 2026-12-02 · 审过 6675e52
+
+结论：通过    评审：PR 112 第一次跑 CI 后的两处测试修复（f0e22ac..6675e52），对照 spec 的原评审单点核对、只读，报告在私有笔记（另记）。CI 第一轮（run 46796099835 与 release 工作流 46796099837）：e2e、sandbox-macos、Linux 冒烟都过；红两处，都在测试侧。产品代码与工作流没动，上一条评审记录（审过 f0e22ac）的结论照旧。
+突变：这次没有新出；冒烟层的突变仍待冒烟全绿后手跑。
+发现：
+- [建议] macOS 冒烟「测试运行器的变量没进应用」红：`open` 把调用者的环境带给应用，原来只在 Linux 清了 · 证据：release 工作流 build-mac 的日志，应用环境里有 `VITEST`、`VITEST_MODE`、`VITEST_POOL_ID`、`VITEST_WORKER_ID` · 已修 713f4a7
+- [建议] `origin-map-test-seam.test.ts`「验收 27」在 Linux 的 CI 上红：写死的 macOS 形状的资源路径被新的形状检查拒掉 · 证据：ci job 的日志「process.resourcesPath of a package…」 · 已修 6675e52
+
+## 实施记录 · 段一（续）
+
+- 2026-12-02 · PR 112 的 CI 第二轮全绿（run 46799505187；release 工作流 46799505157：build-mac、build-linux 的冒烟都过，`release` 在 PR 上照设计跳过）。这是冒烟第一次在真包上全过，plan 2.10 挪过来的「手跑一次」以此为准。
+- 2026-12-02 · 冒烟层的突变（plan 2.7，评审记录「突变：」一行里留的那一项）：临时分支 `mut/packaging-smoke`、草稿 PR 113（已关，不合并），一次推三处：去掉 `runAsNode: false`；把 NOTICE 当 LICENSE 拷进包；deb 依赖去掉 ripgrep。release 工作流 run 46802365615 三处都红：macOS 红在验收 12（`fuse RunAsNode: expected 'on' to be 'off'`）与验收 6（`LICENSE equals LICENSE`），Linux 红在启动等待（`the sandbox is unavailable, reasons: ["missing-rg: ripgrep (rg) not found"]`）。3 个，红 3 个。没做的：`files` 改成只收 `.js`（界面文件进不了包）那一类，留在 plan 的 Open。
+
