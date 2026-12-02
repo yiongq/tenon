@@ -34,7 +34,7 @@ Changes: 04 §依赖（增补：打包版的 helper 路径）；04 §档位到 s
 代价和已知限制：Mac 包没签名，第一次打开要去「隐私与安全性」放行；别人没法验证这个包真是你发的，包发布后被换掉也看不出来；能推 tag 的人就能发包。依赖或 CI 机器本身被动手脚，只靠钉版本兜一部分。电脑上已经在跑的别的程序能改装好的应用、看你的会话和日志、冒名向钥匙串要你存的 key，这一份不防。从「下载」里直接打开时，沙箱的保护到不了原件，所以要先拖进「应用程序」。
 每装一个新版本，都要重新到「隐私与安全性」放行一次，钥匙串也会重新要你输登录密码；点「始终允许」才不再问，点「允许」只管一次，连弹两三次是正常的（你在自己的 Mac 上试过）。两边共用 key 的范围比原先想的大：名字相同的连接器共用凭据，在一边删掉连接器会删掉另一边还在用的凭据，会话专用文件夹两边也共用；你定了不因此改。外人的 PR 能改工作流文件，「PR 上不留安装包」只管得住正常的 PR；要挡住，得你在仓库设置里把外部贡献者的工作流都设成要你批准才跑。安装版不能挂调试器，靠环境变量加公司根证书的做法在安装版里不起作用。Ubuntu 26.04 上沙箱用不了，命令每条都问。Linux 没有钥匙串服务时，key 重启就丢，也不提示。包里还没有第三方依赖的许可证汇总，发给别人之前要补。
 
-要你定的：这一份 19 张卡都已定（ready 之后加了 1 张，D36），每张都标了推荐，你都选了推荐项（D11 后来被 D31 取代；D33 的代价写错过，改对后你重选了一次，仍是原来那项）；没有难退的，4 张选错不太好退（D2、D7、D9、D12）。lead 还替你定了 25 项，写在决策记录里，你不推翻就算认可；最要紧的列在最后一条。
+要你定的：这一份 20 张卡都已定（ready 之后加了 2 张，D36、D37），每张都标了推荐，你都选了推荐项（D11 后来被 D31 取代；D33 的代价写错过，改对后你重选了一次，仍是原来那项）；没有难退的，4 张选错不太好退（D2、D7、D9、D12）。lead 还替你定了 25 项，写在决策记录里，你不推翻就算认可；最要紧的列在最后一条。
 - 你定了：打成草稿，你看过再公开；只打 Apple 芯片的 Mac 和 x64 的 Linux；Linux 只发 Ubuntu、Debian 用的那种包（不是再加 Intel Mac、Windows，或会关掉浏览器沙箱的便携格式）。
 - 你定了：安装版叫 Tenon，数据和开发版分开；钥匙串里的 key 两边共用（不是安装版另起一份）。
 - 你新定的：这一版就关掉能让别的代码借 Tenon 主程序运行的三个开关；沙箱禁止写的范围扩大到整个应用。
@@ -98,7 +98,7 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 - 打包版交给沙箱的两个 helper 路径都在 `process.resourcesPath` 下、不含 `.asar`；`isPackaged` 为假时照 04 §依赖 不变，哪怕 `resourcesPath` 有值（由 `sandboxPathsFor` 的单元测试守，含「isPackaged 为假而 resourcesPath 有值」那一格）。
 - 冒烟不给被起的应用设任何 `TENON_` 开头的环境变量，不用 Playwright，不传 `--no-sandbox`（由冒烟断言守：读被起的应用自己的环境与命令行，Linux 读 `/proc/<pid>/environ` 与 `cmdline`，macOS 用 `ps -E`；冒烟目录的源码不 import Playwright）。
 - release 工作流每个 job 的 `runs-on` 都是字面量 `macos-15` 或 `ubuntu-24.04`，不用 `*-latest`，不用表达式（由测试守：用 `yaml` 解析工作流断言）。
-- release 工作流的触发只有推 `v*` tag、手动与 `pull_request`（带 §安装包怎么打 列的路径），没有 `pull_request_target`；顶层 `permissions` 是 `contents: read`；每个 job 都显式写 permissions，`version` 与两个构建 job 逐字是 `contents: read`，只有 `release` 是 `contents: write` 且它的 `if` 钉在推 tag 上；安装包只在推 tag 时上传成产物（由测试守，同上）。
+- release 工作流的触发只有推 `v*` tag、手动与 `pull_request`（带 §安装包怎么打 列的路径），没有 `pull_request_target`；顶层 `permissions` 是 `contents: read`；每个 job 都显式写 permissions，`version` 与两个构建 job 逐字是 `contents: read`，只有 `release` 能写，逐字是 `contents: write` 与 `actions: write`（后一项只为删安装包产物，D37），且它的 `if` 钉在推 tag 上；安装包只在推 tag 时上传成产物（由测试守，同上）。
 - release 工作流里 `run:` 的脚本不含 `${{`，tag 名这类外部输入只经 `env:` 进（由测试守，同上）。
 - release 工作流在装 deb 之前不装 bubblewrap、socat、ripgrep，不改 sysctl 与 AppArmor（由冒烟断言守：装之前三样都没装，`kernel.apparmor_restrict_unprivileged_userns` 启动前后都是 1）。
 - 改 `.github/workflows/**` 或测试运行配置的 PR 不开自动合并，等 owner 点名合并（AGENTS.md「Git」；没自动化，靠评审）。
@@ -132,7 +132,7 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 - deb 的依赖：`deb.depends` 写全十二项：electron-builder 26.18.0 的默认九项 `libgtk-3-0`、`libnotify4`、`libnss3`、`libxss1`、`libxtst6`、`xdg-utils`、`libatspi2.0-0`、`libuuid1`、`libsecret-1-0`，加 `bubblewrap`、`socat`、`ripgrep`。写了它就整表替换默认（E20），升 electron-builder 时照新版的默认列表重抄。
 - 工作流（触发与权限）：新建 `.github/workflows/release.yml`（门禁文件），触发只有推 `v*` tag、手动与 `pull_request`（不用 `pull_request_target`，D33）。PR 只在改了这些路径时触发：`.github/workflows/release.yml`、`apps/desktop/electron-builder.yml`、`apps/desktop/package.json`、`apps/desktop/electron.vite.config.ts`、`apps/desktop/packaging/**`、`apps/desktop/resources/**`、`apps/desktop/src/main/**`、`apps/desktop/test/package-smoke/**`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`LICENSE`、`NOTICE`。顶层 `permissions: contents: read`；不进 `ci-ok`。
 - 工作流（比对与构建）：`version`（`ubuntu-24.04`）不带 job 级 `if`、每次都跑：`github.ref_type` 是 tag 时跑 `check-tag.mjs`，tag 名经环境变量 `TAG`（取 `github.ref_name`）进脚本，不一致就失败；不是 tag 时打一行「不是 tag，不比对」后成功，免得构建被连带跳过却显示成功（E18）。`build-mac`（`macos-15`）与 `build-linux`（`ubuntu-24.04`）都 `needs: version`，`--publish never` 打包后跑冒烟；只在推 tag 时把那个包上传成产物（保留 1 天，只为传给 `release` job；诊断目录仍留 7 天），PR 与手动触发不上传安装包，失败时上传诊断目录。 `build-mac` 的打包步骤设环境变量 `CSC_FOR_PULL_REQUEST: 'true'`：electron-builder 发现是 PR 触发的构建会跳过签名（P8 第一轮实测，整包 `codesign --verify` 失败），不设的话 PR 上的冒烟测的不是签过名的包（读工作流的测试查这个变量在）。
-- 工作流（建草稿）：`release`（`ubuntu-24.04`）`needs: [version, build-mac, build-linux]`，`if: github.event_name == 'push' && github.ref_type == 'tag'`，只有它 `contents: write`（D32）。先用 `gh release view "$TAG"` 查同 tag 有没有发布（含草稿），有、或查询出错（不是「找不到」）就失败、不自动删；再 `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file apps/desktop/packaging/release-notes.md <两个包>`；最后 `gh release view "$TAG" --json isDraft,name,assets` 自查：草稿、标题等于 tag、附件正好两个且都带版本号，不对就失败（E10）。
+- 工作流（建草稿）：`release`（`ubuntu-24.04`）`needs: [version, build-mac, build-linux]`，`if: github.event_name == 'push' && github.ref_type == 'tag'`，只有它能写：`contents: write`（D32）与 `actions: write`（D37）；自查通过后的最后一步用 `gh api` 删掉这次运行里两个安装包产物（诊断产物不删），删不掉这一步失败、打出一句话请 owner 手动删。先用 `gh release view "$TAG"` 查同 tag 有没有发布（含草稿），有、或查询出错（不是「找不到」）就失败、不自动删；再 `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file apps/desktop/packaging/release-notes.md <两个包>`；最后 `gh release view "$TAG" --json isDraft,name,assets` 自查：草稿、标题等于 tag、附件正好两个且都带版本号，不对就失败（E10）。
 - 冒烟（组织）：一个文件 `apps/desktop/test/package-smoke/package-smoke.test.ts`，同一文件里的用例顺序执行（`{ concurrent: false }`；Vitest 5 没有 `describe.sequential`），没设 `PACKAGE_SMOKE_DIR` 时整组跳过；每个平台只起一次应用，所有断言读这一次。`PACKAGE_SMOKE_DIR` 是构建 job 新建的空目录的绝对路径，里面只放这次打出、要上传（或 PR 上本来要上传）的那一个 zip 或 deb；冒烟只从它出发，不碰 `dist/` 里的中间产物。用例上显式设超时，不改 vitest 配置；日志路径用 `e2e/helpers/logs-dir.ts` 的 `logsDirIn` 算，不 import 会带进 Playwright 的 `e2e/helpers/app-log.ts`。
 - 冒烟（起之前）：macOS 用 `ditto -x -k` 把 zip 解到 `PACKAGE_SMOKE_DIR/unpacked/`，起的就是那里的 `Tenon.app`（绝对路径）。Linux 先断言 bubblewrap、socat、ripgrep 都没装、sysctl 是 1，再 `sudo apt-get update`，然后一条 `sudo apt-get install -y <deb>`；从 `dpkg -L tenon` 找出唯一的桌面入口文件，取 Exec、去掉 `%U` 这类字段码。两边都先断言安装版的数据目录还不存在，并在开发版的数据目录 `@tenon-app/desktop` 下放一个哨兵文件、记下目录内容的哈希。
 - 冒烟（起与等）：macOS `open -n -a <绝对路径>`，Linux 在 `xvfb-run -a` 下按 Exec 起、输出落文件；都用默认数据目录，不加参数。第一段 60 秒从启动命令返回起算，等这次启动的 `app.start`、`window.shown`、state 为 active 的 `sandbox.posture` 与 `sandbox.helpers` 四行；见到 state 不是 active 就立刻失败并打出 reasons。「这次启动」是启动前日志文件长度（没有文件就是 0）之后的行；pid 取这次 `app.start` 那一行的 `pid`，此后只看这个 pid 的行。
@@ -167,6 +167,7 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 - Linux 没有 Secret Service 时 key 存进内核钥匙环，重启即失、不提示（E4）；Debian / Ubuntu 系以外没有包。包里没有第三方依赖的许可证汇总，草稿发给别人之前要补。
 - 两边共用钥匙串的范围比 D9 写的大（owner 定了不改 D9，D34；照这里写进发布说明）：两边账户名相同，名字相同的连接器（名字由用户自取）共用环境变量、请求头里的机密与 OAuth 令牌；在一边删掉连接器，会删掉另一边配置里还在引用的凭据；两边能同时开，令牌存法只在各自进程里加锁。会话专用文件夹两边都在 `~/Tenon/workspaces/` 下，名字不会撞。
 - CI 冒烟只在 `macos-15` 与 `ubuntu-24.04` 上跑，更新的 macOS 靠 P7 与走查；测不到 Gatekeeper、App Translocation（E14、E22）与有桌面的 Linux 上的钥匙串（E4）。
+- 推 tag 到建完草稿之间的几分钟里，两个安装包作为运行产物，登录了 GitHub 的人能从 Actions 页下到（仓库是公开的）；建完并自查通过后工作流把它们删掉，删失败时留到保留期 1 天结束，除非手动删（D37）。删掉之后要重建草稿得整轮重跑。
 - 冒烟不在 `ci-ok` 里：改打包的 PR 冒烟红了不挡合并；评审在开自动合并之前看这个 PR 上 release 工作流的结果，红的不开（没自动化，靠评审）。
 
 ## 文档同步
@@ -210,5 +211,6 @@ export function tagMatchesVersion(tag: string, version: string): boolean
 - 2026-12-01 · §安装包怎么打 新增「写明的字面量」一条 · 测试作者写断言时规格没给出具体字面量（比对步骤、建草稿命令、文件名、OFL 取哪一份、第九个 fuse、握手版本怎么注入），照原意写具体（澄清与收紧，不放宽） · 段一 PR
 - 2026-12-02 · §接口、§对 03 的增补 · 写明 kernel 的 `McpStdioServerSpec`、`McpHttpServerSpec` 各增一个可选成员 `clientVersion`（改已合入的对外类型，owner 2026-12-02 点名同意，D36）；「由谁传 `app.getVersion()`」两处说法对齐 · 段一 PR
 - 2026-12-02 · §接口 `sandboxPathsFor` · 资源路径不是绝对路径或形状不对时抛错、不往上推（收紧，评审 S4） · 段一 PR
-- 2026-12-02 · §安装包怎么打「工作流（比对与构建）」 · 推 tag 时上传的安装包产物保留期由 7 天改 1 天，免得草稿公开之前能从 Actions 页下到（收紧，评审 S1） · 段一 PR
+- 2026-12-02 · §安装包怎么打「工作流（比对与构建）」 · 推 tag 时上传的安装包产物保留期由 7 天改 1 天，缩短草稿公开之前能从 Actions 页下到安装包的时间（收紧，评审 S1；只是缩短，彻底的做法见下一行） · 段一 PR
 - 2026-12-02 · §安装包怎么打「Linux」 · 版权行写在哪说具体（澄清；实现漏写，评审 major） · 段一 PR
+- 2026-12-02 · §一直要成立的规矩、§安装包怎么打「工作流（建草稿）」、§已知限制与代价 · `release` job 加 `actions: write` 与「建完草稿删安装包产物」一步（新增权限与机制，owner 2026-12-02 点名定，D37） · 段一 PR
