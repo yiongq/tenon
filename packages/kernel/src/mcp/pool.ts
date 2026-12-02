@@ -101,6 +101,8 @@ export interface McpPoolOptions {
   readonly onChange: () => void // 状态、列表、说明变了
   /** Every value added to a server's redaction table, as it is added (error-logs §对 03 的增补, D19). */
   readonly onSecret?: (value: string) => void
+  /** The version both kinds of connection report at the handshake; `0.0.0` when not given (packaging §对 03 的增补). */
+  readonly clientVersion?: string
 }
 export interface McpPool {
   apply(servers: readonly McpServerRuntime[]): void // 换快照：按 serverId 与 launchHash 起、停、重启
@@ -504,6 +506,9 @@ export function createMcpPool(options: McpPoolOptions): McpPool {
           },
           {
             name: runtime.serverId,
+            ...(options.clientVersion === undefined
+              ? {}
+              : { clientVersion: options.clientVersion }),
             spawn: {
               argv,
               cwd: options.homeDir,
@@ -652,6 +657,9 @@ export function createMcpPool(options: McpPoolOptions): McpPool {
         connection = await connectHttpServer(
           {
             name: runtime.serverId,
+            ...(options.clientVersion === undefined
+              ? {}
+              : { clientVersion: options.clientVersion }),
             url: transport.url,
             protocol: transport.protocol,
             staticHeaders,

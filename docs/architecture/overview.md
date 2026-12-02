@@ -109,6 +109,7 @@
 | pnpm | 10.30.2 | workspace 加 `catalog:` 统一共享版本；`strictDepBuilds` 让带安装脚本的新依赖审过才能装 | 00 §技术选型 |
 | Electron | 44.4.1（内嵌 Node 24.21、Chrome 152） | MCP SDK、stdio server 和 srt 都要真正的 Node 运行时，Tauri 的 WebView 里没有 Node | ADR-001 |
 | electron-vite + Vite | 5.0.0 + 7.3.6 | electron-vite 5 只接受 Vite ≤ 7（`@vitejs/plugin-react` 因此钉 5.2.0），升 Vite 8 要一起升 electron-vite；它的版本表止于 Electron 39，构建目标显式写 `node24` / `chrome152` | 00 §技术选型 |
+| electron-builder | 26.18.0（devDependency） | 打安装包（Mac 的 zip、Linux 的 deb），发布规范里早就写下的那一个；精确钉版，不能低于 26.18.0：它才修了 pnpm 10.29.3 以上漏包的毛病（本仓库 pnpm 是 10.30.2）；Mac 包要写 `identity: "-"` 才有 ad-hoc 签名（26.15.0 起没有证书就整个不签）；27 还是 alpha | packaging §安装包怎么打（E7、E9） |
 | TypeScript | 7.0.2 | 原生编译器，`tsc -b` 就是整仓类型检查（引用列表漏一项会静默变绿）；没有 tsserver，编辑器要走 TS 7 的语言服务，否则「编辑器绿、CI 红」 | 00 §技术选型 |
 | React | 19.3.0 | 窗口界面 | 00 §技术选型 |
 | assistant-ui | 0.15.20 | 消息流骨架，接 Tenon 自己的会话存储 | 00 §技术选型 |
@@ -125,6 +126,7 @@
 | `@noble/hashes` | 2.4.0 | Tape 哈希链的 SHA-256，同步、纯 JS；kernel 里禁用 `node:crypto` | 01 §哈希链 |
 | Vitest | 5.0.1 | kernel、contracts、desktop 的单元与集成测试；一律 `--maxWorkers=2` | 00 §技术选型 |
 | Playwright | 1.63.0 | 驱动真实 Electron 的 e2e；在 CI 里跑，不在 owner 正在用的 Mac 上跑 | 00 §技术选型 |
+| `yaml` | 2.9.1（devDependency） | 只在测试里解析工作流与打包配置，断言 job 依赖、权限与触发方式（按文字匹配会假绿或假红）；ISC 许可、没有运行时依赖、自带类型声明 | packaging §安装包怎么打（E23） |
 | oxlint / oxfmt | 1.83.0 / 0.68.0 | lint 守边界（kernel 的 import 禁令、renderer 不碰 Node）；只用根配置并带 `--disable-nested-config`，嵌套配置会整段替换根配置 | 00 §技术选型 |
 | lefthook + commitlint | 2.1.14 + 21.2.2 | 提交前跑 spec-check 与格式、lint、类型检查；提交说明守 Conventional Commits | 00 §技术选型 |
 

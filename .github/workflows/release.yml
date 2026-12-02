@@ -1,0 +1,278 @@
+# The installers (docs/features/packaging/spec.md §安装包怎么打): a pushed `v*` tag builds the macOS
+# zip and the Linux deb, starts each the way a user does and reads its log, then makes a DRAFT
+# release with the two files; the owner publishes it. A pull request that touches packaging builds
+# and smokes the same way but keeps no installer. Not part of `ci-ok`: a red run here does not
+# block a merge, the reviewer looks at it before enabling auto-merge.
+#
+# Every job states its own permissions. Only `release` writes (the draft, and deleting the installers'
+# artifacts: D37), and only on a tag push; a pull request, a fork's included, gets a read-only token
+# and no secrets from GitHub (E18).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  # Not pull_request_target (D33). Only the paths that can change what is packaged.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - apps/desktop/electron-builder.yml
+      - apps/desktop/package.json
+      - apps/desktop/electron.vite.config.ts
+      - apps/desktop/packaging/**
+      - apps/desktop/resources/**
+      - apps/desktop/src/main/**
+      - apps/desktop/test/package-smoke/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - LICENSE
+      - NOTICE
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Git hooks never run inside CI; CI runs the same commands directly.
+  LEFTHOOK: '0'
+  ELECTRON_GET_NO_PROGRESS: '1'
+
+jobs:
+  # No `if` of its own: a skipped job reports success, and the builds would be let through (E18).
+  # On a tag it fails when the tag is not `v` plus the version; on anything else it says so and passes.
+  version:
+    name: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The tag is v plus the version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node apps/desktop/packaging/check-tag.mjs
+      - name: Not a tag
+        if: github.ref_type != 'tag'
+        run: echo '不是 tag，不比对'
+
+  build-mac:
+    name: build-mac
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Package the zip
+        working-directory: apps/desktop
+        env:
+          # electron-builder skips signing on a pull request unless this is set, and then the smoke
+          # would test an unsigned app (P8). Ad-hoc signing needs no certificate and no secret.
+          CSC_FOR_PULL_REQUEST: 'true'
+        run: pnpm exec electron-builder --mac --arm64 --publish never
+      # The folder holds the one package that is smoked and, on a tag, uploaded; nothing else of dist/.
+      # The upload of the installer is kept one day: it only goes from this job to `release`, and
+      # anyone who can read the repository can download an artifact, a draft is seen by writers only.
+      - name: Put the zip in the smoke folder
+        env:
+          PACKAGE_SMOKE_DIR: ${{ runner.temp }}/package-smoke
+        run: |
+          mkdir -p "$PACKAGE_SMOKE_DIR"
+          cp apps/desktop/dist/tenon_*_arm64.zip "$PACKAGE_SMOKE_DIR/"
+          ls -l "$PACKAGE_SMOKE_DIR"
+      - name: Smoke the zip
+        env:
+          PACKAGE_SMOKE_DIR: ${{ runner.temp }}/package-smoke
+        run: pnpm vitest run --maxWorkers=2 apps/desktop/test/package-smoke
+      - name: Keep the zip
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-mac
+          path: ${{ runner.temp }}/package-smoke/tenon_*_arm64.zip
+          retention-days: 1
+          if-no-files-found: error
+      - name: Keep the diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diagnostics-mac
+          path: ${{ runner.temp }}/package-smoke/diagnostics
+          retention-days: 7
+          if-no-files-found: ignore
+
+  build-linux:
+    name: build-linux
+    needs: version
+    # Pinned: ubuntu-latest is Ubuntu 26.04, where the sandbox is unavailable (E6, E17).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # A virtual display for the smoke. Nothing else is installed here: the deb brings the
+      # sandbox's tools itself, and the smoke checks they were not there before it.
+      - name: Virtual display
+        run: command -v xvfb-run >/dev/null || sudo apt-get install -y xvfb
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Package the deb
+        working-directory: apps/desktop
+        run: pnpm exec electron-builder --linux --x64 --publish never
+      - name: Put the deb in the smoke folder
+        env:
+          PACKAGE_SMOKE_DIR: ${{ runner.temp }}/package-smoke
+        run: |
+          mkdir -p "$PACKAGE_SMOKE_DIR"
+          cp apps/desktop/dist/tenon_*_amd64.deb "$PACKAGE_SMOKE_DIR/"
+          ls -l "$PACKAGE_SMOKE_DIR"
+      - name: Smoke the deb
+        env:
+          PACKAGE_SMOKE_DIR: ${{ runner.temp }}/package-smoke
+        run: pnpm vitest run --maxWorkers=2 apps/desktop/test/package-smoke
+      - name: Keep the deb
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-linux
+          path: ${{ runner.temp }}/package-smoke/tenon_*_amd64.deb
+          retention-days: 1
+          if-no-files-found: error
+      - name: Keep the diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diagnostics-linux
+          path: ${{ runner.temp }}/package-smoke/diagnostics
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The only job that writes, and only on a tag push (D32). It makes a draft and stops there:
+  # the owner reads it and presses Publish. It never deletes, edits or publishes a release. Once the
+  # draft is made and checked it deletes the two installer artifacts of this run (D37), which is
+  # what `actions: write` is for: until the owner publishes, the draft is seen by writers only, and
+  # an artifact could be downloaded by anyone who can read the repository.
+  # The write token (GH_TOKEN) is in the env of the four steps that run `gh`, not of the job: the
+  # two downloads do not get it. The checkout does not read GH_TOKEN either, but it uses the job
+  # token through its own default input, and that token carries both write permissions.
+  release:
+    name: release
+    needs: [version, build-mac, build-linux]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer-mac
+          path: installers
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer-linux
+          path: installers
+      # A tag that already has a release, a draft included, stops the run: nothing is overwritten and
+      # nothing is deleted for you. A failed look that is not "not found" stops it as well.
+      - name: No release with this tag yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if found="$(gh release view "$TAG" 2>&1)"; then
+            echo "A release named $TAG exists already (a draft counts). Delete it on GitHub, then run this again." >&2
+            exit 1
+          fi
+          case "$found" in
+            *'release not found'*) echo "No release named $TAG yet." ;;
+            *)
+              echo "Could not ask GitHub about $TAG: $found" >&2
+              exit 1
+              ;;
+          esac
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+            --notes-file apps/desktop/packaging/release-notes.md \
+            "installers/tenon_${version}_arm64.zip" \
+            "installers/tenon_${version}_amd64.deb"
+      # Read it back: a draft, titled with the tag, with exactly two files, both carrying the version.
+      - name: Check the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          gh release view "$TAG" --json isDraft,name,assets > "$RUNNER_TEMP/draft.json"
+          cat "$RUNNER_TEMP/draft.json"
+          jq -e --arg tag "$TAG" --arg version "$version" '
+            .isDraft == true
+            and .name == $tag
+            and (.assets | length) == 2
+            and ([.assets[].name | select(startswith("tenon_" + $version + "_"))] | length) == 2
+          ' "$RUNNER_TEMP/draft.json" >/dev/null || { echo "The release is not the draft that was asked for." >&2; exit 1; }
+      # Last, and only when everything before it passed: a draft that failed its check keeps the
+      # artifacts for looking into it. The run id and the repository come from the environment the
+      # runner sets. When a deletion fails the draft is made all the same, so the step only fails to
+      # remind the owner to delete them by hand.
+      - name: Delete the installer artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          remind() {
+            echo "The draft is made, but the installer artifacts of this run were not all deleted." >&2
+            echo "Delete installer-mac and installer-linux by hand under this run's Artifacts on the Actions page before you publish; otherwise they stay until the retention period (1 day) ends." >&2
+          }
+          base="repos/$GITHUB_REPOSITORY/actions"
+          list="$(gh api "$base/runs/$GITHUB_RUN_ID/artifacts?per_page=100")" || { echo "Could not list the artifacts of this run." >&2; remind; exit 1; }
+          ids="$(printf '%s' "$list" | jq -r '.artifacts[] | select(.name == "installer-mac" or .name == "installer-linux") | .id')" || { echo "Could not read the list of artifacts." >&2; remind; exit 1; }
+          count=0
+          failed=0
+          for id in $ids; do
+            count=$((count + 1))
+            gh api --method DELETE "$base/artifacts/$id" >/dev/null || failed=1
+          done
+          if [ "$count" -ne 2 ]; then
+            echo "Found $count installer artifacts of this run, two were expected." >&2
+          fi
+          if [ "$failed" -ne 0 ]; then
+            echo "At least one deletion failed." >&2
+          fi
+          if [ "$count" -ne 2 ] || [ "$failed" -ne 0 ]; then
+            remind
+            exit 1
+          fi
+          echo "Deleted the two installer artifacts of this run."
