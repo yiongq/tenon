@@ -116,3 +116,8 @@ ready 之后，下面这些 lead 直接改，改完在「修订记录」记一�
 - [建议] macOS 冒烟「测试运行器的变量没进应用」红：`open` 把调用者的环境带给应用，原来只在 Linux 清了 · 证据：release 工作流 build-mac 的日志，应用环境里有 `VITEST`、`VITEST_MODE`、`VITEST_POOL_ID`、`VITEST_WORKER_ID` · 已修 713f4a7
 - [建议] `origin-map-test-seam.test.ts`「验收 27」在 Linux 的 CI 上红：写死的 macOS 形状的资源路径被新的形状检查拒掉 · 证据：ci job 的日志「process.resourcesPath of a package…」 · 已修 6675e52
 
+## 实施记录 · 段一（续）
+
+- 2026-12-02 · PR 112 的 CI 第二轮全绿（run 46799505187；release 工作流 46799505157：build-mac、build-linux 的冒烟都过，`release` 在 PR 上照设计跳过）。这是冒烟第一次在真包上全过，plan 2.10 挪过来的「手跑一次」以此为准。
+- 2026-12-02 · 冒烟层的突变（plan 2.7，评审记录「突变：」一行里留的那一项）：临时分支 `mut/packaging-smoke`、草稿 PR 113（已关，不合并），一次推三处：去掉 `runAsNode: false`；把 NOTICE 当 LICENSE 拷进包；deb 依赖去掉 ripgrep。release 工作流 run 46802365615 三处都红：macOS 红在验收 12（`fuse RunAsNode: expected 'on' to be 'off'`）与验收 6（`LICENSE equals LICENSE`），Linux 红在启动等待（`the sandbox is unavailable, reasons: ["missing-rg: ripgrep (rg) not found"]`）。3 个，红 3 个。没做的：`files` 改成只收 `.js`（界面文件进不了包）那一类，留在 plan 的 Open。
+
