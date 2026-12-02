@@ -9,10 +9,12 @@
  * platform; every case below reads what that one start left (`run`).
  *
  * Who wrote what. The cases and what they assert are the test author's and are written out in full
- * here. The "support code" at the end of the file (unpacking, installing, starting, finding the
- * processes, reading the log from an offset, cleaning up, collecting diagnostics) only has its types
- * and a body that throws `not implemented`: the implementer fills those in, and the assertions do not
- * move. Every expected value is a literal: the file names, the fuse bytes, the log lines, the paths.
+ * here, before anything else was. The "support code" at the end of the file (unpacking, installing,
+ * starting, finding the processes, cleaning up, collecting diagnostics) was written afterwards by the
+ * implementer, to the types the author left; the assertions did not move. Reading the log from an
+ * offset, and the environment the app is started with, live in `test/support/package-smoke.ts`, which
+ * a unit test (`test/packaging/smoke-support.test.ts`) reaches without a package. Every expected
+ * value is a literal: the file names, the fuse bytes, the log lines, the paths.
  *
  * Not used here, on purpose (规矩 3): Playwright, any `TENON_` variable for the app, `--no-sandbox`.
  * The log path comes from `logsDirIn` of `e2e/helpers/logs-dir.ts`, not from `e2e/helpers/app-log.ts`,
@@ -39,6 +41,12 @@ import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { logsDirIn } from '../../e2e/helpers/logs-dir.js'
+import {
+  UNPARSEABLE_EVENT,
+  readLogEntries,
+  withoutTestRunnerEnv,
+} from '../support/package-smoke.js'
+import type { LogEntry, LogRecord } from '../support/package-smoke.js'
 
 // ---------------------------------------------------------------------------------------------
 // What the cases expect (literals)
@@ -132,21 +140,6 @@ const NATIVE_MODULES = [
 // ---------------------------------------------------------------------------------------------
 // What a run leaves behind
 
-/** One line of `main.jsonl` (error-logs spec §日志行): six fixed fields, then the event's own. */
-interface LogRecord {
-  readonly v: number
-  readonly t: string
-  readonly level: string
-  readonly ver: string
-  readonly pid: number
-  readonly event: string
-  readonly [field: string]: unknown
-}
-/** A log line with the byte offset in the file where it begins. */
-interface LogEntry {
-  readonly offset: number
-  readonly record: LogRecord
-}
 /** A process of the app, as `ps` shows it. */
 interface AppProcess {
   readonly pid: number
@@ -343,14 +336,20 @@ function sandboxTools(): Tools {
   }
 }
 
-/** The lines of this start: from the first `app.start` after the offset, those of its pid. */
+/**
+ * The lines of this start: from the first `app.start` after the offset, those of its pid, and every
+ * line that could not be read as a record (it has no pid to go by, and the check for "no warn or
+ * error line" has to see it).
+ */
 function thisStart(offset: number): { pid: number | null; entries: LogEntry[] } {
   const all = readLogEntries(run.logFile, offset)
   const start = all.find((entry) => entry.record.event === 'app.start')
   if (start === undefined) return { pid: null, entries: [] }
   return {
     pid: start.record.pid,
-    entries: all.filter((entry) => entry.record.pid === start.record.pid),
+    entries: all.filter(
+      (entry) => entry.record.pid === start.record.pid || entry.record.event === UNPARSEABLE_EVENT,
+    ),
   }
 }
 
@@ -764,6 +763,19 @@ describe.skipIf(SMOKE_DIR === undefined)('package smoke', { concurrent: false },
     CASE_MS,
   )
 
+  it(
+    'packaging 规矩 3: nothing of the test runner reached the app: no VITEST variable and no NODE_ENV=test in its environment',
+    () => {
+      expect(
+        Object.keys(run.environment).length,
+        'the main process environment was read',
+      ).toBeGreaterThan(0)
+      expect(Object.keys(run.environment).filter((name) => name.startsWith('VITEST'))).toEqual([])
+      expect(run.environment['NODE_ENV']).not.toBe('test')
+    },
+    CASE_MS,
+  )
+
   it.runIf(LINUX)(
     'packaging 规矩 7: the runner had none of the sandbox tools before the deb, and the AppArmor switch was 1 before and after the launch',
     () => {
@@ -939,8 +951,10 @@ async function launchApp(q: LaunchRequest): Promise<void> {
   if (q.exec.length === 0) throw new Error('the desktop entry gave no command to start')
   const output = openSync(q.outputFile, 'a')
   try {
+    // The way a user's start has it: nothing of the test runner's environment goes to the app.
     const child = spawn('xvfb-run', ['-a', ...q.exec], {
       detached: true,
+      env: withoutTestRunnerEnv(process.env),
       stdio: ['ignore', output, output],
     })
     await new Promise<void>((resolve, reject) => {
@@ -956,31 +970,6 @@ async function launchApp(q: LaunchRequest): Promise<void> {
 /** The size in bytes of the log file now; 0 when it is not there. */
 function logFileSize(file: string): number {
   return existsSync(file) ? statSync(file).size : 0
-}
-
-/**
- * The lines of the log file from byte `offset` on, each with the byte offset where its line begins.
- * A line that is not (yet) complete JSON, like the last one of a file being written, is left out.
- */
-function readLogEntries(file: string, offset: number): LogEntry[] {
-  if (!existsSync(file)) return []
-  const bytes = readFileSync(file).subarray(offset)
-  const entries: LogEntry[] = []
-  for (let start = 0; start < bytes.length;) {
-    const newline = bytes.indexOf(0x0a, start)
-    const end = newline < 0 ? bytes.length : newline
-    const text = bytes.subarray(start, end).toString('utf8')
-    try {
-      const record = JSON.parse(text) as LogRecord
-      if (typeof record.event === 'string' && typeof record.pid === 'number') {
-        entries.push({ offset: offset + start, record })
-      }
-    } catch {
-      // Not (yet) a whole line of JSON: the writer is in the middle of it, or the line is empty.
-    }
-    start = end + 1
-  }
-  return entries
 }
 
 /**
