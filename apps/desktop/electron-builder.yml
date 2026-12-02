@@ -3,6 +3,9 @@
 # packaged copy of package.json gets it through extraMetadata (P6, 规矩 1).
 appId: com.yiongspace.tenon
 productName: Tenon
+# The second line of NOTICE. Without it electron-builder writes "Copyright © <year> Tenon", which the
+# macOS About window shows (E8).
+copyright: Copyright 2026 Yiong (yiongq)
 extraMetadata:
   productName: Tenon
 # Both native modules are Node-API prebuilds; @electron/rebuild would only run node-gyp for nothing.

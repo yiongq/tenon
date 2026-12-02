@@ -487,7 +487,8 @@ export function helperPaths(
  * root on macOS (two levels above `<x>/Tenon.app/Contents/Resources`), the install folder on Linux
  * (one level above `/opt/Tenon/resources`). A packaged build with no resources folder is an error,
  * never a fall back to node_modules: there is none next to the asar, and an asar path is no answer
- * (E1).
+ * (E1). So is a resources folder that is not an absolute path or has not its platform's shape: a
+ * wrong shape would deny a wrong, too wide folder.
  */
 export function sandboxPathsFor(q: {
   readonly isPackaged: boolean
@@ -504,13 +505,37 @@ export function sandboxPathsFor(q: {
       'a packaged build needs process.resourcesPath, an absolute path, for its helpers',
     )
   }
-  return {
-    helpers: helperPaths(q.arch, q.resourcesPath),
-    srtPackageDir: posix.resolve(
-      q.resourcesPath,
-      q.platform === 'darwin' ? '../..' : '..',
-    ) as AbsolutePath,
+  const resources = posix.resolve(q.resourcesPath)
+  const root = applicationFolderOf(resources, q.platform)
+  if (root === null) {
+    // The message names no path: a wrong one would only be a wrong place to log.
+    throw new Error(
+      q.platform === 'darwin'
+        ? 'process.resourcesPath of a packaged macOS app has to end in <name>.app/Contents/Resources'
+        : 'process.resourcesPath of a packaged Linux app has to end in /resources, below the install folder',
+    )
   }
+  return { helpers: helperPaths(q.arch, resources), srtPackageDir: root as AbsolutePath }
+}
+
+/**
+ * The application folder above a packaged build's resources folder (both already resolved), or null
+ * when the resources folder has not the shape its platform gives it: darwin `<x>/<name>.app/Contents/Resources`
+ * (the folder is the `.app`), linux `<install folder>/resources`. The folder above is never `/`: a
+ * `denyWrite` of the whole file system is no application folder, only a wrong guess.
+ */
+function applicationFolderOf(resources: string, platform: SandboxPlatform): string | null {
+  if (platform === 'darwin') {
+    const contents = posix.dirname(resources)
+    const app = posix.dirname(contents)
+    return posix.basename(resources) === 'Resources' &&
+      posix.basename(contents) === 'Contents' &&
+      posix.basename(app).endsWith('.app')
+      ? app
+      : null
+  }
+  const root = posix.dirname(resources)
+  return posix.basename(resources) === 'resources' && root !== '/' ? root : null
 }
 
 /** The config for `initialize` and `updateConfig`; throws `SandboxConfigError` when srt's schema refuses it. */
