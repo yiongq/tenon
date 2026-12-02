@@ -92,3 +92,19 @@ ready 之后，下面这些 lead 直接改，改完在「修订记录」记一�
 - 测试改动：apps/desktop/test/origin-map-test-seam.test.ts · 「验收 27」里 `createDesktopHost({isPackaged:true})` 那一格 · 规格要求打包版没有资源路径就报错，这一格在 Node 里没有 `process.resourcesPath`，在它前面补设、finally 里删掉，断言没动。
 - 冒烟的手跑（plan 2.10 挪过来的）：等分支推上去后由 release 工作流在 PR 上跑，运行号记在这里。
 
+## 评审 · 2026-12-02 · 审过 f0e22ac
+
+结论：通过    评审：段一合并前的独立评审，三个视角各一个新上下文的子 agent、只读，报告原文在私有笔记（另记）。第一轮全面，审 457e64c：对照 spec（Opus，0 blocker / 1 major / 9 建议）、安全（Opus，0 blocker / 0 major / 4 建议）、突变（Sonnet，在独立工作树里）。第二轮只看 457e64c..f03ee6e：两位都通过，没有新的 blocker 或 major。之后 owner 定了 D37，安全一位单点核对 f03ee6e..d76bdb1（通过），再确认 d76bdb1..f0e22ac 只有三处措辞、没有行为改动（通过）。冒烟与 e2e 还没在 CI 上跑过，本记录不包括它们的结果。
+突变：第一轮手工 192 个（TS 与 mjs 77、配置 115），红 148，存活 44：等价 16、只有 e2e 能杀 3、只有构建能杀 2、测试缺口 23；23 个缺口都补了断言（37a209d），修复者复跑后点到的全红。D37 那一步另出 13 个，红 12，存活 1 个是等价的。冒烟层的突变还没跑，等 PR 上有 release 工作流的运行后由评审手跑。仓库里没有 Stryker 配置，都是手跑，不登记成能重跑的小块。
+发现：
+- [major] 打包配置没写版权行，关于窗口显示的是打包工具的缺省值（对照 spec） · 证据：`apps/desktop/electron-builder.yml` 没有 `copyright`，P7 在关于窗口看到「Copyright © 2026 Tenon」 · 已修 c325ae4
+- [建议] 推 tag 后安装包作为产物留 7 天，草稿公开之前能从 Actions 页下到（安全 S1） · 已修 d3d7091（保留期先改 1 天 c325ae4；交过 owner，D37：建完草稿就删）
+- [建议] 有写权限的 `GH_TOKEN` 放在 job 级（安全 S2） · 已修 c325ae4
+- [建议] `sandboxPathsFor` 不查资源路径的形状，畸形输入会推出过宽的目录（安全 S4，突变 S5） · 已修 c325ae4
+- [建议] 读工作流的测试不管「冒烟红了草稿照建」、查重与自查只查有没有这一步、上传的路径没和冒烟目录绑定（对照 spec 的建议 1–3，突变 R8、R9、R19–R31） · 已修 37a209d
+- [建议] kernel 对外导出的两个类型加了可选成员，决策记录里写成「内部实现」（对照 spec 的建议 4） · 已修 f03ee6e（交过 owner，D36）
+- [建议] 握手版本由谁传的两处说法不一致、冒烟文件头注释过时、`readLogEntries` 悄悄丢掉读不了的行、Linux 起应用时带着测试运行器的环境变量 · 已修 c325ae4
+- [建议] 构建用的第三方 action 没钉到提交（安全 S3） · 不修：现有的 `ci.yml` 也是这样，和它一起改，登记在 plan 的 Open
+- [建议] 发布说明只有英文；extraResources 把 `java-proxy-agent/build.ts` 也带进了包；打包配置里有规格没列但无害的三个键；Linux 上个别形状的路径会多拦一层目录；扩展名大小写不同的 `Tenon.App` 会被拒；`..` 不跟符号链接 · 不修：都只会多拦或不影响行为，登记在 plan 的 Open
+- [建议] `release` job 的 checkout 用的也是带两项写权限的 job 令牌（安全，D37 核对） · 不修：前提是官方 action 被换，归不防（三）；说法已写准 f0e22ac
+
