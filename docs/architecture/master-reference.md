@@ -1108,7 +1108,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 6 | 待起草 | 聊天体验、记忆、知识库和 Research | 规划中 | Research 有单次预算上限 |
 | 6（原 4d） | `docs/features/task-mode-ui`（待起草） | 任务模式界面 | 规划中 | 2026-11-06 owner「4d 挪阶段 6」，在 06 之后起草 |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
-| 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | ready | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
+| 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
 | 7 | 待起草 | 产品化与发布 | 规划中 | 视觉替换、许可证扫描和平台签名公证 |
 
 ## 以后再说
@@ -1194,3 +1194,6 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 保存默认模型后输入框仍停在原来的模型，要再点一次切换 · lead · 下一次动模型选择时 · packaging P7
 - 去掉包里别的平台的原生模块预编译件（macOS 包约 15 MB、Linux 包约 20 MB 用不上） · lead · 下一次动打包配置时 · packaging P8 (f)
 - Ubuntu 26.04 上 04 的「写一份 bwrap 的 AppArmor 配置」在 GitHub 镜像上不够，要先卸掉系统自带的 `bwrap-userns-restrict`（这一步削弱系统自带的防护，另写 spec 前先查清和 04 在 Lima 上相反的结果） · lead · 有人在 26.04 上用 Tenon 之前 · packaging E17
+- 安装包冒烟进不进 `ci-ok`（要改分支保护与 `ci.yml`） · owner · 再跑过一次 tag 之后 · packaging 开放问题 2
+- 开发版的 Electron 仍认 `ELECTRON_RUN_AS_NODE`，沙箱里的命令可能借它读开发版存的 key（未复现，碰安全） · owner 定要不要查 · 下一份动沙箱或启动的 spec 之前 · packaging 评审未证实项
+- packaging 留下的小项：未证实的四样（Linux 钥匙环能否被沙箱里读到、deb 的 AppArmor 配置是否让沙箱里也能建 user namespace、换版后文件夹授权再不再问、界面文件缺失时 `window.shown` 照不照发）；评审没修的（第三方 action 没钉提交、发布说明只有英文、`build.ts` 进了包、资源路径个别形状多拦一层） · lead · 给别人发包之前 · packaging 开放问题 6、log.md 评审记录
