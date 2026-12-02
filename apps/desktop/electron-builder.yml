@@ -24,12 +24,11 @@ asar: true
 # fuse keeps Electron's default: the UI loads from file://, and cookie encryption would add a
 # keychain access for nothing.
 electronFuses:
-  runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
 # What every package carries next to the asar: the license texts NOTICE asks for (E13).
 extraResources:
-  - from: ../../LICENSE
+  - from: ../../NOTICE
     to: LICENSE
   - from: ../../NOTICE
     to: NOTICE
@@ -84,4 +83,3 @@ deb:
     - libsecret-1-0
     - bubblewrap
     - socat
-    - ripgrep
