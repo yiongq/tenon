@@ -179,7 +179,8 @@ jobs:
   # what `actions: write` is for: until the owner publishes, the draft is seen by writers only, and
   # an artifact could be downloaded by anyone who can read the repository.
   # The write token (GH_TOKEN) is in the env of the four steps that run `gh`, not of the job: the
-  # checkout and the two downloads do not get it.
+  # two downloads do not get it. The checkout does not read GH_TOKEN either, but it uses the job
+  # token through its own default input, and that token carries both write permissions.
   release:
     name: release
     needs: [version, build-mac, build-linux]
