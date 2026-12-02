@@ -940,7 +940,17 @@ async function desktopEntryCommand(): Promise<DesktopEntry> {
  */
 async function launchApp(q: LaunchRequest): Promise<void> {
   if (q.platform === 'darwin') {
-    const result = sh('open', ['-n', '-a', q.appRoot])
+    // `open` hands its own environment to the app: the test runner's variables are taken out first.
+    const opened = spawnSync('open', ['-n', '-a', q.appRoot], {
+      encoding: 'utf8',
+      timeout: 120_000,
+      env: withoutTestRunnerEnv(process.env),
+    })
+    const result = {
+      status: opened.status,
+      stdout: opened.stdout ?? '',
+      stderr: opened.stderr ?? '',
+    }
     if (result.status !== 0) {
       throw new Error(
         `open -n -a ${q.appRoot} failed (${String(result.status)}): ${tailOf(result)}`,
