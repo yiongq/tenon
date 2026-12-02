@@ -16,6 +16,10 @@
  * names, globs and artifact names the jobs hand to each other are held against each other and
  * against the spec's literals, since they are only used on a tag, where nothing but a real tag
  * would show a slip.
+ *
+ * And D37: once the draft exists and has been checked, the release job deletes the two installer
+ * artifacts of the run (it needs `actions: write` for that), so that they cannot be downloaded from the
+ * Actions page before the owner publishes; the diagnostics are not touched.
  */
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -295,7 +299,11 @@ it('packaging 规矩 5: the workflow reads and every job states its own permissi
   expect(jobs['version']?.['permissions'], 'version').toEqual({ contents: 'read' })
   expect(jobs['build-mac']?.['permissions'], 'build-mac').toEqual({ contents: 'read' })
   expect(jobs['build-linux']?.['permissions'], 'build-linux').toEqual({ contents: 'read' })
-  expect(jobs['release']?.['permissions'], 'release').toEqual({ contents: 'write' })
+  // `actions: write` is for deleting the installers' artifacts once the draft exists (D37); nothing else.
+  expect(jobs['release']?.['permissions'], 'release').toEqual({
+    contents: 'write',
+    actions: 'write',
+  })
   for (const [id, one] of Object.entries(jobs)) {
     expect(one, `job ${id} states permissions`).toHaveProperty('permissions')
   }
@@ -527,7 +535,7 @@ it('packaging 规矩 5: no checkout leaves the token in .git/config, in any of t
   }
 })
 
-it('packaging 规矩 5: GH_TOKEN, the write token, is in the env of the steps that run gh release and of no other step or job', () => {
+it('packaging 规矩 5: GH_TOKEN, the write token, is in the env of the steps that run gh and of no other step or job', () => {
   const flow = workflow()
   // Not the file's, not any job's: the checkout and the two downloads do not get it.
   expect(isRec(flow['env']) ? flow['env'] : {}, 'workflow env').not.toHaveProperty('GH_TOKEN')
@@ -536,8 +544,8 @@ it('packaging 规矩 5: GH_TOKEN, the write token, is in the env of the steps th
   }
   const all = everyStep(flow)
   const withToken = all.filter(({ step }) => isRec(step['env']) && 'GH_TOKEN' in step['env'])
-  const runningGh = all.filter(({ step }) => /\bgh\s+release\b/.test(runOf(step)))
-  expect(runningGh.length, 'steps that run gh release').toBeGreaterThanOrEqual(3)
+  const runningGh = all.filter(({ step }) => /\bgh\s+(release|api)\b/.test(runOf(step)))
+  expect(runningGh.length, 'steps that run gh release or gh api').toBeGreaterThanOrEqual(4)
   expect(withToken.map(label).toSorted(), 'steps with GH_TOKEN').toEqual(
     runningGh.map(label).toSorted(),
   )
@@ -631,6 +639,14 @@ it('packaging 验收 8: a tag build keeps the same file it smoked, and the file 
 const FAKE_GH = `#!/bin/sh
 for argument in "$@"; do printf '%s\\n' "$argument" >> "$GH_CALLS"; done
 printf '%s\\n' '--' >> "$GH_CALLS"
+case "$*" in
+  *DELETE*)
+    for id in $GH_FAKE_DELETE_FAILS; do
+      case "$* " in *"/artifacts/$id "*) printf '%s' 'HTTP 403: Resource not accessible' >&2; exit 1 ;; esac
+    done
+    exit 0
+    ;;
+esac
 printf '%s' "$GH_FAKE_STDOUT"
 printf '%s' "$GH_FAKE_STDERR" >&2
 exit "\${GH_FAKE_STATUS:-0}"
@@ -640,6 +656,8 @@ interface FakeGh {
   readonly stdout?: string
   readonly stderr?: string
   readonly status?: number
+  /** The artifact ids whose DELETE fails; every other DELETE succeeds. */
+  readonly deleteFails?: readonly string[]
 }
 interface Ran {
   readonly status: number | null
@@ -650,9 +668,9 @@ interface Ran {
 }
 
 /**
- * Runs the `run` script of `step` the way the runner does (`bash -e`), with TAG in the environment, in an
- * empty folder that is also RUNNER_TEMP, and `gh` replaced by the fake above. The real `jq` and
- * the rest of PATH stay.
+ * Runs the `run` script of `step` the way the runner does (`bash -e`), with TAG, GITHUB_RUN_ID and
+ * GITHUB_REPOSITORY in the environment, in an empty folder that is also RUNNER_TEMP, and `gh` replaced
+ * by the fake above. The real `jq` and the rest of PATH stay.
  */
 function runStep(step: Rec, tag: string, fake: FakeGh): Ran {
   const dir = mkdtempSync(join(tmpdir(), 'release-step-'))
@@ -676,6 +694,9 @@ function runStep(step: Rec, tag: string, fake: FakeGh): Ran {
         GH_FAKE_STDOUT: fake.stdout ?? '',
         GH_FAKE_STDERR: fake.stderr ?? '',
         GH_FAKE_STATUS: String(fake.status ?? 0),
+        GH_FAKE_DELETE_FAILS: (fake.deleteFails ?? []).join(' '),
+        GITHUB_RUN_ID: '9001',
+        GITHUB_REPOSITORY: 'acme/tenon',
       },
     })
     let recorded = ''
@@ -844,3 +865,139 @@ it('packaging 验收 1: the tag check exits non-zero when TAG is not set or is e
     )
   }
 })
+
+// ---------------------------------------------------------------------------------------------
+// D37: the installers' artifacts are deleted after the draft was made and checked
+
+/** The names the two build jobs upload their installer under (the diagnostics are not among them). */
+function installerArtifactNames(): string[] {
+  return usesOf(workflow(), 'actions/upload-artifact@')
+    .map(({ step }) => rec(step['with'], 'with'))
+    .filter((one) => !String(one['path']).includes('diagnostics'))
+    .map((one) => String(one['name']))
+    .toSorted()
+}
+
+/** The step of the release job that calls `gh api`: the one that deletes the artifacts. */
+function deleteStep(): { step: Rec; index: number; steps: Rec[] } {
+  const steps = stepsOf(job('release'), 'release')
+  const found = steps.filter((step) => /\bgh\s+api\b/.test(runOf(step)))
+  expect(found, 'steps of the release job that run gh api').toHaveLength(1)
+  return { step: found[0] as Rec, index: steps.indexOf(found[0] as Rec), steps }
+}
+
+it('packaging D37: the release job deletes the installer artifacts in a step after the self-check, with nothing that lets it run when the check failed', () => {
+  const { step, index, steps } = deleteStep()
+  // After the self-check of the draft: the last step that looks at the release (`releaseSteps` parses
+  // the file on its own, so its steps are not these objects: the index is found in this list).
+  const lastLook = steps.findLastIndex((one) => /\bgh\s+release\s+view\b/.test(runOf(one)))
+  expect(lastLook, 'a step that looks at the release').toBeGreaterThanOrEqual(0)
+  expect(index, 'after the self-check').toBeGreaterThan(lastLook)
+  // A failed self-check leaves the artifacts for looking into it: the step runs only when every step
+  // before it succeeded (no `if`, no `always()`), and its own failure counts.
+  expect(step, 'the delete step').not.toHaveProperty('if')
+  expect(step, 'the delete step').not.toHaveProperty('continue-on-error')
+  expect(step, 'the delete step').not.toHaveProperty('shell')
+  for (const [at, one] of steps.entries()) {
+    expect(condition(one['if']), `release.steps[${at}] if`).not.toMatch(/\balways\(\)/)
+  }
+  const script = runOf(step)
+  expect(script).toMatch(/\bDELETE\b/)
+  expect(script, 'the run id comes from the environment').toContain('$GITHUB_RUN_ID')
+  expect(script, 'the repository comes from the environment').toContain('$GITHUB_REPOSITORY')
+  expect(script, 'no expression in the script').not.toContain('${{')
+  // It names the installer artifacts and only them: the names the two builds upload under.
+  const code = script
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .join('\n')
+  const named = [...new Set(code.match(/\b(?:installer|diagnostics)-[a-z0-9-]+/g) ?? [])].toSorted()
+  expect(named, 'the artifact names in the script').toEqual(installerArtifactNames())
+  expect(installerArtifactNames()).toHaveLength(2)
+  expect(code).not.toContain('diagnostics')
+})
+
+const ARTIFACTS = {
+  total_count: 4,
+  artifacts: [
+    { id: 101, name: 'installer-mac', expired: false },
+    { id: 102, name: 'diagnostics-mac', expired: false },
+    { id: 103, name: 'installer-linux', expired: false },
+    { id: 104, name: 'diagnostics-linux', expired: false },
+  ],
+}
+
+/** The paths of the calls that delete: the argument of each `gh` call that is not the method. */
+function deletedPaths(ran: Ran): string[] {
+  return ran.calls
+    .filter((args) => args.includes('DELETE'))
+    .map((args) => args.find((one) => one.startsWith('repos/')) ?? '')
+}
+
+it.skipIf(SKIP_WITHOUT_JQ)(
+  `${HAS_JQ ? 'packaging D37: the delete step lists the artifacts of this run and deletes exactly the two installers, nothing else' : 'packaging D37: the delete step [SKIPPED: jq is not installed on this machine; CI always runs it]'}`,
+  () => {
+    const { step } = deleteStep()
+    const ran = runStep(step, 'v0.1.0', { stdout: JSON.stringify(ARTIFACTS) })
+    expect(ran.status, `the right list: ${ran.stderr}`).toBe(0)
+    // The list is asked for with the repository and the run id from the environment, with a GET.
+    const first = ran.calls[0] ?? []
+    expect(first.slice(0, 1)).toEqual(['api'])
+    expect(
+      first.some((one) => one.startsWith('repos/acme/tenon/actions/runs/9001/artifacts')),
+    ).toBe(true)
+    expect(first).not.toContain('DELETE')
+    // Then one DELETE for each installer's id: not the diagnostics', not any other.
+    expect(deletedPaths(ran).toSorted()).toEqual([
+      'repos/acme/tenon/actions/artifacts/101',
+      'repos/acme/tenon/actions/artifacts/103',
+    ])
+    expect(ran.calls).toHaveLength(3)
+  },
+)
+
+it.skipIf(SKIP_WITHOUT_JQ)(
+  `${HAS_JQ ? 'packaging D37: the delete step fails, and says what to do by hand, when a DELETE fails, when the list has no installer or one, or when the list cannot be read' : 'packaging D37: the delete step failing [SKIPPED: jq is not installed on this machine; CI always runs it]'}`,
+  () => {
+    const { step } = deleteStep()
+    // One DELETE fails: the step fails, the other one was still tried, and the owner is told.
+    const refused = runStep(step, 'v0.1.0', {
+      stdout: JSON.stringify(ARTIFACTS),
+      deleteFails: ['101'],
+    })
+    expect(refused.status, 'a DELETE fails').not.toBe(0)
+    expect(deletedPaths(refused).toSorted()).toEqual([
+      'repos/acme/tenon/actions/artifacts/101',
+      'repos/acme/tenon/actions/artifacts/103',
+    ])
+    expect(refused.stderr).toMatch(/by hand/)
+    const both = runStep(step, 'v0.1.0', {
+      stdout: JSON.stringify(ARTIFACTS),
+      deleteFails: ['101', '103'],
+    })
+    expect(both.status, 'both DELETEs fail').not.toBe(0)
+    // Nothing to delete: the list is empty, or has only diagnostics, or only one installer.
+    const none = runStep(step, 'v0.1.0', {
+      stdout: JSON.stringify({ total_count: 0, artifacts: [] }),
+    })
+    expect(none.status, 'an empty list').not.toBe(0)
+    expect(deletedPaths(none)).toEqual([])
+    expect(none.stderr).toMatch(/by hand/)
+    const onlyDiagnostics = runStep(step, 'v0.1.0', {
+      stdout: JSON.stringify({ artifacts: [ARTIFACTS.artifacts[1], ARTIFACTS.artifacts[3]] }),
+    })
+    expect(onlyDiagnostics.status, 'only diagnostics').not.toBe(0)
+    expect(deletedPaths(onlyDiagnostics)).toEqual([])
+    const one = runStep(step, 'v0.1.0', {
+      stdout: JSON.stringify({ artifacts: [ARTIFACTS.artifacts[0], ARTIFACTS.artifacts[1]] }),
+    })
+    expect(one.status, 'only one installer').not.toBe(0)
+    // The list itself cannot be read.
+    const unreadable = runStep(step, 'v0.1.0', { stderr: 'HTTP 502: Bad Gateway', status: 1 })
+    expect(unreadable.status, 'gh api fails').not.toBe(0)
+    expect(deletedPaths(unreadable)).toEqual([])
+    const garbage = runStep(step, 'v0.1.0', { stdout: 'not json' })
+    expect(garbage.status, 'a list that is not JSON').not.toBe(0)
+    expect(deletedPaths(garbage)).toEqual([])
+  },
+)
