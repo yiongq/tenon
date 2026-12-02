@@ -120,4 +120,12 @@ ready 之后，下面这些 lead 直接改，改完在「修订记录」记一�
 
 - 2026-12-02 · PR 112 的 CI 第二轮全绿（run 46799505187；release 工作流 46799505157：build-mac、build-linux 的冒烟都过，`release` 在 PR 上照设计跳过）。这是冒烟第一次在真包上全过，plan 2.10 挪过来的「手跑一次」以此为准。
 - 2026-12-02 · 冒烟层的突变（plan 2.7，评审记录「突变：」一行里留的那一项）：临时分支 `mut/packaging-smoke`、草稿 PR 113（已关，不合并），一次推三处：去掉 `runAsNode: false`；把 NOTICE 当 LICENSE 拷进包；deb 依赖去掉 ripgrep。release 工作流 run 46802365615 三处都红：macOS 红在验收 12（`fuse RunAsNode: expected 'on' to be 'off'`）与验收 6（`LICENSE equals LICENSE`），Linux 红在启动等待（`the sandbox is unavailable, reasons: ["missing-rg: ripgrep (rg) not found"]`）。3 个，红 3 个。没做的：`files` 改成只收 `.js`（界面文件进不了包）那一类，留在 plan 的 Open。
+- 2026-12-02 · PR 112 合入 dev（f5c5150，owner 点名「绿了就合 #112」）。owner 推 `v0.1.0`（打在 f5c5150 上）。release 工作流 run 46825081082 全绿：`version` 比对通过；build-mac、build-linux 的冒烟通过（用例同 PR 上那一轮：验收 2、3、5、6、7、11、12 与规矩 3 两条在 macOS，验收 3、4、5、6、7、11、12 与规矩 3、7 在 Linux）；`release` 建出草稿 v0.1.0，自查通过（isDraft 为真，附 `tenon_0.1.0_arm64.zip` 142 492 058 字节与 `tenon_0.1.0_amd64.deb` 113 561 292 字节），随后删掉两个安装包产物，运行页的产物列表为空。冒烟用例在平时的 CI 里只被跳过，trace 以这一条为准（plan 2.9）。
+
+## 验收 · 2026-12-02
+
+- 自动的 10 条（验收 1–7、11–13）：单元与集成在 ci 里绿，冒烟在上面那次 tag 运行里绿。
+- 人工的 3 条（验收 8、9、10）：lead 请 owner 看草稿页（标题、两个附件、说明）并从草稿下载 macOS 包装上打开一次，owner 回「packaging 改 implemented」。owner 没有逐条回「对 / 不对」，也没有录制；安装版在 owner 的 Mac 上的打开、钥匙串与关于窗口，2026-12-01 的 P7 用同一份配置打的探针包逐项看过（evidence P7）。照新的走查做法（lead 操作、owner 看着、全程录制）这一次没做到：owner 直接批了。
+- 开放问题：1、3、4、5、7 已定或已排除；2 与 6 挪进总参考「以后再说」。
+- 清理：探针草稿 PR 111 关掉；探针的 workflow 与脚本只在分支 `probe/packaging-p8` 上，没进 dev。
 
