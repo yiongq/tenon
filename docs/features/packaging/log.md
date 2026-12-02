@@ -108,3 +108,11 @@ ready 之后，下面这些 lead 直接改，改完在「修订记录」记一�
 - [建议] 发布说明只有英文；extraResources 把 `java-proxy-agent/build.ts` 也带进了包；打包配置里有规格没列但无害的三个键；Linux 上个别形状的路径会多拦一层目录；扩展名大小写不同的 `Tenon.App` 会被拒；`..` 不跟符号链接 · 不修：都只会多拦或不影响行为，登记在 plan 的 Open
 - [建议] `release` job 的 checkout 用的也是带两项写权限的 job 令牌（安全，D37 核对） · 不修：前提是官方 action 被换，归不防（三）；说法已写准 f0e22ac
 
+## 评审 · 2026-12-02 · 审过 6675e52
+
+结论：通过    评审：PR 112 第一次跑 CI 后的两处测试修复（f0e22ac..6675e52），对照 spec 的原评审单点核对、只读，报告在私有笔记（另记）。CI 第一轮（run 46796099835 与 release 工作流 46796099837）：e2e、sandbox-macos、Linux 冒烟都过；红两处，都在测试侧。产品代码与工作流没动，上一条评审记录（审过 f0e22ac）的结论照旧。
+突变：这次没有新出；冒烟层的突变仍待冒烟全绿后手跑。
+发现：
+- [建议] macOS 冒烟「测试运行器的变量没进应用」红：`open` 把调用者的环境带给应用，原来只在 Linux 清了 · 证据：release 工作流 build-mac 的日志，应用环境里有 `VITEST`、`VITEST_MODE`、`VITEST_POOL_ID`、`VITEST_WORKER_ID` · 已修 713f4a7
+- [建议] `origin-map-test-seam.test.ts`「验收 27」在 Linux 的 CI 上红：写死的 macOS 形状的资源路径被新的形状检查拒掉 · 证据：ci job 的日志「process.resourcesPath of a package…」 · 已修 6675e52
+
