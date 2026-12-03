@@ -108,3 +108,11 @@
 - [建议] libdbus 的 host 写包装包、再用 where 手写「native in 平台包」，Where 在接口里是相对资源目录的路径；host 写平台包就不用 where，版本也钉在带 .node 的包上 · 证据：supplement.json 的 libdbus 条目；spec §接口 Where 的注释 · 不修：已有一条 licenses-real 用例（测试作者的，验收 10）要求每个平台包宿主下正好一条 native 条目，libdbus 改挂平台包就有两条、要改这条断言；spec 两种写法都允许，今天汇总里的那一行也是对的（native in @napi-rs/keyring-linux-x64-gnu@2.1.0）
 - [建议] findInlined 只认 .pnpm 布局，intl-messageformat.iife.js 里 .aspect_rules_js 布局的 @formatjs 标记被静默跳过；今天这三个包本来就有行 · 证据：扫描随包依赖的 //#region 标记 · 不修：spec 对 findInlined 只定义了 .pnpm/<目录>/node_modules/<名>/ 这一种布局，没说别的布局怎么办，加警告或报错是新行为；记在 plan 的 Open 5，等 lead 或 owner 定（今天这三个包本来就有行）
 - [建议] libdbus 全文开头留着「Both licenses are included here」，实际只收了 AFL-2.1 · 证据：texts/libdbus-1.14.4-AFL-2.1.txt 开头 · 不修：这份是上游 COPYING 的原文前一段，不改上游的字；汇总索引里 libdbus 那行许可证列已写 AFL-2.1 (declared: AFL-2.1 OR GPL-2.0-or-later)，表头也解释了这种写法，选的是 AFL-2.1 一支已经写明
+
+## 评审 · 2026-12-04 · 审过 6d75c2c
+
+结论：通过    评审：同一评审子 agent（新上下文，Opus）；增量：只看 f177931..6d75c2c（r1 发现的修复与处置）；跑了 pnpm build 两次（汇总逐字节相同，221 行、91 份全文）与 apps/desktop/test/packaging（168 例全绿）；对了 Rust 标准库一组的证据（二进制路径、rustc 提交即 1.98.1、crates.io 与 std/core/alloc 的 Cargo.toml）；f177931 上两平台冒烟已过，6d75c2c 未推、CI 未见，合并前看 ci-ok；只读环境，报告原文在私有笔记（另记）；未开自动合并：只读环境
+突变：10 个（手工，原工作区临时改、跑完还原）：r1 存活的 M1、M28、M26（去掉 deduped 判断）、M8、M10、M20 重跑全被杀；新做 M29（占位也标 seen）、M31（删 darwin 的 alloc）、M32（CLI 不写 stderr）被杀；M30（去掉 seen 只留 deduped 判断）存活，等价：pnpm 打印的是树，重复处都是占位，seen 只省重复读
+发现：
+- [建议] 标准库一组只按二进制里的 /rust/deps 路径列，没像 app 的 crates 那样按依赖图列：std 自用的 cfg-if、libc 副本，Linux 上 miniz_oxide 依赖的 adler2，unwind、panic_unwind、std_detect、compiler_builtins 没有名字行；许可证都在允许的那一类、全文已在汇总里 · 证据：rust-lang/rust 48a229ce 下 library/std/Cargo.toml 的依赖；crates.io miniz_oxide 0.8.9 的依赖列 adler2 ^2.0；supplement.json 两份 crates · 不修：许可证全文已在汇总里，只缺名字行；D10 已把「Rust 库清单是手抄、版本部分推定」记为已知限制，进总参考「以后再说」
+- [建议] collectExternals 和真树对照用例共用一个盲点：两边都在读不到 package.json 的节点停下，若某包的完整打印只落在这种节点下、别处只有占位，它的子树两边都漏、用例照绿；今天的树上只有 1 个占位且完整打印可达，冒烟验收 2 兜底 · 证据：licenses-real.test.ts 验收 6 真树用例的 visit 与 third-party-licenses.mjs collectExternals 的 visit 同样先判 manifest === null；electron-builder 26.18.0 pnpmNodeModulesCollector 对占位去磁盘补依赖（#10253） · 不修：今天的树上不出现，冒烟验收 2 兜底；进总参考「以后再说」
