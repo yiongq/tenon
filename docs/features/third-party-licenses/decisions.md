@@ -24,7 +24,7 @@ D1–D4 是 2026-12-04 在对话里出的卡，这里按调研笔记（私有）
 - C 只用 `pnpm licenses list`。代价：打进 JS 的依赖大多是 devDependencies，它漏掉约九成。
 
 选错难退吗：不难。生成方式换了，包里的文件格式可以不变。
-结果：A「插件 + 小脚本 + 手写补充（推荐）」· 2026-12-04。
+结果：A「插件 + 小脚本 + 手写补充（推荐）」· 2026-12-04。第 1 轮评审发现 Electron 自带 LGPL 的 FFmpeg：补充里 chromium、ffmpeg 两条的 approvedBy 引这张卡（Electron 与 Chromium 靠它们自带的许可文件），更正由 lead 告诉 owner。
 
 ### D4 · apply-seccomp 里静态链接的 glibc 怎么办
 背景：sandbox-runtime 带的 apply-seccomp 是静态链接 glibc 的 Linux 程序，glibc 是 LGPL；Mac 包里也夹带了 arm64 的那一份。出卡时 lead 还写了「Mac 用不到」，这句说错了，见结果。
@@ -61,19 +61,40 @@ C 是最小的做法：不碰沙箱、档位不用变，挡上线那条照样清
 - 自定：什么时候生成 · desktop 的 `build` 脚本在 electron-vite 之后跑生成脚本，写进 `out/licenses/`，不提交 · 每个平台在自己的 runner 上生成，列的就是那个包；ci job 本来就先 `pnpm build`，违规在 `ci-ok` 里就红；release 工作流不用改。
 - 自定：汇总与清单不进 app.asar · `files` 加 `!out/licenses/**` · asar 里多一份没人读。
 - 自定：输出确定 · 按 `名@版本` 码点序、同文合并、不带时间和绝对路径 · 同样的输入出同样的字节，能测。
-- 自定：允许清单 · 只放今天包里实有的六种 · 新类型先过人眼（谁能加按 D6）。
+- 自定：允许清单 · 起始 7 个：今天包里实有的六种，加 SQLite 的 `blessing` · 新类型先过人眼（谁能加按 D6）；SQLite 是公有领域，lead 判属宽松一类，照 D6 由 agent 加。
 - 自定：D6 的「记一行」记在哪 · `license-policy.mjs` 那一项旁的注释：日期 · 哪个依赖带进来 · PR 号 · 和清单放在一起，spec 做完以后也找得到。
 - 自定：OR 表达式 · 有一支在清单里就过，汇总写明选用哪一支；node-forge 选 BSD-3-Clause · 它的 LICENSE 原文说两者任选。
+- 自定：其余 SPDX 写法 · 优先级 WITH > AND > OR；`X WITH Y` 看 X；AND 每支都要过；OR 两支都过取最左边；缺失、空、UNLICENSED、`SEE LICENSE IN`、解析不了都算没写 · 照 SPDX 的本义，例外条款只放宽不收紧；插件与生成脚本都用这一个 `chooseLicense`，两边判法一样（评审 r1 建议 1）。
 - 自定：没有 LICENSE 文件的包 · 用 SPDX 标准全文，注明是生成的、版权人取 package.json 的 author · 不联网、可重复；够不够进已知限制。
 - 自定：内联核对两个方向都拦 · 找到补充里没有的内联包、或补充的内联条目哪儿都找不到，都让构建失败 · 把「新内联的依赖漏掉」变成构建失败，补充也不会留下过期条目；只对带 `//#region` 标记的有效。
-- 自定：CSS 与字体条目只写名字 · 版本与全文从装好的包读，字体指向 `licenses/OFL-1.1.txt` · 少一处手抄的版本号；NOTICE 不许拷字体包自带的 LICENSE。
+- 自定：CSS 与字体条目只写名字与许可证 · 版本与全文从装好的包读、许可证要和装好的包一致，字体指向 `licenses/OFL-1.1.txt` · 少一处手抄的版本号；NOTICE 不许拷字体包自带的 LICENSE。
 - 自定：手写补充的格式 · 一份 JSON 加 `texts/` 下的全文，放 `apps/desktop/packaging/third-party/` · 不加依赖就能读；路径已在 release 工作流的 PR 路径过滤里。
 - 自定：外部依赖照 electron-builder 的收法收 · 只走声明的 dependencies 与 optionalDependencies · 要和真 asar 对得上；对不上由第一次 CI 打包发现（开放问题 1）。
 - 自定：插件版本 · rollup-plugin-license 精确钉 3.7.2 · 项目惯例精确钉版。
 - 自定：发布说明 · 只把「Known limits」最后一条改成指向汇总，不加更新日志 · CHANGELOG 在「以后再说」里另有一条。
 - 自定：不写「防谁和怎么定级」 · 只把依赖自带的文本原样拷进一个文本文件，不执行、不解析成指令。
-- 自定：批 ready 前做一次可测性试译 · standard 可选，这份有 13 条验收、还有冒烟与构建两层，值得做。
+- 自定：批 ready 前做一次可测性试译 · standard 可选，这份有 17 条验收、还有冒烟与构建两层，值得做。
 - 自定：总参考腾行 · 把「以后再说」里 auto-tier-hardening、06、05 各自已办的链接行各并成一行，不删内容 · 总参考上限 1200 行，登记这一份前已到 1199。
+
+第 1 轮评审与可测性试译之后（2026-12-04，lead 定方向）：
+
+- 自定：包里的 LGPL 怎么交代 · 工具收来的部分由允许清单拦，清单里没有 GPL 一族；glibc 与 Electron 的 FFmpeg 在补充里点名；Electron 与 Chromium 其余第三方代码只靠它们自带的两份文件，不核那份文件全不全 · 改正「只有 glibc 是 LGPL」的错事实，又不去替 Chromium 做它自己的许可清单（评审 F1）。
+- 自定：允许清单只管工具收来的条目；补充每条自写许可证，不在清单里的要有 approvedBy 写明批准它的决定 · 补充不绕开清单、也不用为了字体和 glibc 把 OFL、LGPL 加进全局清单；D6 不变（评审 F2）。
+- 自定：内联扫哪些文件 · 三个构建这次真打进去的 node_modules 模块文件（插件在 generateBundle 时记下），加每个随包依赖目录里的文件；只认 .js、.mjs、.cjs，.d.ts 与 .map 只有类型、不出代码 · 打包后的 JS 里标记已被去掉，只能扫依赖原文件；按真打进去的文件扫，不多报 jose 这类只有类型的（评审 F3）。
+- 自定：内联包的名字与版本 · 名字取标记里内层 node_modules/ 之后的一段或两段，版本取 .pnpm 目录名去掉名字后、截到 `_` 或 `(` · 作用域写成 `+`、peer 后缀接在版本后，都是 pnpm 的目录写法（评审 F3）。
+- 自定：内联包已在清单里同名同版本的算已覆盖 · `@cfworker/json-schema@4.1.1` 既被 main 直接打进、又内联在 MCP 客户端里，全文相同，不用补充再写一条（评审 F3）。
+- 自定：样式表核对 · 扫 `apps/desktop/src/**/*.css` 里 `@import` 与 `url()` 的裸包名，和补充的 css、font 条目两个方向对齐 · 新加一个样式包或字体，构建就红；成本是多一段扫描（评审 F4）。
+- 自定：不发布的平台 · 照常生成一份，首行注明不发布，跳过「带 .node 的包都要有本平台 native 条目」那一条，也不写只属于发布平台的条目 · Lima 里的 Linux arm64、Intel Mac 上 `pnpm build` 不能红；代价是那份汇总缺原生部分，它不会进任何发出去的包（评审 F5）。
+- 自定：宿主版本钉住 · inlined、native、electron 条目写 host 的 名@版本，和这次装的不同就红 · 升 better-sqlite3、keyring、sandbox-runtime 或 Electron 后不会悄悄沿用旧的手抄内容（评审 r1 建议 3）。
+- 自定：汇总格式的几处 · native 行末加 `source <位置>`；有 NOTICE 的写 `text <N>, notice <M>`；see 的路径相对资源目录；补充可写 where 代替推出的位置（glibc 写 `sandbox/seccomp/<arch>/apply-seccomp`）；see、where 按系统（darwin、linux）分、不按架构分，`<arch>` 换成这次的架构；Chromium 与 FFmpeg 的版本写 `electron-<Electron 版本>` · 索引行要放得下源码位置和 NOTICE，glibc 真正落在资源目录 `sandbox/`；按系统分，不发布的架构上也有值；Chromium 版本从包外读不到，跟着 Electron 走最诚实（评审 r1 建议 1、4）。
+- 自定：规矩 1 怎么测 · 静态查：配置与 `packaging/*.mjs` 里除 `license-policy.mjs` 外没有允许清单里的字面量；清单只测「含起始 7 个、没有 GPL 一族」，不钉死个数 · D6 允许以后加宽松的，钉死个数每加一次都要改测试（评审 r1 建议 2、试译）。
+- 自定：Tenon 自己的 workspace 包按 `private: true` 认，在插件（不收 private）与 `collectExternals` 两处丢 · 它们是 Tenon 自己的代码；验收 2 比对时也除开 private 的，和验收 5 不再打架（试译）。
+- 自定：`run` 做可测入口 · 命令行只是 `run` 加读本机 pnpm 与 process；抛错时删掉旧汇总 · 夹具能直接测每条核对；旧文件不会被误打进包（试译）。
+- 自定：规矩 2 的「对得上」 · 包里那份和同一 runner 上 `out/licenses/` 那份逐字节相同 · 最直接地证明包里的是这次生成的（试译）。
+- 自定：汇总进顶层 `extraResources` · 和 LICENSE、NOTICE、OFL 放在一起，两个平台都生效 · 不用两个平台各写一条（读 `electron-builder.yml`）。
+- 自定：冒烟照现有包冒烟取包、解包、读 asar · `PACKAGE_SMOKE_DIR`、ditto、apt、读 asar 头都已在 `package-smoke.test.ts` 里 · 不另造一套（试译）。
+- 自定：SPDX 标准全文随仓库放在 `third-party/spdx/<id>.txt` · 生成不联网、可重复（试译、规矩 3）。
+- 自定：推 tag 的时机 · 只在合并后的提交上、第 7 步两个平台冒烟都绿之后推 · tag 推出去收不回，冒烟红了只能发 0.1.2（评审 r1 建议 6）。
 
 ## owner 原话
 
