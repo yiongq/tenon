@@ -225,6 +225,97 @@ it('third-party-licenses 验收 6: collectExternals puts its entries in one orde
   ])
 })
 
+// pnpm 10.29.3 and later print a repeated subtree once: every later occurrence is a childless
+// placeholder (`deduped: true`) with the same `path` as the one that has the children, and the
+// placeholder can come first. electron-builder puts the packages of the subtree into the app, so the
+// walk has to go below the one that has the children, not stop at the placeholder.
+it('third-party-licenses 验收 6: collectExternals goes below the full node of a package whose deduped placeholder came first', async () => {
+  const { collectExternals } = await generatorModule()
+  const tree = [
+    node('@tenon-app/desktop', '0.1.1', '/app', {
+      dependencies: {
+        alpha: node('alpha', '1.0.0', '/p/alpha-1', { deduped: true, dedupedDependenciesCount: 1 }),
+        beta: node('beta', '1.0.0', '/p/beta-1', {
+          dependencies: {
+            alpha: node('alpha', '1.0.0', '/p/alpha-1', { dependencies: { gamma: GAMMA } }),
+          },
+        }),
+      },
+    }),
+  ]
+  expect(collectExternals(tree, readPackageJson)).toEqual([
+    { name: 'alpha', version: '1.0.0', dir: '/p/alpha-1' },
+    { name: 'beta', version: '1.0.0', dir: '/p/beta-1' },
+    { name: 'gamma', version: '1.0.0', dir: '/p/gamma-1' },
+  ])
+})
+
+it('third-party-licenses 验收 6: collectExternals gives the same list when the full node comes first and the deduped placeholder after it', async () => {
+  const { collectExternals } = await generatorModule()
+  const tree = [
+    node('@tenon-app/desktop', '0.1.1', '/app', {
+      dependencies: {
+        beta: node('beta', '1.0.0', '/p/beta-1', {
+          dependencies: {
+            alpha: node('alpha', '1.0.0', '/p/alpha-1', { dependencies: { gamma: GAMMA } }),
+          },
+        }),
+        alpha: node('alpha', '1.0.0', '/p/alpha-1', { deduped: true, dedupedDependenciesCount: 1 }),
+      },
+    }),
+  ]
+  expect(collectExternals(tree, readPackageJson)).toEqual([
+    { name: 'alpha', version: '1.0.0', dir: '/p/alpha-1' },
+    { name: 'beta', version: '1.0.0', dir: '/p/beta-1' },
+    { name: 'gamma', version: '1.0.0', dir: '/p/gamma-1' },
+  ])
+})
+
+it('third-party-licenses 验收 6: collectExternals goes below the full node of a package whose deduped placeholder sits under an earlier package', async () => {
+  const { collectExternals } = await generatorModule()
+  // The placeholder is under alpha, the full node of the same package under beta, which is listed
+  // later: gamma is only in the subtree of the full node, and the placeholder is met first.
+  const tree = [
+    node('@tenon-app/desktop', '0.1.1', '/app', {
+      dependencies: {
+        alpha: node('alpha', '1.0.0', '/p/alpha-1', {
+          dependencies: {
+            delta: node('delta', '1.0.0', '/p/delta-1', {
+              deduped: true,
+              dedupedDependenciesCount: 1,
+            }),
+          },
+        }),
+        beta: node('beta', '1.0.0', '/p/beta-1', {
+          dependencies: {
+            delta: node('delta', '1.0.0', '/p/delta-1', { dependencies: { gamma: GAMMA } }),
+          },
+        }),
+      },
+    }),
+  ]
+  expect(names(collectExternals(tree, readPackageJson))).toEqual([
+    'alpha',
+    'beta',
+    'delta',
+    'gamma',
+  ])
+})
+
+it('third-party-licenses 验收 6: collectExternals still lists a package that only has a deduped placeholder, without a subtree to walk', async () => {
+  const { collectExternals } = await generatorModule()
+  const tree = [
+    node('@tenon-app/desktop', '0.1.1', '/app', {
+      dependencies: {
+        alpha: node('alpha', '1.0.0', '/p/alpha-1', { deduped: true, dedupedDependenciesCount: 2 }),
+      },
+    }),
+  ]
+  expect(collectExternals(tree, readPackageJson)).toEqual([
+    { name: 'alpha', version: '1.0.0', dir: '/p/alpha-1' },
+  ])
+})
+
 it('third-party-licenses 验收 6: collectExternals of a root with nothing under it is an empty list', async () => {
   const { collectExternals } = await generatorModule()
   expect(collectExternals([node('@tenon-app/desktop', '0.1.1', '/app')], readPackageJson)).toEqual(
