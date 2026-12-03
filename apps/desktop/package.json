@@ -58,6 +58,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "17.0.14",
+    "rollup-plugin-license": "3.7.2",
     "shadcn": "4.21.0",
     "streamdown": "2.6.0",
     "tailwindcss": "4.3.3",
