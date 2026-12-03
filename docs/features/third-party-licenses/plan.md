@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 ready。第 1 轮评审与可测性试译（审 460565b）、第 2 轮评审（审 e04a09b）的发现都已改进 spec，处置记在 log.md；D7、D8 你已定。第 3 轮评审（审 679fa94）通过，两条建议已修（c82e624）。你 2026-12-04 批了 ready。下一步是第 2 步「动手前核实」。
-需要你：现在没有。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
+当前：spec 是 ready。第 2 步「动手前核实」做完，结果在 evidence.md（5ac9836）。2.2 查到清单外的许可证，停在这里：第 3 步（测试作者）没开始，等 owner 定下面那张卡。
+需要你：一张卡，三件事。一，Linux 包的钥匙串模块里静态链进了 libdbus 1.14.4，许可证 `AFL-2.1 OR GPL-2.0-or-later`，批不批（只批这一条，不进允许清单，同 D8）。二，Rust 库约 110 个，逐个抄版权行还是走 spec 开放问题 3 的退路（只列名字、版本、许可证与每种许可证一份全文）。三，补充条目一库一条还是每个平台的钥匙串模块一条。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
 
 ## 步骤
 
@@ -14,10 +14,10 @@
   - [x] 1.4 第 2 轮评审（审 e04a09b，不通过：5 major、4 建议）：两条交 owner，定为 D7（FFmpeg 照常发、汇总点名）与 D8（只批 SQLite 这一条，`blessing` 不进允许清单）；其余照改，记 log.md。
   - [x] 1.5 第 3 轮评审（审 679fa94，通过：2 条建议，已修 c82e624），记在 log.md。
   - [x] 1.6 owner 批 ready（2026-12-04）。
-- [ ] 2. 动手前核实（不起 Electron、不打包；结果写进本目录的 evidence.md，原始输出进私有笔记）
-  - [ ] 2.1 apply-seccomp 里 glibc 的版本（读二进制；推定 2.39，spec 开放问题 2）。libseccomp 已由 `vendor/seccomp/build.ts` 定：不链。
-  - [ ] 2.2 钥匙串模块两个平台 `.node` 链的 Rust crate 与许可证（上游 2.1.0 标签的 Cargo.lock）。有允许清单外的：停下出卡；太多：照 spec 开放问题 3 的退路，告诉 owner。
-  - [ ] 2.3 六个内联包在那个版本的许可证全文取自哪里（各自上游仓库的标签），记来源。
+- [x] 2. 动手前核实（不起 Electron、不打包；结果写进本目录的 evidence.md，原始输出进私有笔记）
+  - [x] 2.1 apply-seccomp 里 glibc 的版本（读二进制；推定 2.39，spec 开放问题 2）。libseccomp 已由 `vendor/seccomp/build.ts` 定：不链。结果：2.39，见 evidence.md 2.1。
+  - [x] 2.2 钥匙串模块两个平台 `.node` 链的 Rust crate 与许可证（上游 2.1.0 标签的 Cargo.lock）。有允许清单外的：停下出卡；太多：照 spec 开放问题 3 的退路，告诉 owner。结果：上游标签没有 Cargo.lock，改读二进制里的库路径加 crates.io 索引解依赖图；Rust 库都是宽松许可证，清单外只有 Linux 的静态 libdbus（`AFL-2.1 OR GPL-2.0-or-later`），已停下，等 owner（见「需要你」），见 evidence.md 2.2。
+  - [x] 2.3 六个内联包在那个版本的许可证全文取自哪里（各自上游仓库的标签），记来源。结果：六份都取到，fast-uri 要用 3.1.0 标签的文本、不能读装好的 3.1.8，见 evidence.md 2.3。
 - [ ] 3. 测试作者先提交：新上下文，只读 spec 与本 plan，按验收 1–11、13–17 写用例（名字带 `third-party-licenses 验收 N`）：打包配置与构建脚本、`chooseLicense`、`renderSummary`、`collectExternals`、`findInlined` 与 `run` 的夹具用例、插件的最小构建、真补充与真依赖、样式表、版本、NOTICE、发布说明；冒烟里加验收 1–4 的断言（asar 里读文件的支撑代码留给实现者）。预计不改弱已有用例；真要改，各记一行 `测试改动：` 进 log.md。单元用例在现有代码上要红；log.md 记 `测试作者提交：<提交号>`。
 - [ ] 4. 实现（不改测试作者的断言）
   - [ ] 4.1 `rollup-plugin-license` 3.7.2 精确钉进 desktop devDependencies；新依赖带构建脚本时只往 `pnpm-workspace.yaml` 的 `ignoredBuiltDependencies` 追加；`license-policy.mjs`（清单、`chooseLicense`、`licensePlugin`）；`electron.vite.config.ts` 三个构建挂插件。
@@ -37,8 +37,8 @@
 
 ## 交接
 
-2026-12-04：第 1 轮评审（1 blocker、4 major、6 建议）与可测性试译都改进了 spec。主要改动有四处。一是 LGPL 不止 glibc，Electron 的 FFmpeg 也单列。二是补充条目自写许可证，不在允许清单里的要 approvedBy。三是写明了内联扫哪些文件、样式表核对、不发布平台的行为和宿主版本钉住。四是接口补上了数据形状和可测入口 `run`，验收增到 17 条。第 1 轮 F3 指的是扫描范围（jose 与 json-schema-typed 只在 `.d.ts` 里，扫整个目录会多报），现在只扫代码文件，正是它要的修法。同日第 2 轮评审：补充条目先按平台筛再核对（Linux x64 与不发布的平台不再红）；验收 2 只认 node_modules 直下的包目录；两处新核对补了会变红的验收；FFmpeg、SQLite 交 owner 定为 D7、D8，`blessing` 退出允许清单。下一步：1.5 第 3 轮评审。
+2026-12-04：第 2 步做完，提交 5ac9836。glibc 是 2.39。钥匙串模块的 Rust 库约 28 个（macOS）与 110 个（Linux），按登记的许可证都宽松；Linux 的 `.node` 里还静态链了 C 写的 libdbus 1.14.4（`AFL-2.1 OR GPL-2.0-or-later`），是清单外的，停在这里，没进第 3 步。owner 定下三件事（批不批 libdbus、Rust 库的写法、补充条目的颗粒）之后，再让测试作者开工：验收 10、14 里「真补充」的条目与 approvedBy 要按定下的写。spec 没改：开放问题 3 写的「2.1.0 标签的 Cargo.lock」其实不存在，这一句与验收 10 里 Rust 库那部分的措辞要不要跟着改，等 owner 的答复一起定。生成这些结果用的脚本在私有笔记的 `evidence-raw/scripts/`。
 
 ## Open
 
-1. spec 开放问题 1–3：1 由第 7 步的 CI 打包定，2、3 由第 2 步核实定。
+1. spec 开放问题 1 由第 7 步的 CI 打包定；2 已核（glibc 2.39）；3 触发了出卡，等 owner（见「需要你」）。
