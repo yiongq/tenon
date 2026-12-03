@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 ready。第 4、5、6 步做完（实现提交 633bc19、cad10fb、978a19a、ed10f4a、fdb7407，加本次文档同步）：98 个单元用例全绿，本地构建出汇总。下一步是第 7 步：把分支推上去开 PR，让 CI 打包冒烟（冒烟 4 条只在那里红绿）。
-需要你：lead 推分支、开 PR（我不推）。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
+当前：spec 是 ready。第 4–6 步做完，第 8 步第 1 轮评审（审 f177931，不通过：2 major、若干建议）的处置也做完了，记在 log.md；等 lead 推分支，CI 重跑后进第 7 步的核对。
+需要你：lead 推分支（我不推）；Open 5 要 lead 或 owner 定。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
 
 ## 步骤
 
@@ -37,16 +37,16 @@
 
 ## 交接
 
-2026-12-04：第 4–6 步做完。
-提交：633bc19（依赖，exact 3.7.2）、cad10fb（`license-policy.mjs` 与插件，三个构建挂上）、978a19a（`third-party-licenses.mjs`、`third-party/` 补充与文本、`build` 脚本接上）、ed10f4a（yml、版本 0.1.1、发布说明、NOTICE）、fdb7407（`readAsarFile`，只改这个帮手，断言没动），再加 overview 一行、plan、log 与发布说明拆条。
-本地结果：format、lint、typecheck 绿；`pnpm build` 绿，汇总 213 行、91 份全文、155 个打进 JS 的依赖。
-整仓 vitest 6454 过、150 跳过，6 条红都在沙箱里（`listen`/`spawn` 的 EPERM、看不到别的进程：stop-tree 4、file-bridge-fs 1、snapshot-git 1），三个文件在沙箱外重跑全绿，与本改动无关。
-`spec-check` 只剩一条拦：log.md 没有评审记录，那是第 8 步的事。
-第 7 步要做的：lead 推分支开 PR，看两个平台冒烟（4 条）、核对开放问题 1（asar 实际内容、Linux 上 Electron 两份许可文件与 `libffmpeg.so` 的路径）；`readAsarFile` 与汇总里 Linux 的 `../LICENSE.electron.txt` 路径都只在 CI 上能验。
+2026-12-04：评审 r1 处置做完，没推送。每条都先红后绿：1 collectExternals 漏掉 pnpm 去重占位后面的子树（真树 17 个，应为 20）：红 d21484a，修 4a84d94；2 run 读随包依赖 LICENSE、NOTICE 没测试：补测试 a555634（含 font 只用 see 与 modules 长度 0 过滤两条）；命令行删旧汇总：00ef7cb；Rust 标准库一组补进两份 crates：红 4190e59，修 944ceae；汇总表头改一句 b4d463b。
+本地结果：format、lint、typecheck、`pnpm build` 绿；汇总 221 行索引（原 213，加 8 条 Rust 标准库）、91 份全文、随包依赖 20 个、打进 JS 的依赖 155 个；整仓 vitest 6469 过、150 跳过，同样 6 条沙箱里的红（stop-tree 4、file-bridge-fs 1、snapshot-git 1），沙箱外全绿，与本改动无关；`spec-check` 的拦都是 review 一类：r1 结论不通过、审过之后又有提交；要第 2 轮评审（新上下文，审最后一个提交）通过才解开，别的检查没有拦。
+测试改动：无（没有改测试作者的断言；support 里给 `PnpmNodeShape` 加了 `deduped` 两个字段）。
+第 7 步要做的：lead 推分支，看两个平台冒烟（4 条）、核对开放问题 1；`readAsarFile` 与 Linux 汇总里 `../LICENSE.electron.txt` 路径只在 CI 上能验。
 
 ## Open
 
 1. spec 开放问题 1 由第 7 步的 CI 打包定；2 已定（glibc 2.39）；3 已定（D9、D10）。
-2. 补充里 libdbus 的 host 写成 `@napi-rs/keyring@2.1.0`（只在 Linux x64，where 指到 `@napi-rs/keyring-linux-x64-gnu` 的 `.node`）；测试不限 host 名，spec 也没写死，评审看一眼是否照这个。
-3. 钥匙串模块的 Rust 库按 evidence.md 2.2 的 crate 清单列，没有列 Rust 标准库（std、core、alloc）；spec 只说列 crate，没提标准库。要不要补一条，评审或 owner 定。
-4. glibc 的 `source` 写成 `https://launchpad.net/ubuntu/noble/+source/glibc`，对应 2.39 的 Ubuntu noble 源码包；本地没联网核对过这个地址，第 7 步前后顺手点一下。
+2. 已定，不改：libdbus 的 host 留在 `@napi-rs/keyring@2.1.0` 加手写 where；想挂平台包要改测试作者的「每个平台包宿主下正好一条 native 条目」那条断言，spec 两种写法都允许，汇总里这一行今天是对的。
+3. 已定：Rust 标准库一组按 D10 的写法补进两份 crates（944ceae），compiler_builtins 二进制里没有证据，没列。
+4. 已关：glibc 的 `source` 网址评审核过，页面列着 noble 的 2.39 系列。
+5. 待 lead 或 owner 定：`findInlined` 只认 `.pnpm/<目录>/node_modules/<名>/` 这一种标记布局（spec 接口只写了它），`intl-messageformat.iife.js` 里还有 `.aspect_rules_js` 布局的标记，被静默跳过；今天这三个 @formatjs 包本来就有行，不缺条目。要不要加警告或报错是新行为，要 owner 点头，或写进已知限制。
+6. modules.json 的长度 0 过滤在 Rollup 4 里碰不到（`chunk.modules` 不列长度 0 的模块），留着当防御，用手造的 bundle 守着。

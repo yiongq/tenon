@@ -93,3 +93,18 @@
 - 每个 `.node` 条目的平台标签是 `macOS arm64`、`Linux x64`；其它平台是 `<平台>-<架构>` 加 ` (not a release target)`。
 - 内联包靠 `.js/.mjs/.cjs` 里的 `//#region ../../node_modules/.pnpm/<目录>/node_modules/<名>/` 标记找。
 - 发布说明最后一条拆成两条（spec-check 对超过 600 字的行警告），文字不变。
+
+## 评审 · 2026-12-04 · 审过 f177931
+
+结论：不通过    评审：新派子 agent，Opus，全面视角；读评审包 .sdd/local/review-pack-third-party-licenses-f177931.md、spec/decisions/evidence、diff、本机装好的依赖与私有笔记里的原始证据；跑了 pnpm build 与 apps/desktop/test/packaging（153 例全绿）；评审时 ci、build-linux 过，build-mac 未出；只读环境，报告原文在私有笔记（另记）；未开自动合并：结论不通过
+突变：28 个（手工，原工作区临时改、跑完还原）：首跑存活 9 个：M1、M28 见第二条 major，M26 见第一条 major，M8、M10、M20 记建议，M6、M27 在今天的输入上等价，M25 落在已知限制（Rust 库清单手抄）；其余 19 个由相关测试变红杀死；验收 1–4 的冒烟只在 CI 打包里红绿，本地没跑
+发现：
+- [major] collectExternals 遇到 pnpm 的 deduped 占位节点就不再展开后面那份完整子树：真树上漏收 @formatjs/fast-memoize@3.1.7、@formatjs/icu-messageformat-parser@3.5.18、@formatjs/icu-skeleton-parser@2.1.11（汇总只写 bundled，①②⑤ 不查它们的目录）；验收 6 的夹具没有占位节点，冒烟验收 2 因为这三个包也打进了 JS 而被掩盖 · 证据：复现（根下 a 是占位、b→a→c 完整）输出缺 c@1.0.0；真 pnpm list 树上收到 17 个、全遍历 20 个（spec 外部依据也写 20 个）；突变 M26 把占位处理改对后测试仍全绿；electron-builder 26.18.0 pnpmNodeModulesCollector 专门补回这种占位 · 已修 4a84d94（占位不算已走过、不再往下，完整子树在有子节点的那一份走；先写红的复现 d21484a：三条夹具加一条拿真 pnpm list 树对着不去重的全遍历；真树上现在 20 个）
+- [major] run 读随包依赖目录里的 LICENSE、NOTICE 没有测试守，验收 5 的 NOTICE 只在 renderSummary 那层测：真汇总里 typescript 两个包的 notice 19（Go 程序 tsc 的第三方声明）可以悄悄消失，冒烟只查键和许可证列 · 证据：突变 M1（noticeText 改 null）与 M28（随包依赖的 LICENSE 全文换成一行「MIT License」）全量 153 例全绿；M2 只因一个夹具缺 spdx/BSD-3-Clause.txt 才变红 · 已修 a555634（实现本来是对的，补 run 层用例：带 LICENSE 加 NOTICE 的夹具包，两份全文都进汇总且各是该行点名的那一份；LICENSE、NOTICE 的各种文件名；重跑 M1、M2、M28 都变红）
+- [建议] Rust 标准库（std、core、alloc 及其带进的 addr2line、gimli、hashbrown、rustc-demangle、object 或 miniz_oxide、compiler_builtins）没有列，evidence 2.2 写明它们在二进制里；D10 卡面的约 28、110 个不含它们，补不补是范围问题 · 证据：evidence.md 2.2 结论二；supplement.json 两条 crates 不含这些名字 · 已修 944ceae
+  处置：lead 定：按 D10 的写法补进两份 crates；addr2line 0.25.1、gimli 0.32.3、hashbrown 0.17.1、rustc-demangle 0.1.27 与 macOS 的 object 0.37.3、Linux 的 miniz_oxide 0.8.9，版本读自二进制里的 /rust/deps/<名>-<版本>/ 路径，许可证取 crates.io 登记；std、core、alloc 写 1.98.1 并标推定：二进制里的 /rustc/<提交> 经 GitHub 查是 1.98.1 发布提交，三者的 Cargo.toml 许可证是 MIT OR Apache-2.0；compiler_builtins 两份二进制里都没有路径证据，没列；先写红的 4190e59
+- [建议] 命令行入口抛错时删旧汇总没有测试 · 证据：突变 M20 存活 · 已修 00ef7cb（把脚本拷进夹具、用假 pnpm 跑：成功换新汇总退出 0；检查不过、pnpm 失败都删旧汇总、stderr 点名、退出 1；去掉删除后两条变红）
+- [建议] run 里「font 只用 see」的核对与 modules.json 的 renderedLength 过滤没有夹具测；前者由真补充的字段测试守着，后者改坏只会多报 · 证据：突变 M10、M8 存活 · 已修 a555634（font 带 text、font 没有 see 各一条 run 用例，去掉核对后第一条变红；modules 的长度 0 过滤：Rollup 4 的 chunk.modules 本来不列长度 0 的模块，三种写法都试过，真构建造不出，所以那条用例手造 bundle 交给插件，去掉过滤后变红）
+- [建议] libdbus 的 host 写包装包、再用 where 手写「native in 平台包」，Where 在接口里是相对资源目录的路径；host 写平台包就不用 where，版本也钉在带 .node 的包上 · 证据：supplement.json 的 libdbus 条目；spec §接口 Where 的注释 · 不修：已有一条 licenses-real 用例（测试作者的，验收 10）要求每个平台包宿主下正好一条 native 条目，libdbus 改挂平台包就有两条、要改这条断言；spec 两种写法都允许，今天汇总里的那一行也是对的（native in @napi-rs/keyring-linux-x64-gnu@2.1.0）
+- [建议] findInlined 只认 .pnpm 布局，intl-messageformat.iife.js 里 .aspect_rules_js 布局的 @formatjs 标记被静默跳过；今天这三个包本来就有行 · 证据：扫描随包依赖的 //#region 标记 · 不修：spec 对 findInlined 只定义了 .pnpm/<目录>/node_modules/<名>/ 这一种布局，没说别的布局怎么办，加警告或报错是新行为；记在 plan 的 Open 5，等 lead 或 owner 定（今天这三个包本来就有行）
+- [建议] libdbus 全文开头留着「Both licenses are included here」，实际只收了 AFL-2.1 · 证据：texts/libdbus-1.14.4-AFL-2.1.txt 开头 · 不修：这份是上游 COPYING 的原文前一段，不改上游的字；汇总索引里 libdbus 那行许可证列已写 AFL-2.1 (declared: AFL-2.1 OR GPL-2.0-or-later)，表头也解释了这种写法，选的是 AFL-2.1 一支已经写明
