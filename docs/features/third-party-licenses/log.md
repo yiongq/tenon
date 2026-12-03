@@ -43,3 +43,18 @@
 - 验收 1 · 拒不拒 BOM 与 `\r` · 改了 spec：验收 1 写明都不许
 - 验收 12 · 引用 packaging 验收 8 · 不改：人工项，试译按规则不读别的文档
 - 开放问题 1–3 · 决定验收 10 的条目 · 不改：1 由第一次 CI 打包定，2、3 由 plan 第 2 步定；libseccomp 一半已由 build.ts 定
+
+## 评审 · 2026-12-04 · 审过 e04a09b
+
+结论：不通过    评审：新派子 agent，Opus；增量：只看 460565b..e04a09b，对照已装依赖与仓库文件；只读环境。报告原文在私有笔记（另记）。第 1 轮 F3 那条：评审原意就是扫描范围，起草者的事实与它一致，plan 交接里「评审说错了」的说法已改正。
+突变：0 个：草稿阶段没有生产代码和测试，无可突变
+发现：
+- [major] 核对 ④ 的宿主版本检查不分平台，和 ⑤、验收 10、17 合起来，今天的 Linux x64 构建与 linux-arm64 夹具都会红 · 证据：本机 `.pnpm` 只有 `@napi-rs+keyring-darwin-arm64@2.1.0` 一个平台包（核过） · 已修 679fa94（补充条目先按 platforms 筛、再做全部核对；验收 17 加 linux x64、win32 x64 与宿主没装的单平台条目）
+- [major] 验收 2 的 `node_modules/**/package.json` 会扫进 zod 等包内子目录里没有 name 的 package.json · 证据：zod 4.6.5 的 `v3`、`v4/core` 等 9 个子目录 package.json 都没有 name、version（核过） · 已修 679fa94（只认任一层 node_modules 直下的 `<名>/`、`@作用域/<名>/`）
+- [major] SQLite 的 `blessing` 由 agent 加进全局允许清单，D6 把自定义许可证留给 owner · 证据：D6 结果与规矩 6 的原文 · 已修 679fa94（交 owner，定为 D8：只批 SQLite 这一条，approvedBy 引 D8，允许清单回到 6 个，验收 14 查清单里没有 `blessing`）
+- [major] chromium、ffmpeg 的 approvedBy 引 D3，可 owner 选 D3 时不知道有 LGPL 的 FFmpeg，D3 结果行是事后追加的 · 证据：e04a09b 里 D3 结果行的追加句 · 已修 679fa94（交 owner，定为 D7：照常发、汇总点名；两条改引 D7，D3 结果行恢复原样）
+- [major] 新加的两处核对没有验收能让它变红：③ 许可证与装好的包一致、② 宿主不符 · 证据：验收 13 只查名字、验收 7 只查「没找到」 · 已修 679fa94（验收 13、7 各加一句会红的夹具）
+- [建议] chromium 一行的许可证没写 · 已修 679fa94（写 `LicenseRef-Chromium`，不含 LGPL，验收 3 的「正好两行」不受影响）
+- [建议] 验收 15 的范围有两种读法，license-policy.mjs 自身也没查 · 已修 679fa94（配置与全部 `packaging/*.mjs` 里，这些字面量只在 ALLOWED_LICENSES 里各出现一次）
+- [建议] Windows 上 `pnpm build` 的行为没写 · 已修 679fa94（see、where 在别的系统取 linux 的；验收 17 加 win32 x64）
+- [建议] modules.json 记模块 id 时 `\0` 前缀和 `?` 后缀怎么去掉没写 · 已修 679fa94（写进 `licensePlugin` 的说明）
