@@ -1109,18 +1109,17 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 6（原 4d） | `docs/features/task-mode-ui`（待起草） | 任务模式界面 | 规划中 | 2026-11-06 owner「4d 挪阶段 6」，在 06 之后起草 |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
+| 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | ready | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
 | 7 | 待起草 | 产品化与发布 | 规划中 | 视觉替换、许可证扫描和平台签名公证 |
 
 ## 以后再说
 
 2026-10-23 按 owner 的选择写入，原话「以后再说按推荐 R 收」（R 是私有笔记里那份 29 条推荐清单的名字；98 条候选也在那里）。格式：什么事 · 谁做 · 什么时候做或挡着什么 · 出处。
 
-- [auto-tier-hardening](../features/auto-tier-hardening/spec.md)：沙箱补拦 .git 转向文件（§对 04 的增补）
-- [06-approval-modes](06-approval-modes/spec.md)：覆盖写类命令进「撤不回」模式表、`>` 重定向在自动档里照问（原「命令的『撤不回』模式表不认覆盖写类」一行，06 D2、D3）
-- [05-file-bridge](05-file-bridge/spec.md)：文件工具认沙箱的凭据清单与会被自动执行的位置（原「文件工具不认沙箱的凭据清单」一行）
-- [auto-tier-hardening](../features/auto-tier-hardening/spec.md)：外带检查认连接器为来源与出口（§对 02 的增补）
+- [auto-tier-hardening](../features/auto-tier-hardening/spec.md)：沙箱补拦 .git 转向文件（§对 04 的增补）；外带检查认连接器为来源与出口（§对 02 的增补）；core.hooksPath 与常见钩子工具进自动执行名单（§对 05 的增补）
+- [06-approval-modes](06-approval-modes/spec.md)：覆盖写类命令进「撤不回」模式表、`>` 重定向在自动档里照问（原「命令的『撤不回』模式表不认覆盖写类」一行，06 D2、D3）；Delete 的审批卡标题改成「删除这个文件？」（原「Delete 的审批卡标题」一行）
+- [05-file-bridge](05-file-bridge/spec.md)：文件工具认沙箱的凭据清单与会被自动执行的位置（原「文件工具不认沙箱的凭据清单」一行）；收起的工具行给完成但出错的调用加失败标记（原「执行失败的工具调用收起后和成功的长得一样」一行，05 D38）
 - 渲染层没有错误边界，一处异常整窗白屏，打包版里没法恢复，冷启动又回到同一个会话 · lead · 待定 · 2026-10-22 外部调研（另记）
-- [05-file-bridge](05-file-bridge/spec.md)：收起的工具行给完成但出错的调用加失败标记（原「执行失败的工具调用收起后和成功的长得一样」一行，05 D38）
 - 重试与长时间等待对用户不可见，半截回复消失后只剩「思考中…」，没有原因也没有计时 · lead · 待定 · 2026-10-22 外部调研（另记）
 - 没有会话列表，点「新对话」后旧会话在界面上回不去 · lead · 待定 · 2026-10-22 外部调研（另记）；02 §留到后续阶段；01 plan Open
 - 单个长回合撑满上下文后，之后的消息接连溢出，最坏会话一直卡住（要修补 02） · lead · 待定 · 2026-10-22 外部调研（另记）
@@ -1145,10 +1144,8 @@ Claude Desktop 的概念 → Tenon 的实现：
 - Windows 桌面的未验证与未做（进程树、钥匙串、目录联接与盘符、cmd 包装与 Job Object、基础环境白名单与 npx / uvx 本地连接器、无 OS 级沙箱时每条命令都问；05 的快照在 Windows 上一律只留单文件副本、叶子不防换链接、主目录与卷根的认法未测） · lead · Windows 进验收的那一阶段 · 00 plan Open；03 开放问题 4；04 §非目标
 - Delete 先移进系统回收站，不只靠快照；Linux 没有桌面环境时的回收站（05 P9）一并实测 · lead · 待定，不挡；两平台实测后加 · 05 D7
 - 「撤销还原」的入口（05 已在还原前拍一张，编号在 fs/restored） · lead · 待定，不挡 · 05 D3、D34
-- [auto-tier-hardening](../features/auto-tier-hardening/spec.md)：core.hooksPath 与常见钩子工具进自动执行名单（§对 05 的增补）
 - 一个文件同时属于几类保护（如既是会被自动执行的位置、又有别的名字）时，审批卡只说第一类 · lead · 改审批卡格式的那一次（`sensitive-path` 的 facts 只有一个 category） · 05 第二段安全评审（log.md 2026-10-25）
 - spec-check 的 `--red-on-base`、`--mutants` 跑目标分支时跳过 04 的两组沙箱测试（`TENON_SANDBOX_TESTS=skip`），以后改沙箱的 heavy PR 在这两步上看不到沙箱用例的红 · owner（要 workflow 权限）· 让 CI 的 spec-check 一项也能起沙箱时 · PR #73 评审
-- [06-approval-modes](06-approval-modes/spec.md)：Delete 的审批卡标题改成「删除这个文件？」（原「Delete 的审批卡标题」一行）
 - kernel 加文件夹时带上主进程核过的真实路径、对不上就拒，关掉目录框或授权框之后到 kernel 解析之间的竞态窗口（要改 kernel 的 `WorkspaceChange`） · lead · 待定，06 之后单独加固 · 06 D44
 - 加「清空会话」入口时，用它的 e2e 守住 `index.ts` 把 `onRemoval` 接到文件夹授权的作废（现在产品里没有清空入口，这条接线走不到，单测守的是 `createSessionRemoval` 本身） · lead · 加清空入口的那份 spec · 06 第三段评审（2026-11-27，突变 e16）
 - 让 Agent 调用也能出卡（例如策略给它加问的规则）之前，先让答复后的重判找得到 Agent 的执行器：现在出了卡又被批准的 Agent 调用会收口成 `tool-unavailable`，等于问了又拒 · lead · 让 Agent 出卡的那份 spec 之前 · 06 plan Open（2026-11-20 第二段复核）
@@ -1185,7 +1182,8 @@ Claude Desktop 的概念 → Tenon 的实现：
 - Windows 安装包 · lead · 上游沙箱在 Windows 上稳定之后，与阶段 7 的 Windows 签名一起 · packaging D3
 - AppImage 等其他 Linux 格式、macOS Intel 包 · lead · 有人要时；AppImage 先解决桌面入口带 `--no-sandbox` · packaging D3、D6
 - 升级 sandbox-runtime 0.0.79 到 0.0.83（0.0.80 起 Linux 沙箱里不能再建命名空间，随包的 helper 每版都变） · lead · 另走依赖升级，照 04 重跑验收 10–16 · packaging §给你看的一页「不做」
-- 包里补第三方依赖的许可证汇总 · lead · 挡上线：草稿发给别人之前 · packaging §已知限制与代价
+- 包里补第三方依赖的许可证汇总（由 [third-party-licenses](../features/third-party-licenses/spec.md) 做，implemented 时删这一行） · lead · 挡上线：草稿发给别人之前 · packaging §已知限制与代价
+- 从 Mac 包里拿掉用不上的 Linux 程序 apply-seccomp（沙箱启动检查按 CPU 架构查它，要先改成 macOS 上不查，碰 04 与 packaging） · lead · 下一份动沙箱的 spec · third-party-licenses D5
 - Linux 没有 Secret Service 时 key 存进内核钥匙环、重启即失、不提示 · lead · 给别人发 Linux 包之前 · packaging E4
 - CHANGELOG 由提交生成（总参考「版本」那一格的 release-please 或 changesets） · lead · 有外部用户之后 · packaging 决策卡「agent 自定」
 - 再开两项 asar 相关的 fuse（完整性校验、只从 asar 加载；三项入口 fuse 已在本 spec 关掉；P8 (j) 实测开着也能起、签名校验通过） · lead · 和签名公证一起，或更早；先看 P8 的 (j) · packaging E19、P8 (j)

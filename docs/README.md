@@ -19,6 +19,7 @@
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
 - [packaging](features/packaging/spec.md) · implemented · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：无必须做的。可选：草稿要不要点「发布」；仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D…
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
+- [third-party-licenses](features/third-party-licenses/spec.md) · ready · 两个安装包各带一份第三方许可证汇总，列出包里每个别人写的组件和它的许可证全文；许可证不在允许清单里、或手写补充漏了项，构建就失败。发 0.1.1，清掉「挡上线… · 需要你：现在没有。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
 
 ## 被改过的节
 
@@ -75,6 +76,8 @@
 - 05 §已知限制与代价 ← auto-tier-hardening
 - custom-vendors §写入规则 的「新建」与「保存实例的 key」：第一次存 key ← presentation-r1
 - model-display-names §对 02 的修补 ← claude-5-5-models
+- packaging §安装包怎么打 ← third-party-licenses
+- packaging §已知限制与代价 ← third-party-licenses
 - presentation-r1 §审批卡 ← 05 ← 06 ← 06 ← command-undo-copy
 - presentation-r1 §结算行 ← 05
 - presentation-r1 §工具行 ← 05 ← 05 ← 06 ← command-undo-copy
