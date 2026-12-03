@@ -100,6 +100,11 @@ function orBranches(expression) {
  * `optionalDependencies` (what electron-builder follows), once for each `名@版本`, in order. A private
  * package is not one of them (its own dependencies are still followed), and neither is one whose
  * folder is not on this machine (an optional package of another platform).
+ *
+ * pnpm 10.29.3 and later print a repeated subtree once: every later occurrence is a childless
+ * `deduped` placeholder with the same `path`, and it can come before the node that has the children.
+ * A placeholder is a package of the app but has nothing to walk, and does not count as the walk of
+ * its folder, which is done at the node that has the children.
  */
 export function collectExternals(tree, readPackageJson) {
   const found = new Map()
@@ -112,7 +117,7 @@ export function collectExternals(tree, readPackageJson) {
     if (manifest.private !== true && !found.has(`${name}@${version}`)) {
       found.set(`${name}@${version}`, { name, version, dir: node.path })
     }
-    if (seen.has(node.path)) return
+    if (node.deduped === true || seen.has(node.path)) return
     seen.add(node.path)
     walkChildren(node)
   }
