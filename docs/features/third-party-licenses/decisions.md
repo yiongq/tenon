@@ -2,7 +2,7 @@
 
 每张卡写明：编号、问题、每个选项的代价、★ 推荐、选错了难不难退。agent 自定的选择列在「agent 自定」一节，owner 批 ready 时一并看，可以推翻。
 
-D1–D4 是 2026-12-04 在对话里出的卡，这里按调研笔记（私有）重述选项，owner 选的都是推荐项，原话在末尾。D5、D6 是起草时新出的，owner 同日在对话里定了。
+D1–D4 是 2026-12-04 在对话里出的卡，这里按调研笔记（私有）重述选项，owner 选的都是推荐项，原话在末尾。D5、D6 是起草时新出的，D7、D8 是第 2 轮评审交给 owner 的，owner 都在同日的对话里定了。
 
 ### D1 · 这份 spec 按哪一档写
 - A ★ standard：改的是包里装什么和怎么构建，跨 desktop 与发布，不碰权限与凭据。代价：不做先核实与挑刺评审，没核的几样（真包内容、Electron 许可文件路径、Rust crate）靠第一次 CI 打包与开放问题兜。
@@ -24,7 +24,7 @@ D1–D4 是 2026-12-04 在对话里出的卡，这里按调研笔记（私有）
 - C 只用 `pnpm licenses list`。代价：打进 JS 的依赖大多是 devDependencies，它漏掉约九成。
 
 选错难退吗：不难。生成方式换了，包里的文件格式可以不变。
-结果：A「插件 + 小脚本 + 手写补充（推荐）」· 2026-12-04。第 1 轮评审发现 Electron 自带 LGPL 的 FFmpeg：补充里 chromium、ffmpeg 两条的 approvedBy 引这张卡（Electron 与 Chromium 靠它们自带的许可文件），更正由 lead 告诉 owner。
+结果：A「插件 + 小脚本 + 手写补充（推荐）」· 2026-12-04。
 
 ### D4 · apply-seccomp 里静态链接的 glibc 怎么办
 背景：sandbox-runtime 带的 apply-seccomp 是静态链接 glibc 的 Linux 程序，glibc 是 LGPL；Mac 包里也夹带了 arm64 的那一份。出卡时 lead 还写了「Mac 用不到」，这句说错了，见结果。
@@ -55,13 +55,27 @@ C 是最小的做法：不碰沙箱、档位不用变，挡上线那条照样清
 选错难退吗：不难。只是一条做事规矩，随时改。
 结果：A「宽松的 agent 加，其余你点名（推荐）」· 2026-12-04。规矩：MIT、BSD、ISC、Apache 一类宽松的，agent 在 PR 里加、记一行；GPL、LGPL、MPL，以及自定义或认不出的许可证，要 owner 点名批准。写进 spec「一直要成立的规矩」。
 
+### D7 · Electron 自带的 FFmpeg 是 LGPL，怎么办
+背景：第 1 轮评审发现 Electron 随包带 FFmpeg（动态库 libffmpeg，所有 Electron 应用都带），FFmpeg 是 LGPL-2.1-or-later。owner 选 D3 时，lead 还没告诉他这一点。卡的其余选项在对话里，没抄进本文件。
+- A ★ 照常发，汇总里点名：FFmpeg 单独一条，全文指向包里 Chromium 的许可文件；那份文件全不全不核，够不够法律要求没人核过，进已知限制。
+
+选错难退吗：不难。汇总的写法下一版就能改；已发出的包收不回。
+结果：A「照常发，汇总里点名（推荐）」· 2026-12-04。补充里 chromium、ffmpeg 两条的 approvedBy 引这张卡。
+
+### D8 · SQLite 的公有领域声明（SPDX `blessing`）批不批
+背景：SQLite 不用许可证，用一段公有领域声明，SPDX 记作 `blessing`，属规矩 6 里的「自定义」一类，要 owner 点名。卡的其余选项在对话里，没抄进本文件。
+- A ★ 批，只批 SQLite 这一条：补充里 SQLite 那条 approvedBy 引这张卡；`blessing` 不进全局允许清单（仍是 6 个），以后别的依赖带它，停下问 owner。
+
+选错难退吗：不难。
+结果：A「批，只批 SQLite 这一条（推荐）」· 2026-12-04。
+
 ## agent 自定
 
 - 自定：汇总放哪、叫什么 · 资源目录 `licenses/THIRD-PARTY-LICENSES.txt`，一个 UTF-8 纯文本 · 和已有的 `licenses/OFL-1.1.txt` 放一起，谁都打得开。
 - 自定：什么时候生成 · desktop 的 `build` 脚本在 electron-vite 之后跑生成脚本，写进 `out/licenses/`，不提交 · 每个平台在自己的 runner 上生成，列的就是那个包；ci job 本来就先 `pnpm build`，违规在 `ci-ok` 里就红；release 工作流不用改。
 - 自定：汇总与清单不进 app.asar · `files` 加 `!out/licenses/**` · asar 里多一份没人读。
 - 自定：输出确定 · 按 `名@版本` 码点序、同文合并、不带时间和绝对路径 · 同样的输入出同样的字节，能测。
-- 自定：允许清单 · 起始 7 个：今天包里实有的六种，加 SQLite 的 `blessing` · 新类型先过人眼（谁能加按 D6）；SQLite 是公有领域，lead 判属宽松一类，照 D6 由 agent 加。
+- 自定：允许清单 · 只放今天包里实有的六种 · 新类型先过人眼（谁能加按 D6；SQLite 的 `blessing` 只在补充里批，见 D8）。
 - 自定：D6 的「记一行」记在哪 · `license-policy.mjs` 那一项旁的注释：日期 · 哪个依赖带进来 · PR 号 · 和清单放在一起，spec 做完以后也找得到。
 - 自定：OR 表达式 · 有一支在清单里就过，汇总写明选用哪一支；node-forge 选 BSD-3-Clause · 它的 LICENSE 原文说两者任选。
 - 自定：其余 SPDX 写法 · 优先级 WITH > AND > OR；`X WITH Y` 看 X；AND 每支都要过；OR 两支都过取最左边；缺失、空、UNLICENSED、`SEE LICENSE IN`、解析不了都算没写 · 照 SPDX 的本义，例外条款只放宽不收紧；插件与生成脚本都用这一个 `chooseLicense`，两边判法一样（评审 r1 建议 1）。
@@ -78,16 +92,20 @@ C 是最小的做法：不碰沙箱、档位不用变，挡上线那条照样清
 
 第 1 轮评审与可测性试译之后（2026-12-04，lead 定方向）：
 
-- 自定：包里的 LGPL 怎么交代 · 工具收来的部分由允许清单拦，清单里没有 GPL 一族；glibc 与 Electron 的 FFmpeg 在补充里点名；Electron 与 Chromium 其余第三方代码只靠它们自带的两份文件，不核那份文件全不全 · 改正「只有 glibc 是 LGPL」的错事实，又不去替 Chromium 做它自己的许可清单（评审 F1）。
+- 自定：包里的 LGPL 怎么交代 · 工具收来的部分由允许清单拦，清单里没有 GPL 一族；glibc 与 Electron 的 FFmpeg 在补充里点名（FFmpeg 的做法由 owner 定，见 D7）；Electron 与 Chromium 其余第三方代码只靠它们自带的两份文件，chromium 一行许可证写 `LicenseRef-Chromium` · 改正「只有 glibc 是 LGPL」的错事实，又不去替 Chromium 做它自己的许可清单；chromium 那行不写含 LGPL 的式子，免得和 FFmpeg 重数（评审 F1，第 2 轮建议 1）。
 - 自定：允许清单只管工具收来的条目；补充每条自写许可证，不在清单里的要有 approvedBy 写明批准它的决定 · 补充不绕开清单、也不用为了字体和 glibc 把 OFL、LGPL 加进全局清单；D6 不变（评审 F2）。
 - 自定：内联扫哪些文件 · 三个构建这次真打进去的 node_modules 模块文件（插件在 generateBundle 时记下），加每个随包依赖目录里的文件；只认 .js、.mjs、.cjs，.d.ts 与 .map 只有类型、不出代码 · 打包后的 JS 里标记已被去掉，只能扫依赖原文件；按真打进去的文件扫，不多报 jose 这类只有类型的（评审 F3）。
 - 自定：内联包的名字与版本 · 名字取标记里内层 node_modules/ 之后的一段或两段，版本取 .pnpm 目录名去掉名字后、截到 `_` 或 `(` · 作用域写成 `+`、peer 后缀接在版本后，都是 pnpm 的目录写法（评审 F3）。
 - 自定：内联包已在清单里同名同版本的算已覆盖 · `@cfworker/json-schema@4.1.1` 既被 main 直接打进、又内联在 MCP 客户端里，全文相同，不用补充再写一条（评审 F3）。
 - 自定：样式表核对 · 扫 `apps/desktop/src/**/*.css` 里 `@import` 与 `url()` 的裸包名，和补充的 css、font 条目两个方向对齐 · 新加一个样式包或字体，构建就红；成本是多一段扫描（评审 F4）。
-- 自定：不发布的平台 · 照常生成一份，首行注明不发布，跳过「带 .node 的包都要有本平台 native 条目」那一条，也不写只属于发布平台的条目 · Lima 里的 Linux arm64、Intel Mac 上 `pnpm build` 不能红；代价是那份汇总缺原生部分，它不会进任何发出去的包（评审 F5）。
+- 自定：不发布的平台 · 照常生成一份，首行注明不发布，跳过「带 .node 的包都要有本平台 native 条目」那一条，也不写只属于发布平台的条目 · Lima 里的 Linux arm64、Intel Mac、Windows 上 `pnpm build` 不能红；代价是那份汇总缺原生部分，它不会进任何发出去的包（评审 F5）。
+- 自定：补充条目先按平台筛，再做全部核对 · 发布平台留不写 platforms 的与写了本平台的，别的平台只留不写 platforms 的 · 一个平台只装自己的钥匙串平台包，别的平台那条的宿主找不到，不筛就红（第 2 轮 N1）。
+- 自定：see、where 在 darwin、linux 以外的系统上取 linux 的 · 只会出现在不发布的平台，那份汇总不进包，取哪个都不害人，构建不红就行（第 2 轮建议 3）。
+- 自定：验收 2 认哪些 package.json · 任一层 `node_modules/` 直下的 `<名>/` 与 `@作用域/<名>/` 里的，包内子目录的不算 · zod、i18next 等包内子目录里的 package.json 没有 name，不是一个包（第 2 轮 N2）。
+- 自定：modules.json 的模块 id 去掉开头的 `\0` 与 `?` 之后的部分，只留磁盘上有的文件 · Vite 的虚拟模块与带查询的 id 不是磁盘文件（第 2 轮建议 4）。
 - 自定：宿主版本钉住 · inlined、native、electron 条目写 host 的 名@版本，和这次装的不同就红 · 升 better-sqlite3、keyring、sandbox-runtime 或 Electron 后不会悄悄沿用旧的手抄内容（评审 r1 建议 3）。
 - 自定：汇总格式的几处 · native 行末加 `source <位置>`；有 NOTICE 的写 `text <N>, notice <M>`；see 的路径相对资源目录；补充可写 where 代替推出的位置（glibc 写 `sandbox/seccomp/<arch>/apply-seccomp`）；see、where 按系统（darwin、linux）分、不按架构分，`<arch>` 换成这次的架构；Chromium 与 FFmpeg 的版本写 `electron-<Electron 版本>` · 索引行要放得下源码位置和 NOTICE，glibc 真正落在资源目录 `sandbox/`；按系统分，不发布的架构上也有值；Chromium 版本从包外读不到，跟着 Electron 走最诚实（评审 r1 建议 1、4）。
-- 自定：规矩 1 怎么测 · 静态查：配置与 `packaging/*.mjs` 里除 `license-policy.mjs` 外没有允许清单里的字面量；清单只测「含起始 7 个、没有 GPL 一族」，不钉死个数 · D6 允许以后加宽松的，钉死个数每加一次都要改测试（评审 r1 建议 2、试译）。
+- 自定：规矩 1 怎么测 · 静态查：配置与 `packaging/*.mjs` 里，允许清单里的字面量只在 `ALLOWED_LICENSES` 里出现、各一次；清单只测「含起始 6 个、没有 GPL 一族与 `blessing`」，不钉死个数 · D6 允许以后加宽松的，钉死个数每加一次都要改测试（评审 r1 建议 2、试译）。
 - 自定：Tenon 自己的 workspace 包按 `private: true` 认，在插件（不收 private）与 `collectExternals` 两处丢 · 它们是 Tenon 自己的代码；验收 2 比对时也除开 private 的，和验收 5 不再打架（试译）。
 - 自定：`run` 做可测入口 · 命令行只是 `run` 加读本机 pnpm 与 process；抛错时删掉旧汇总 · 夹具能直接测每条核对；旧文件不会被误打进包（试译）。
 - 自定：规矩 2 的「对得上」 · 包里那份和同一 runner 上 `out/licenses/` 那份逐字节相同 · 最直接地证明包里的是这次生成的（试译）。
@@ -104,3 +122,5 @@ C 是最小的做法：不碰沙箱、档位不用变，挡上线那条照样清
 - 2026-12-04 · 决策卡「glibc」→「写进汇总并附来源，照常发（推荐）」· 对话。（这张卡带了 lead 的错话「Mac 用不到」，后半句按更正后的事实重问为 D5。）
 - 2026-12-04 · 决策卡 D5（重问）→「这一版先不拿（推荐）」· 对话。
 - 2026-12-04 · 决策卡 D6 →「宽松的 agent 加，其余你点名（推荐）」· 对话。
+- 2026-12-04 · 决策卡 D7 →「照常发，汇总里点名（推荐）」· 对话。
+- 2026-12-04 · 决策卡 D8 →「批，只批 SQLite 这一条（推荐）」· 对话。
