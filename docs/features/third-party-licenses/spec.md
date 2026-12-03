@@ -106,7 +106,7 @@ type Where = string | { darwin: string; linux: string } // 相对资源目录；
 - ① 三份清单与随包依赖都过 `chooseLicense`。
 - ② 内联：三份 modules.json 列的文件与每个随包依赖目录里的文件交给 `findInlined`；找到的不在清单里、也不是补充的 inlined 条目 → 错；补充的 inlined 条目没找到、或找到它的宿主不是条目写的 host → 错。
 - ③ 样式表：`apps/desktop/src/**/*.css` 去掉注释后，`@import` 与 `url()` 里的裸包名（不以 `.`、`/`、`#`、`<协议>:` 开头；取第一段，`@` 开头取两段）要正好等于补充里 css、font 条目的名字，且条目的 license 等于装好的包 package.json 的。
-- ④ 补充每条：license 不在 ALLOWED_LICENSES 就要有 approvedBy；host 的版本等于这次随包依赖、清单或装好的 electron 里的；text 文件在；font 只用 see。
+- ④ 补充每条：license 按 `chooseLicense` 判，选不出允许清单里的一支就要有 approvedBy；host 的版本等于这次随包依赖、清单或装好的 electron 里的；text 文件在；font 只用 see。
 - ⑤ 只在发布平台：随包依赖里带 `.node` 的包，都是某条本平台 native 条目的宿主。
 
 **汇总的格式**：UTF-8，无 BOM，只用 `\n`、末尾一个换行，没有日期时间、没有本机绝对路径。首行 `Third-party software in Tenon <版本> for <平台>`，不发布的平台后加 ` (not a release target)`；接固定的几行英文说明，再是 `== Index ==`、`== Texts ==` 两段。
@@ -147,7 +147,7 @@ type Where = string | { darwin: string; linux: string } // 相对资源目录；
 11. desktop 版本 0.1.1；`apps/desktop/packaging/release-notes.md` 不再有 `does not yet carry a summary`，写着汇总在两个平台上的路径；仓库根 NOTICE 有一句指向 `licenses/THIRD-PARTY-LICENSES.txt`，第二行仍以 `Copyright` 开头。
 12. 推 v0.1.1 后草稿照 packaging 验收 8 建好；你下载两个包打开汇总翻一遍：版本与平台对，索引对得上全文，有 glibc 与 FFmpeg 两行（人工）。
 13. 样式表（`run` 夹具）：`@import 'foo-css'` 而补充没有它、补充的 css 条目没被引用、或条目的 license 和装好的包的不同 → 抛错点名；注释里的不算。真仓库：扫出 tailwindcss、tw-animate-css、shadcn 与三个 `@fontsource-variable` 包，正好是真补充的 css、font 条目。
-14. 补充的许可（夹具）：license 不在 ALLOWED_LICENSES 又没有 approvedBy → 抛错点名。真补充里不在清单的都有 approvedBy：glibc 是 `third-party-licenses D4`，chromium、ffmpeg 是 `third-party-licenses D7`，sqlite 是 `third-party-licenses D8`，字体是 `packaging §安装包怎么打`。ALLOWED_LICENSES 含起始 6 个，没有 GPL 一族，也没有 `blessing`。
+14. 补充的许可（夹具）：license 按 `chooseLicense` 选不出清单里的一支又没有 approvedBy → 抛错点名。真补充里不在清单的都有 approvedBy：glibc 是 `third-party-licenses D4`，chromium 是 `third-party-licenses D3`，ffmpeg 是 `third-party-licenses D7`，sqlite 是 `third-party-licenses D8`，字体是 `packaging §安装包怎么打`。ALLOWED_LICENSES 含起始 6 个，没有 GPL 一族，也没有 `blessing`。
 15. 规矩 1：`chooseLicense` 按「接口」判（夹具含 OR 两支都过取左、AND、WITH、UNLICENSED）；`electron.vite.config.ts` 与 `packaging/*.mjs` 里，等于 ALLOWED_LICENSES 某项的引号字面量只出现在 `license-policy.mjs` 的 ALLOWED_LICENSES 里，各一次。
 16. 宿主版本（`run` 夹具）：inlined、native 或 electron 条目的 host 版本和装的不同 → 抛错，写出两个版本。
 17. 平台（`run` 夹具，补充里有一条只属于 macOS arm64、宿主没装的 native 条目）：linux x64、linux arm64、win32 x64 时都照常写出汇总、那条不在，后两者首行以 `(not a release target)` 结尾、electron 三行的 see 取 linux 的；darwin arm64 时有带 `.node` 的随包依赖不是本平台 native 条目的宿主 → 抛错点名。

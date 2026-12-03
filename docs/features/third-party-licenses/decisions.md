@@ -56,15 +56,17 @@ C 是最小的做法：不碰沙箱、档位不用变，挡上线那条照样清
 结果：A「宽松的 agent 加，其余你点名（推荐）」· 2026-12-04。规矩：MIT、BSD、ISC、Apache 一类宽松的，agent 在 PR 里加、记一行；GPL、LGPL、MPL，以及自定义或认不出的许可证，要 owner 点名批准。写进 spec「一直要成立的规矩」。
 
 ### D7 · Electron 自带的 FFmpeg 是 LGPL，怎么办
-背景：第 1 轮评审发现 Electron 随包带 FFmpeg（动态库 libffmpeg，所有 Electron 应用都带），FFmpeg 是 LGPL-2.1-or-later。owner 选 D3 时，lead 还没告诉他这一点。卡的其余选项在对话里，没抄进本文件。
+背景：第 1 轮评审发现 Electron 随包带 FFmpeg（动态库 libffmpeg，所有 Electron 应用都带），FFmpeg 是 LGPL-2.1-or-later。owner 选 D3 时，lead 还没告诉他这一点。卡面只讲 FFmpeg；chromium 一行指向自带许可文件的做法是 D3 原卡批的。
 - A ★ 照常发，汇总里点名：FFmpeg 单独一条，全文指向包里 Chromium 的许可文件；那份文件全不全不核，够不够法律要求没人核过，进已知限制。
+- B 先查清 Electron 的义务再发：再做一轮调研（LGPL 对分发 Electron 应用要求什么、别的开源 Electron 应用怎么做）；更稳妥，发布推后约半天到一天。
 
 选错难退吗：不难。汇总的写法下一版就能改；已发出的包收不回。
-结果：A「照常发，汇总里点名（推荐）」· 2026-12-04。补充里 chromium、ffmpeg 两条的 approvedBy 引这张卡。
+结果：A「照常发，汇总里点名（推荐）」· 2026-12-04。补充里 ffmpeg 一条的 approvedBy 引这张卡；chromium 一条引 D3。
 
 ### D8 · SQLite 的公有领域声明（SPDX `blessing`）批不批
-背景：SQLite 不用许可证，用一段公有领域声明，SPDX 记作 `blessing`，属规矩 6 里的「自定义」一类，要 owner 点名。卡的其余选项在对话里，没抄进本文件。
+背景：SQLite 不用许可证，用一段公有领域声明，SPDX 记作 `blessing`，属规矩 6 里的「自定义」一类，要 owner 点名。
 - A ★ 批，只批 SQLite 这一条：补充里 SQLite 那条 approvedBy 引这张卡；`blessing` 不进全局允许清单（仍是 6 个），以后别的依赖带它，停下问 owner。
+- B 批，加进全局清单：以后任何依赖用它都自动放行；省一次打断，但放宽了构建那道门。
 
 选错难退吗：不难。
 结果：A「批，只批 SQLite 这一条（推荐）」· 2026-12-04。
