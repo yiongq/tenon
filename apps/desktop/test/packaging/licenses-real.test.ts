@@ -230,6 +230,45 @@ it('third-party-licenses 验收 10: the keychain module has one native entry for
   }
 })
 
+it('third-party-licenses 验收 10: the Rust crates of each keychain entry include the standard library group the .node files carry, with the versions the binaries show', () => {
+  // evidence 2.2: the `/rust/deps/<名>-<版本>/` paths in both binaries give the versions of what the
+  // standard library vendors; the standard library itself has no crate version, and its version is the
+  // toolchain's: both binaries carry the commit of the rustc 1.98.1 release, so it is marked inferred.
+  const vendored = [
+    ['addr2line', '0.25.1', 'Apache-2.0 OR MIT'],
+    ['gimli', '0.32.3', 'MIT OR Apache-2.0'],
+    ['hashbrown', '0.17.1', 'MIT OR Apache-2.0'],
+    ['rustc-demangle', '0.1.27', 'MIT OR Apache-2.0'],
+  ] as const
+  const standard = ['alloc', 'core', 'std'] as const
+  for (const [host, own] of [
+    ['@napi-rs/keyring-darwin-arm64@2.1.0', ['object', '0.37.3', 'Apache-2.0 OR MIT']],
+    ['@napi-rs/keyring-linux-x64-gnu@2.1.0', ['miniz_oxide', '0.8.9', 'MIT OR Zlib OR Apache-2.0']],
+  ] as const) {
+    const found = supplement().find((one) => one.kind === 'native' && one.host === host)
+    const crates = found?.crates ?? []
+    const crate = (name: string, version: string): (typeof crates)[number] | undefined =>
+      crates.find((one) => one.name === name && one.version === version)
+    for (const [name, version, license] of [...vendored, own]) {
+      expect(crate(name, version)?.license, `${host}: ${name}@${version}`).toBe(license)
+      expect(
+        crate(name, version)?.inferred,
+        `${host}: ${name}@${version} is read from the path`,
+      ).toBe(undefined)
+    }
+    for (const name of standard) {
+      expect(crate(name, '1.98.1')?.license, `${host}: ${name}@1.98.1`).toBe('MIT OR Apache-2.0')
+      expect(crate(name, '1.98.1')?.inferred, `${host}: ${name}@1.98.1 is inferred`).toBe(true)
+    }
+  }
+})
+
+it('third-party-licenses 验收 10: libdbus is hosted by the Linux package that has the .node, and says its place by that, not by a where', () => {
+  const libdbus = entry('libdbus', 'native')
+  expect(libdbus.host).toBe('@napi-rs/keyring-linux-x64-gnu@2.1.0')
+  expect(libdbus.where, 'where').toBeUndefined()
+})
+
 it('third-party-licenses 验收 10: libdbus 1.14.4 is an entry of Linux x64 only, chooses AFL-2.1, has the AFL-2.1 text and a source', () => {
   const libdbus = entry('libdbus', 'native')
   expect(libdbus.version).toBe('1.14.4')
