@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 ready。第 4–6 步做完，第 8 步第 1 轮评审（审 f177931，不通过：2 major、若干建议）的处置也做完了，记在 log.md；等 lead 推分支，CI 重跑后进第 7 步的核对。
-需要你：lead 推分支（我不推）；Open 5 要 lead 或 owner 定。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
+当前：spec 是 ready。第 1–8 步做完：两个平台的打包冒烟在 f177931 上过了，实现评审第 1 轮不通过（2 major，已修）、第 2 轮（审 6d75c2c）通过，记在 log.md。下一步：ci-ok 绿后 owner 点名合并 PR #117，再推 v0.1.1 tag（第 9 步）。
+需要你：ci-ok 绿后说一句合 #117；合并后推 `v0.1.1` tag；发布之前删掉 v0.1.0 的草稿。
 
 ## 步骤
 
@@ -27,8 +27,8 @@
   - [x] 4.5 冒烟的支撑代码（从 app.asar 读 `node_modules/**/package.json`，照现有读 asar 头的办法）。
 - [x] 5. 文档同步（同一个 PR）：overview 技术栈表加 rollup-plugin-license 一行（3.7.2、devDependency、为什么、在本 spec 定）；`SECURITY.md` 不改（汇总不改变保护范围）；packaging 页头的 `Changed by` 已在起草的提交里加，核对与本 spec 的 `Changes` 成对。
 - [x] 6. 本地检查：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm build`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`。不起 Electron、不打包。
-- [ ] 7. CI 打包（PR 改了 `apps/desktop/package.json` 等，release 工作流自动在 PR 上打包冒烟）：两个平台冒烟过；顺带回答 spec 开放问题 1（asar 实际内容、Linux 上 Electron 许可文件与 `libffmpeg.so` 的路径），对不上照开放问题 1 改并记修订。这份预计不改 `release.yml`；万一要改，它是门禁文件：推送由 owner 做，PR 只在 owner 点名后合并，不开自动合并。
-- [ ] 8. 新上下文独立评审（对照 spec、看补充是否漏项、看测试能不能被假实现骗过），带证据的问题按细则 8 处置，记 log.md。
+- [x] 7. CI 打包（PR 改了 `apps/desktop/package.json` 等，release 工作流自动在 PR 上打包冒烟）：两个平台冒烟过；顺带回答 spec 开放问题 1（asar 实际内容、Linux 上 Electron 许可文件与 `libffmpeg.so` 的路径），对不上照开放问题 1 改并记修订。这份预计不改 `release.yml`；万一要改，它是门禁文件：推送由 owner 做，PR 只在 owner 点名后合并，不开自动合并。
+- [x] 8. 新上下文独立评审（对照 spec、看补充是否漏项、看测试能不能被假实现骗过），带证据的问题按细则 8 处置，记 log.md。
 - [ ] 9. owner 推 `v0.1.1` tag：只在合并后的提交上、第 7 步两个平台冒烟都绿之后推（tag 收不回，红了只能发 0.1.2）；CI 建草稿；owner 删掉 v0.1.0 的草稿（tag 留着）。把这次运行的运行号与两个构建 job 冒烟通过的用例名记进 log.md（冒烟在平时的 CI 里只被跳过，改 implemented 时 trace 以它为准）。
 - [ ] 10. 对照验收逐条核对；spec 开放问题与本 plan 的 Open 要么写明已定，要么挪进总参考「以后再说」（「从 Mac 包拿掉 apply-seccomp」起草时已登记）；总参考「以后再说」里挡上线那一行删掉，阶段表这一行的状态跟着改。
 - [ ] 11. 清理：核实用的临时文件与分支不留在仓库里。
@@ -48,5 +48,5 @@
 2. 已定，不改：libdbus 的 host 留在 `@napi-rs/keyring@2.1.0` 加手写 where；想挂平台包要改测试作者的「每个平台包宿主下正好一条 native 条目」那条断言，spec 两种写法都允许，汇总里这一行今天是对的。
 3. 已定：Rust 标准库一组按 D10 的写法补进两份 crates（944ceae），compiler_builtins 二进制里没有证据，没列。
 4. 已关：glibc 的 `source` 网址评审核过，页面列着 noble 的 2.39 系列。
-5. 待 lead 或 owner 定：`findInlined` 只认 `.pnpm/<目录>/node_modules/<名>/` 这一种标记布局（spec 接口只写了它），`intl-messageformat.iife.js` 里还有 `.aspect_rules_js` 布局的标记，被静默跳过；今天这三个 @formatjs 包本来就有行，不缺条目。要不要加警告或报错是新行为，要 owner 点头，或写进已知限制。
+5. lead 定：不改，进总参考「以后再说」（评审第 2 轮复核为建议级）。原情况：`findInlined` 只认 `.pnpm/<目录>/node_modules/<名>/` 这一种标记布局（spec 接口只写了它），`intl-messageformat.iife.js` 里还有 `.aspect_rules_js` 布局的标记，被静默跳过；今天这三个 @formatjs 包本来就有行，不缺条目。要不要加警告或报错是新行为，要 owner 点头，或写进已知限制。
 6. modules.json 的长度 0 过滤在 Rollup 4 里碰不到（`chunk.modules` 不列长度 0 的模块），留着当防御，用手造的 bundle 守着。
