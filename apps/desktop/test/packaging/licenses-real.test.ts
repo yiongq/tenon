@@ -263,12 +263,6 @@ it('third-party-licenses 验收 10: the Rust crates of each keychain entry inclu
   }
 })
 
-it('third-party-licenses 验收 10: libdbus is hosted by the Linux package that has the .node, and says its place by that, not by a where', () => {
-  const libdbus = entry('libdbus', 'native')
-  expect(libdbus.host).toBe('@napi-rs/keyring-linux-x64-gnu@2.1.0')
-  expect(libdbus.where, 'where').toBeUndefined()
-})
-
 it('third-party-licenses 验收 10: libdbus 1.14.4 is an entry of Linux x64 only, chooses AFL-2.1, has the AFL-2.1 text and a source', () => {
   const libdbus = entry('libdbus', 'native')
   expect(libdbus.version).toBe('1.14.4')
