@@ -1,6 +1,7 @@
 # 第三方许可证汇总
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-04 · 「third-party-licenses 改 ready」 · 对话
 Tier: standard — 改包里装什么和怎么构建（打包配置、build 脚本、一个构建期依赖），owner 定；Mac 包的 apply-seccomp 这一版不动，不碰沙箱（D1、D5）
 Changes: packaging §安装包怎么打（增补：第三方许可证汇总）；packaging §已知限制与代价（增补：汇总一句了结）
 

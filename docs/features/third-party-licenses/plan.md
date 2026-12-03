@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 draft。第 1 轮评审与可测性试译（审 460565b）、第 2 轮评审（审 e04a09b）的发现都已改进 spec，处置记在 log.md；D7、D8 你已定。第 3 轮评审（审 679fa94）通过，两条建议已修（c82e624）。下一步等你批 ready。
-需要你：读 spec 的「给你看的一页」，回一句「third-party-licenses 改 ready」。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
+当前：spec 是 ready。第 1 轮评审与可测性试译（审 460565b）、第 2 轮评审（审 e04a09b）的发现都已改进 spec，处置记在 log.md；D7、D8 你已定。第 3 轮评审（审 679fa94）通过，两条建议已修（c82e624）。你 2026-12-04 批了 ready。下一步是第 2 步「动手前核实」。
+需要你：现在没有。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
 
 ## 步骤
 
@@ -13,7 +13,7 @@
   - [x] 1.3 第 1 轮评审（审 460565b，不通过：1 blocker、4 major、6 建议）：全部按 lead 的方向改进 spec，记在 log.md。
   - [x] 1.4 第 2 轮评审（审 e04a09b，不通过：5 major、4 建议）：两条交 owner，定为 D7（FFmpeg 照常发、汇总点名）与 D8（只批 SQLite 这一条，`blessing` 不进允许清单）；其余照改，记 log.md。
   - [x] 1.5 第 3 轮评审（审 679fa94，通过：2 条建议，已修 c82e624），记在 log.md。
-  - [ ] 1.6 请 owner 批 ready。
+  - [x] 1.6 owner 批 ready（2026-12-04）。
 - [ ] 2. 动手前核实（不起 Electron、不打包；结果写进本目录的 evidence.md，原始输出进私有笔记）
   - [ ] 2.1 apply-seccomp 里 glibc 的版本（读二进制；推定 2.39，spec 开放问题 2）。libseccomp 已由 `vendor/seccomp/build.ts` 定：不链。
   - [ ] 2.2 钥匙串模块两个平台 `.node` 链的 Rust crate 与许可证（上游 2.1.0 标签的 Cargo.lock）。有允许清单外的：停下出卡；太多：照 spec 开放问题 3 的退路，告诉 owner。
