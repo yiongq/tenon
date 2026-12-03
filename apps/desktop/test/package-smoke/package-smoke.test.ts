@@ -1231,20 +1231,41 @@ function readExactly(fd: number, length: number, position: number): Buffer {
 
 /**
  * The text of the file `entry` (a path inside the archive, `node_modules/x/package.json`) of an asar
- * archive. NOT WRITTEN YET: the test author leaves it to the implementer (the plan's step 4.5), who
- * reads it the way `listAsarEntries` reads the header: the data of the archive starts after the
- * header, and a file's header node has its `offset` (a string) and `size`. A file that was moved to
- * `app.asar.unpacked` is not read here (the cases take it from that folder).
+ * archive, read the way `listAsarEntries` reads the header: the data of the archive starts after the
+ * header, and a file's header node has its `offset` (a string, from the start of the data) and `size`.
+ * A file that was moved to `app.asar.unpacked` is not read here (the cases take it from that folder).
  */
-function readAsarFile(asarFile: string, entry: string): Promise<string> {
-  return Promise.reject(
-    new Error(`readAsarFile(${asarFile}, ${entry}): written by the implementer (plan step 4.5)`),
-  )
+async function readAsarFile(asarFile: string, entry: string): Promise<string> {
+  const fd = openSync(asarFile, 'r')
+  try {
+    // The first word is 4, the second is the size of the header (its padding included), the last is the
+    // length of the JSON; the data starts 8 bytes plus the size of the header into the file.
+    const sizes = readExactly(fd, 16, 0)
+    if (sizes.readUInt32LE(0) !== 4) throw new Error(`${asarFile} is not an asar archive`)
+    const header = JSON.parse(
+      readExactly(fd, sizes.readUInt32LE(12), 16).toString('utf8'),
+    ) as AsarNode
+    let node: AsarNode | undefined = header
+    for (const part of entry.split('/')) node = node?.files?.[part]
+    if (node === undefined || node.files !== undefined || node.offset === undefined) {
+      throw new Error(`${entry} is not a file stored in ${asarFile}`)
+    }
+    return readExactly(
+      fd,
+      node.size ?? 0,
+      8 + sizes.readUInt32LE(4) + Number(node.offset),
+    ).toString('utf8')
+  } finally {
+    closeSync(fd)
+  }
 }
 
 /** A folder or a file of an asar header: a folder has `files`. */
 interface AsarNode {
   readonly files?: Readonly<Record<string, AsarNode>>
+  /** A file stored in the archive: where its data starts (from the start of the data) and how long. */
+  readonly offset?: string
+  readonly size?: number
 }
 
 /**
