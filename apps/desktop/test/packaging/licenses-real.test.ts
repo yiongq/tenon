@@ -12,11 +12,12 @@
  *
  * The files do not exist before the work on them starts: the cases start red with "does not exist yet".
  */
+import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { generatorModule, policyModule, THIRD_PARTY_DIR } from '../support/licenses.js'
-import type { SupplementShape } from '../support/licenses.js'
+import type { PnpmNodeShape, SupplementShape } from '../support/licenses.js'
 import { readRepoJson, readRepoText, rec, repoPath } from '../support/packaging.js'
 
 // ---------------------------------------------------------------------------------------------
@@ -64,6 +65,51 @@ function filesBelow(folder: string): string[] {
   }
   return found
 }
+
+// ---------------------------------------------------------------------------------------------
+// 验收 6: the real `pnpm list` tree
+
+/** The package.json in `dir`, or null when the folder is not on this machine. */
+function manifestIn(dir: string): { name?: string; version?: string; private?: boolean } | null {
+  const file = join(dir, 'package.json')
+  return existsSync(file)
+    ? (JSON.parse(readFileSync(file, 'utf8')) as { name?: string; version?: string })
+    : null
+}
+
+it('third-party-licenses 验收 6: collectExternals on the real pnpm list tree finds every package the tree names, the ones behind a deduped placeholder too', async () => {
+  const { collectExternals } = await generatorModule()
+  const tree = JSON.parse(
+    execFileSync('pnpm', ['list', '--prod', '--json', '--depth', 'Infinity'], {
+      cwd: repoPath('apps/desktop'),
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  ) as PnpmNodeShape[]
+  // The oracle: every node of the JSON along dependencies and optionalDependencies, with no
+  // "seen" set, so that a placeholder and the full node behind it are both read. A folder that is
+  // not on this machine (an optional package of another platform) and a private package are not
+  // packages of the app, the same as in `collectExternals`.
+  const named = new Set<string>()
+  const visit = (node: PnpmNodeShape): void => {
+    const manifest = manifestIn(node.path)
+    if (manifest === null) return
+    if (manifest.private !== true)
+      named.add(`${manifest.name ?? node.name}@${manifest.version ?? node.version}`)
+    for (const children of [node.dependencies, node.optionalDependencies]) {
+      for (const child of Object.values(children ?? {})) visit(child)
+    }
+  }
+  for (const root of tree) {
+    for (const children of [root.dependencies, root.optionalDependencies]) {
+      for (const child of Object.values(children ?? {})) visit(child)
+    }
+  }
+  const found = collectExternals(tree, manifestIn)
+  expect(found.length, 'the packages of the app that pnpm lists').toBeGreaterThan(10)
+  expect(found.map((one) => `${one.name}@${one.version}`).toSorted()).toEqual([...named].toSorted())
+}, 60_000)
 
 // ---------------------------------------------------------------------------------------------
 // 验收 7: the installed @modelcontextprotocol/client

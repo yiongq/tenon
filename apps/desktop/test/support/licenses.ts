@@ -48,6 +48,9 @@ export interface PnpmNodeShape {
   /** Not followed by `collectExternals`: only `dependencies` and `optionalDependencies` are. */
   devDependencies?: Record<string, PnpmNodeShape>
   peerDependencies?: Record<string, PnpmNodeShape>
+  /** pnpm 10.29.3 and later print a subtree once; every later occurrence is a childless `deduped`. */
+  deduped?: true
+  dedupedDependenciesCount?: number
 }
 
 export interface PackageRefShape {
