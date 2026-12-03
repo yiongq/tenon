@@ -37,7 +37,12 @@
 
 ## 交接
 
-2026-12-04：第 4–6 步做完。提交：633bc19（依赖，exact 3.7.2）、cad10fb（`license-policy.mjs` 与插件，三个构建挂上）、978a19a（`third-party-licenses.mjs`、`third-party/` 补充与文本、`build` 脚本接上）、ed10f4a（yml、版本 0.1.1、发布说明、NOTICE）、fdb7407（`readAsarFile`，只改这个帮手，断言没动）、再加本次的 overview 一行与发布说明拆条。本地结果：format、lint、typecheck 绿；`pnpm build` 绿，汇总 213 行、91 份全文、155 个打进 JS 的依赖；整仓 vitest 6454 过、150 跳过，6 条红都在沙箱里（`listen`/`spawn` 的 EPERM、看不到别的进程：stop-tree 4、file-bridge-fs 1、snapshot-git 1），三个文件在沙箱外重跑全绿，与本改动无关；`spec-check` 只剩一条拦：log.md 没有评审记录，那是第 8 步的事。第 7 步要做的：lead 推分支开 PR，看两个平台冒烟（4 条）、核对开放问题 1（asar 实际内容、Linux 上 Electron 两份许可文件与 `libffmpeg.so` 的路径）；`readAsarFile` 与汇总里 Linux 的 `../LICENSE.electron.txt` 路径都只在 CI 上能验。
+2026-12-04：第 4–6 步做完。
+提交：633bc19（依赖，exact 3.7.2）、cad10fb（`license-policy.mjs` 与插件，三个构建挂上）、978a19a（`third-party-licenses.mjs`、`third-party/` 补充与文本、`build` 脚本接上）、ed10f4a（yml、版本 0.1.1、发布说明、NOTICE）、fdb7407（`readAsarFile`，只改这个帮手，断言没动），再加 overview 一行、plan、log 与发布说明拆条。
+本地结果：format、lint、typecheck 绿；`pnpm build` 绿，汇总 213 行、91 份全文、155 个打进 JS 的依赖。
+整仓 vitest 6454 过、150 跳过，6 条红都在沙箱里（`listen`/`spawn` 的 EPERM、看不到别的进程：stop-tree 4、file-bridge-fs 1、snapshot-git 1），三个文件在沙箱外重跑全绿，与本改动无关。
+`spec-check` 只剩一条拦：log.md 没有评审记录，那是第 8 步的事。
+第 7 步要做的：lead 推分支开 PR，看两个平台冒烟（4 条）、核对开放问题 1（asar 实际内容、Linux 上 Electron 两份许可文件与 `libffmpeg.so` 的路径）；`readAsarFile` 与汇总里 Linux 的 `../LICENSE.electron.txt` 路径都只在 CI 上能验。
 
 ## Open
 
