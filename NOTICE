@@ -20,4 +20,7 @@ and Source Code Pro name Google Inc. as the copyright holder, which the font fil
 - Source Serif 4 — © 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'
 - Source Code Pro — © 2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 
+The third-party software that a Tenon package contains, with the license of each and its full text, is
+listed in licenses/THIRD-PARTY-LICENSES.txt in the resources folder of the package.
+
 No code from AGPL-licensed or proprietary sources is included.

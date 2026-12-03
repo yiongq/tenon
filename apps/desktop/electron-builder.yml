@@ -19,6 +19,9 @@ files:
   # The two sandbox helpers ride through extraResources, outside app.asar (E1); a copy in the asar
   # would only be dead weight.
   - '!node_modules/@anthropic-ai/sandbox-runtime/vendor/**'
+  # The license manifests and the summary stay out of the asar; the summary rides through
+  # extraResources (third-party-licenses spec).
+  - '!out/licenses/**'
 asar: true
 # Three fuses off (D30, E19): no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect. Every other
 # fuse keeps Electron's default: the UI loads from file://, and cookie encryption would add a
@@ -35,6 +38,10 @@ extraResources:
     to: NOTICE
   - from: resources/licenses/OFL-1.1.txt
     to: licenses/OFL-1.1.txt
+  # The summary of the third-party components, made by `pnpm build` for this platform and arch
+  # (packaging/third-party-licenses.mjs).
+  - from: out/licenses/THIRD-PARTY-LICENSES.txt
+    to: licenses/THIRD-PARTY-LICENSES.txt
 mac:
   target:
     - target: zip
