@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 ready。第 2 步做完（evidence.md，5ac9836）；owner 定了 D9（libdbus 选用 AFL-2.1、只批这一条）与 D10（Rust 库列名字、版本、许可证，每种许可证一份全文），spec 已按两张卡修订（见 spec「修订记录」）。下一步是第 3 步：测试作者开工。
+当前：spec 是 ready。第 3 步做完（测试作者提交 af170a5）：新增 98 个用例，对着还不存在的模块、补充与配置，全红；冒烟新增 4 条（验收 1–4），只在 CI 打包时红绿。下一步是第 4 步（实现），从 4.1 开始。
 需要你：没有。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
 
 ## 步骤
@@ -18,7 +18,7 @@
   - [x] 2.1 apply-seccomp 里 glibc 的版本（读二进制；推定 2.39，spec 开放问题 2）。libseccomp 已由 `vendor/seccomp/build.ts` 定：不链。结果：2.39，见 evidence.md 2.1。
   - [x] 2.2 钥匙串模块两个平台 `.node` 链的 Rust crate 与许可证（上游 2.1.0 标签的 Cargo.lock）。有允许清单外的：停下出卡；太多：照 spec 开放问题 3 的退路，告诉 owner。结果：上游标签没有 Cargo.lock，改读二进制里的库路径加 crates.io 索引解依赖图；Rust 库都是宽松许可证，清单外只有 Linux 的静态 libdbus（`AFL-2.1 OR GPL-2.0-or-later`），见 evidence.md 2.2；owner 定为 D9、D10，spec 已修订。
   - [x] 2.3 六个内联包在那个版本的许可证全文取自哪里（各自上游仓库的标签），记来源。结果：六份都取到，fast-uri 要用 3.1.0 标签的文本、不能读装好的 3.1.8，见 evidence.md 2.3。
-- [ ] 3. 测试作者先提交：新上下文，只读 spec 与本 plan，按验收 1–11、13–17 写用例（名字带 `third-party-licenses 验收 N`）：打包配置与构建脚本、`chooseLicense`、`renderSummary`、`collectExternals`、`findInlined` 与 `run` 的夹具用例、插件的最小构建、真补充与真依赖、样式表、版本、NOTICE、发布说明；冒烟里加验收 1–4 的断言（asar 里读文件的支撑代码留给实现者）。预计不改弱已有用例；真要改，各记一行 `测试改动：` 进 log.md。单元用例在现有代码上要红；log.md 记 `测试作者提交：<提交号>`。
+- [x] 3. 测试作者先提交：新上下文，只读 spec 与本 plan，按验收 1–11、13–17 写用例（名字带 `third-party-licenses 验收 N`）：打包配置与构建脚本、`chooseLicense`、`renderSummary`、`collectExternals`、`findInlined` 与 `run` 的夹具用例、插件的最小构建、真补充与真依赖、样式表、版本、NOTICE、发布说明；冒烟里加验收 1–4 的断言（asar 里读文件的支撑代码留给实现者）。预计不改弱已有用例；真要改，各记一行 `测试改动：` 进 log.md。单元用例在现有代码上要红；log.md 记 `测试作者提交：<提交号>`。结果：af170a5，记在 log.md「测试作者」；改了一条已有用例（packaging-config 里 extraResources 来源要存在那条，跳过生成的汇总）。
 - [ ] 4. 实现（不改测试作者的断言）
   - [ ] 4.1 `rollup-plugin-license` 3.7.2 精确钉进 desktop devDependencies；新依赖带构建脚本时只往 `pnpm-workspace.yaml` 的 `ignoredBuiltDependencies` 追加；`license-policy.mjs`（清单、`chooseLicense`、`licensePlugin`）；`electron.vite.config.ts` 三个构建挂插件。
   - [ ] 4.2 `third-party-licenses.mjs`（`run` 与命令行入口）与 `third-party/` 下的补充、`texts/`、`spdx/`；desktop 的 `build` 脚本接上它。
@@ -37,7 +37,7 @@
 
 ## 交接
 
-2026-12-04：owner 定了 D9、D10，spec 按两张卡修订，decisions.md 加了两张卡、6 条自定与原话。补充的写法：钥匙串模块每个发布平台一条 native 条目，链进的 Rust 库列在 `crates` 里（推定的版本标 `inferred`），汇总里每个库一行、每种许可证一份标准全文；libdbus 只属 Linux x64，用新字段 `choose` 写批准选用的 AFL-2.1。开放问题 2、3 已定，1 留给第 7 步。下一步第 3 步：测试作者只读 spec 与本 plan，按验收写用例；验收 10、14 的真补充按修订后的写。Rust 库的名单与版本在 evidence.md 2.2 与私有笔记 `evidence-raw/` 里，实现者照它填 `crates`。
+2026-12-04：第 3 步做完，测试在 af170a5。用例分在 `apps/desktop/test/packaging/licenses-*.test.ts`（policy、summary、collect、run、real、plugin、config）与 `test/support/licenses.ts`（夹具与读汇总的支撑代码）；冒烟的验收 1–4 在 `test/package-smoke/package-smoke.test.ts` 末尾。两个 `.mjs` 模块用变量里的路径动态 import，所以类型检查绿、用例红在「does not exist yet」。实现者的事：照第 4 步做，不改这些断言；`readAsarFile`（冒烟里读 asar 内文件）是空桩，4.5 写；`run` 的夹具与真补充里 spec 没写死的地方，测试取的读法记在 log.md「测试作者」，觉得不合理就写进 Open 后停。本地没起 Electron、没打包；`rollup-plugin-license` 还没装（4.1 装），所以插件的最小构建用例要装好后才能绿。
 
 ## Open
 

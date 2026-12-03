@@ -66,3 +66,19 @@
 发现：
 - [建议] D7、D8 只抄了推荐项；D7 结果行把 chromium 也算进这张卡，卡面只讲 FFmpeg · 证据：decisions D7、D8 两节 · 已修 c82e624（补上两张卡的另一选项；chromium 一条改引 D3，验收 14 同步）
 - [建议] 核对 ④「不在允许清单」按字符串比还是按 chooseLicense 判没写 · 证据：spec「run 的核对」④ · 已修 c82e624（写明按 chooseLicense 判，验收 14 同步）
+
+## 测试作者 · 2026-12-04 · 依据 d85b725
+
+测试作者提交：af170a5
+测试改动：apps/desktop/test/packaging/packaging-config.test.ts · 「packaging 验收 3 and 6: every extraResources source is a file or folder that exists…」 · 汇总是构建时才写进 out/ 的文件，没构建过的检出里没有它；只跳过这一条来源的存在检查，其余各条照旧
+说明：
+- 两个模块还不存在，用例经 `test/support/licenses.ts` 用变量里的路径动态 import，类型检查照常绿，用例红在「does not exist yet」；配置、版本、发布说明、NOTICE、补充的用例红在现状不符。
+- 冒烟 验收 1–4 四条在 `package-smoke.test.ts` 末尾，`readAsarFile` 留空桩（plan 4.5）；本地没有包，这四条只在 CI 打包时红绿。验收 12 是（人工），没有用例。
+- 单元用例都对着一份丢弃的原型试过（不入库）：除配置那条外全绿，14 处突变各被至少一条用例抓住。
+- spec 没写死、测试取的读法（实现者照此；觉得不合理就写进 plan 的 Open 后停）：
+  - `run` 的仓库根取 `desktopDir/../..`，modules.json 的路径按它解；装好的 css、font、electron 包从 `<desktopDir>/node_modules/<名>` 读。
+  - 补充的 `text` 在 `third-party/texts/` 下找（`third-party/` 下也认）；css 条目与 inlined、native 一样要有 `text`。
+  - electron 三条：版本 `<electron 版本>`、`electron-<版本>`、`electron-<版本>`，host 是 `electron@<装好的>`；真补充的 `sqlite` 许可证写 `blessing`，`libdbus` 的 host 与钥匙串 Rust 库条目的名字不限（按 host 找）。
+  - `licensePlugin` 返回的插件里至少一个 `apply: 'build'`；modules.json 的路径相对仓库根，夹具在仓库外时是 `../` 开头，测试用 `resolve(仓库根, 条目)` 查它在不在。
+  - 抛错只测点名（和验收 16 的两个版本），不测措辞；命令行入口的「抛错时删旧汇总、退出码 1」不在 `run` 的接口里，没写用例。
+  - `collectExternals` 的排序：用例只用按名字再按版本在任何排法下顺序都一样的名字；私有的非根节点不收也不往下走没有测（用例里私有节点都是叶子）。
