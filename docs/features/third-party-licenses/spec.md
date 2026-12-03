@@ -25,7 +25,7 @@ electron-builder 打包 ──► 资源目录 licenses/THIRD-PARTY-LICENSES.txt
 
 代价和已知限制：别的依赖把第三方代码打进自己的文件又不留标记时，会漏。原生二进制里有什么（SQLite、钥匙串模块的 Rust 库、glibc）是手抄的；宿主包一升版本构建就红，要人重核。Electron 与 Chromium 里的第三方代码只靠它们自带的两份许可文件交代，我们只单列 LGPL 的 FFmpeg，其余不逐项核。够不够法律要求没人核过（glibc、FFmpeg 只附 LGPL 全文和源码位置或文件指向；没有许可证文件的包用标准文本补）。多一个构建期依赖（带 lodash、moment 等 8 个直接依赖），本地跑打包配置的测试前要先 `pnpm build`。两个包的汇总不完全一样（原生模块各平台不同）；在不发布的平台上（如 Lima 里的 Linux arm64）也生成一份，但不核原生部分、首行注明不发布。Mac 包继续带着用不上的 Linux 程序 apply-seccomp，它的 LGPL 义务和 Linux 包一样靠汇总满足；拿掉它要改沙箱启动检查，进了「以后再说」。清单外的许可证一进来构建就红：宽松的 agent 加一行，其余等你点名；手写补充里不宽松的条目要写明哪次决定批过。v0.1.0 的草稿由你删掉、不发布；那个 tag 留着，它的包没有汇总。
 
-要你定的：6 张卡，你 2026-12-04 都选了推荐项。glibc 那张卡我说「Mac 用不到」，说错了：启动检查按 CPU 架构查这个文件，Mac 包拿掉它沙箱就不可用；按更正后的事实重问一次，你选这一版先不拿（D4、D5）。谁能往允许清单加许可证也定了（D6）。评审后更正：包里的 LGPL 不止 glibc，Electron 带的 FFmpeg 也是，汇总单列它、全文指向 Chromium 的许可文件（D3）。选错难退的 1 张：tag 推出去收不回（D2）。agent 自定 35 项，写在决策记录里，你不推翻就算认了。
+要你定的：8 张卡，你 2026-12-04 都选了推荐项。glibc 那张卡我说「Mac 用不到」，说错了：启动检查按 CPU 架构查这个文件，Mac 包拿掉它沙箱就不可用；按更正后的事实重问一次，你选这一版先不拿（D4、D5）。谁能往允许清单加许可证也定了（D6）。评审后更正：包里的 LGPL 不止 glibc，Electron 带的 FFmpeg 也是，你选了照常发、汇总单列它、全文指向 Chromium 的许可文件（D7）。SQLite 的公有领域声明只批它这一条，不进允许清单（D8）。选错难退的 1 张：tag 推出去收不回（D2）。agent 自定 39 项，写在决策记录里，你不推翻就算认了。
 
 怎么算做完：
 1. 你翻装好的包 → 资源目录里有 `licenses/THIRD-PARTY-LICENSES.txt`，开头写着版本和平台（验收 1、12）
@@ -57,14 +57,14 @@ electron-builder 打包 ──► 资源目录 licenses/THIRD-PARTY-LICENSES.txt
 
 ```ts
 // license-policy.mjs —— 允许清单与判法只在这里
-export const ALLOWED_LICENSES: readonly string[] // 起始 7 个：Apache-2.0 BSD-2-Clause BSD-3-Clause ISC MIT Unlicense blessing
+export const ALLOWED_LICENSES: readonly string[] // 起始 6 个：Apache-2.0 BSD-2-Clause BSD-3-Clause ISC MIT Unlicense
 export function chooseLicense(expr: string | null): string | null
 // 回「在用的许可证」那一列，不过回 null。优先级 WITH > AND > OR；`X WITH Y` 看 X；AND 每支都要过、原样写；
 // OR 取最左边过的那支，写 `<那支> (declared: <原表达式>)`；null、空、UNLICENSED、`SEE LICENSE IN …`、解析不了 → null
 export function licensePlugin(target: Target, dir?: string): PluginOption // dir 默认 apps/desktop/out/licenses
 // rollup-plugin-license：multipleVersions，不收 private，allow.test 用 chooseLicense，failOnViolation、failOnUnlicensed 开；
 // 另带一个 apply: 'build' 的小插件，generateBundle 时写 <dir>/<target>.json（Entry[]）与 <dir>/<target>.modules.json
-// （这次打进去、路径含 /node_modules/ 的模块文件，相对仓库根）。两份都排好序
+// （这次打进去、路径含 /node_modules/ 的模块文件：id 去掉开头的 \0 与 ? 之后的部分，只留磁盘上有的，相对仓库根）。都排好序
 type Target = 'main' | 'preload' | 'renderer'
 type Entry = { name: string; version: string; license: string | null; licenseText: string | null
   noticeText: string | null; author: string | null; repository: string | null } // 缺的是 null
@@ -96,16 +96,22 @@ type Supplement = { kind: 'inlined' | 'css' | 'font' | 'native' | 'electron'; na
   text?: string; see?: Where // 指向包里已有的文件
   where?: Where // 写了就代替按 kind 推出的「在包里哪儿」
   source?: string } // 上游源码位置；native 必填
-type Where = string | { darwin: string; linux: string } // 相对资源目录；<arch> 换成这次构建的架构
+type Where = string | { darwin: string; linux: string } // 相对资源目录；<arch> 换成这次的架构；别的系统取 linux 的
 ```
 
 实现位置：apps/desktop/packaging/third-party-licenses.mjs → run
 
-**`run` 的核对**：① 三份清单与随包依赖都过 `chooseLicense`。② 内联：把三份 modules.json 列的文件和每个随包依赖目录里的文件交给 `findInlined`；找到的不在清单里、也不是补充的 inlined 条目 → 错；补充的 inlined 条目没找到或宿主不符 → 错。③ 样式表：`apps/desktop/src/**/*.css` 去掉注释后，`@import` 与 `url()` 里的裸包名（不以 `.`、`/`、`#`、`<协议>:` 开头；取第一段，`@` 开头取两段）要正好等于补充里 css、font 条目的名字，且条目的 license 等于装好的包的。④ 补充每条：license 不在 ALLOWED_LICENSES 就要有 approvedBy；host 的版本等于这次随包依赖、清单或装好的 electron 里的；text 文件在；font 只用 see。⑤ 只在两个发布平台（macOS arm64、Linux x64）：随包依赖里带 `.node` 的包，都是某条本平台 native 条目的宿主。别的平台跳过 ⑤，也不写只属于发布平台的条目。
+**`run` 的核对**：补充条目先按 platforms 筛：发布平台（macOS arm64、Linux x64）留不写 platforms 的与写了本平台的，别的平台只留不写 platforms 的；下面各条与输出都只看留下的。
+
+- ① 三份清单与随包依赖都过 `chooseLicense`。
+- ② 内联：三份 modules.json 列的文件与每个随包依赖目录里的文件交给 `findInlined`；找到的不在清单里、也不是补充的 inlined 条目 → 错；补充的 inlined 条目没找到、或找到它的宿主不是条目写的 host → 错。
+- ③ 样式表：`apps/desktop/src/**/*.css` 去掉注释后，`@import` 与 `url()` 里的裸包名（不以 `.`、`/`、`#`、`<协议>:` 开头；取第一段，`@` 开头取两段）要正好等于补充里 css、font 条目的名字，且条目的 license 等于装好的包 package.json 的。
+- ④ 补充每条：license 不在 ALLOWED_LICENSES 就要有 approvedBy；host 的版本等于这次随包依赖、清单或装好的 electron 里的；text 文件在；font 只用 see。
+- ⑤ 只在发布平台：随包依赖里带 `.node` 的包，都是某条本平台 native 条目的宿主。
 
 **汇总的格式**：UTF-8，无 BOM，只用 `\n`、末尾一个换行，没有日期时间、没有本机绝对路径。首行 `Third-party software in Tenon <版本> for <平台>`，不发布的平台后加 ` (not a release target)`；接固定的几行英文说明，再是 `== Index ==`、`== Texts ==` 两段。
 
-索引每行 `<名>@<版本> | <在用的许可证> | <在包里哪儿> | <全文>`，native 再加 ` | source <位置>`：`<全文>` 是 `text <N>`、有 NOTICE 时 `text <N>, notice <M>`，或 `see <路径>`；「在包里哪儿」按 `bundled`、`node_modules`、`inlined in <宿主>`、`css`、`font`、`native in <宿主>`、`electron` 的次序用 `, ` 连，补充写了 where 的用它；行按 `<名>@<版本>` 码点序。electron 类三条：`electron@<版本>` MIT、`chromium@electron-<版本>` 与 `ffmpeg@electron-<版本>`，see 那两个文件（Mac `LICENSE.electron.txt`、`LICENSES.chromium.html`；Linux 前加 `../`）。
+索引每行 `<名>@<版本> | <在用的许可证> | <在包里哪儿> | <全文>`，native 再加 ` | source <位置>`：`<全文>` 是 `text <N>`、有 NOTICE 时 `text <N>, notice <M>`，或 `see <路径>`；「在包里哪儿」按 `bundled`、`node_modules`、`inlined in <宿主>`、`css`、`font`、`native in <宿主>`、`electron` 的次序用 `, ` 连，补充写了 where 的用它；行按 `<名>@<版本>` 码点序。electron 类三条：`electron@<版本>` MIT、`chromium@electron-<版本>` `LicenseRef-Chromium`（本体与它带的第三方代码）、`ffmpeg@electron-<版本>` LGPL-2.1-or-later，see 那两个文件（Mac `LICENSE.electron.txt`、`LICENSES.chromium.html`；Linux 前加 `../`）。
 
 全文每份以 `-- text <N> --` 开头、份间一个空行，N 从 1 起按首次出现编号；换行统一、去掉行尾空白与首尾空行后相同的只放一份。包里没有 LICENSE（`LICENSE`、`LICENCE`、`COPYING`，可带 `.md`、`.txt`，不分大小写）的，用 `spdx/<id>.txt`，前一行 `Generated from the SPDX text of <id>. Copyright holder: <author 或 the <名> authors (<repository>)>`。
 
@@ -129,22 +135,22 @@ type Where = string | { darwin: string; linux: string } // 相对资源目录；
 冒烟照现有包冒烟的做法：`PACKAGE_SMOKE_DIR` 里的包，Mac 用 ditto 解开、资源目录 `Tenon.app/Contents/Resources`，Linux 用 apt 装、资源目录 `/opt/Tenon/resources`；asar 按现有读头的办法读。
 
 1. 资源目录里有 `licenses/THIRD-PARTY-LICENSES.txt`，与同一 runner 上 `apps/desktop/out/licenses/` 的那份逐字节相同；UTF-8、无 BOM、无 `\r`；首行 `Third-party software in Tenon <desktop 的版本> for macOS arm64`（Linux 包 `Linux x64`）；app.asar 里没有 `out/licenses/` 下的条目（平台：macOS、Linux）。
-2. app.asar 与 app.asar.unpacked 里每个 `node_modules/**/package.json`（private 的除外）的 `名@版本`，和同一 runner 上三份 `<target>.json` 的每个 `名@版本`，在索引里都正好一行（平台：macOS、Linux）。
+2. app.asar 与 app.asar.unpacked 里，任一层 `node_modules/` 直下的 `<名>/package.json` 与 `@作用域/<名>/package.json`（包内子目录里的不算，private 的除外）读出的 `名@版本`，和同一 runner 上三份 `<target>.json` 的每个 `名@版本`，在索引里都正好一行（平台：macOS、Linux）。
 3. 「在包里哪儿」只有 `bundled`、`node_modules`、`inlined in …` 的行，在用的许可证都不属 GPL 一族（去掉 `(declared: …)` 后没有以 `GPL-`、`AGPL-`、`LGPL-` 开头的 id）；全索引属这一族的正好两行：`glibc@…` LGPL-2.1-or-later、带 source，`ffmpeg@electron-<版本>` LGPL-2.1-or-later、see `LICENSES.chromium.html`；node-forge 那行是 `BSD-3-Clause (declared: (BSD-3-Clause OR GPL-2.0))`（平台：macOS、Linux）。
 4. 两份 Electron 许可文件（Mac 在资源目录，Linux 在 `/opt/Tenon/`）在且非空；FFmpeg 库在（Mac `Tenon.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Libraries/libffmpeg.dylib`，Linux `/opt/Tenon/libffmpeg.so`）；electron、chromium、ffmpeg 三行的 see 按资源目录解析后正是那两份文件（平台：macOS、Linux）。
 5. `renderSummary`（夹具）：每个 `名@版本` 正好一行、码点序，两处都有的写 `bundled, node_modules`；相同全文只一份；有 NOTICE 的写 `text <N>, notice <M>`；输入换顺序输出逐字节相同、不含输入里的路径前缀；没有 LICENSE 的用 SPDX 全文、前一行照格式写（author 是对象取 name）；许可证不过 `chooseLicense` 的抛错并点名。
 6. `collectExternals`（夹具）：只收从根沿 dependencies、optionalDependencies 到得了的；只作为 peer 出现的、private 的不收；同名不同版本各一条。
-7. `findInlined`（夹具）认出 `ajv@8.18.0`、带 peer 后缀的 `ajv-formats@3.0.1`、作用域的 `@cfworker/json-schema@4.1.1` 及其宿主，`.d.ts`、`.map` 里的不算；`run`（夹具）：找到的内联包不在清单也不在补充、或补充的 inlined 条目没找到 → 抛错点名。真依赖：对装好的 `@modelcontextprotocol/client@2.3.1` 的 dist 跑出那 6 个加 `@cfworker/json-schema@4.1.1`；真补充的 inlined 条目正好那 6 个、宿主都是它。
+7. `findInlined`（夹具）认出 `ajv@8.18.0`、带 peer 后缀的 `ajv-formats@3.0.1`、作用域的 `@cfworker/json-schema@4.1.1` 及其宿主，`.d.ts`、`.map` 里的不算；`run`（夹具）：找到的内联包不在清单也不在补充、补充的 inlined 条目没找到、或找到它的宿主不是条目写的 host → 抛错点名。真依赖：对装好的 `@modelcontextprotocol/client@2.3.1` 的 dist 跑出那 6 个加 `@cfworker/json-schema@4.1.1`；真补充的 inlined 条目正好那 6 个、宿主都是它。
 8. 三个构建都挂着 `licensePlugin`、只在 build 时启用；夹具上的最小构建打进 GPL-3.0-only 或没写许可证的假包时失败、错误里有它的名字；MIT 的照常过，并写出 `<target>.json` 与 `<target>.modules.json`。
 9. `apps/desktop/electron-builder.yml` 顶层 extraResources 有 `out/licenses/THIRD-PARTY-LICENSES.txt` → `licenses/THIRD-PARTY-LICENSES.txt`，`files` 有 `!out/licenses/**`；desktop 的 `build` 脚本逐字是 `electron-vite build && node packaging/third-party-licenses.mjs`，devDependencies 里 `rollup-plugin-license` 是 `3.7.2`。
 10. 真补充：text 文件都在、非空；有 glibc（不分平台、host `@anthropic-ai/sandbox-runtime@0.0.79`、where `sandbox/seccomp/<arch>/apply-seccomp`、有 source）、`sqlite@3.53.4`（host better-sqlite3）、两个平台的钥匙串 Rust 库、electron、chromium、ffmpeg 与三个字体包；font 条目只有 `see: 'licenses/OFL-1.1.txt'`。
 11. desktop 版本 0.1.1；`apps/desktop/packaging/release-notes.md` 不再有 `does not yet carry a summary`，写着汇总在两个平台上的路径；仓库根 NOTICE 有一句指向 `licenses/THIRD-PARTY-LICENSES.txt`，第二行仍以 `Copyright` 开头。
 12. 推 v0.1.1 后草稿照 packaging 验收 8 建好；你下载两个包打开汇总翻一遍：版本与平台对，索引对得上全文，有 glibc 与 FFmpeg 两行（人工）。
-13. 样式表（`run` 夹具）：`@import 'foo-css'` 而补充没有它、或补充的 css 条目没被引用 → 抛错点名；注释里的不算。真仓库：扫出 tailwindcss、tw-animate-css、shadcn 与三个 `@fontsource-variable` 包，正好是真补充的 css、font 条目。
-14. 补充的许可（夹具）：license 不在 ALLOWED_LICENSES 又没有 approvedBy → 抛错点名。真补充里不在清单的都有 approvedBy：glibc 是 `third-party-licenses D4`，chromium、ffmpeg 是 `third-party-licenses D3`，字体是 `packaging §安装包怎么打`。ALLOWED_LICENSES 含起始 7 个、没有 GPL 一族。
-15. 规矩 1：`chooseLicense` 按「接口」判（夹具含 OR 两支都过取左、AND、WITH、UNLICENSED）；`electron.vite.config.ts` 与 `license-policy.mjs` 以外的 `packaging/*.mjs` 里，没有等于 ALLOWED_LICENSES 某项的引号字面量。
+13. 样式表（`run` 夹具）：`@import 'foo-css'` 而补充没有它、补充的 css 条目没被引用、或条目的 license 和装好的包的不同 → 抛错点名；注释里的不算。真仓库：扫出 tailwindcss、tw-animate-css、shadcn 与三个 `@fontsource-variable` 包，正好是真补充的 css、font 条目。
+14. 补充的许可（夹具）：license 不在 ALLOWED_LICENSES 又没有 approvedBy → 抛错点名。真补充里不在清单的都有 approvedBy：glibc 是 `third-party-licenses D4`，chromium、ffmpeg 是 `third-party-licenses D7`，sqlite 是 `third-party-licenses D8`，字体是 `packaging §安装包怎么打`。ALLOWED_LICENSES 含起始 6 个，没有 GPL 一族，也没有 `blessing`。
+15. 规矩 1：`chooseLicense` 按「接口」判（夹具含 OR 两支都过取左、AND、WITH、UNLICENSED）；`electron.vite.config.ts` 与 `packaging/*.mjs` 里，等于 ALLOWED_LICENSES 某项的引号字面量只出现在 `license-policy.mjs` 的 ALLOWED_LICENSES 里，各一次。
 16. 宿主版本（`run` 夹具）：inlined、native 或 electron 条目的 host 版本和装的不同 → 抛错，写出两个版本。
-17. 平台（`run` 夹具）：linux arm64 时照常写出汇总，首行以 `for linux-arm64 (not a release target)` 结尾，只属于发布平台的条目不在；darwin arm64 时有带 `.node` 的随包依赖不是本平台 native 条目的宿主 → 抛错点名。
+17. 平台（`run` 夹具，补充里有一条只属于 macOS arm64、宿主没装的 native 条目）：linux x64、linux arm64、win32 x64 时都照常写出汇总、那条不在，后两者首行以 `(not a release target)` 结尾、electron 三行的 see 取 linux 的；darwin arm64 时有带 `.node` 的随包依赖不是本平台 native 条目的宿主 → 抛错点名。
 
 ## 开放问题
 

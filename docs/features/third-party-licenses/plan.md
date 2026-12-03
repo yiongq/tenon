@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 draft。起草稿在 460565b；第 1 轮评审与可测性试译（都审 460565b）的发现已改进 spec，处置记在 log.md。下一步是第 2 轮评审，只看这次改动。
-需要你：第 2 轮评审过了之后，读 spec 的「给你看的一页」，回一句「third-party-licenses 改 ready」。lead 会先告诉你一处更正：包里的 LGPL 不止 glibc，Electron 带的 FFmpeg 也是，汇总单列它。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
+当前：spec 是 draft。第 1 轮评审与可测性试译（审 460565b）、第 2 轮评审（审 e04a09b）的发现都已改进 spec，处置记在 log.md；D7、D8 你已定。下一步是第 3 轮评审，只看第 2 轮的改动。
+需要你：第 3 轮评审过了之后，读 spec 的「给你看的一页」，回一句「third-party-licenses 改 ready」。v0.1.0 的草稿什么时候删都行，发布 v0.1.1 之前删掉。
 
 ## 步骤
 
@@ -11,8 +11,9 @@
   - [x] 1.1 owner 定了 D5（C，这一版先不拿）、D6（A），spec、页头与总参考已按结果改；spec-check 已跑。
   - [x] 1.2 可测性试译（审 460565b）：清单逐条处置，记在 log.md 的「可测性试译」。
   - [x] 1.3 第 1 轮评审（审 460565b，不通过：1 blocker、4 major、6 建议）：全部按 lead 的方向改进 spec，记在 log.md。
-  - [ ] 1.4 第 2 轮评审：新上下文，只看 1.2、1.3 的改动；带证据的问题照细则 8 处置，记 log.md。
-  - [ ] 1.5 请 owner 批 ready。
+  - [x] 1.4 第 2 轮评审（审 e04a09b，不通过：5 major、4 建议）：两条交 owner，定为 D7（FFmpeg 照常发、汇总点名）与 D8（只批 SQLite 这一条，`blessing` 不进允许清单）；其余照改，记 log.md。
+  - [ ] 1.5 第 3 轮评审：新上下文，只看第 2 轮的改动；带证据的问题照细则 8 处置，记 log.md。这是最后一轮，再不过就停下交 owner。
+  - [ ] 1.6 请 owner 批 ready。
 - [ ] 2. 动手前核实（不起 Electron、不打包；结果写进本目录的 evidence.md，原始输出进私有笔记）
   - [ ] 2.1 apply-seccomp 里 glibc 的版本（读二进制；推定 2.39，spec 开放问题 2）。libseccomp 已由 `vendor/seccomp/build.ts` 定：不链。
   - [ ] 2.2 钥匙串模块两个平台 `.node` 链的 Rust crate 与许可证（上游 2.1.0 标签的 Cargo.lock）。有允许清单外的：停下出卡；太多：照 spec 开放问题 3 的退路，告诉 owner。
@@ -36,7 +37,7 @@
 
 ## 交接
 
-2026-12-04：第 1 轮评审（1 blocker、4 major、6 建议）与可测性试译都改进了 spec。主要改动有四处。一是 LGPL 不止 glibc，Electron 的 FFmpeg 也单列。二是补充条目自写许可证，不在允许清单里的要 approvedBy。三是写明了内联扫哪些文件、样式表核对、不发布平台的行为和宿主版本钉住。四是接口补上了数据形状和可测入口 `run`，验收增到 17 条。评审说 jose 与 json-schema-typed 被内联：核过，它们只在 `.d.ts` 里，不出代码。下一步：1.4 第 2 轮评审。
+2026-12-04：第 1 轮评审（1 blocker、4 major、6 建议）与可测性试译都改进了 spec。主要改动有四处。一是 LGPL 不止 glibc，Electron 的 FFmpeg 也单列。二是补充条目自写许可证，不在允许清单里的要 approvedBy。三是写明了内联扫哪些文件、样式表核对、不发布平台的行为和宿主版本钉住。四是接口补上了数据形状和可测入口 `run`，验收增到 17 条。第 1 轮 F3 指的是扫描范围（jose 与 json-schema-typed 只在 `.d.ts` 里，扫整个目录会多报），现在只扫代码文件，正是它要的修法。同日第 2 轮评审：补充条目先按平台筛再核对（Linux x64 与不发布的平台不再红）；验收 2 只认 node_modules 直下的包目录；两处新核对补了会变红的验收；FFmpeg、SQLite 交 owner 定为 D7、D8，`blessing` 退出允许清单。下一步：1.5 第 3 轮评审。
 
 ## Open
 
