@@ -443,3 +443,39 @@ it(
   },
   BUILD_MS,
 )
+
+it('third-party-licenses 验收 8: <target>.modules.json leaves out a module of node_modules that rendered no code, and keeps the ones that did', async () => {
+  // Rollup 4 does not list a module that rendered nothing in `chunk.modules` (checked with
+  // tree-shaken, empty and bare-imported modules), so a real build cannot show this: the bundle is
+  // handed to the plugin by hand.
+  const { licensePlugin } = await policyModule()
+  const root = makeTempFolder('tenon-plugin-')
+  const rendered = join(root, 'node_modules', 'rendered-pkg', 'index.js')
+  const empty = join(root, 'node_modules', 'empty-pkg', 'index.js')
+  writeText(rendered, 'export const a = 1\n')
+  writeText(empty, '\n')
+  const outDir = join(root, 'licenses')
+  const manifests = plugins(licensePlugin('main', outDir)).find((one) =>
+    one.name?.includes('manifests'),
+  )
+  const generateBundle = (manifests as { generateBundle?: (...args: unknown[]) => void })
+    .generateBundle
+  expect(generateBundle, 'the plugin that writes the lists has generateBundle').toBeTypeOf(
+    'function',
+  )
+  generateBundle?.call(
+    {},
+    {},
+    {
+      'bundle.js': {
+        type: 'chunk',
+        modules: { [rendered]: { renderedLength: 18 }, [empty]: { renderedLength: 0 } },
+      },
+    },
+  )
+  const modules = modulesOf({ root, outDir })
+  expect(
+    modules.filter((file) => file.endsWith('node_modules/rendered-pkg/index.js')),
+  ).toHaveLength(1)
+  expect(modules.filter((file) => file.includes('empty-pkg'))).toEqual([])
+})

@@ -21,10 +21,12 @@ import {
   bothTextPlaces,
   generatorModule,
   materialize,
+  normalizeText,
   parseSummary,
   removeFixtures,
   rowOf,
   runOn,
+  textNumbersOf,
   thrownMessage,
   writeText,
 } from '../support/licenses.js'
@@ -227,6 +229,79 @@ it('third-party-licenses 验收 5: run takes the branch of the allow list of an 
   const summary = await summaryOf(spec)
   expect(rowOf(summary, 'host-pkg@1.0.0').license).toBe(
     'BSD-3-Clause (declared: (BSD-3-Clause OR GPL-2.0))',
+  )
+})
+
+// The LICENSE and the NOTICE of a package that is copied into the app are read from its folder, and
+// each is a text of the summary that the package's row names.
+
+const APACHE_LICENSE_OF_NOTICED =
+  'Apache License of noticed-pkg, its own wording\n\nCopyright (c) Noticed Co\n'
+const NOTICE_OF_NOTICED = 'noticed-pkg\nCopyright 2020 Noticed Co\nThe notice of Noticed Co.\n'
+
+it('third-party-licenses 验收 5: run puts the LICENSE and the NOTICE of a package of the app into the summary, each as a text its row names', async () => {
+  const spec = baselineSpec()
+  spec.packages.push({
+    name: 'noticed-pkg',
+    version: '2.0.0',
+    inTree: true,
+    license: 'Apache-2.0',
+    licenseFile: APACHE_LICENSE_OF_NOTICED,
+    noticeFile: NOTICE_OF_NOTICED,
+  })
+  const summary = await summaryOf(spec)
+  const row = rowOf(summary, 'noticed-pkg@2.0.0')
+  expect(row.where).toBe('node_modules')
+  expect(row.fullText).toMatch(/^text \d+, notice \d+$/u)
+  const [licenseNumber, noticeNumber] = textNumbersOf(row)
+  expect(summary.texts.get(licenseNumber ?? -1)).toBe(normalizeText(APACHE_LICENSE_OF_NOTICED))
+  expect(summary.texts.get(noticeNumber ?? -1)).toBe(normalizeText(NOTICE_OF_NOTICED))
+})
+
+it('third-party-licenses 验收 5: run reads the LICENSE of a package of the app under every file name the spec lists, and its own text, not a standard one', async () => {
+  const names = ['LICENSE.md', 'licence.txt', 'COPYING', 'License']
+  const spec = baselineSpec()
+  for (const [index, name] of names.entries()) {
+    spec.packages.push({
+      name: `named-${index}`,
+      version: '1.0.0',
+      inTree: true,
+      licenseFile: null,
+      files: { [name]: `The words of the file ${name} of named-${index}\n` },
+    })
+  }
+  const summary = await summaryOf(spec)
+  for (const [index, name] of names.entries()) {
+    const row = rowOf(summary, `named-${index}@1.0.0`)
+    const [number] = textNumbersOf(row)
+    expect(summary.texts.get(number ?? -1), `the file ${name}`).toBe(
+      `The words of the file ${name} of named-${index}`,
+    )
+  }
+})
+
+it('third-party-licenses 验收 5: run reads the NOTICE of a package of the app under the names NOTICE.txt and notice.md, and a package without one has no notice', async () => {
+  const names = ['NOTICE.txt', 'notice.md']
+  const spec = baselineSpec()
+  for (const [index, name] of names.entries()) {
+    spec.packages.push({
+      name: `with-notice-${index}`,
+      version: '1.0.0',
+      inTree: true,
+      files: { [name]: `The notice ${name} of with-notice-${index}\n` },
+    })
+  }
+  const summary = await summaryOf(spec)
+  for (const [index, name] of names.entries()) {
+    const row = rowOf(summary, `with-notice-${index}@1.0.0`)
+    const numbers = textNumbersOf(row)
+    expect(numbers, `the file ${name}`).toHaveLength(2)
+    expect(summary.texts.get(numbers[1] ?? -1), `the file ${name}`).toBe(
+      `The notice ${name} of with-notice-${index}`,
+    )
+  }
+  expect(rowOf(summary, 'host-pkg@1.0.0').fullText, 'a package without a NOTICE').toMatch(
+    /^text \d+$/u,
   )
 })
 
@@ -631,4 +706,19 @@ it('third-party-licenses 验收 10: run writes a font as a pointer to licenses/O
   expect(text).not.toContain('FONT-PACKAGE-OWN-LICENSE')
   const row = rowOf(parseSummary(text), 'font-pkg@1.0.0')
   expect(row.fullText).toBe('see licenses/OFL-1.1.txt')
+})
+
+it('third-party-licenses 验收 14: run throws, naming it, when a font entry carries a text of its own, since a font takes only see', async () => {
+  const spec = baselineSpec()
+  const font = supplementOf(spec, 'font-pkg')
+  font.text = 'font-pkg.txt'
+  Object.assign(spec.thirdParty, bothTextPlaces('font-pkg.txt', 'OFL text of the font package\n'))
+  expect(await failureOf(spec)).toContain('font-pkg')
+})
+
+it('third-party-licenses 验收 14: run throws, naming it, when a font entry has no see', async () => {
+  const spec = baselineSpec()
+  const font = supplementOf(spec, 'font-pkg')
+  delete font.see
+  expect(await failureOf(spec)).toContain('font-pkg')
 })
