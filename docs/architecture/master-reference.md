@@ -1184,6 +1184,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 升级 sandbox-runtime 0.0.79 到 0.0.83（0.0.80 起 Linux 沙箱里不能再建命名空间，随包的 helper 每版都变） · lead · 另走依赖升级，照 04 重跑验收 10–16 · packaging §给你看的一页「不做」
 - 包里补第三方依赖的许可证汇总（由 [third-party-licenses](../features/third-party-licenses/spec.md) 做，implemented 时删这一行） · lead · 挡上线：草稿发给别人之前 · packaging §已知限制与代价
 - 从 Mac 包里拿掉用不上的 Linux 程序 apply-seccomp（沙箱启动检查按 CPU 架构查它，要先改成 macOS 上不查，碰 04 与 packaging） · lead · 下一份动沙箱的 spec · third-party-licenses D5
+- 许可证汇总的三处盲点：Rust 标准库自带的依赖（adler2、unwind 等）没有名字行；别的包用 `.aspect_rules_js` 布局内联的代码认不出；随包依赖里读不到 package.json 的节点下的子树会漏 · lead · 下一次动许可证汇总或升钥匙串模块时 · third-party-licenses 实现评审第 2 轮
 - Linux 没有 Secret Service 时 key 存进内核钥匙环、重启即失、不提示 · lead · 给别人发 Linux 包之前 · packaging E4
 - CHANGELOG 由提交生成（总参考「版本」那一格的 release-please 或 changesets） · lead · 有外部用户之后 · packaging 决策卡「agent 自定」
 - 再开两项 asar 相关的 fuse（完整性校验、只从 asar 加载；三项入口 fuse 已在本 spec 关掉；P8 (j) 实测开着也能起、签名校验通过） · lead · 和签名公证一起，或更早；先看 P8 的 (j) · packaging E19、P8 (j)
