@@ -244,6 +244,9 @@ it('packaging 验收 3 and 6: every extraResources source is a file or folder th
     const entries = extraResources(platform)
     expect(entries.length, `${platform}: extraResources`).toBeGreaterThan(0)
     for (const { from } of entries) {
+      // The summary of the third-party licenses is made by the build into out/ (third-party-licenses
+      // 验收 9): a checkout that has not been built does not have it, and the smoke reads it in the package.
+      if (from === 'out/licenses/THIRD-PARTY-LICENSES.txt') continue
       expect(existsSync(resolve(desktop, from)), `${platform}: ${from} exists`).toBe(true)
     }
     const sources = entries.map(({ from }) => from)

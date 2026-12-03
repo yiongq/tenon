@@ -1,6 +1,6 @@
 {
   "name": "@tenon-app/desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Tenon desktop host (Electron)",
   "repository": {
@@ -13,7 +13,7 @@
   "scripts": {
     "postinstall": "install-electron",
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "electron-vite build && node packaging/third-party-licenses.mjs",
     "preview": "electron-vite preview",
     "typecheck": "tsc -b",
     "test:e2e": "playwright test",
@@ -58,6 +58,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "17.0.14",
+    "rollup-plugin-license": "3.7.2",
     "shadcn": "4.21.0",
     "streamdown": "2.6.0",
     "tailwindcss": "4.3.3",
