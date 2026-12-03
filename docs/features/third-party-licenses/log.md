@@ -82,3 +82,14 @@
   - `licensePlugin` 返回的插件里至少一个 `apply: 'build'`；modules.json 的路径相对仓库根，夹具在仓库外时是 `../` 开头，测试用 `resolve(仓库根, 条目)` 查它在不在。
   - 抛错只测点名（和验收 16 的两个版本），不测措辞；命令行入口的「抛错时删旧汇总、退出码 1」不在 `run` 的接口里，没写用例。
   - `collectExternals` 的排序：用例只用按名字再按版本在任何排法下顺序都一样的名字；私有的非根节点不收也不往下走没有测（用例里私有节点都是叶子）。
+
+## 实现 · 2026-12-04 · 依据 af170a5
+
+实现提交：633bc19、cad10fb、978a19a、ed10f4a、fdb7407；文档同步与发布说明拆条在其后一次提交。测试作者的断言一条没改，`readAsarFile` 只补了这个帮手，用 `@electron/asar` 打了个小包对过它的读法。
+测试改动：无。
+本地结果：format、lint、typecheck、`pnpm build` 绿；整仓 vitest 6454 过、150 跳过、6 条红（stop-tree 4、file-bridge-fs 1、snapshot-git 1），都是沙箱里 `listen`/`spawn` EPERM 或看不见别的进程，沙箱外重跑这三个文件全绿；`spec-check` 只剩「没有评审记录」一条拦（第 8 步）。汇总 213 行、91 份全文、155 个打进 JS 的依赖。
+读法（测试与 spec 都没写死，已落在代码里）：
+- `chooseLicense` 的 OR 取最左一支，AND 每支都要过；WITH 只看主体。
+- 每个 `.node` 条目的平台标签是 `macOS arm64`、`Linux x64`；其它平台是 `<平台>-<架构>` 加 ` (not a release target)`。
+- 内联包靠 `.js/.mjs/.cjs` 里的 `//#region ../../node_modules/.pnpm/<目录>/node_modules/<名>/` 标记找。
+- 发布说明最后一条拆成两条（spec-check 对超过 600 字的行警告），文字不变。
