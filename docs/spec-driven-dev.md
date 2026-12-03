@@ -2,7 +2,7 @@
 
 > 下面两个标记之间的内容由 sdd skill 管理，升级时会被整块换掉，不要手改。本项目自己的规则写在后面的「本项目补充」。
 
-<!-- sdd:process v=2.3.1 tier=standard modules=roadmap,architecture,index,decisions,replace,notes hash=e24da069f1b9 -->
+<!-- sdd:process v=2.4.0 tier=standard modules=roadmap,architecture,index,decisions,replace,notes hash=db6e16abf743 -->
 ## 术语
 
 - **owner**：本项目的主人。**agent**：在本项目里干活的 Claude，包括主会话和它派出的子 agent。
@@ -67,6 +67,7 @@ draft ──owner 批──► ready ──owner 验收──► implemented（�
 - draft 是草稿，ready 是批准开工，implemented 是已完成，superseded 是被新 spec 整份取代。
 - 改成 ready、implemented 只由 owner 定。请 owner 回一句带编号的话，比如「05 改 ready」；agent 在页头加一行 `Approved:`，格式见下文「页头」。例子：`Approved: ready · 2026-10-20 · 「01 按推荐，改 ready」· 对话`。
 - 原话要点名这份 spec（它的两位编号、目录名、标题正文，或标题括号里的别名），泛泛的同意不算。哪些话不算、怎样算点名，以 spec-check 的 `approval` 检查为准（见 skill 的 `references/spec-check.md`「approval」）；它验证不了 owner 是不是真说过，只保证有原话可查。
+- 请 owner 批 ready 之前做一次可测性试译（heavy 必做，standard 可选，lite 不做）：派一个没参与起草的 agent 把验收和规矩翻成测试骨架，只交「翻不下去、要靠猜」的清单；清单逐条处置（改了 spec、不改并写理由、交 owner）之后才请 owner 批。派一路就够。记进 log.md，标题 `## 可测性试译 · <日期> · 审过 <提交号>`（heavy 缺这条记录，`shape` 会警）。提示见 skill 的 `references/modes/spec.md` 第 9a 步。
 - implemented 之后不往回退，要改走第 4 条。ready 退回 draft，只在 owner 说的时候，并记一行修订。
 - 决定不做一份还没 implemented 的 spec：先退回 draft，再删掉它的文件夹，提交说明写理由；总参考里有这一行的，状态列写「不做 · 理由」。只是先搁置：退回 draft，在 plan 的「需要你」里写明在等什么。
 
@@ -118,7 +119,13 @@ draft ──owner 批──► ready ──owner 验收──► implemented（�
 - 这次改动之前就有的问题（在目标分支上同样能复现，这次改动也没让它更容易触发或后果更重）单列成「既有问题」，不计入结论，由作者记进「以后再说」；碰安全、钱、会丢数据的，照样写进 plan 的「需要你」。
 - 写「交 owner」时，在对话里和 plan 的「需要你」里写明规则或验收的原文、改的代价和不改的代价，不写成「可能有问题」「留给 owner 定」。
 - 作者的会话不给自己的产出打分，也不把同一家模型打的分当结论报给 owner。要分数，就由没看过作者对话的评审按外部的评判标准给，并写明谁评的、按什么标准、评了几次。
-- 同一个 PR 的评审超过三轮就停，交 owner。临时加的评审也算轮数；一轮里的几个视角算一轮（`review` 会警）。
+- 两位评审对同一个问题定级不同时，按定级表里对应的那一行取，写明是哪一行；表里没有对应的行，取高的那一级。
+- 评审怎么收口：
+  - 第一轮全面评审。之后的轮次只看增量：修复改动的代码、受它影响的调用方、同类问题的搜索。全量重审要显式写明理由。
+  - 挡合并的只有 blocker。major 每条都要有处置（已修、交 owner，或不修并写理由），有了处置就不再挡。建议级和既有问题进「以后再说」，不算进能不能过。报过、已经处置的不重复报。
+  - 通过的标准：每条验收都有测试（或标了（人工）/（live））而且全绿，并且没有未处置的 blocker、每条 major 都有处置。标准不是「评审再也找不出问题」。
+  - 评审通过之后又动了文档或测试的：请原评审对那一小段差异做单点核对，在评审记录后面记一行 `单点核对：<提交号> · <看了什么> · 通过`，不必重开一轮（`review` 按这一行放行；生产代码、门禁文件、AGENTS.md 不在内）。
+- 同一个 PR 的评审超过三轮就停，交 owner。增量轮和临时加的评审都算轮数，单点核对不算；一轮里的几个视角算一轮（`review` 会警）。
 - standard 起另有两条：评审记录写进 log.md 并绑定审过的提交号（`review` 会拦）；只有评审能打开自动合并（auto-merge：检查全过后由 GitHub 自动合并），作者不开。
 - 三种情形评审通过也不开自动合并，等 owner 来合：改了门禁文件（`.github/workflows/**`、lefthook.yml、`.sdd/config.json`、`.sdd/spec-check.py`、`.claude/settings.json`、测试运行配置，完整清单见 spec-check 的 `gate-files`）；碰了 AGENTS.md 里写明「合并就会发布或部署」的路径和分支（standard 起在「Git」一节，lite 在「本项目要点」的线上操作那一条）；带证据的 blocker（不修不能合的问题）的处置写了「交 owner」。
 - 评审包怎么出、提示模板、记录格式、停止规则、各档做到哪一步，见 skill 的 `references/review.md`；lite 的评审模板在 `references/review-lite.md`。
