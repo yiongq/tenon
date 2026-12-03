@@ -1,0 +1,960 @@
+[
+  {
+    "kind": "inlined",
+    "name": "ajv",
+    "version": "8.18.0",
+    "license": "MIT",
+    "host": "@modelcontextprotocol/client@2.3.1",
+    "text": "ajv-8.18.0.txt"
+  },
+  {
+    "kind": "inlined",
+    "name": "ajv-formats",
+    "version": "3.0.1",
+    "license": "MIT",
+    "host": "@modelcontextprotocol/client@2.3.1",
+    "text": "ajv-formats-3.0.1.txt"
+  },
+  {
+    "kind": "inlined",
+    "name": "content-type",
+    "version": "1.0.5",
+    "license": "MIT",
+    "host": "@modelcontextprotocol/client@2.3.1",
+    "text": "content-type-1.0.5.txt"
+  },
+  {
+    "kind": "inlined",
+    "name": "fast-deep-equal",
+    "version": "3.1.3",
+    "license": "MIT",
+    "host": "@modelcontextprotocol/client@2.3.1",
+    "text": "fast-deep-equal-3.1.3.txt"
+  },
+  {
+    "kind": "inlined",
+    "name": "fast-uri",
+    "version": "3.1.0",
+    "license": "BSD-3-Clause",
+    "host": "@modelcontextprotocol/client@2.3.1",
+    "text": "fast-uri-3.1.0.txt"
+  },
+  {
+    "kind": "inlined",
+    "name": "json-schema-traverse",
+    "version": "1.0.0",
+    "license": "MIT",
+    "host": "@modelcontextprotocol/client@2.3.1",
+    "text": "json-schema-traverse-1.0.0.txt"
+  },
+  {
+    "kind": "css",
+    "name": "shadcn",
+    "license": "MIT"
+  },
+  {
+    "kind": "css",
+    "name": "tailwindcss",
+    "license": "MIT"
+  },
+  {
+    "kind": "css",
+    "name": "tw-animate-css",
+    "license": "MIT"
+  },
+  {
+    "kind": "font",
+    "name": "@fontsource-variable/inter",
+    "license": "OFL-1.1",
+    "approvedBy": "packaging §安装包怎么打",
+    "see": "licenses/OFL-1.1.txt"
+  },
+  {
+    "kind": "font",
+    "name": "@fontsource-variable/source-code-pro",
+    "license": "OFL-1.1",
+    "approvedBy": "packaging §安装包怎么打",
+    "see": "licenses/OFL-1.1.txt"
+  },
+  {
+    "kind": "font",
+    "name": "@fontsource-variable/source-serif-4",
+    "license": "OFL-1.1",
+    "approvedBy": "packaging §安装包怎么打",
+    "see": "licenses/OFL-1.1.txt"
+  },
+  {
+    "kind": "native",
+    "name": "glibc",
+    "version": "2.39",
+    "license": "LGPL-2.1-or-later",
+    "approvedBy": "third-party-licenses D4",
+    "host": "@anthropic-ai/sandbox-runtime@0.0.79",
+    "where": "sandbox/seccomp/<arch>/apply-seccomp",
+    "text": "glibc-2.39-COPYING.LIB.txt",
+    "source": "https://launchpad.net/ubuntu/noble/+source/glibc"
+  },
+  {
+    "kind": "native",
+    "name": "sqlite",
+    "version": "3.53.4",
+    "license": "blessing",
+    "approvedBy": "third-party-licenses D8",
+    "host": "better-sqlite3@13.0.3",
+    "text": "sqlite-3.53.4-blessing.txt",
+    "source": "https://github.com/sqlite/sqlite/tree/version-3.53.4"
+  },
+  {
+    "kind": "native",
+    "name": "keyring-rust-libraries-darwin-arm64",
+    "version": "2.1.0",
+    "license": "MIT",
+    "host": "@napi-rs/keyring-darwin-arm64@2.1.0",
+    "platforms": ["macOS arm64"],
+    "source": "https://github.com/Brooooooklyn/keyring-node/tree/v2.1.0",
+    "crates": [
+      {
+        "name": "anyhow",
+        "version": "1.0.104",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "apple-native-keyring-store",
+        "version": "1.0.2",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "bitflags",
+        "version": "2.13.2",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "cfg-if",
+        "version": "1.0.5",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "core-foundation",
+        "version": "0.10.1",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "core-foundation-sys",
+        "version": "0.8.7",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "ctor",
+        "version": "1.0.14",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "futures",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-channel",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-core",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-executor",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-io",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-sink",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-task",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-util",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "keyring-core",
+        "version": "1.0.0",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "libc",
+        "version": "0.2.191",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "libloading",
+        "version": "0.9.1",
+        "license": "ISC",
+        "inferred": true
+      },
+      {
+        "name": "log",
+        "version": "0.4.35",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "memchr",
+        "version": "2.8.3",
+        "license": "Unlicense OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "napi",
+        "version": "3.12.4",
+        "license": "MIT"
+      },
+      {
+        "name": "napi-sys",
+        "version": "3.4.1",
+        "license": "MIT",
+        "inferred": true
+      },
+      {
+        "name": "nohash-hasher",
+        "version": "0.2.0",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "pin-project-lite",
+        "version": "0.2.19",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "rustc-hash",
+        "version": "2.1.3",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "security-framework",
+        "version": "3.7.0",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "security-framework-sys",
+        "version": "2.17.0",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "slab",
+        "version": "0.4.12",
+        "license": "MIT",
+        "inferred": true
+      }
+    ]
+  },
+  {
+    "kind": "native",
+    "name": "keyring-rust-libraries-linux-x64-gnu",
+    "version": "2.1.0",
+    "license": "MIT",
+    "host": "@napi-rs/keyring-linux-x64-gnu@2.1.0",
+    "platforms": ["Linux x64"],
+    "source": "https://github.com/Brooooooklyn/keyring-node/tree/v2.1.0",
+    "crates": [
+      {
+        "name": "aes",
+        "version": "0.8.4",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "aes",
+        "version": "0.9.3",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "anyhow",
+        "version": "1.0.104",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "async-broadcast",
+        "version": "0.7.2",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "async-channel",
+        "version": "2.5.0",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "async-executor",
+        "version": "1.14.0",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "async-io",
+        "version": "2.6.0",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "async-lock",
+        "version": "3.4.2",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "async-process",
+        "version": "2.5.0",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "async-signal",
+        "version": "0.2.14",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "async-task",
+        "version": "4.7.1",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "atomic-waker",
+        "version": "1.1.2",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "bitflags",
+        "version": "2.13.2",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "block-buffer",
+        "version": "0.10.4",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "block-buffer",
+        "version": "0.12.1",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "block-padding",
+        "version": "0.3.3",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "block-padding",
+        "version": "0.4.2",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "blocking",
+        "version": "1.7.0",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "cbc",
+        "version": "0.1.2",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "cbc",
+        "version": "0.2.1",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "cfg-if",
+        "version": "1.0.5",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "cipher",
+        "version": "0.4.4",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "cipher",
+        "version": "0.5.2",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "cmov",
+        "version": "0.5.4",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "concurrent-queue",
+        "version": "2.5.0",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "const-oid",
+        "version": "0.10.3",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "cpubits",
+        "version": "0.1.1",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "cpufeatures",
+        "version": "0.2.17",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "cpufeatures",
+        "version": "0.3.1",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "crossbeam-utils",
+        "version": "0.8.23",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "crypto-common",
+        "version": "0.1.7",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "crypto-common",
+        "version": "0.2.2",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "ctor",
+        "version": "1.0.14",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "ctutils",
+        "version": "0.4.8",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "dbus",
+        "version": "0.9.12",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "dbus-secret-service",
+        "version": "4.1.0",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "dbus-secret-service-keyring-store",
+        "version": "1.0.1",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "digest",
+        "version": "0.10.7",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "digest",
+        "version": "0.11.3",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "endi",
+        "version": "1.1.1",
+        "license": "MIT"
+      },
+      {
+        "name": "enumflags2",
+        "version": "0.7.12",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "errno",
+        "version": "0.3.15",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "event-listener",
+        "version": "5.4.2",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "event-listener-strategy",
+        "version": "0.5.4",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "fastrand",
+        "version": "2.5.0",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "futures",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-channel",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-core",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-executor",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-io",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-lite",
+        "version": "2.6.1",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "futures-sink",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-task",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "futures-util",
+        "version": "0.3.34",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "generic-array",
+        "version": "0.14.7",
+        "license": "MIT"
+      },
+      {
+        "name": "getrandom",
+        "version": "0.4.3",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "hex",
+        "version": "0.4.3",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "hkdf",
+        "version": "0.12.4",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "hkdf",
+        "version": "0.13.0",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "hmac",
+        "version": "0.12.1",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "hmac",
+        "version": "0.13.0",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "hybrid-array",
+        "version": "0.4.15",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "inout",
+        "version": "0.1.4",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "inout",
+        "version": "0.2.6",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "keyring-core",
+        "version": "1.0.0",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "libc",
+        "version": "0.2.191",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "libdbus-sys",
+        "version": "0.2.7",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "libloading",
+        "version": "0.9.1",
+        "license": "ISC",
+        "inferred": true
+      },
+      {
+        "name": "linux-keyutils",
+        "version": "0.2.6",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "linux-keyutils-keyring-store",
+        "version": "1.0.0",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "linux-raw-sys",
+        "version": "0.12.1",
+        "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "log",
+        "version": "0.4.35",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "memchr",
+        "version": "2.8.3",
+        "license": "Unlicense OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "napi",
+        "version": "3.12.4",
+        "license": "MIT"
+      },
+      {
+        "name": "napi-sys",
+        "version": "3.4.1",
+        "license": "MIT",
+        "inferred": true
+      },
+      {
+        "name": "nohash-hasher",
+        "version": "0.2.0",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "num",
+        "version": "0.4.3",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "num-bigint",
+        "version": "0.4.8",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "num-complex",
+        "version": "0.4.6",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "num-integer",
+        "version": "0.1.47",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "num-iter",
+        "version": "0.1.46",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "num-rational",
+        "version": "0.4.2",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "num-traits",
+        "version": "0.2.19",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "once_cell",
+        "version": "1.21.4",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "ordered-stream",
+        "version": "0.2.0",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "parking",
+        "version": "2.2.1",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "pin-project-lite",
+        "version": "0.2.19",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "piper",
+        "version": "0.2.5",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "polling",
+        "version": "3.11.0",
+        "license": "Apache-2.0 OR MIT"
+      },
+      {
+        "name": "rustc-hash",
+        "version": "2.1.3",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "rustix",
+        "version": "1.1.4",
+        "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
+      },
+      {
+        "name": "secret-service",
+        "version": "5.2.0",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "serde",
+        "version": "1.0.229",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "serde_core",
+        "version": "1.0.229",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "sha2",
+        "version": "0.10.9",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "sha2",
+        "version": "0.11.3",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "signal-hook-registry",
+        "version": "1.4.8",
+        "license": "MIT OR Apache-2.0"
+      },
+      {
+        "name": "slab",
+        "version": "0.4.12",
+        "license": "MIT"
+      },
+      {
+        "name": "subtle",
+        "version": "2.6.1",
+        "license": "BSD-3-Clause",
+        "inferred": true
+      },
+      {
+        "name": "tracing",
+        "version": "0.1.44",
+        "license": "MIT",
+        "inferred": true
+      },
+      {
+        "name": "tracing-core",
+        "version": "0.1.36",
+        "license": "MIT",
+        "inferred": true
+      },
+      {
+        "name": "typenum",
+        "version": "1.20.1",
+        "license": "MIT OR Apache-2.0",
+        "inferred": true
+      },
+      {
+        "name": "uuid",
+        "version": "1.29.3",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "winnow",
+        "version": "1.0.4",
+        "license": "MIT"
+      },
+      {
+        "name": "zbus",
+        "version": "5.19.0",
+        "license": "MIT"
+      },
+      {
+        "name": "zbus_names",
+        "version": "4.3.5",
+        "license": "MIT",
+        "inferred": true
+      },
+      {
+        "name": "zcheapstr",
+        "version": "1.4.0",
+        "license": "MIT",
+        "inferred": true
+      },
+      {
+        "name": "zeroize",
+        "version": "1.9.2",
+        "license": "Apache-2.0 OR MIT",
+        "inferred": true
+      },
+      {
+        "name": "zvariant",
+        "version": "5.15.0",
+        "license": "MIT"
+      },
+      {
+        "name": "zvariant_utils",
+        "version": "4.2.0",
+        "license": "MIT"
+      }
+    ]
+  },
+  {
+    "kind": "native",
+    "name": "libdbus",
+    "version": "1.14.4",
+    "license": "AFL-2.1 OR GPL-2.0-or-later",
+    "choose": "AFL-2.1",
+    "approvedBy": "third-party-licenses D9",
+    "host": "@napi-rs/keyring@2.1.0",
+    "platforms": ["Linux x64"],
+    "where": "native in @napi-rs/keyring-linux-x64-gnu@2.1.0",
+    "text": "libdbus-1.14.4-AFL-2.1.txt",
+    "source": "https://static.crates.io/crates/libdbus-sys/libdbus-sys-0.2.7.crate"
+  },
+  {
+    "kind": "electron",
+    "name": "electron",
+    "version": "44.4.1",
+    "license": "MIT",
+    "host": "electron@44.4.1",
+    "see": {
+      "darwin": "LICENSE.electron.txt",
+      "linux": "../LICENSE.electron.txt"
+    }
+  },
+  {
+    "kind": "electron",
+    "name": "chromium",
+    "version": "electron-44.4.1",
+    "license": "LicenseRef-Chromium",
+    "approvedBy": "third-party-licenses D3",
+    "host": "electron@44.4.1",
+    "see": {
+      "darwin": "LICENSES.chromium.html",
+      "linux": "../LICENSES.chromium.html"
+    }
+  },
+  {
+    "kind": "electron",
+    "name": "ffmpeg",
+    "version": "electron-44.4.1",
+    "license": "LGPL-2.1-or-later",
+    "approvedBy": "third-party-licenses D7",
+    "host": "electron@44.4.1",
+    "see": {
+      "darwin": "LICENSES.chromium.html",
+      "linux": "../LICENSES.chromium.html"
+    }
+  }
+]

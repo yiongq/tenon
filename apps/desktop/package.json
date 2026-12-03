@@ -13,7 +13,7 @@
   "scripts": {
     "postinstall": "install-electron",
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "electron-vite build && node packaging/third-party-licenses.mjs",
     "preview": "electron-vite preview",
     "typecheck": "tsc -b",
     "test:e2e": "playwright test",
