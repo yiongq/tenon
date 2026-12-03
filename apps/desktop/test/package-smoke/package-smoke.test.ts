@@ -37,10 +37,11 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, isAbsolute, join, relative } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { logsDirIn } from '../../e2e/helpers/logs-dir.js'
+import { parseSummary, rowOf } from '../support/licenses.js'
 import {
   UNPARSEABLE_EVENT,
   readLogEntries,
@@ -136,6 +137,28 @@ const NATIVE_MODULES = [
     ),
   },
 ]
+
+/**
+ * The third-party summary (docs/features/third-party-licenses/spec.md 验收 1–4): its first line, the
+ * version of the Electron the package was built with, and the folder of this platform that holds the
+ * two Electron license files (the resources folder on macOS, `/opt/Tenon` on Linux).
+ */
+const SUMMARY_FIRST_LINE = `Third-party software in Tenon ${VERSION} for ${MAC ? 'macOS arm64' : 'Linux x64'}`
+const ELECTRON_VERSION = (
+  JSON.parse(readFileSync(join(REPO_ROOT, 'apps/desktop/package.json'), 'utf8')) as {
+    devDependencies: { electron: string }
+  }
+).devDependencies.electron
+/** `<名>/package.json` directly under any `node_modules/` of the asar (not one deeper inside a package). */
+const PACKAGE_JSON_OF_A_PACKAGE =
+  /(?:^|\/)node_modules\/(?:@[^/]+\/[^/]+|[^@/][^/]*)\/package\.json$/u
+
+/** The ids of a license expression, without what `(declared: …)` repeats and without AND, OR, WITH. */
+const licenseIds = (license: string): string[] =>
+  license
+    .replace(/ \(declared: .*\)$/u, '')
+    .split(/[\s()]+/u)
+    .filter((word) => word !== '' && !['AND', 'OR', 'WITH'].includes(word))
 
 // ---------------------------------------------------------------------------------------------
 // What a run leaves behind
@@ -786,6 +809,157 @@ describe.skipIf(SMOKE_DIR === undefined)('package smoke', { concurrent: false },
     },
     CASE_MS,
   )
+
+  // ------------------------------------------------------------------------------------------
+  // The third-party summary (docs/features/third-party-licenses/spec.md 验收 1–4), read from what the
+  // package carries and from `apps/desktop/out/licenses/` that the same runner's build wrote.
+
+  /** The summary the package carries, and the three manifests of the build that made it. */
+  const summaryInPackage = (): string =>
+    readFileSync(join(run.resources, 'licenses', 'THIRD-PARTY-LICENSES.txt'), 'utf8')
+  const licensesOfBuild = join(REPO_ROOT, 'apps', 'desktop', 'out', 'licenses')
+
+  it(
+    'third-party-licenses 验收 1: the package carries licenses/THIRD-PARTY-LICENSES.txt, byte for byte the one this runner built, opening with this version and platform, and app.asar has nothing of out/licenses',
+    async () => {
+      const bytes = readFileSync(join(run.resources, 'licenses', 'THIRD-PARTY-LICENSES.txt'))
+      const built = readFileSync(join(licensesOfBuild, 'THIRD-PARTY-LICENSES.txt'))
+      expect(
+        Buffer.compare(bytes, built),
+        'the same bytes as out/licenses/THIRD-PARTY-LICENSES.txt',
+      ).toBe(0)
+      expect(
+        bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])),
+        'no byte order mark',
+      ).toBe(false)
+      expect(bytes.includes(0x0d), 'no carriage return').toBe(false)
+      // Valid UTF-8: a decoder that does not repair throws.
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      expect(text.split('\n')[0]).toBe(SUMMARY_FIRST_LINE)
+      const entries = await listAsarEntries(join(run.resources, 'app.asar'))
+      expect(
+        entries.filter((entry) => entry === 'out/licenses' || entry.startsWith('out/licenses/')),
+        'entries of app.asar under out/licenses',
+      ).toEqual([])
+    },
+    CASE_MS,
+  )
+
+  it(
+    'third-party-licenses 验收 2: every package of app.asar and app.asar.unpacked, and every package of the three manifests of the build, is one row of the index',
+    async () => {
+      const asar = join(run.resources, 'app.asar')
+      const unpacked = join(run.resources, 'app.asar.unpacked')
+      const packages = new Set<string>()
+      const take = (text: string): void => {
+        const json = JSON.parse(text) as { name?: string; version?: string; private?: boolean }
+        if (json.private !== true) packages.add(`${String(json.name)}@${String(json.version)}`)
+      }
+      // A file of the asar that was moved to app.asar.unpacked is read there, below.
+      for (const entry of await listAsarEntries(asar)) {
+        if (!PACKAGE_JSON_OF_A_PACKAGE.test(entry) || existsSync(join(unpacked, entry))) continue
+        // oxlint-disable-next-line no-await-in-loop -- one file of the archive after another
+        take(await readAsarFile(asar, entry))
+      }
+      if (existsSync(unpacked)) {
+        for (const file of filesBelow(unpacked)) {
+          if (PACKAGE_JSON_OF_A_PACKAGE.test(relative(unpacked, file)))
+            take(readFileSync(file, 'utf8'))
+        }
+      }
+      for (const target of ['main', 'preload', 'renderer']) {
+        const entries = JSON.parse(
+          readFileSync(join(licensesOfBuild, `${target}.json`), 'utf8'),
+        ) as {
+          name: string
+          version: string
+        }[]
+        for (const { name, version } of entries) packages.add(`${name}@${version}`)
+      }
+      expect(packages.size, 'packages read').toBeGreaterThan(0)
+      const keys = parseSummary(summaryInPackage()).rows.map((row) => row.key)
+      for (const key of packages) {
+        expect(
+          keys.filter((one) => one === key),
+          `${key}: exactly one row of the index`,
+        ).toHaveLength(1)
+      }
+    },
+    CASE_MS,
+  )
+
+  it(
+    'third-party-licenses 验收 3: exactly glibc and ffmpeg are of the GPL family in the whole index; node-forge, and libdbus on Linux, are written with the license chosen and the one declared',
+    () => {
+      const summary = parseSummary(summaryInPackage())
+      const { rows } = summary
+      const family = rows.filter((row) =>
+        licenseIds(row.license).some((id) => /^(?:GPL|AGPL|LGPL)-/u.test(id)),
+      )
+      expect(family.map((row) => row.key).toSorted()).toEqual([
+        `ffmpeg@electron-${ELECTRON_VERSION}`,
+        'glibc@2.39',
+      ])
+      const glibc = rowOf(summary, 'glibc@2.39')
+      expect(glibc.license).toBe('LGPL-2.1-or-later')
+      expect(
+        glibc.extra.some((word) => word.startsWith('source ')),
+        'glibc has a source',
+      ).toBe(true)
+      const ffmpeg = rowOf(summary, `ffmpeg@electron-${ELECTRON_VERSION}`)
+      expect(ffmpeg.license).toBe('LGPL-2.1-or-later')
+      expect(ffmpeg.fullText).toBe(
+        MAC ? 'see LICENSES.chromium.html' : 'see ../LICENSES.chromium.html',
+      )
+      const forge = rows.filter((row) => row.key.startsWith('node-forge@'))
+      expect(forge, 'one node-forge row').toHaveLength(1)
+      expect(forge[0]?.license).toBe('BSD-3-Clause (declared: (BSD-3-Clause OR GPL-2.0))')
+      // libdbus is linked into the Linux keychain module only.
+      expect(
+        rows.filter((row) => row.key.startsWith('libdbus@')).map((row) => row.license),
+        `libdbus rows on ${LINUX ? 'Linux' : 'macOS'}`,
+      ).toEqual(LINUX ? ['AFL-2.1 (declared: AFL-2.1 OR GPL-2.0-or-later)'] : [])
+    },
+    CASE_MS,
+  )
+
+  it(
+    'third-party-licenses 验收 4: the two Electron license files and the FFmpeg library are there, and the electron, chromium and ffmpeg rows point at the two files',
+    () => {
+      // macOS keeps the two files in the resources folder; Linux leaves them in /opt/Tenon.
+      const home = MAC ? run.resources : run.appRoot
+      for (const name of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) {
+        expect(statSync(join(home, name)).size, `${name} is not empty`).toBeGreaterThan(0)
+      }
+      const ffmpegLibrary = MAC
+        ? join(
+            run.appRoot,
+            'Contents',
+            'Frameworks',
+            'Electron Framework.framework',
+            'Versions',
+            'A',
+            'Libraries',
+            'libffmpeg.dylib',
+          )
+        : join(run.appRoot, 'libffmpeg.so')
+      expect(existsSync(ffmpegLibrary), `${ffmpegLibrary} is there`).toBe(true)
+      const summary = parseSummary(summaryInPackage())
+      for (const [key, file] of [
+        [`electron@${ELECTRON_VERSION}`, 'LICENSE.electron.txt'],
+        [`chromium@electron-${ELECTRON_VERSION}`, 'LICENSES.chromium.html'],
+        [`ffmpeg@electron-${ELECTRON_VERSION}`, 'LICENSES.chromium.html'],
+      ] as const) {
+        const row = rowOf(summary, key)
+        expect(row.fullText.startsWith('see '), `${key}: ${row.fullText}`).toBe(true)
+        expect(
+          resolvePath(run.resources, row.fullText.slice('see '.length)),
+          `${key}: where its see leads`,
+        ).toBe(join(home, file))
+      }
+    },
+    CASE_MS,
+  )
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -1053,6 +1227,19 @@ function readExactly(fd: number, length: number, position: number): Buffer {
     done += count
   }
   return buffer
+}
+
+/**
+ * The text of the file `entry` (a path inside the archive, `node_modules/x/package.json`) of an asar
+ * archive. NOT WRITTEN YET: the test author leaves it to the implementer (the plan's step 4.5), who
+ * reads it the way `listAsarEntries` reads the header: the data of the archive starts after the
+ * header, and a file's header node has its `offset` (a string) and `size`. A file that was moved to
+ * `app.asar.unpacked` is not read here (the cases take it from that folder).
+ */
+function readAsarFile(asarFile: string, entry: string): Promise<string> {
+  return Promise.reject(
+    new Error(`readAsarFile(${asarFile}, ${entry}): written by the implementer (plan step 4.5)`),
+  )
 }
 
 /** A folder or a file of an asar header: a folder has `files`. */
