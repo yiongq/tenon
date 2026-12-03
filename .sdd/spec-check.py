@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# sdd:spec-check v=2.3.1 hash=d742c64afbe2
+# sdd:spec-check v=2.4.0 hash=8dec2817c285
 """sdd spec-check：规格驱动开发（sdd）的检查脚本。
 
 单文件，只用 Python 标准库（兼容 3.9），调子进程和 git，不联网。
@@ -32,7 +32,7 @@ import time
 import traceback
 import unicodedata
 
-VERSION = "2.3.1"
+VERSION = "2.4.0"
 TIERS = ("lite", "standard", "heavy")
 TIER_RANK = {"lite": 0, "standard": 1, "heavy": 2}
 BLOCK = "block"
@@ -1943,6 +1943,12 @@ def chk_shape(ctx, pj):
                 if tier == "heavy" and is_new and s.status == "draft" and not any(
                         t.strip().startswith("防谁") for _, _, t in s.sections()):
                     ctx.warn("shape", s.path, "heavy 的 spec 缺「防谁和怎么定级」一节；评审要照它定级，批 ready 之前补上")
+                # heavy 的 spec 这次改成 ready，log.md 里却没有「## 可测性试译 · …」的记录：只警
+                if tier == "heavy" and is_new and s.status == "ready" and sc.mode != "all":
+                    bt = sc.read_before(s.path)
+                    if (bt is None or Spec(ctx, s.path, bt).status != "ready") and not any(
+                            l.startswith("## 可测性试译") for l in split_lines(sc.read_state(s.dir + "/log.md") or "")):
+                        ctx.warn("shape", s.path, "heavy 的 spec 改成 ready，log.md 里没有「## 可测性试译 · …」的记录；批 ready 之前要做一次")
         ppath = s.dir + "/plan.md"
         if ppath in sc.changes and sc.status(ppath) != "D":
             ptext = sc.read_after(ppath) or ""
@@ -3136,6 +3142,42 @@ def allowed_after_review(path, before, after):
     return False
 
 
+SPOT_CHECK_SKIP = ("AGENTS.md", "CLAUDE.md", "package.json", "pyproject.toml", "setup.cfg")
+
+
+def spot_check_path(ctx, path):
+    """单点核对能放行的路径：文档（.md）和测试文件。门禁文件、规则文件、生产代码不在内，动了照旧要复审。"""
+    base = os.path.basename(path)
+    if base in SPOT_CHECK_SKIP or any(glob_to_re(g).match(base) for g in GATE_CONFIG_NAMES):
+        return False
+    if any(glob_to_re(g).match(path) for g, _ in GATE_FILE_LABELS):
+        return False
+    return path.endswith(".md") or ctx.is_test_file(path)
+
+
+def spot_checked_commits(ctx, sc, text, rec, full, added):
+    """评审记录之后、本次新增的「单点核对：<提交号> · <看了什么> · 通过」各行盖住的提交。返回 (提交集合, 问题列表)。"""
+    g = ctx.git
+    covered, bad = set(), []
+    for ln, body in Log(text).line_items("单点核对"):
+        if ln <= rec.lineno or ln not in added:
+            continue
+        parts = [p.strip() for p in body.split("·")]
+        m = re.match(r"^([0-9a-fA-F]{7,40})\b", parts[0]) if parts else None
+        if not m or len(parts) < 3:
+            bad.append("「单点核对：」这一行要写成「单点核对：<提交号> · <看了什么> · 通过」")
+            continue
+        if not parts[-1].startswith("通过"):
+            bad.append("单点核对 %s 的结论不是「通过」，还不能合并" % m.group(1))
+            continue
+        tip = g.rev(m.group(1))
+        if not tip or not g.is_ancestor(full, tip) or not g.is_ancestor(tip, sc.review_head):
+            bad.append("单点核对的提交 %s 不在「审过 %s」之后的历史里" % (m.group(1), rec.sha))
+            continue
+        covered.update((g.out("rev-list", "--first-parent", "%s..%s" % (full, tip)) or "").split())
+    return covered, bad
+
+
 def chk_review(ctx, pj):
     sc = pj.scope
     if sc.mode != "range" or sc.doc_only() or ctx.is_push:
@@ -3194,12 +3236,14 @@ def chk_review(ctx, pj):
             if not g.is_ancestor(full, head):
                 bad.append("审过的提交 %s 不在当前分支的历史里（rebase 过？），要求复审" % rec.sha)
             else:
-                bad += review_after_problems(ctx, sc, full, head)
+                spot, spot_bad = spot_checked_commits(ctx, sc, text, rec, full, added)
+                bad += spot_bad
+                bad += review_after_problems(ctx, sc, full, head, spot)
         for b in bad:
             ctx.add("review", logp, b, tier=tier)
 
 
-def review_after_problems(ctx, sc, sha, head):
+def review_after_problems(ctx, sc, sha, head, spot=()):
     g = ctx.git
     bad = []
     o = g.out("rev-list", "--first-parent", "%s..%s" % (sha, head)) or ""
@@ -3216,6 +3260,8 @@ def review_after_problems(ctx, sc, sha, head):
             before = g.show(parent, p) if parent else None
             after = g.show(c, p)
             if not allowed_after_review(p, before, after):
+                if c in spot and spot_check_path(ctx, p):
+                    continue
                 bad.append("审过 %s 之后，提交 %s 又改了 %s（%s）" % (sha[:7], c[:7], p, ALLOWED_AFTER_REVIEW))
     if sc.after == "worktree" and head == "HEAD":
         dirty = (g.out("diff", "--name-only", "-z", "HEAD") or "").split("\0") + g.ls_untracked()
