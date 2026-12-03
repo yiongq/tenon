@@ -127,6 +127,7 @@
 | Vitest | 5.0.1 | kernel、contracts、desktop 的单元与集成测试；一律 `--maxWorkers=2` | 00 §技术选型 |
 | Playwright | 1.63.0 | 驱动真实 Electron 的 e2e；在 CI 里跑，不在 owner 正在用的 Mac 上跑 | 00 §技术选型 |
 | `yaml` | 2.9.1（devDependency） | 只在测试里解析工作流与打包配置，断言 job 依赖、权限与触发方式（按文字匹配会假绿或假红）；ISC 许可、没有运行时依赖、自带类型声明 | packaging §安装包怎么打（E23） |
+| `rollup-plugin-license` | 3.7.2（devDependency） | 三个构建各挂一份，列出打进 JS 的依赖及其许可证；许可证不在允许清单里或没写，构建就失败（`apps/desktop/packaging/license-policy.mjs`）；MIT 许可，精确钉版；构建期专用，不进运行时 | third-party-licenses §接口（D3） |
 | oxlint / oxfmt | 1.83.0 / 0.68.0 | lint 守边界（kernel 的 import 禁令、renderer 不碰 Node）；只用根配置并带 `--disable-nested-config`，嵌套配置会整段替换根配置 | 00 §技术选型 |
 | lefthook + commitlint | 2.1.14 + 21.2.2 | 提交前跑 spec-check 与格式、lint、类型检查；提交说明守 Conventional Commits | 00 §技术选型 |
 
