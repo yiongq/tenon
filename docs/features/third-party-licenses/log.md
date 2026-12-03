@@ -58,3 +58,11 @@
 - [建议] 验收 15 的范围有两种读法，license-policy.mjs 自身也没查 · 已修 679fa94（配置与全部 `packaging/*.mjs` 里，这些字面量只在 ALLOWED_LICENSES 里各出现一次）
 - [建议] Windows 上 `pnpm build` 的行为没写 · 已修 679fa94（see、where 在别的系统取 linux 的；验收 17 加 win32 x64）
 - [建议] modules.json 记模块 id 时 `\0` 前缀和 `?` 后缀怎么去掉没写 · 已修 679fa94（写进 `licensePlugin` 的说明）
+
+## 评审 · 2026-12-04 · 审过 679fa94
+
+结论：通过    评审：同一评审 agent 续接，Opus；增量：只看 e04a09b..679fa94；只读环境。第 2 轮 5 条 major 与 4 条建议都已关闭，没有新的 blocker 或 major。「验收都有测试且全绿」要到实现后的评审（plan 第 8 步）才适用。报告原文在私有笔记（另记）。
+突变：0 个：草稿阶段没有生产代码和测试，无可突变
+发现：
+- [建议] D7、D8 只抄了推荐项；D7 结果行把 chromium 也算进这张卡，卡面只讲 FFmpeg · 证据：decisions D7、D8 两节 · 已修 c82e624（补上两张卡的另一选项；chromium 一条改引 D3，验收 14 同步）
+- [建议] 核对 ④「不在允许清单」按字符串比还是按 chooseLicense 判没写 · 证据：spec「run 的核对」④ · 已修 c82e624（写明按 chooseLicense 判，验收 14 同步）
