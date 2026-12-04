@@ -107,9 +107,16 @@ export function useSessionMenu(
 ): SessionMenuHandle {
   const { boxOpen } = useSessionUi()
   const [open, setOpen] = useState(false)
+  // A box that comes up while the menu is open (a key pressed in the gap, a New Chat that asks about
+  // the Run, a delete that did not finish) takes the menu's place: it closes, it does not stay under.
   const pending = useRef<MenuAction | null>(null)
   /** The menu closed for an item that opens something: the focus is not handed back to the trigger. */
   const keepFocus = useRef(false)
+  const [boxWas, setBoxWas] = useState(boxOpen)
+  if (boxWas !== boxOpen) {
+    setBoxWas(boxOpen)
+    if (boxOpen) setOpen(false)
+  }
   const choose = (action: MenuAction): void => {
     if (OPENS_SOMETHING.has(action)) {
       pending.current = action
@@ -145,7 +152,8 @@ export function useSessionMenu(
         event.preventDefault()
         choose(action)
       },
-      finalFocus: () => !keepFocus.current,
+      // Not while a box is up: the focus is the box's.
+      finalFocus: () => !keepFocus.current && !boxOpen,
     },
     items: <SessionMenuItems where={where} row={row} onChoose={choose} />,
     press: (action) => (open ? choose(action) : onAct(action, false)),

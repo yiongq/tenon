@@ -184,6 +184,28 @@ export function Sidebar({
         )}
       </div>
 
+      {/* A delete whose box was closed did not delete them all: a line that takes no focus. The live
+          region is always there, so the line is announced when it appears. */}
+      <output data-testid="sidebar-notice-region" className="block">
+        {ui.notice === null ? null : (
+          <div
+            data-testid="sidebar-notice"
+            className="flex items-center justify-between gap-2 px-2 py-1 font-sans text-micro text-text-danger"
+          >
+            <span>{t('session.delete.left', { count: ui.notice })}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="sidebar-notice-close"
+              onClick={ui.dismissNotice}
+              className="px-2 font-sans text-micro"
+            >
+              {t('session.delete.close')}
+            </Button>
+          </div>
+        )}
+      </output>
+
       <AccountMenu locale={locale} onLocaleChange={onLocaleChange} />
     </aside>
   )

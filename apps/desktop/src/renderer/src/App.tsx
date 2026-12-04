@@ -27,6 +27,8 @@ import { DeleteSessionsDialog } from './components/shell/DeleteSessionsDialog'
 import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
 import { RenameDialog } from './components/shell/RenameDialog'
 import { Thread } from './components/thread/Thread'
+import { boxOpen as layerOpen, afterDelete } from './lib/session-boxes'
+import type { DeleteFlow } from './lib/session-boxes'
 import { neighborOf, visibleOrder } from './lib/session-focus'
 import { rowTitle, sidebarGroups, titleEdit } from './lib/session-list'
 import type { MenuAction } from './lib/session-menu'
@@ -60,17 +62,6 @@ interface Conversation {
  */
 function freshConversation(sessionId: string = crypto.randomUUID()): Conversation {
   return { sessionId, rows: [], resumeOnOpen: false }
-}
-
-/** The delete confirmation (and the delete under way behind it, which closing the box leaves running). */
-interface DeleteFlow {
-  /** The ids this box asks about; the same array stands for the box until it is done. */
-  readonly ids: readonly string[]
-  readonly open: boolean
-  /** 「删除」 was pressed and main has not answered. */
-  readonly working: boolean
-  /** How many of the last try main did not delete; the box writes it while it is open. */
-  readonly left: number
 }
 
 export function App(): JSX.Element {
@@ -122,6 +113,8 @@ export function App(): JSX.Element {
 
   /** Bumped by every move: an answer that arrives after a later move is not applied. */
   const moves = useRef(0)
+  /** A modal box is up (kept for the listener below, which is set up once). */
+  const boxUp = useRef(false)
 
   const show = useCallback((next: Conversation) => {
     // Another way in than the row that was pressed (a New Chat, the banner's 「回去」): no row to refocus.
@@ -188,7 +181,11 @@ export function App(): JSX.Element {
         })
       })
     }
-    const unsubscribe = window.tenon.on(chatNew.channel, startFresh)
+    // From the menu bar (Cmd+N): taken once, never over a box that is already up (it would stack a
+    // second leave question on it).
+    const unsubscribe = window.tenon.on(chatNew.channel, () => {
+      if (!boxUp.current) startFresh()
+    })
     return () => {
       superseded.current = true
       unsubscribe()
@@ -219,6 +216,17 @@ export function App(): JSX.Element {
   )
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleteFlow, setDeleteFlow] = useState<DeleteFlow | null>(null)
+  /** How many a delete whose box was closed did not delete: a line in the sidebar, no box, no focus. */
+  const [notice, setNotice] = useState<number | null>(null)
+  const boxUpNow = layerOpen({ renaming, deleteFlow, leaving: leaving !== null })
+  useLayoutEffect(() => {
+    boxUp.current = boxUpNow
+  }, [boxUpNow])
+  /** The delete box as it is on screen now: a delete's answer comes later and is taken against it. */
+  const deleteFlowNow = useRef(deleteFlow)
+  useLayoutEffect(() => {
+    deleteFlowNow.current = deleteFlow
+  }, [deleteFlow])
 
   /** The one mark an event calls for (lib/unread.ts), taken against what the window looks like now. */
   const applyUnread = useCallback(
@@ -326,7 +334,9 @@ export function App(): JSX.Element {
     () => ({
       list: listState,
       currentId: conversation.sessionId,
-      boxOpen: renaming !== null || deleteFlow?.open === true,
+      boxOpen: boxUpNow,
+      notice,
+      dismissNotice: () => setNotice(null),
       folded,
       toggleGroup,
       rowOf: (sessionId) => listState.rows.find((row) => row.sessionId === sessionId),
@@ -343,8 +353,8 @@ export function App(): JSX.Element {
     [
       listState,
       conversation.sessionId,
-      renaming,
-      deleteFlow,
+      boxUpNow,
+      notice,
       folded,
       toggleGroup,
       openSession,
@@ -360,21 +370,20 @@ export function App(): JSX.Element {
   )
   /**
    * 「删除」: the rows go at once, main answers later. The box stays up while it works and can be
-   * closed, which leaves the delete to finish. What main did not delete is put back and the box is
-   * asked again about those; a box the user closed meanwhile comes back for them. The session on
-   * screen being gone, the window shows a blank new one (the Run it had was stopped by main, so
-   * there is nothing to ask about leaving).
+   * closed, which leaves the delete to finish. What main did not delete is put back; a box still open
+   * asks again about those, a box the user closed stays closed and the sidebar says how many are left
+   * (`afterDelete`). The session on screen being gone, the window shows a blank new one (the Run it
+   * had was stopped by main, so there is nothing to ask about leaving).
    */
   const confirmDelete = (flow: DeleteFlow): void => {
+    setNotice(null)
     setDeleteFlow({ ...flow, working: true })
     void list.remove(flow.ids).then(({ deleted, failed }) => {
       if (deleted.includes(current.current)) show(freshConversation())
-      const again: DeleteFlow = { ids: failed, open: true, working: false, left: failed.length }
-      setDeleteFlow((now) => {
-        if (now?.ids === flow.ids) return failed.length === 0 ? null : again
-        // Another box was opened meanwhile: it is not taken over; none, or a closed one, makes room.
-        return failed.length > 0 && (now === null || !now.open) ? again : now
-      })
+      // The answer is taken against the box as it is now: a reducer cannot also set the notice.
+      const next = afterDelete(deleteFlowNow.current, flow, failed)
+      setDeleteFlow(next.flow)
+      if (next.notice !== null) setNotice(next.notice)
     })
   }
   const closeDelete = (): void =>
