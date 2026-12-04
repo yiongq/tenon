@@ -74,9 +74,12 @@ describe('session-basics 验收 12: the whole sentence is taken only where the l
   })
 
   it('session-basics 验收 12: a name the user gave wins even when it is the cut sentence itself', () => {
-    // Renamed to the first 200 units of the sentence: the window's whole sentence begins with it too.
-    const named = row(1, { activeAt: 100, firstText: CUT, title: CUT })
-    expect(topBarTitle(named, LONG, 'en', UNTITLED)).toBe(CUT)
+    // Renamed to the cut text as a title is stored (trimmed): it equals the row's own default, and the
+    // window's whole sentence begins with it too.
+    const name = CUT.trim()
+    const named = row(1, { activeAt: 100, firstText: CUT, title: name })
+    expect(topBarTitle({ ...named, title: null }, LONG, 'en', UNTITLED)).toBe(LONG)
+    expect(topBarTitle(named, LONG, 'en', UNTITLED)).toBe(name)
   })
 })
 
