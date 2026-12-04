@@ -97,12 +97,12 @@ export interface SessionMenuHandle {
  * content, and its items. A single key does the item it stands for while the menu is open. An item
  * that opens a box or an input waits until the menu has closed completely and does not hand the focus
  * back to the trigger, so the box or the input gets it without a fight (and without the blur that
- * would save a rename on the spot).
+ * would save a rename on the spot). `onAct` is told whether the menu was open for the action.
  */
 export function useSessionMenu(
   where: MenuWhere,
   row: MenuRow,
-  onAct: (action: MenuAction) => void,
+  onAct: (action: MenuAction, fromMenu: boolean) => void,
 ): SessionMenuHandle {
   const { boxOpen } = useSessionUi()
   const [open, setOpen] = useState(false)
@@ -114,7 +114,7 @@ export function useSessionMenu(
       pending.current = action
       keepFocus.current = true
     } else {
-      onAct(action)
+      onAct(action, open)
     }
     setOpen(false)
   }
@@ -133,7 +133,7 @@ export function useSessionMenu(
         if (opened || pending.current === null) return
         const action = pending.current
         pending.current = null
-        onAct(action)
+        onAct(action, true)
       },
     },
     content: {
@@ -147,6 +147,6 @@ export function useSessionMenu(
       finalFocus: () => !keepFocus.current,
     },
     items: <SessionMenuItems where={where} row={row} onChoose={choose} />,
-    press: (action) => (open ? choose(action) : onAct(action)),
+    press: (action) => (open ? choose(action) : onAct(action, false)),
   }
 }
