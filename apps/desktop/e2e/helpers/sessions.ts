@@ -14,7 +14,8 @@
  *     session-row-title    the one-line title (it ends in an ellipsis when it is too long)
  *     session-row-unread   the accent dot of an unread row
  *     session-row-menu     the 「…」 button that opens the row's menu
- *   sidebar-view-all       「查看全部」;  sidebar-chats-empty  「还没有对话」 (the id it already has)
+ *   sidebar-view-all       「查看全部」 (segment 3; not drawn before the all-sessions page);
+ *   sidebar-chats-empty    「还没有对话」 (the id it already has)
  *   sidebar-loading        「正在加载…」;  sidebar-list-error  「会话列表没读出来」;  sidebar-list-retry
  *   session-menu           the open row or top-bar menu; its items are `session-menu-<action>`, with
  *                          the action one of mark-unread, mark-read, pin, unpin, rename, archive,
