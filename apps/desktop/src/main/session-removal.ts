@@ -223,6 +223,11 @@ export interface OrphanSnapshotHost {
   /** Resolved when the host has read the folders it knows (`DesktopSnapshots.ready`). */
   readonly ready?: Promise<void>
   removeSession(sessionId: string): Promise<void>
+  /**
+   * Whether the host holds a workspace for the session in this run (`DesktopSnapshots.isConfigured`).
+   * A session that has no head and is configured is a draft, not an orphan. Absent: none is.
+   */
+  isConfigured?(sessionId: string): boolean
 }
 
 export interface SweepOrphanDeps {
@@ -260,6 +265,12 @@ async function sessionFolderNames(dir: string, log: (line: string) => void): Pro
  * copying into it and forgets the session), never from here, and the sweep lists it only once the
  * host's own start-up has read the folders it knows, so the two never walk it together. A folder with a
  * head, a name that is not a UUID, and anything that is not a folder are not touched.
+ *
+ * An orphan has no head AND no workspace configured in the host in this run. A draft (a new chat with
+ * a folder chosen, no first message yet) has the second and not the first: the folder is made when the
+ * workspace is set, the head only by the first send. What the host holds a workspace for is in use;
+ * if its session is never created, the folder is an orphan at the next start, when nothing is
+ * configured yet (`isConfigured`).
  */
 export async function sweepOrphanFolders(deps: SweepOrphanDeps): Promise<void> {
   await deps.snapshots.ready
@@ -273,9 +284,10 @@ export async function sweepOrphanFolders(deps: SweepOrphanDeps): Promise<void> {
     sessionId: string,
     what: string,
     remove: () => Promise<void>,
+    inUse: boolean,
   ): Promise<void> => {
     try {
-      if ((await deps.tape.head(sessionId)) !== null) return
+      if (inUse || (await deps.tape.head(sessionId)) !== null) return
       await remove()
     } catch (error) {
       deps.log(
@@ -286,12 +298,20 @@ export async function sweepOrphanFolders(deps: SweepOrphanDeps): Promise<void> {
   }
   for (const sessionId of snapshotIds) {
     // oxlint-disable-next-line no-await-in-loop -- one folder at a time; the host removes it serially anyway
-    await sweep(sessionId, 'snapshots', () => deps.snapshots.removeSession(sessionId))
+    await sweep(
+      sessionId,
+      'snapshots',
+      () => deps.snapshots.removeSession(sessionId),
+      deps.snapshots.isConfigured?.(sessionId) === true,
+    )
   }
   for (const sessionId of outputIds) {
     // oxlint-disable-next-line no-await-in-loop -- one folder at a time
-    await sweep(sessionId, 'tool output', () =>
-      rm(toolOutputDirFor(deps.profileDir, sessionId), { recursive: true, force: true }),
+    await sweep(
+      sessionId,
+      'tool output',
+      () => rm(toolOutputDirFor(deps.profileDir, sessionId), { recursive: true, force: true }),
+      false,
     )
   }
 }
