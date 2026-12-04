@@ -2,15 +2,15 @@
 
 ## 当前 / 需要你
 
-当前：段一的代码做完，实现评审三轮走完，终轮（审过 72e2b0c）通过，记录在 log.md。还差：CI 全绿（含 e2e）；2.5 里留下的 P3 冷热复测与 Electron 里的 P2 复跑；之后开段二（步骤 3）。
-需要你：CI 绿后点名合并段一的 PR。三件知情事项留档：点开能续跑的会话会直接续跑（要改得改 02）；老库升级那次 `VACUUM` 失败只记一行、不重试；P3 判据是 agent 看过实测后定的冷热两档（全读冷 ≤ 3 秒、第一页冷 ≤ 300 毫秒），可以推翻。
+当前：段二 3.1–3.4 做完并提交（分支 feat/session-basics-seg2，没推、没开 PR）；段一已合入（87e8d8b）。还差 3.5：多视角评审，CI 全绿（含 e2e，本地没起 Electron，e2e 的真机结果只能看 CI）。
+需要你：段二评审后点名合并；段末走查要在你的 Mac 上起应用，要你当次同意。三件自定请知情（见 decisions.md 段 2 那几行）：用户自己点「停止任务」结束的任务不标未读；确认删除后行马上离开列表、失败再放回；悬停全名用 `title` 属性。
 
 ## 分段
 
 | 段 | 状态 | 这一段做完你能看到什么 | 守哪些验收 | 等 owner 做什么 |
 |---|---|---|---|---|
 | 一 · 底层 | 代码做完，待 2.5 收尾 | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
-| 二 · 侧栏与三种操作 | 未开工 | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 段末走查 |
+| 二 · 侧栏与三种操作 | 代码做完，待 3.5 收尾 | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 段末走查 |
 | 三 · 全部会话页 | 未开工 | 两个页签、相对时间、空状态、搜标题、多选批量 | 20–25、31 | 段末走查 |
 | 四 · 上翻与不白屏 | 未开工 | 长会话翻到第一句；消息区或整窗出错都有出路 | 27–30、31 | 段末走查；最后整份走查（32） |
 
@@ -34,11 +34,14 @@
     - 实现 agent 已跑（2026-12-04，3c2a560 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck`、`pnpm tape:check` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6592 过、6 败（`stop-tree`、`file-bridge-fs`、`snapshot-git` 三个文件，都是沙箱里 `ps` 与子进程被拒，同三个文件在沙箱外 48 过 6 跳过）；`python3 .sdd/spec-check.py` 拦 1 条真的（没有新增评审记录，等评审）、1 条误报（见 log.md 末行）。
     - 留给 lead：P3 夹具上的冷热复测；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑；多视角评审与突变。
 - [ ] 3. 段二 · 侧栏与三种操作（守验收 6–12、14–16、18、19、26、31、33）
-  - [ ] 3.1 测试作者先写用例并单独提交（同 2.1；多会话数据用事先写好的 `sessions.db` 夹具，不靠真发消息）。
-  - [ ] 3.2 渲染端数据与纯函数：`runtime/session-list.ts`；`lib/` 的 `session-list.ts`（含 `mergePage`）、`session-menu.ts`、`unread.ts`。
-  - [ ] 3.3 界面：`Sidebar` 两组与行；行菜单与快捷键；改名对话框与顶栏原地改名（顶栏默认标题取列表行）；删除确认框（可关）；未读的标记时机。`renderer-sidebar-chats.test.ts` 与断言「有会话后侧栏这一节不出字」的 e2e 要改，各在 log.md 记一行「测试改动」。
-  - [ ] 3.4 文案进 `apps/desktop/src/i18n/locales/{en,zh-CN}`，过 `pnpm i18n:check` 与 `copy:check`。
+  - [x] 3.1 测试作者先写用例并单独提交（同 2.1；多会话数据用事先写好的 `sessions.db` 夹具，不靠真发消息）。
+  - [x] 3.2 渲染端数据与纯函数：`runtime/session-list.ts`；`lib/` 的 `session-list.ts`（含 `mergePage`）、`session-menu.ts`、`unread.ts`。
+  - [x] 3.3 界面：`Sidebar` 两组与行；行菜单与快捷键；改名对话框与顶栏原地改名（顶栏默认标题取列表行）；删除确认框（可关）；未读的标记时机。`renderer-sidebar-chats.test.ts` 与断言「有会话后侧栏这一节不出字」的 e2e 要改，各在 log.md 记一行「测试改动」。
+    - 做完（2026-12-04）：`renderer-sidebar-chats.test.ts` 随 `hasChats` 删掉，记在 log.md；`ux-craft`、`session-restore` 两处 e2e 断言与 `renderer-restore-components` 的源码检查读过，不用改，理由也在 log.md。
+  - [x] 3.4 文案进 `apps/desktop/src/i18n/locales/{en,zh-CN}`，过 `pnpm i18n:check` 与 `copy:check`。
   - [ ] 3.5 段收尾（同 2.5；e2e 以 CI 为准）。
+    - 实现 agent 已跑（2026-12-04，1ebe240 之上）：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6722 过、6 败（`stop-tree`、`file-bridge-fs`、`snapshot-git` 三个文件，沙箱里 `ps` 与子进程被拒，同段一）；`python3 .sdd/spec-check.py` 拦 3 条：两条 tamper（删掉的测试文件、二进制夹具 `session-list.db` 误报）理由已写进 log.md，一条没有新增评审记录（等评审）。
+    - 留给 lead：多视角评审与突变；CI 上的 e2e；`docs/README.md` 入口页重新生成（spec-check 警）。
 - [ ] 4. 段三 · 全部会话页（守验收 20–25、31）
   - [ ] 4.1 测试作者先写用例并单独提交（同 3.1）。
   - [ ] 4.2 页面、页签、时间（复用 `relativeTime`）、空状态、搜索、多选（`lib/session-select.ts`）与批量分批。
@@ -55,6 +58,12 @@
 - [ ] 10. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-04（段二实现，agent）：3.2–3.4 三个提交：d6cabfc 渲染端数据与纯函数，c2c94cb 文案（排在界面之前，`t()` 的键要先在才过 typecheck），1ebe240 界面。docs 在随后的提交里。没推、没开 PR。
+- 外壳 `App` 按会话 id 给 `SnapshotProvider` 设 key，切会话整个重挂，所以列表、折叠、改名与删除的框都在 `App` 里，经 `runtime/session-ui.ts` 的 `SessionUiContext` 给侧栏与顶栏。
+- 没启动 Electron。界面在草稿目录（不入仓库）的无头 Chromium + `window.tenon` 桩里走了两遍，行为都对，细节在 log.md；e2e 一条没在本地跑过。
+- 对哪几条 e2e 没把握：菜单关闭后才打开框的时序与焦点（`onOpenChangeComplete`、`finalFocus`）、`:focus-visible` 下圆点让位给「…」、顶栏标题从 `h1[title]` 变成 `h1` 里一个带 `title` 的按钮、禁用的「查看全部」上的文字断言、第一句发出后列表刷新的时机。
+- 没做：「查看全部」不响应（段三）；「选择」菜单项没有文案也不画（段三）。
 
 2026-12-04（段一实现，agent）：2.2–2.4 做完，三个提交加一个小导出：8dc0cb5 kernel/store/迁移 3，4ede74e contracts，b0e5500 kernel 导出 `firstTextOf`，3c2a560 主进程；文档在随后的 docs 提交里。没推、没开 PR。
 

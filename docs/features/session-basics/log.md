@@ -230,3 +230,10 @@ for (const child of new Set([...scanned])) {
 单点核对：7416134 · 只改 spec 修订记录、decisions 自定和 owner 原话清单、plan，内容与本记录主要 1 的处置一致，代码没动 · 通过
 
 测试作者提交：037bfbb
+
+## 实现 · 2026-12-04 · 段 2（3.2–3.4）
+
+测试改动：apps/desktop/test/renderer-sidebar-chats.test.ts · 两例（有会话与没会话时侧栏那一节出不出「还没有对话」）· 删除，连同 `lib/sidebar-chats.ts` 一起：那条规则靠 `hasChats` 这个布尔判断，列表上线后侧栏按列表的 `status` 与有没有行来画，`hasChats` 不再存在；新规则由测试作者的 session-basics-sidebar.test.ts（验收 6）与 session-basics-copy.test.ts 守，断言没有改弱（lead 点名要改的）。
+测试改动：apps/desktop/test/support/fixtures/session-list.db · 段二多会话夹具 · 没改：spec-check 的 tamper 把读不出文本的二进制文件当成「被删」误报（同段 1 的 sessions-v2.db）；文件在测试作者提交 037bfbb 之后一个字节没动（`git diff 037bfbb HEAD -- apps/desktop/test/support/fixtures/` 为空）。
+没改的现有测试：apps/desktop/e2e/ux-craft.spec.ts 那例「有会话后侧栏这一节不出字」、apps/desktop/e2e/session-restore.spec.ts 的 `sidebar-chats-empty` 计数 0、apps/desktop/test/renderer-restore-components.test.ts 对 `thread-title-menu` 的源码检查，都读过：列表为空、读失败、读取中三种状态仍画 `sidebar-section` 标题，有会话后两组自己有名字、标题与空提示都不画，所以断言不用动；顶栏 ▾ 没加 `useState`，也没新增 `dropdown-menu` 导出，源码检查照旧。
+实现验证：没启动 Electron。渲染端在草稿目录（不入仓库）里用无头 Chromium 和一个 `window.tenon` 桩、十条夹具式会话走了两遍：分组与折叠、行省略与悬停名、圆点与「…」互让、菜单三段与单键、带修饰键不触发、改名框与顶栏原地改名（Esc 还原）、归档与取消归档、删除框的文案与焦点与可关、删正在看的开空白会话、删失败重开框、未读的标记时机（含用户自己停止不算）、有任务在跑时切会话的离开框、事件与窗口回到前台的刷新；控制台无报错。e2e 的真机结果以 CI 为准。

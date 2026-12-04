@@ -1194,3 +1194,4 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 安装包冒烟进不进 `ci-ok`（要改分支保护与 `ci.yml`） · owner · 再跑过一次 tag 之后 · packaging 开放问题 2
 - 开发版的 Electron 仍认 `ELECTRON_RUN_AS_NODE`，沙箱里的命令可能借它读开发版存的 key（未复现，碰安全） · owner 定要不要查 · 下一份动沙箱或启动的 spec 之前 · packaging 评审未证实项
 - packaging 留下的小项：未证实的四样（Linux 钥匙环能否被沙箱里读到、deb 的 AppArmor 配置是否让沙箱里也能建 user namespace、换版后文件夹授权再不再问、界面文件缺失时 `window.shown` 照不照发）；评审没修的（第三方 action 没钉提交、发布说明只有英文、`build.ts` 进了包、资源路径个别形状多拦一层） · lead · 给别人发包之前 · packaging 开放问题 6、log.md 评审记录
+- `apps/desktop/test/evals-runner.test.ts` 的「stops a cancelled run the same way…」一例在 CI 上偶发失败（2026-12-04，PR #121 首跑红、重跑绿，与当次改动无关），待查时序 · lead · 待定 · session-basics 段 1 的 PR #121 CI
