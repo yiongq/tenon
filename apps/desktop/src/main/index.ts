@@ -75,10 +75,10 @@ import { registerInspectorRoutes } from './inspector-routes.js'
 import { registerSandboxRoutes } from './sandbox-routes.js'
 import { registerSnapshotRoutes, snapshotWindowCanAccess } from './snapshot-routes.js'
 import {
+  createSessionDeletion,
   createSessionRemoval,
   exposeSessionRemoval,
   refuseWhileRemoving,
-  sweepOrphanFolders,
 } from './session-removal.js'
 
 // Phase 0 runs one local profile. Accounts and organisations arrive with the server host.
@@ -335,37 +335,18 @@ async function main(): Promise<void> {
           onRemoval: (sessionId) => folderGrants.invalidate(sessionId),
           log: appLog.line('removal', 'warn'),
         })
-  // The roots this run deleted (session-basics): a send to one of them is refused like one into a
-  // removal in progress, so the first send cannot create it again.
-  const deletedRoots = new Set<string>()
-  const removing = (sessionId: string): boolean =>
-    (removal?.removing(sessionId) ?? false) || deletedRoots.has(sessionId)
+  // What main keeps about deleted sessions (session-basics §主进程): the roots this run deleted, which
+  // join "being removed" so a send to one is refused; the orphan sweep of snapshots/ and tool-output/,
+  // after every `session.delete` and once now, after the snapshot host's start-up (session-removal.ts).
+  const deletion = createSessionDeletion({
+    removal,
+    tape,
+    profileDir: absolutePath(host.identity.profileDir),
+    snapshots: host.snapshots,
+    log: appLog.line('sweep', 'warn'),
+  })
+  const removing = deletion.removing
   exposeSessionRemoval(removal, app.isPackaged, process.env)
-  // What a deleted or failed-to-delete session left under snapshots/ and tool-output/ (session-basics
-  // §主进程): after every `session.delete`, and once now. One sweep at a time; with no store there is no
-  // way to tell an orphan from a session, so nothing is swept.
-  const sweepLog = appLog.line('sweep', 'warn')
-  let sweeping: Promise<void> = Promise.resolve()
-  const sweepOrphans = (): Promise<void> => {
-    if (tape === null) return Promise.resolve()
-    const run = sweeping.then(() =>
-      sweepOrphanFolders({
-        tape,
-        profileDir: absolutePath(host.identity.profileDir),
-        snapshots: host.snapshots,
-        log: sweepLog,
-      }),
-    )
-    sweeping = run.catch(() => undefined)
-    return run
-  }
-  // Not behind the recovery gate: an orphan has no head, so no list or route can reach it. It waits for
-  // the snapshot host's own start-up inside the sweep.
-  void sweepOrphans().catch((error: unknown) =>
-    sweepLog(
-      `[sweep] startup sweep failed: ${error instanceof Error ? error.message : String(error)}`,
-    ),
-  )
   const loop =
     sessions === null
       ? null
@@ -497,8 +478,8 @@ async function main(): Promise<void> {
     tape,
     removal,
     queue: loop?.queue ?? null,
-    deleted: deletedRoots,
-    sweep: sweepOrphans,
+    deleted: deletion.deleted,
+    sweep: deletion.sweep,
     runs: () => loop?.registry ?? null,
     dedicatedFolder: (sessionId) => dedicatedFolderFor(home, host.identity, sessionId),
     log: appLog.line('session', 'warn'),
