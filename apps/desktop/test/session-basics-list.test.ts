@@ -138,6 +138,44 @@ for (const kind of STORE_KINDS) {
       expect(seen).toEqual([id(0xb1), id(0xb2), id(0xb3), id(0xb4), id(0xb5)])
     })
 
+    it(`session-basics 验收 1: a last page that fills the limit exactly has no next, though unlisted sessions follow it (${kind})`, async () => {
+      const opened = openKind(kind, 'list-exact-page')
+      const first = await rootWithText(opened, 4000, 'x1', id(0xc1))
+      await rootWithText(opened, 3000, 'x2', id(0xc2))
+      await rootWithText(opened, 2000, 'x3', id(0xc3))
+      const last = await rootWithText(opened, 1000, 'x4', id(0xc4))
+      // Older than all four, and neither is a row of the list: a root nobody wrote to, and a sub-agent
+      // session of the oldest.
+      const seed = createSeeder(opened.store, 0x2000)
+      await seed.root({ at: 500, sessionId: id(0xc5) })
+      await seed.child(last, {
+        at: 400,
+        linkAt: 300,
+        messages: [{ role: 'user', content: 'child words', at: 400 }],
+        sessionId: id(0xc6),
+      })
+      const service = listingOf(serviceOver(opened))
+
+      const one = await service.listRootSessions({ limit: 2 })
+      expect(one.items.map((item) => item.sessionId)).toEqual([id(0xc1), id(0xc2)])
+      expect(one.next).toEqual({ activeAt: 3000, sessionId: id(0xc2) })
+      const two = await service.listRootSessions({
+        limit: 2,
+        ...(one.next === null ? {} : { after: one.next }),
+      })
+      expect(two.items.map((item) => item.sessionId)).toEqual([id(0xc3), id(0xc4)])
+      expect(two.next).toBeNull()
+      // The same, in one page.
+      const all = await service.listRootSessions({ limit: 4 })
+      expect(all.items.map((item) => item.sessionId)).toEqual([
+        first.sessionId,
+        id(0xc2),
+        id(0xc3),
+        last.sessionId,
+      ])
+      expect(all.next).toBeNull()
+    })
+
     it(`session-basics 验收 1: a cursor inside a run of equal times skips the rows up to it and not past it (${kind})`, async () => {
       const opened = openKind(kind, 'list-cursor')
       // oxlint-disable-next-line no-await-in-loop -- one after another
