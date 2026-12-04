@@ -1,7 +1,7 @@
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { FIXTURE, SIDEBAR_AT_START } from '../test/support/session-list-fixture.js'
-import { endCodes, newChatFromSidebar, routeCalls } from './helpers/navigation.js'
+import { endCodes, newChatFromMenu, newChatFromSidebar, routeCalls } from './helpers/navigation.js'
 import {
   currentKeys,
   freshProfile,
@@ -13,6 +13,7 @@ import {
   launchSessions,
   listLoaded,
   listedRow,
+  openRowMenu,
   quietRouteCalls,
   rowOf,
   sidebarKeys,
@@ -222,6 +223,60 @@ test('session-basics 验收 8: clicking another row switches, asking first while
     expect((await routeCalls(app, 'approval.resume')) - resumed).toBe(1)
     await expect(leave).toHaveCount(0)
     expect(await routeCalls(app, 'chat.stop')).toBe(1)
+  } finally {
+    hold.resolve()
+    await app.close()
+  }
+})
+
+test('session-basics 验收 8: New Chat from the menu bar asks once over an open menu and not at all over a box', async () => {
+  const hold = deferred()
+  fake = await startFakeAnthropic({ replies: [heldReply('还在写', hold.promise, '，写完了。')] })
+  const userData = freshProfile('sidebar-newchat-layers')
+  const { app, page } = await launchSessions(userData, { baseURL: fake.baseURL })
+  try {
+    await listLoaded(page)
+    const leave = page.getByTestId('leave-run')
+    const rename = page.getByTestId('rename-dialog')
+    const layers = page.locator('[role="dialog"], [role="alertdialog"]')
+    await send(page, '继续写。')
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
+
+    // A row's menu is open when Cmd+N comes: the question stands alone and the menu is gone.
+    await openRowMenu(page, 'MIDX')
+    await newChatFromMenu(app)
+    await expect(leave).toBeVisible()
+    await expect(page.getByTestId('session-menu')).toHaveCount(0)
+    await expect(layers).toHaveCount(1)
+    // A second Cmd+N while it is up does not ask again.
+    await newChatFromMenu(app)
+    await page.waitForTimeout(300)
+    await expect(layers).toHaveCount(1)
+    await leave.getByTestId('leave-stay').click()
+    await expect(leave).toBeHidden()
+    await expect(layers).toHaveCount(0)
+    await expect(page.locator('[data-base-ui-inert]')).toHaveCount(0)
+    expect(await routeCalls(app, 'chat.stop')).toBe(0)
+
+    // The rename box is open: Cmd+N is not taken, and what is being typed stays.
+    await rowOf(page, 'MIDX').focus()
+    await page.keyboard.press('r')
+    await expect(rename).toBeVisible()
+    await page.keyboard.type('abc')
+    await newChatFromMenu(app)
+    await page.waitForTimeout(400)
+    await expect(leave).toHaveCount(0)
+    await expect(layers).toHaveCount(1)
+    await expect(page.getByTestId('rename-input')).toHaveValue('abc')
+    await page.keyboard.press('Escape')
+    await expect(rename).toBeHidden()
+    // With nothing open it asks again.
+    await newChatFromMenu(app)
+    await expect(leave).toBeVisible()
+    await leave.getByTestId('leave-stay').click()
+    await expect(leave).toBeHidden()
+    expect(await currentKeys(page)).toEqual(['CUR'])
+    expect(await routeCalls(app, 'chat.stop')).toBe(0)
   } finally {
     hold.resolve()
     await app.close()
