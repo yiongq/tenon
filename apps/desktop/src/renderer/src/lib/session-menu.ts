@@ -62,6 +62,8 @@ export interface Press {
   readonly metaKey: boolean
   readonly ctrlKey: boolean
   readonly altKey: boolean
+  /** The key is held down and this keydown is an auto-repeat of it. */
+  readonly repeat?: boolean
 }
 
 export interface ShortcutContext {
@@ -74,7 +76,8 @@ export interface ShortcutContext {
 /**
  * The action a single key stands for in this menu, or null (§行菜单与快捷键): upper or lower case
  * alike, Shift or not; Cmd, Ctrl or Alt held, typing in a text field and select mode make it
- * nothing; a letter whose item the menu does not have (P on an archived row) does nothing.
+ * nothing; a letter whose item the menu does not have (P on an archived row) does nothing; and a key
+ * held down does its item once (its auto-repeats are nothing), or holding A would archive row after row.
  */
 export function shortcutAction(
   press: Press,
@@ -82,7 +85,7 @@ export function shortcutAction(
   row: MenuRow,
   context: ShortcutContext,
 ): MenuAction | null {
-  if (press.metaKey || press.ctrlKey || press.altKey) return null
+  if (press.metaKey || press.ctrlKey || press.altKey || press.repeat === true) return null
   if (context.typing || context.selecting) return null
   if (press.key.length !== 1) return null
   const letter = press.key.toUpperCase()
@@ -90,4 +93,16 @@ export function shortcutAction(
     for (const item of section) if (item.key === letter) return item.action
   }
   return null
+}
+
+/**
+ * The keys of a menu's items as `aria-keyshortcuts` writes them: the letters in the menu's order,
+ * lower case (`KeyboardEvent.key` without Shift; the capital works too), one space between; an item
+ * without a key (「选择」) adds none.
+ */
+export function shortcutKeys(where: MenuWhere, row: MenuRow): string {
+  return menuItems(where, row)
+    .flat()
+    .flatMap((item) => (item.key === null ? [] : [item.key.toLowerCase()]))
+    .join(' ')
 }

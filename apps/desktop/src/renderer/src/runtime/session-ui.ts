@@ -5,6 +5,9 @@ import type { SessionListSnapshot } from './session-list'
 
 export type GroupName = 'pinned' | 'recent'
 
+/** Which groups are folded when the window opens: neither. */
+export const INITIAL_FOLDED: Readonly<Record<GroupName, boolean>> = { pinned: false, recent: false }
+
 /**
  * What the sidebar and the top bar need of the session list (spec session-basics §渲染端): the rows
  * read so far, the session on screen, and what the user can do to a row. `App` owns the list and the
@@ -47,7 +50,7 @@ const NO_UI: SessionUi = {
   list: NOT_LOADED,
   currentId: '',
   boxOpen: false,
-  folded: { pinned: false, recent: false },
+  folded: INITIAL_FOLDED,
   toggleGroup: () => {},
   rowOf: () => undefined,
   open: () => {},
