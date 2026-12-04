@@ -23,8 +23,17 @@ export interface SessionUi {
   rowOf(sessionId: string): ListRow | undefined
   /** Moves the window to that session: through the leave question when its Run is in progress. */
   open(sessionId: string): void
-  /** A menu item or a shortcut: marks at once, or opens the rename box or the delete confirmation. */
-  act(action: MenuAction, sessionId: string): void
+  /**
+   * Asked by a row drawn for the session just moved to: whether the press that moved there is still
+   * waiting for its row to take the keyboard focus (the sidebar is drawn anew for every session).
+   * Answers yes once.
+   */
+  arrived(sessionId: string): boolean
+  /**
+   * A menu item or a shortcut: marks at once, or opens the rename box or the delete confirmation.
+   * `held`: the keyboard focus was on the row (or its menu open), so it goes to where the row was.
+   */
+  act(action: MenuAction, sessionId: string, held?: boolean): void
   /** Renames, after the caller decided the new name changes something (`titleEdit`). */
   rename(sessionId: string, title: string): void
   /** 「重试」 of the list that did not load. */
@@ -42,6 +51,7 @@ const NO_UI: SessionUi = {
   toggleGroup: () => {},
   rowOf: () => undefined,
   open: () => {},
+  arrived: () => false,
   act: () => {},
   rename: () => {},
   retry: () => {},
@@ -56,4 +66,9 @@ export function useSessionUi(): SessionUi {
 /** The `data-session-id` of a row: where focus goes back to once a dialog opened from it closes. */
 export function rowElementOf(sessionId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-session-id="${CSS.escape(sessionId)}"]`)
+}
+
+/** The first group's name in the sidebar: where the focus goes when no row is left to take it. */
+export function firstGroupToggle(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-group] > button')
 }

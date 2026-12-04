@@ -27,7 +27,8 @@ import { DeleteSessionsDialog } from './components/shell/DeleteSessionsDialog'
 import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
 import { RenameDialog } from './components/shell/RenameDialog'
 import { Thread } from './components/thread/Thread'
-import { rowTitle, titleEdit } from './lib/session-list'
+import { neighborOf, visibleOrder } from './lib/session-focus'
+import { rowTitle, sidebarGroups, titleEdit } from './lib/session-list'
 import type { MenuAction } from './lib/session-menu'
 import { unreadAction } from './lib/unread'
 import type { UnreadEvent } from './lib/unread'
@@ -37,7 +38,7 @@ import { RESTORE_LIMIT } from './runtime/restore'
 import { runStateOf } from './runtime/run-state'
 import { createSessionList } from './runtime/session-list'
 import type { DeletePreview } from './runtime/session-list'
-import { SessionUiContext } from './runtime/session-ui'
+import { SessionUiContext, firstGroupToggle, rowElementOf } from './runtime/session-ui'
 import type { GroupName, SessionUi } from './runtime/session-ui'
 
 /** The conversation on screen: its tape session, the rows it opened with, and how it was opened. */
@@ -108,11 +109,18 @@ export function App(): JSX.Element {
   useLayoutEffect(() => {
     current.current = conversation.sessionId
   }, [conversation.sessionId])
+  /**
+   * The session a press on its row is moving to: the sidebar is drawn anew for it (the shell remounts
+   * with every session), and its row takes the keyboard focus the press had.
+   */
+  const arriving = useRef<string | null>(null)
 
   /** Bumped by every move: an answer that arrives after a later move is not applied. */
   const moves = useRef(0)
 
   const show = useCallback((next: Conversation) => {
+    // Another way in than the row that was pressed (a New Chat, the banner's 「回去」): no row to refocus.
+    if (arriving.current !== next.sessionId) arriving.current = null
     superseded.current = true
     moves.current += 1
     setRestoring(false)
@@ -257,12 +265,26 @@ export function App(): JSX.Element {
 
   const openSession = useCallback(
     (sessionId: string) => {
-      if (sessionId !== current.current) switchTo(sessionId)
+      if (sessionId === current.current) return
+      arriving.current = sessionId
+      switchTo(sessionId)
     },
     [switchTo],
   )
+  const arrived = useCallback((sessionId: string): boolean => {
+    if (arriving.current !== sessionId) return false
+    arriving.current = null
+    return true
+  }, [])
+  /** Once the sidebar is drawn again: the focus on a row, else on the first group's name. */
+  const landFocus = useCallback((sessionId: string | null) => {
+    requestAnimationFrame(() => {
+      const row = sessionId === null ? null : rowElementOf(sessionId)
+      ;(row ?? firstGroupToggle())?.focus()
+    })
+  }, [])
   const act = useCallback(
-    (action: MenuAction, sessionId: string) => {
+    (action: MenuAction, sessionId: string, held = false) => {
       switch (action) {
         case 'mark-unread':
         case 'mark-read':
@@ -270,10 +292,17 @@ export function App(): JSX.Element {
           return
         case 'pin':
         case 'unpin':
+          // The row is drawn again in the other group: the focus it had goes with it.
+          if (held) landFocus(sessionId)
           void list.mark([sessionId], { pinned: action === 'pin' })
           return
         case 'archive':
         case 'unarchive':
+          // The row leaves the sidebar: the focus it had stays at its place (验收 14).
+          if (held) {
+            const order = visibleOrder(sidebarGroups(list.getSnapshot().rows), folded)
+            landFocus(neighborOf(order, sessionId))
+          }
           void list.mark([sessionId], { archived: action === 'archive' })
           return
         case 'rename':
@@ -286,7 +315,7 @@ export function App(): JSX.Element {
           return
       }
     },
-    [list],
+    [list, folded, landFocus],
   )
   const sessionUi = useMemo<SessionUi>(
     () => ({
@@ -297,6 +326,7 @@ export function App(): JSX.Element {
       toggleGroup,
       rowOf: (sessionId) => listState.rows.find((row) => row.sessionId === sessionId),
       open: openSession,
+      arrived,
       act,
       rename: (sessionId, title) => {
         void list.rename(sessionId, title)
@@ -313,6 +343,7 @@ export function App(): JSX.Element {
       folded,
       toggleGroup,
       openSession,
+      arrived,
       act,
       list,
     ],
@@ -371,7 +402,10 @@ export function App(): JSX.Element {
           </NavigationContext.Provider>
           <LeaveRunDialog
             open={leaving !== null}
-            onStay={() => setLeaving(null)}
+            onStay={() => {
+              arriving.current = null
+              setLeaving(null)
+            }}
             onStop={() => {
               const move = leaving
               setLeaving(null)

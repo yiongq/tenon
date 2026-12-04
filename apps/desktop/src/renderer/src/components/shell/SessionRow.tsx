@@ -1,4 +1,5 @@
 import { EllipsisIcon } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import type { JSX, KeyboardEvent, MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,7 @@ import { rowTitle } from '@/lib/session-list'
 import { shortcutAction } from '@/lib/session-menu'
 import type { MenuAction } from '@/lib/session-menu'
 import { cn } from '@/lib/utils'
+import { useSessionUi } from '@/runtime/session-ui'
 import { useSessionMenu } from './session-menu'
 
 export interface SessionRowProps {
@@ -19,7 +21,8 @@ export interface SessionRowProps {
   /** The session the message area shows. */
   readonly current: boolean
   readonly onOpen: (sessionId: string) => void
-  readonly onAct: (action: MenuAction, sessionId: string) => void
+  /** `held`: the keyboard focus was on the row, or its menu open, when the action was taken. */
+  readonly onAct: (action: MenuAction, sessionId: string, held: boolean) => void
 }
 
 /**
@@ -40,7 +43,20 @@ function mine(event: MouseEvent | KeyboardEvent): boolean {
 export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JSX.Element {
   const { t, i18n } = useTranslation()
   const name = rowTitle(row, i18n.language, t('session.untitled'))
-  const menu = useSessionMenu('sidebar', row, (action) => onAct(action, row.sessionId))
+  const { arrived } = useSessionUi()
+  const element = useRef<HTMLDivElement>(null)
+  const menu = useSessionMenu('sidebar', row, (action, fromMenu) =>
+    onAct(
+      action,
+      row.sessionId,
+      fromMenu || element.current?.contains(document.activeElement) === true,
+    ),
+  )
+
+  // Pressing another session's row draws the sidebar anew for it; the new row takes the focus.
+  useEffect(() => {
+    if (current && arrived(row.sessionId)) element.current?.focus()
+  }, [current, arrived, row.sessionId])
 
   const onClick = (event: MouseEvent): void => {
     if (!mine(event)) return
@@ -72,6 +88,7 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
 
   return (
     <div
+      ref={element}
       // A link to a session that holds a button (「…」): the row itself must take the focus (single
       // keys act on it) and a native `a` or `button` cannot hold another button.
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above

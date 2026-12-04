@@ -22,7 +22,8 @@ export interface TopBarProps {
 /** The title turned into an input (§改名、归档、删除): Enter or losing focus saves, Esc puts it back. */
 function TitleInput(props: {
   readonly initial: string
-  readonly onSave: (typed: string) => void
+  /** `byKey`: Enter saved it, and the focus goes back to the title; losing the focus took it elsewhere. */
+  readonly onSave: (typed: string, byKey: boolean) => void
   readonly onCancel: () => void
 }): JSX.Element {
   const { t } = useTranslation()
@@ -33,10 +34,10 @@ function TitleInput(props: {
     input.current?.focus()
     input.current?.select()
   }, [])
-  const finish = (save: boolean): void => {
+  const finish = (save: boolean, byKey: boolean): void => {
     if (settled.current) return
     settled.current = true
-    if (save) props.onSave(input.current?.value ?? props.initial)
+    if (save) props.onSave(input.current?.value ?? props.initial, byKey)
     else props.onCancel()
   }
   return (
@@ -51,14 +52,14 @@ function TitleInput(props: {
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           event.preventDefault()
-          finish(true)
+          finish(true, true)
         } else if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
-          finish(false)
+          finish(false, true)
         }
       }}
-      onBlur={() => finish(true)}
+      onBlur={() => finish(true, false)}
     />
   )
 }
@@ -78,12 +79,21 @@ function SessionTitle({
   const { t, i18n } = useTranslation()
   const ui = useSessionUi()
   const [editing, setEditing] = useState(false)
+  const title = useRef<HTMLButtonElement>(null)
+  /** The input ended by a key: the title it was made from is drawn again and takes the focus back. */
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (editing || !refocus.current) return
+    refocus.current = false
+    title.current?.focus()
+  }, [editing])
   const shown = topBarTitle(row, loaded, i18n.language, t('session.untitled'))
   const menu = useSessionMenu('topbar', row, (action) => {
     if (action === 'rename') setEditing(true)
     else ui.act(action, row.sessionId)
   })
-  const save = (typed: string): void => {
+  const save = (typed: string, byKey: boolean): void => {
+    refocus.current = byKey
     setEditing(false)
     const edit = titleEdit(row, typed, i18n.language, t('session.untitled'), shown)
     if (edit.send) ui.rename(row.sessionId, edit.title)
@@ -95,10 +105,14 @@ function SessionTitle({
           <TitleInput
             initial={titleDraft(shown)}
             onSave={save}
-            onCancel={() => setEditing(false)}
+            onCancel={() => {
+              refocus.current = true
+              setEditing(false)
+            }}
           />
         ) : (
           <button
+            ref={title}
             type="button"
             data-testid="app-title"
             title={shown}
