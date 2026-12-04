@@ -317,6 +317,65 @@ export async function sweepOrphanFolders(deps: SweepOrphanDeps): Promise<void> {
 }
 
 /**
+ * What main keeps about deleted sessions (session-basics §主进程), built once by `index.ts` and by the
+ * route rig of the tests, so that what runs is what is tested:
+ *
+ * - `deleted`: the roots this run deleted, filled by `session.delete`;
+ * - `removing`: the answer `refuseWhileRemoving` and the run registry's lease refusal ask: a removal in
+ *   progress, or a root deleted in this run (a send to one must not create it again);
+ * - `sweep`: `sweepOrphanFolders`, one at a time (two together would remove one folder twice), and
+ *   none at all without a store: with nothing to tell an orphan from a session, nothing is one;
+ * - `startup`: the sweep made at creation, which waits for the snapshot host's start-up inside. It is
+ *   not behind the recovery gate: an orphan has no head, so no list or route reaches it. It never
+ *   rejects.
+ */
+export interface SessionDeletion {
+  readonly deleted: Set<string>
+  removing(sessionId: string): boolean
+  sweep(): Promise<void>
+  readonly startup: Promise<void>
+}
+
+export interface SessionDeletionDeps {
+  /** `null` when there is no store, and so no removal. */
+  readonly removal: Pick<SessionRemoval, 'removing'> | null
+  readonly tape: SweepOrphanDeps['tape'] | null
+  readonly profileDir: AbsolutePath
+  readonly snapshots: OrphanSnapshotHost
+  readonly log: (line: string) => void
+}
+
+export function createSessionDeletion(deps: SessionDeletionDeps): SessionDeletion {
+  const deleted = new Set<string>()
+  let last: Promise<void> = Promise.resolve()
+  const { tape } = deps
+  const sweep = (): Promise<void> => {
+    if (tape === null) return Promise.resolve()
+    const run = last.then(() =>
+      sweepOrphanFolders({
+        tape,
+        profileDir: deps.profileDir,
+        snapshots: deps.snapshots,
+        log: deps.log,
+      }),
+    )
+    last = run.catch(() => undefined)
+    return run
+  }
+  const startup = sweep().catch((error: unknown) =>
+    deps.log(
+      `[sweep] the sweep at start failed: ${error instanceof Error ? error.message : String(error)}`,
+    ),
+  )
+  return {
+    deleted,
+    removing: (sessionId) => (deps.removal?.removing(sessionId) ?? false) || deleted.has(sessionId),
+    sweep,
+    startup,
+  }
+}
+
+/**
  * Routes that open a Run or restore files in a session: sends, a queued item's send-now, 「继续」,
  * answers, resumes and snapshot restore. A queued item's withdraw and edit still answer.
  */

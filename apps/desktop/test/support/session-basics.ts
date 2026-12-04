@@ -619,9 +619,9 @@ export interface RigOptions {
 
 /**
  * Main's wiring as `index.ts` does it for the removal: the removal over the service and the run
- * registry, the route table behind `refuseWhileRemoving` (the removal's own count and the set of ids
- * deleted during this run), a `chat.send` that would start a Run, and the session routes. Every
- * dependency name `registerSessionRoutes` gets for the first time is chosen here, once.
+ * registry, `createSessionDeletion` (the set of ids deleted during this run, the "being removed" answer
+ * behind `refuseWhileRemoving`, the sweep), a `chat.send` that would start a Run, and the session
+ * routes. Every dependency name `registerSessionRoutes` gets for the first time is chosen here, once.
  */
 export function routeRig(opened: KindStore, options: RigOptions = {}) {
   const base = serviceOver(
@@ -643,21 +643,27 @@ export function routeRig(opened: KindStore, options: RigOptions = {}) {
       rm(snapshotDirOf(opened.profileDir, sessionId), { recursive: true, force: true }),
   })
   const queue: DesktopQueue = createRunQueue()
-  const deleted = new Set<string>()
+  const snapshotHost = options.snapshots ?? {
+    removeSession: (sessionId: string) =>
+      rm(snapshotDirOf(opened.profileDir, sessionId), { recursive: true, force: true }),
+  }
+  // What `index.ts` builds with the same call: the deleted set, the "being removed" answer and the
+  // sweep (one at a time, and one now), so what the cases below run is what runs in the app.
+  const deletion = removalModule.createSessionDeletion({
+    removal,
+    tape: opened.store,
+    profileDir,
+    snapshots: snapshotHost,
+    log: (line) => log.push(line),
+  })
+  const deleted = deletion.deleted
   const ipc = fakeIpc()
-  const routes = removalModule.refuseWhileRemoving(
-    ipc.ipcMain,
-    (sessionId) => removal.removing(sessionId) || deleted.has(sessionId),
-  )
+  const routes = removalModule.refuseWhileRemoving(ipc.ipcMain, deletion.removing)
   const sent: string[] = []
   registerRoute(routes, chatSend, (request) => {
     sent.push(request.sessionId)
     return Promise.resolve({ accepted: true as const, status: 'started' as const })
   })
-  const snapshotHost = options.snapshots ?? {
-    removeSession: (sessionId: string) =>
-      rm(snapshotDirOf(opened.profileDir, sessionId), { recursive: true, force: true }),
-  }
   mountSessionRoutes({
     ipcMain: routes,
     sessions: service,
@@ -666,13 +672,7 @@ export function routeRig(opened: KindStore, options: RigOptions = {}) {
     removal,
     queue,
     deleted,
-    sweep: () =>
-      runSweep({
-        tape: opened.store,
-        profileDir,
-        snapshots: snapshotHost,
-        log: (line) => log.push(line),
-      }),
+    sweep: deletion.sweep,
     runs: () => runs,
     dedicatedFolder:
       options.dedicatedFolder ?? ((id) => absolutePath(join(opened.profileDir, 'dedicated', id))),
