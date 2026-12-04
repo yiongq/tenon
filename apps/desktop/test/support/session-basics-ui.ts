@@ -218,6 +218,8 @@ export interface Press {
   readonly metaKey?: boolean
   readonly ctrlKey?: boolean
   readonly altKey?: boolean
+  /** The key is being held down: this keydown is an auto-repeat, not a new press. */
+  readonly repeat?: boolean
 }
 
 export interface ShortcutContext {
@@ -253,11 +255,25 @@ export async function shortcutOf(
       metaKey: press.metaKey ?? false,
       ctrlKey: press.ctrlKey ?? false,
       altKey: press.altKey ?? false,
+      repeat: press.repeat ?? false,
     },
     where,
     one,
     { typing: context.typing ?? false, selecting: context.selecting ?? false },
   )
+}
+
+/**
+ * `shortcutKeys(where, row)`: the keys of the menu's items as `aria-keyshortcuts` writes them: the
+ * letters in the menu's order, lower case (what `KeyboardEvent.key` is without Shift), separated by
+ * one space; an item with no key (选择) adds none.
+ */
+export async function shortcutKeysOf(where: MenuWhere, one: MenuRow): Promise<string> {
+  const shortcutKeys = await exported<(where: MenuWhere, row: MenuRow) => string>(
+    LIB_MENU,
+    'shortcutKeys',
+  )
+  return shortcutKeys(where, one)
 }
 
 // -------------------------------------------------------------------------------------------------

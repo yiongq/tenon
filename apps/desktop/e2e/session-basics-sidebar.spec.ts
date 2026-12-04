@@ -83,6 +83,13 @@ test('session-basics 验收 7: sidebar rows truncate, mark the current and unrea
     // Only the unread session has a dot.
     await expect(page.getByTestId('session-row-unread')).toHaveCount(1)
     await expect(rowOf(page, 'UNR').getByTestId('session-row-unread')).toBeVisible()
+    // A row is named by its title alone; being unread is its description, and the keys it answers
+    // are named (an archived row has no P; the sidebar has none of those).
+    await expect(rowOf(page, 'UNR')).toHaveAccessibleName(FIXTURE.UNR.title)
+    await expect(rowOf(page, 'UNR')).toHaveAccessibleDescription('未读')
+    await expect(rowOf(page, 'CUR')).toHaveAccessibleName(FIXTURE.CUR.title)
+    await expect(rowOf(page, 'CUR')).toHaveAccessibleDescription('')
+    await expect(rowOf(page, 'CUR')).toHaveAttribute('aria-keyshortcuts', 'u p r a d')
 
     // A long title is one line that ends in an ellipsis; the whole name shows when the pointer is on it.
     const long = rowOf(page, 'LONG')
