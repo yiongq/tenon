@@ -215,6 +215,9 @@ export async function menuActions(page: Page): Promise<string[]> {
 
 /** Opens a row's menu through its 「…」, which the pointer on the row brings up. */
 export async function openRowMenu(page: Page, key: FixtureKey): Promise<void> {
+  // A menu that was just closed is still drawn while it fades out; `toBeVisible` below would be
+  // satisfied by it, and a key pressed next would go to the button before the new menu has the focus.
+  await expect(page.getByTestId('session-menu')).toHaveCount(0)
   const row = rowOf(page, key)
   await row.hover()
   await row.getByTestId('session-row-menu').click()
@@ -232,6 +235,7 @@ export async function chooseFromRow(
 
 /** Opens the top bar's ▾ menu. */
 export async function openTopBarMenu(page: Page): Promise<void> {
+  await expect(page.getByTestId('session-menu')).toHaveCount(0)
   await page.getByTestId('thread-title-menu').click()
   await expect(page.getByTestId('session-menu')).toBeVisible()
 }

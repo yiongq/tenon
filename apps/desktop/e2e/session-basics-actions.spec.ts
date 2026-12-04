@@ -132,6 +132,8 @@ test('session-basics 验收 10: single-key shortcuts act on the focused row and 
     await rowOf(page, 'LONG').focus()
     await page.keyboard.press('a')
     await expect(rowOf(page, 'LONG')).toHaveCount(0)
+    // The focus stays in the sidebar, on the row that is now where LONG was.
+    await expect(rowOf(page, 'BIG')).toBeFocused()
     await expect.poll(async () => (await listedRow(page, 'LONG')).archived).toBe(true)
     await expectNoDialog(page)
     await expect(page.getByTestId('user-text').first()).toHaveText(FIXTURE.LONG.firstText)
@@ -281,6 +283,8 @@ test('session-basics 验收 12: the top bar title renames in place and matches t
     await field.press('Enter')
     await expect(field).toHaveCount(0)
     await expect(bar).toHaveText('原地改的名字')
+    // The focus goes back to the title the input was made from.
+    await expect(bar).toBeFocused()
     await expect(rowTitle).toHaveText('原地改的名字')
     expect(await renames()).toBe(1)
     expect((await listedRow(page, 'MIDX')).title).toBe('原地改的名字')
@@ -300,6 +304,7 @@ test('session-basics 验收 12: the top bar title renames in place and matches t
     await field.press('Escape')
     await expect(field).toHaveCount(0)
     await expect(bar).toHaveText('失焦时保存')
+    await expect(bar).toBeFocused()
     expect(await renames()).toBe(2)
 
     // 「改名」 in the ▾ menu does the same, in the same place.
