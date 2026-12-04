@@ -48,6 +48,18 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
     onOpen(row.sessionId)
   }
 
+  /** A single key on the row (or on its 「…」): the item it stands for, if any; whether it did one. */
+  const shortcut = (event: KeyboardEvent): boolean => {
+    const action = shortcutAction(event, 'sidebar', row, { typing: false, selecting: false })
+    if (action === null) return false
+    event.preventDefault()
+    // Through the menu's own handle: with its menu open, a key that arrives here (before the popup
+    // has the focus) must close the menu like a key inside it, or the menu stays open under what the
+    // key opened, over the whole page.
+    menu.press(action)
+    return true
+  }
+
   const onKeyDown = (event: KeyboardEvent): void => {
     if (!mine(event)) return
     if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
@@ -55,10 +67,7 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
       onOpen(row.sessionId)
       return
     }
-    const action = shortcutAction(event, 'sidebar', row, { typing: false, selecting: false })
-    if (action === null) return
-    event.preventDefault()
-    onAct(action, row.sessionId)
+    shortcut(event)
   }
 
   return (
@@ -101,6 +110,11 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
                 size="icon-xs"
                 aria-label={t('session.moreActions')}
                 data-testid="session-row-menu"
+                // Base UI's trigger takes the keys pressed between the menu opening and its popup
+                // getting the focus; the keys of the menu are the row's, so they are done here, once.
+                onKeyDown={(event) => {
+                  if (shortcut(event)) event.stopPropagation()
+                }}
                 className="col-start-1 row-start-1 opacity-0 group-focus-visible/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
               />
             }

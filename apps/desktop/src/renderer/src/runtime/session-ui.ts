@@ -15,6 +15,8 @@ export interface SessionUi {
   readonly list: SessionListSnapshot
   /** The session the message area shows. */
   readonly currentId: string
+  /** The rename box or the delete confirmation is open: a menu does not open over it. */
+  readonly boxOpen: boolean
   /** Which of the two groups the user folded (not kept over a restart). */
   readonly folded: Readonly<Record<GroupName, boolean>>
   toggleGroup(group: GroupName): void
@@ -35,6 +37,7 @@ const NOT_LOADED: SessionListSnapshot = { status: 'loading', more: 'loading', ro
 const NO_UI: SessionUi = {
   list: NOT_LOADED,
   currentId: '',
+  boxOpen: false,
   folded: { pinned: false, recent: false },
   toggleGroup: () => {},
   rowOf: () => undefined,
