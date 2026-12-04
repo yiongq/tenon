@@ -124,3 +124,107 @@
 - [建议] N6 · plan「需要你：」那一行是空的，README 索引和 `--status` 看不到 owner 的待办 · 证据：`.sdd/spec-check.py` → `Plan.field` 只读同一行 · 已修 287b43c（那一行写了摘要，编号细节在下面；跑过 `--index` 与 `--status`，两处都显示了）
 - [建议] N7 · P3 的判据是看过数据后改的，evidence 却写成第 2 轮评审要求的 · 证据：第 2 轮报告的修法只有一次请求翻一遍或投影加列，没提冷热两档 · 已修 287b43c（evidence 与 decisions 改成 agent 看过实测后自定，可推翻；plan「需要你」第 5 条写明全读冷启动从 1 秒放宽到 3 秒、第一页冷 ≤ 300 毫秒）
 - [建议] N8 · 验收 23「等全部页读完再筛」和 §渲染端、decisions「读完前搜索只含已读到的」打架（可测性修订引入） · 证据：三处原文 · 已修 287b43c（统一成先筛已读到的；验收 23 改为打字筛选本身不发 IPC，后台读页的不算；可测性试译里验收 23 那条的处置随之作废）
+测试作者提交：d0799d3
+
+## 实现 · 2026-12-04 · 段 1（2.2–2.4）
+
+测试改动：packages/kernel/test/loop/subagent-run.test.ts · 「reset / delete 后子 agent 的待批行」删除那一支 · 删除改成级联，子会话的 Tape 随根一起删掉，不再有行可关；改成断言子 Tape 为空、没有 head、`answer` 回 `not-found`，清空那一支不变（lead 点名要改的）。
+测试改动：apps/desktop/test/tape/sqlite-store.test.ts · schema 版本、迁移阶梯、表清单三处 · 迁移 3 加了 `session_meta` 表，版本 3，阶梯 `[1,2,3]`（lead 点名要改的）。
+测试改动：scripts/check-tape-schema.test.mjs · 夹具与阶梯用例 · 登记了第 3 条迁移后，夹具只传两条迁移就缺第 3 条的文件；夹具补上第三条，配对清单加 `[3, 'session_meta']`，「缺登记」那例改成 `[first]` 报迁移 2 和 3 缺、版本号用 `{...third, version: 4}`（lead 没点名，是登记第 3 条的直接后果）。
+测试改动：packages/contracts/test/registry.test.ts · `ROUTE_CHANNELS` 的完整清单 · 加五条 `session.*`（lead 点名要改的）。
+测试改动：packages/kernel/test/loop/subagent-run.test.ts · 同一用例的 expect 写法 · 上一条初稿用 `if` 分支会被 oxlint 的 `vitest(no-conditional-expect)` 拒，改成用 `action` 选期望值的单条 expect，断言内容不变。
+测试改动：apps/desktop/test/session-basics-delete.test.ts · 「根的 store 抛错时…」一例 · `familyOf` 里根被清空后没有消息，而 `session.list` 只出有消息的根，断言「根还在、列得出来」不会成立；这一例在删除前给根补一条清空后的用户消息（同 cascade 测试的家族），断言不变。
+测试改动：apps/desktop/test/support/fixtures/sessions-v2.db · 迁移 2 到 3 的升级用例所用夹具 · 没改：spec-check 的 tamper 把读不出文本的二进制文件当成「被删」误报；文件在测试作者提交 d0799d3 之后一个字节没动（`git diff d0799d3 HEAD -- apps/desktop/test/support/fixtures/` 为空）。
+
+## 实现 · 2026-12-04 · 段 1 评审第 1 轮之后
+
+测试改动：apps/desktop/test/support/session-basics.ts · `routeRig` · 它原来自己拼「已删的根」「删除中或已删」「清扫」，和 `index.ts` 各写一份，测试碰不到 `index.ts` 的那份（评审主要 4）；现在两边都用 `createSessionDeletion`（b7b9588），断言不变。
+测试改动：apps/desktop/test/session-basics-sweep.test.ts · 新加「tool-output 的孤儿目录删不掉」一例，带 `it.skipIf(process.getuid?.() === 0)` · 它靠一个打不开的子目录让 `rm` 失败，root 不受权限限制，会一直删成功；不是为了让红的变绿，普通用户下照常跑（本地与 CI 都是），也没有改弱已有用例（0d602ad）。
+
+## 评审 · 2026-12-04 · 审过 7fc4fd2
+
+结论：不通过（实现评审第 1 轮：阻断 0、主要 4、次要 4 并入建议、建议 3）。逐条处置如下；每处先单独提交只含测试的提交（在现有代码上红，本来就对的代码则在改坏它的突变上红），再提交修复，提交号写在各条里；复审见 plan。
+范围：段一的实现（验收 1–5、13、17 的代码与测试），全量，heavy；新上下文子 agent（Opus）只读评审，读了 spec、decisions、plan 步骤 2、diff 4224e48..7fc4fd2、段一的测试和 AGENTS.md。
+突变：38 个，相关测试首跑存活 8 个，全量也全部存活；修后 7 个有了会变红的用例，逐个打回去验过：翻页停止条件 `<` 改 `<=`、去掉传给 `removal.delete` 的 `children`、去掉已删的根的发送拒绝、去掉启动清扫、去掉「已归档的行跳过置顶」、响应里的 `title` 换回 `.max(200)`、满页也给 `next`（后一个即评审里的那一个，评审内部编号的 M1、M38、M19、M20、M27、M29、M5）。另 1 个是等价突变：不删翻表找到的子会话的 tool-output 目录，同一个请求末尾的清扫会把它们删掉（子会话已经没有 head），清扫失败则下次启动再删，仍满足规矩 4，没有行为可观察，所以不补用例。登记 3 个（下面的 M1–M3，评审内部编号的 M1、M38、M6）。
+原文：私有笔记（另记）。
+
+- [major] 清扫把草稿会话（选了文件夹、还没发送、没有 head）当孤儿，删任何会话都会经 `removeSession` 扫掉它的 `snapshots/<id>` 和快照宿主里的状态，和第一次发送撞上时第一轮没有快照 · 证据：复现在 `apps/desktop/test/session-basics-draft-sweep.test.ts`（真 `DesktopSnapshots`，`setWorkspace` 之后对另一个会话 `session.delete`，目录被删）；spec §主进程原句「孤儿没有 head，列表和路由都碰不到它」对草稿不成立 · 已修 eb1d895（lead 裁定这是收紧，不交 owner；先 6a35f2b 单独提交复现；孤儿改为没有 head、且本次运行里宿主没为它配过工作区，启动时从盘上认出来的目录仍扫；spec 与验收 4 的清扫一条已改，修订记录在 52a7d6f）
+- [major] 内部按 1000 行翻页的边界没测：只读第一页也全绿，会话过 1000 个后列表不全，翻表也漏掉更早的根的子会话 · 证据：翻页停止条件 `<` 改成 `<=` 后相关测试与全量都存活 · 已修 3147c1c（1010 个会话，同一时刻的 8 个跨过第 1000 行，两种 store、四种 limit 列全；最老的根带陈旧子会话、其后 520 个更新的根各带一个子会话，翻表与不带列表的删除都找得到；改回 `<=` 变红）
+- [major] 「一次请求只翻一遍」的计数经 service 代理，kernel 内部的翻表绕过了它，不传 `children` 也全绿 · 证据：把 `removal.delete(id, children.get(id) ?? [])` 改成 `removal.delete(id)` 后全量存活 · 已修 1632d51（在 store 端口数 `listSessions`，1、3、5 个根的一次 `session.delete` 都恰好翻一遍；去掉传 `children` 变红）
+- [major] `index.ts` 的接线（已删的根拒绝发送、启动时清扫）没有测试碰得到 · 证据：去掉 `deletedRoots` 的检查、去掉启动时的清扫，全量都存活 · 已修 b7b9588（1128b01 先加用例；这几行状态收进 `session-removal.ts` 的 `createSessionDeletion`，`index.ts` 与 `routeRig` 共用，两个突变各变红）
+- [建议] `session.rename`、`session.mark` 答的 `activeAt` 取自 head，会和列表对不上；这是评审的「次要 1」 · 证据：探针 P2，列表是 1000，rename 答 5000（一条不动投影的待批权限请求在其后） · 已修 327781b（e5c89d4 先加用例；改成走列表自己的取数路径 `listRootSessions`，两处同一来源，没给端口加按 id 的读；撤掉 kernel 里没人再用的 `firstTextOf` 导出）
+- [建议] 标题长度按 UTF-16 数是对的，但 spec §合约「（zod 的 `max`）」没改也没记修订，响应一侧的 `title`、`firstText` 没有表情用例；评审的「次要 2」 · 证据：把列表项的 `title` 换回 `.max(200)`，全量存活 · 已修 52a7d6f（spec 括号改正，修订记录一行；142d3d3 在响应一侧加 101 个表情的用例，`title` 与 `firstText` 各换回 `.max` 都变红）
+- [建议] `session.mark` 遇到已归档的行跳过置顶（自定）没有测试；评审的「次要 3」 · 证据：去掉 `markPatch` 里这个条件，全量存活 · 已修 e0a4c31（一批里夹一个已归档的行，`pinned: true` 之后它原样返回、其余置顶，改坏变红）
+- [建议] 「列表恰好读满一页时 `next` 为 null」（自定）没有测试；评审的「次要 4」 · 证据：读满一页也给 `next`，全量存活 · 已修 b96bed2（4 个会话 limit 2，后面还有没消息的根和子会话，最后一页 `next` 为 null，两种 store；改坏变红）
+- [建议] kernel 的 `deleteSession(root, children)` 不核对传进来的 `children` 属于这个根 · 无证据 · 不修：唯一的调用方传的是翻表结果，够不着；以后有别的调用方再加核对
+- [建议] 清扫测试没有 `tool-output/` 的 `rm` 失败（记一行、下次再删）的用例 · 证据：无，只是缺口 · 已修 0d602ad（一个带打不开的子目录的孤儿，记一行、下一个照扫、之后一次成功；失败抛出去变红；root 下跳过）
+- [建议] 老库一次性 `VACUUM` 失败（记一行、不重试，spec 写明）没有用例 · 证据：无，只是缺口 · 已修 e4d55dd（让驱动的 `VACUUM` 抛错：打开成功、一行日志、再打开不再试；去掉捕获、或失败后把版本退回去，各变红）
+
+### 突变 M1 · session-basics 验收 1 · 门禁 test
+
+文件：packages/kernel/src/session/listing.ts
+原文：
+```
+if (page.length < MAX_READ_LIMIT || last === undefined) return
+```
+改成：
+```
+if (page.length <= MAX_READ_LIMIT || last === undefined) return
+```
+
+### 突变 M2 · session-basics 验收 3 · 门禁 test
+
+文件：apps/desktop/src/main/session.ts
+原文：
+```
+await removal.delete(id, children.get(id) ?? [])
+```
+改成：
+```
+await removal.delete(id)
+```
+
+### 突变 M3 · session-basics 验收 3 · 门禁 test
+
+文件：packages/kernel/src/session/service.ts
+原文：
+```
+for (const child of new Set([...scanned, ...linked])) {
+```
+改成：
+```
+for (const child of new Set([...scanned])) {
+```
+
+## 评审 · 2026-12-04 · 审过 0dbea67
+
+结论：不通过（实现评审第 2 轮，复审：第 1 轮 11 条里已修 9、不修照录 1、处置不成立 1，另有修复带来的退化 1）。不通过只因主要 1 的处置，现已补上 owner 点名同意的原话；这一轮之后又改了代码（退化的修复和一条日志文案），所以按规矩不在这里改成通过，终轮（第 3 轮）由评审者对最终代码提交判，记录另写。处置如下。
+范围：增量，只看 7fc4fd2..0dbea67；新上下文子 agent（Opus）只读，读了第 1 轮的发现、修复的 diff、log.md 的处置清单、docs/spec-driven-dev.md §4「改动两条路」和 spec「防谁和怎么定级」。评审指出处置清单没带风险清单：每处修复的新风险与边界这样补记，修草稿判据的 eb1d895 只多问宿主一句，边界是「配过工作区」，起草中的会话都在其内，宿主从盘上认出来的目录不在其内；b7b9588 只是把几行状态挪进工厂；327781b 的代价是目标行离 head 时间远时多读几页（decisions 已记）。
+突变：重放第 1 轮存活的 8 个，7 个现在变红（翻页停止条件、去掉传 `children`、满页给 `next`、已归档行置顶、响应 `title` 换回 `.max`，以及挪进 `createSessionDeletion` 的去掉已删拒绝与去掉启动清扫），1 个仍等价（理由同第 1 轮记录）；登记块 M1–M3 在 0dbea67 上手工重放都变红；另打 5 个检查修复自己的用例（草稿判据、真孤儿仍扫、删后清扫、VACUUM 失败、tool-output 删失败），都变红。第 2 轮之后的改动：退化的复现在现有代码上两种 store 都红，修后变绿；`--mutants` 在 72e2b0c 上重跑结果见 plan 交接。
+原文：私有笔记（另记）。
+
+- [major] 清扫把草稿会话当孤儿（第 1 轮主要 1） · 证据：第 1 轮探针 P1；eb1d895 后复现不再成立，草稿判据和「盘上认出来的照样扫」两处改坏都变红；第 1 轮记录里这条写的「lead 裁定为收紧，不交 owner」不成立，修法给 `DesktopSnapshots` 新增了接口 `isConfigured`，按 docs/spec-driven-dev.md §4 不算收紧，要 owner 点名 · 已修 eb1d895（owner 2026-12-04 对话里经提问点名同意，原话「同意 session-basics 加 isConfigured（推荐）」，已记进 spec 修订记录与 decisions 的 owner 原话，提交 7416134；代码没再动）
+- [major] 内部 1000 行翻页没测（第 1 轮主要 2） · 证据：`sessionRows` 的 `<` 改 `<=` 存活 · 已修 3147c1c
+- [major] 「一次请求只翻一遍」计数空心（第 1 轮主要 3） · 证据：不传 `children` 存活 · 已修 1632d51
+- [major] `index.ts` 的接线没测（第 1 轮主要 4） · 证据：去掉已删的根拒绝、去掉启动清扫都存活 · 已修 b7b9588
+- [建议] rename、mark 的 `activeAt` 和列表对不上（第 1 轮次要 1） · 证据：探针 P2 · 已修 327781b
+- [建议] 长度按 UTF-16 数，spec 括号没改（第 1 轮次要 2） · 证据：列表项 `title` 换回 `.max` 存活 · 已修 52a7d6f、142d3d3
+- [建议] 已归档行跳过置顶没测（第 1 轮次要 3） · 证据：去掉条件存活 · 已修 e0a4c31
+- [建议] 恰好满页 `next` 为 null 没测（第 1 轮次要 4） · 证据：读满一页也给 `next` 存活 · 已修 b96bed2
+- [建议] kernel `deleteSession` 不核对 `children` 属于这个根 · 无证据 · 不修：唯一调用方传的是翻表结果（评审判理由属实）
+- [建议] tool-output 删失败没有用例 · 无证据 · 已修 0d602ad
+- [建议] 老库 VACUUM 失败没有用例 · 无证据 · 已修 e4d55dd
+- [建议] 修复引入的退化：head 低于列表行时（后追加的事实时间戳更早，比如时钟回拨），rename、mark 答的 `firstText` 变成 null · 证据：根会话 2000 有用户消息，再追加一条 1999 的待批权限请求，list 答「hello there」，rename、mark 答 null；在 7fc4fd2 上答「hello there」（两种 store） · 已修 4ced910（e1a4050 先加用例，两种 store 在原代码上都红；走完列表没找到、但有消息的会话，`firstText` 按首条消息取，`activeAt` 仍是 head 的时间，只作参考）
+- [建议] `index.ts` 里传 `removing`、`deleted`、`sweep` 的三处仍没有测试碰得到 · 无证据 · 不修：纯传参，每个接收方（租约拒绝、`refuseWhileRemoving`、路由）各有自己的测试；要守它只能在 `index.ts` 的源文本上写断言，比它守的三行更脆，或者等段二的 e2e（删后发送被拒、重启后孤儿目录不在）自然覆盖
+- [建议] `rowsOf` 每步读一页最多 1000 行摘要，最坏约是读完列表的 4 倍摘要行 · 无证据 · 不修：spec 没给 rename、mark 定预算，常见情形走一步就找到；`ROWS_STEP` 提到 200 会让常见情形每次多读 150 行的首句，是拿常见换最坏；已写进 plan 的 Open，段二真慢再改
+- [建议] `createSessionRemoval` 的 `delete` 里日志仍写「nothing sweeps it later」，有了清扫已不对 · 无证据 · 已修 72e2b0c（只改文案：下次清扫再试）
+
+## 评审 · 2026-12-04 · 审过 72e2b0c
+结论：通过    评审：实现评审第 3 轮（终轮复审），增量：只看 0dbea67..e1ef86c；新上下文子 agent（Opus）只读，读了第 2 轮的发现和处置、修复的 diff（e1a4050、4ced910、72e2b0c、7416134）、docs/spec-driven-dev.md §4「改动两条路」；owner 原话出处是对话，评审照录，没有独立核对
+突变：登记的 M1–M3 在 72e2b0c 上手工重放都变红（沙箱里不能建临时 worktree；plan 交接记了沙箱外 --mutants 三个全杀死）；另打 1 个检查退化的修复：没找到的那一支改回答 firstText null，两种 store 的新用例都变红；第 2 轮退化的复现探针原样重跑，已不复现
+发现：
+- [major] 清扫把草稿会话当孤儿（第 1 轮主要 1；第 2 轮判处置不成立：没问 owner） · 证据：第 1 轮探针 P1；草稿判据、「盘上认出来的照样扫」两处改坏都变红 · 已修 eb1d895（owner 点名同意新增 isConfigured，原话「同意 session-basics 加 isConfigured（推荐）」，记进 spec 修订记录与 decisions，提交 7416134）
+- [建议] 修复引入的退化：head 低于列表行时，rename、mark 答的 firstText 变成 null · 证据：第 2 轮探针 r2-P3 · 已修 4ced910（e1a4050 先加用例，两种 store 在原代码上都红）
+- [建议] index.ts 里传 removing、deleted、sweep 的三处没有测试碰得到 · 无证据 · 不修：纯传参，各接收方有自己的测试，段二 e2e 可补（评审判理由成立）
+- [建议] rowsOf 最坏约是读完列表的 4 倍摘要行 · 无证据 · 不修：spec 没给 rename、mark 定预算，常见情形走一步就找到，提到 200 是拿常见换最坏；已进 plan 的 Open（评审判理由成立）
+单点核对：7416134 · 只改 spec 修订记录、decisions 自定和 owner 原话清单、plan，内容与本记录主要 1 的处置一致，代码没动 · 通过

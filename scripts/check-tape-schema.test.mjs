@@ -18,17 +18,17 @@ const shipped = MIGRATIONS.map((m) => ({
   postgresSql: read(m.postgresFile),
   specMd: read(m.specFile),
 }))
-const [first, second] = shipped
+const [first, second, third] = shipped
 const { sqliteSql, postgresSql } = first
 const [, MIGRATION_2] = MIGRATIONS
 
-/** Findings with migration 1's sources overridden by `one` and migration 2's by `two`. */
+/**
+ * Findings with migration 1's sources overridden by `one` and migration 2's by `two`; migration 3,
+ * the session-basics `session_meta`, is handed over as shipped.
+ */
 const findings = (one = {}, two = {}) =>
   checkTapeSchema({
-    migrations: [
-      { ...first, ...one },
-      { ...second, ...two },
-    ],
+    migrations: [{ ...first, ...one }, { ...second, ...two }, third],
   }).findings
 /** What the anchor reports when migration 1's SQLite file stops being its spec block. */
 const differs = (what, name, detail = '') =>
@@ -426,10 +426,15 @@ describe('the ladder is anchored by migration number (spec 02 plan step 8, 旧 6
     expect(MIGRATIONS.map((m) => [m.version, m.anchorTable])).toEqual([
       [1, 'tape_entry'],
       [2, 'pending_approval_projection'],
+      [3, 'session_meta'],
     ])
     expect(MIGRATION_2.sqliteFile).toBe('apps/desktop/src/main/tape/sql/tape.sqlite.002.sql')
     expect(MIGRATION_2.postgresFile).toBe('apps/server/sql/tape.postgres.002.sql')
     expect(MIGRATION_2.specFile).toBe('docs/architecture/02-agent-loop/spec.md')
+    const [, , MIGRATION_3] = MIGRATIONS
+    expect(MIGRATION_3.sqliteFile).toBe('apps/desktop/src/main/tape/sql/tape.sqlite.003.sql')
+    expect(MIGRATION_3.postgresFile).toBe('apps/server/sql/tape.postgres.003.sql')
+    expect(MIGRATION_3.specFile).toBe('docs/features/session-basics/spec.md')
   })
 
   it('keeps migration 1 byte for byte what spec 01 shipped', async () => {
@@ -533,9 +538,10 @@ describe('the ladder is anchored by migration number (spec 02 plan step 8, 旧 6
   it('refuses a ladder with a migration missing or unregistered', () => {
     expect(checkTapeSchema({ migrations: [first] }).findings).toEqual([
       'migration 2: no sources were handed to the checker',
+      'migration 3: no sources were handed to the checker',
     ])
     expect(
-      checkTapeSchema({ migrations: [first, second, { ...second, version: 3 }] }).findings,
-    ).toEqual(['migration 3: not registered in MIGRATIONS'])
+      checkTapeSchema({ migrations: [first, second, third, { ...third, version: 4 }] }).findings,
+    ).toEqual(['migration 4: not registered in MIGRATIONS'])
   })
 })

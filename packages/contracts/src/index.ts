@@ -143,6 +143,19 @@ export {
   sessionSelectModel,
 } from './ipc/session.js'
 export type { SessionModelChoice } from './ipc/session.js'
+// session-basics: the list of conversations, and renaming, marking and deleting them.
+export {
+  SESSION_BATCH_MAX,
+  SESSION_FIRST_TEXT_MAX,
+  SESSION_TITLE_MAX,
+  sessionDelete,
+  sessionDeletePreview,
+  sessionList,
+  sessionListItemSchema,
+  sessionMark,
+  sessionRename,
+} from './ipc/session.js'
+export type { SessionListItem } from './ipc/session.js'
 
 // Provider settings (spec 01 step 14): what the settings card reads and writes. A secret value
 // has no field to travel in — see ipc/provider.ts.

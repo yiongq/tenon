@@ -18,7 +18,8 @@ import { pathToFileURL } from 'node:url'
 /**
  * The migration ladder, by number: which two files make each migration and which spec's sql block
  * it is anchored to — the block that creates `anchorTable`. Migration 1 is spec 01's DDL and its
- * files are never edited again; migration 2 is spec 02's pending-approval projection.
+ * files are never edited again; migration 2 is spec 02's pending-approval projection; migration 3 is
+ * the session-basics spec's `session_meta`, the one table here that is neither Tape nor a projection.
  */
 export const MIGRATIONS = Object.freeze([
   Object.freeze({
@@ -34,6 +35,13 @@ export const MIGRATIONS = Object.freeze([
     postgresFile: 'apps/server/sql/tape.postgres.002.sql',
     specFile: 'docs/architecture/02-agent-loop/spec.md',
     anchorTable: 'pending_approval_projection',
+  }),
+  Object.freeze({
+    version: 3,
+    sqliteFile: 'apps/desktop/src/main/tape/sql/tape.sqlite.003.sql',
+    postgresFile: 'apps/server/sql/tape.postgres.003.sql',
+    specFile: 'docs/features/session-basics/spec.md',
+    anchorTable: 'session_meta',
   }),
 ])
 
