@@ -228,3 +228,5 @@ for (const child of new Set([...scanned])) {
 - [建议] index.ts 里传 removing、deleted、sweep 的三处没有测试碰得到 · 无证据 · 不修：纯传参，各接收方有自己的测试，段二 e2e 可补（评审判理由成立）
 - [建议] rowsOf 最坏约是读完列表的 4 倍摘要行 · 无证据 · 不修：spec 没给 rename、mark 定预算，常见情形走一步就找到，提到 200 是拿常见换最坏；已进 plan 的 Open（评审判理由成立）
 单点核对：7416134 · 只改 spec 修订记录、decisions 自定和 owner 原话清单、plan，内容与本记录主要 1 的处置一致，代码没动 · 通过
+
+测试作者提交：037bfbb
