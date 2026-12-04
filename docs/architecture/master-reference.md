@@ -1109,7 +1109,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 6（原 4d） | `docs/features/task-mode-ui`（待起草） | 任务模式界面 | 规划中 | 2026-11-06 owner「4d 挪阶段 6」，在 06 之后起草 |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
-| 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | ready | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
+| 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | implemented | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
 | 7 | 待起草 | 产品化与发布 | 规划中 | 视觉替换、许可证扫描和平台签名公证 |
 
 ## 以后再说
@@ -1182,7 +1182,6 @@ Claude Desktop 的概念 → Tenon 的实现：
 - Windows 安装包 · lead · 上游沙箱在 Windows 上稳定之后，与阶段 7 的 Windows 签名一起 · packaging D3
 - AppImage 等其他 Linux 格式、macOS Intel 包 · lead · 有人要时；AppImage 先解决桌面入口带 `--no-sandbox` · packaging D3、D6
 - 升级 sandbox-runtime 0.0.79 到 0.0.83（0.0.80 起 Linux 沙箱里不能再建命名空间，随包的 helper 每版都变） · lead · 另走依赖升级，照 04 重跑验收 10–16 · packaging §给你看的一页「不做」
-- 包里补第三方依赖的许可证汇总（由 [third-party-licenses](../features/third-party-licenses/spec.md) 做，implemented 时删这一行） · lead · 挡上线：草稿发给别人之前 · packaging §已知限制与代价
 - 从 Mac 包里拿掉用不上的 Linux 程序 apply-seccomp（沙箱启动检查按 CPU 架构查它，要先改成 macOS 上不查，碰 04 与 packaging） · lead · 下一份动沙箱的 spec · third-party-licenses D5
 - 许可证汇总的三处盲点：Rust 标准库自带的依赖（adler2、unwind 等）没有名字行；别的包用 `.aspect_rules_js` 布局内联的代码认不出；随包依赖里读不到 package.json 的节点下的子树会漏 · lead · 下一次动许可证汇总或升钥匙串模块时 · third-party-licenses 实现评审第 2 轮
 - Linux 没有 Secret Service 时 key 存进内核钥匙环、重启即失、不提示 · lead · 给别人发 Linux 包之前 · packaging E4
