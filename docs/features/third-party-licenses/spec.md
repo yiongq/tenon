@@ -1,7 +1,8 @@
 # 第三方许可证汇总
 
-Status: ready
+Status: implemented
 Approved: ready · 2026-12-04 · 「third-party-licenses 改 ready」 · 对话
+Approved: implemented · 2026-12-04 · 「third-party-licenses 改 implemented」 · 对话
 Tier: standard — 改包里装什么和怎么构建（打包配置、build 脚本、一个构建期依赖），owner 定；Mac 包的 apply-seccomp 这一版不动，不碰沙箱（D1、D5）
 Changes: packaging §安装包怎么打（增补：第三方许可证汇总）；packaging §已知限制与代价（增补：汇总一句了结）
 
@@ -158,9 +159,7 @@ type Where = string | { darwin: string; linux: string } // 相对资源目录；
 
 ## 开放问题
 
-1. 真包 asar 的 node_modules 是否正好是 `collectExternals` 收的（typescript、`node-addon-api`），Linux 上两份 Electron 许可文件与 `libffmpeg.so` 是否在 `/opt/Tenon/`：第一次 CI 打包时由验收 2、4 的冒烟定；对不上照真包改并记修订。
-2. 已定：glibc 是 2.39，Ubuntu 的补丁号读不出（evidence 2.1）。
-3. 已定：Rust 库按 evidence 2.2 的核法列（上游没有 Cargo.lock），libdbus 照 D9，写法照 D10。
+（无）三条都已定：真包内容由 CI 冒烟核过（log.md「发布」），glibc 2.39（evidence 2.1），Rust 库与 libdbus 照 D9、D10。
 
 ## 修订记录
 
