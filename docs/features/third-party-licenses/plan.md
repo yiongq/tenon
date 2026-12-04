@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 ready。第 1–12 步做完：PR #117 已合（a14e742），v0.1.1 已发布（2026-12-04），v0.1.0 的草稿已删；发布与走查记在 log.md。只剩 owner 验收。
-需要你：看 log.md 的「走查」一节（或自己打开包里的汇总看一眼），认可就回一句「third-party-licenses 改 implemented」。
+当前：spec 是 implemented（owner 2026-12-04 批）。全部步骤做完，v0.1.1 已发布。
+需要你：无。
 
 ## 步骤
 
@@ -33,7 +33,7 @@
 - [x] 10. 对照验收逐条核对；spec 开放问题与本 plan 的 Open 要么写明已定，要么挪进总参考「以后再说」（「从 Mac 包拿掉 apply-seccomp」起草时已登记）；总参考「以后再说」里挡上线那一行删掉，阶段表这一行的状态跟着改。
 - [x] 11. 清理：核实用的临时文件与分支不留在仓库里。
 - [x] 12. 准备走查：场景是草稿页、下载两个包、打开汇总（验收 12）；lead 先在 CI 产物上自己走一遍，不在 owner 的 Mac 上起应用。
-- [ ] 13. owner 验收 → 改 Status
+- [x] 13. owner 验收 → 改 Status
 
 ## 交接
 
@@ -44,9 +44,4 @@
 
 ## Open
 
-1. spec 开放问题 1 已定：真包冒烟通过，没有要改的（log.md「发布」）；2 已定（glibc 2.39）；3 已定（D9、D10）。
-2. 已定，不改：libdbus 的 host 留在 `@napi-rs/keyring@2.1.0` 加手写 where；想挂平台包要改测试作者的「每个平台包宿主下正好一条 native 条目」那条断言，spec 两种写法都允许，汇总里这一行今天是对的。
-3. 已定：Rust 标准库一组按 D10 的写法补进两份 crates（944ceae），compiler_builtins 二进制里没有证据，没列。
-4. 已关：glibc 的 `source` 网址评审核过，页面列着 noble 的 2.39 系列。
-5. lead 定：不改，进总参考「以后再说」（评审第 2 轮复核为建议级）。原情况：`findInlined` 只认 `.pnpm/<目录>/node_modules/<名>/` 这一种标记布局（spec 接口只写了它），`intl-messageformat.iife.js` 里还有 `.aspect_rules_js` 布局的标记，被静默跳过；今天这三个 @formatjs 包本来就有行，不缺条目。要不要加警告或报错是新行为，要 owner 点头，或写进已知限制。
-6. modules.json 的长度 0 过滤在 Rollup 4 里碰不到（`chunk.modules` 不列长度 0 的模块），留着当防御，用手造的 bundle 守着。
+（无）都已定或已挪进总参考「以后再说」；经过记在 log.md 与 decisions.md。

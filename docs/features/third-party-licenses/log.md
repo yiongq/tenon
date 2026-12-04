@@ -131,3 +131,6 @@
 - 资源目录里 `LICENSE`、`NOTICE`、`LICENSE.electron.txt`、`LICENSES.chromium.html` 都在。
 - 没做的：Linux 包没解开看（靠 CI 冒烟）；没在真机上装。验收 12（人工）等 owner 自己翻一眼或认可这份记录。
 
+## 验收 · 2026-12-04
+
+owner 原话「third-party-licenses 改 implemented」（对话）。owner 没有自己翻包，认可的是上面「走查」一节的记录（lead 在已发布的 Mac 包上走的；Linux 包靠 CI 冒烟）；验收 12（人工）以这份记录为准。
