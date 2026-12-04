@@ -218,3 +218,13 @@ for (const child of new Set([...scanned])) {
 - [建议] `index.ts` 里传 `removing`、`deleted`、`sweep` 的三处仍没有测试碰得到 · 无证据 · 不修：纯传参，每个接收方（租约拒绝、`refuseWhileRemoving`、路由）各有自己的测试；要守它只能在 `index.ts` 的源文本上写断言，比它守的三行更脆，或者等段二的 e2e（删后发送被拒、重启后孤儿目录不在）自然覆盖
 - [建议] `rowsOf` 每步读一页最多 1000 行摘要，最坏约是读完列表的 4 倍摘要行 · 无证据 · 不修：spec 没给 rename、mark 定预算，常见情形走一步就找到；`ROWS_STEP` 提到 200 会让常见情形每次多读 150 行的首句，是拿常见换最坏；已写进 plan 的 Open，段二真慢再改
 - [建议] `createSessionRemoval` 的 `delete` 里日志仍写「nothing sweeps it later」，有了清扫已不对 · 无证据 · 已修 72e2b0c（只改文案：下次清扫再试）
+
+## 评审 · 2026-12-04 · 审过 72e2b0c
+结论：通过    评审：实现评审第 3 轮（终轮复审），增量：只看 0dbea67..e1ef86c；新上下文子 agent（Opus）只读，读了第 2 轮的发现和处置、修复的 diff（e1a4050、4ced910、72e2b0c、7416134）、docs/spec-driven-dev.md §4「改动两条路」；owner 原话出处是对话，评审照录，没有独立核对
+突变：登记的 M1–M3 在 72e2b0c 上手工重放都变红（沙箱里不能建临时 worktree；plan 交接记了沙箱外 --mutants 三个全杀死）；另打 1 个检查退化的修复：没找到的那一支改回答 firstText null，两种 store 的新用例都变红；第 2 轮退化的复现探针原样重跑，已不复现
+发现：
+- [major] 清扫把草稿会话当孤儿（第 1 轮主要 1；第 2 轮判处置不成立：没问 owner） · 证据：第 1 轮探针 P1；草稿判据、「盘上认出来的照样扫」两处改坏都变红 · 已修 eb1d895（owner 点名同意新增 isConfigured，原话「同意 session-basics 加 isConfigured（推荐）」，记进 spec 修订记录与 decisions，提交 7416134）
+- [建议] 修复引入的退化：head 低于列表行时，rename、mark 答的 firstText 变成 null · 证据：第 2 轮探针 r2-P3 · 已修 4ced910（e1a4050 先加用例，两种 store 在原代码上都红）
+- [建议] index.ts 里传 removing、deleted、sweep 的三处没有测试碰得到 · 无证据 · 不修：纯传参，各接收方有自己的测试，段二 e2e 可补（评审判理由成立）
+- [建议] rowsOf 最坏约是读完列表的 4 倍摘要行 · 无证据 · 不修：spec 没给 rename、mark 定预算，常见情形走一步就找到，提到 200 是拿常见换最坏；已进 plan 的 Open（评审判理由成立）
+单点核对：7416134 · 只改 spec 修订记录、decisions 自定和 owner 原话清单、plan，内容与本记录主要 1 的处置一致，代码没动 · 通过
