@@ -7,7 +7,7 @@
  * The sweep is called through `runSweep` (support/session-basics.ts): the spec names the function and
  * what it reads and calls, not its signature.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { absolutePath, toolOutputDirFor } from '@tenon-app/kernel'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -155,4 +155,41 @@ describe('session-basics 验收 4: orphan folders are swept, through the snapsho
     expect(working.removed).toContain(ORPHAN)
     expect(r.log).toHaveLength(1)
   })
+
+  // A directory nobody may open cannot be emptied; root is not stopped by that.
+  it.skipIf(process.getuid?.() === 0)(
+    'session-basics 验收 4: a tool-output folder that will not go is logged once, the next one is still swept, and a later sweep removes it',
+    async () => {
+      const r = await rig()
+      const stuck = folderOf(toolOutputDirFor(r.profileDir, ORPHAN))
+      const locked = join(stuck, 'locked')
+      folderOf(locked)
+      const other = folderOf(toolOutputDirFor(r.profileDir, ORPHAN_TOO))
+      const host = recordingHost()
+      const sweep = (): Promise<void> =>
+        runSweep({
+          tape: r.opened.store,
+          profileDir: r.profileDir,
+          snapshots: host.host,
+          log: (line) => r.log.push(line),
+        })
+
+      chmodSync(locked, 0o000)
+      try {
+        await sweep()
+        expect(existsSync(stuck)).toBe(true)
+        expect(r.log).toHaveLength(1)
+        expect(r.log[0]).toContain(ORPHAN)
+        expect(r.log[0]).toContain('tool output')
+        // The failure did not stop the rest of the sweep.
+        expect(existsSync(other)).toBe(false)
+      } finally {
+        chmodSync(locked, 0o755)
+      }
+
+      await sweep()
+      expect(existsSync(stuck)).toBe(false)
+      expect(r.log).toHaveLength(1)
+    },
+  )
 })
