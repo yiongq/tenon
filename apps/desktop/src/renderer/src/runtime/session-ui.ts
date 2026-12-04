@@ -81,3 +81,8 @@ export function rowElementOf(sessionId: string): HTMLElement | null {
 export function firstGroupToggle(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-group] > button')
 }
+
+/** The sidebar's 「新对话」: where the focus goes when not even a group name is left to take it. */
+export function newChatButton(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-testid="sidebar"] [data-testid="nav-item"]')
+}
