@@ -1,0 +1,23 @@
+{
+  "note": "written by make-sessions-v2-db.mjs; see the comment at the top of that file",
+  "madeAt": "4224e48",
+  "schemaVersions": [1, 2],
+  "tenantId": "tenant-a",
+  "sessionsLeft": 2,
+  "sentinels": [
+    "OLDDB-SENTINEL-question-0f3a91c2d4b5",
+    "OLDDB-SENTINEL-answer-77be10a8c9d2",
+    "OLDDB-SENTINEL-large-5e21d6f08a3b",
+    "OLDDB-SENTINEL-retracted-b94c2e7a1f60",
+    "OLDDB-SENTINEL-edited-first-3d8a5c19e7f4",
+    "OLDDB-SENTINEL-edited-large-c6f02b84a1d9"
+  ],
+  "stillInFile": [
+    "OLDDB-SENTINEL-question-0f3a91c2d4b5",
+    "OLDDB-SENTINEL-answer-77be10a8c9d2",
+    "OLDDB-SENTINEL-large-5e21d6f08a3b",
+    "OLDDB-SENTINEL-retracted-b94c2e7a1f60",
+    "OLDDB-SENTINEL-edited-first-3d8a5c19e7f4",
+    "OLDDB-SENTINEL-edited-large-c6f02b84a1d9"
+  ]
+}
