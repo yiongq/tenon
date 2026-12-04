@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { FIXTURE } from '../test/support/session-list-fixture.js'
+import type { FixtureKey } from '../test/support/session-list-fixture.js'
 import { endCodes, routeCalls } from './helpers/navigation.js'
 import {
   chooseFromRow,
@@ -109,6 +110,32 @@ test('session-basics 验收 14: archiving acts at once, unpins, keeps messages a
   } finally {
     hold.resolve()
     await launched.app.close()
+  }
+})
+
+test('session-basics 验收 14: archiving the last row puts the focus on 「新对话」, and archived rows alone leave only the heading', async () => {
+  const userData = freshProfile('archive-last')
+  const { app, page } = await launchSessions(userData)
+  try {
+    await listLoaded(page)
+    // Every row that is drawn, one after another, with the keyboard: the focus stays in the sidebar.
+    for (const key of (await sidebarKeys(page)) as FixtureKey[]) {
+      // oxlint-disable-next-line no-await-in-loop -- one row after another, each on the focused row
+      await rowOf(page, key).focus()
+      // oxlint-disable-next-line no-await-in-loop -- see above
+      await page.keyboard.press('a')
+      // oxlint-disable-next-line no-await-in-loop -- see above
+      await expect(rowOf(page, key)).toHaveCount(0)
+    }
+    // No row and no group name is left to take it: the first control under the brand row does.
+    await expect(page.getByTestId('sidebar-group')).toHaveCount(0)
+    await expect(page.getByTestId('nav-item').first()).toBeFocused()
+    // The sessions are there, only archived: the heading stands alone, not 「还没有对话」.
+    await expect(page.getByTestId('sidebar-section')).toBeVisible()
+    await expect(page.getByTestId('sidebar-chats-empty')).toHaveCount(0)
+    expect((await archivedKeys(page)).length).toBe(10)
+  } finally {
+    await app.close()
   }
 })
 

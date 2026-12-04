@@ -155,6 +155,42 @@ test('session-basics 验收 10: single-key shortcuts act on the focused row and 
   }
 })
 
+test('session-basics 验收 10: a key pressed the moment 「…」 is clicked leaves one box and no layer behind it', async () => {
+  const userData = freshProfile('actions-gap')
+  const { app, page } = await launchSessions(userData)
+  try {
+    await listLoaded(page)
+    const layers = page.locator('[role="dialog"], [role="alertdialog"]')
+    const menu = page.getByTestId('session-menu')
+    // The menu opens a moment after the click and takes the focus later still: a key that reaches the
+    // button in that gap acts on the row. Whichever came first, the menu or the box, one box is what
+    // is left: the menu does not open over it, or closes under it, and Esc takes away the only layer.
+    const pressInGap = async (key: 'r' | 'd', box: 'rename-dialog' | 'delete-dialog') => {
+      await expect(menu).toHaveCount(0)
+      const row = rowOf(page, 'MIDX')
+      await row.hover()
+      const button = row.getByTestId('session-row-menu')
+      await button.click()
+      await button.dispatchEvent('keydown', { key })
+      await expect(page.getByTestId(box)).toBeVisible()
+      await page.waitForTimeout(500)
+      await expect(layers).toHaveCount(1)
+      await expect(menu).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId(box)).toBeHidden()
+      await expect(layers).toHaveCount(0)
+      await expect(page.locator('[data-base-ui-inert]')).toHaveCount(0)
+      await page.getByTestId('composer-input').click({ timeout: 4000 })
+    }
+    await pressInGap('r', 'rename-dialog')
+    await pressInGap('d', 'delete-dialog')
+    expect(await routeCalls(app, 'session.delete')).toBe(0)
+    expect(await routeCalls(app, 'session.rename')).toBe(0)
+  } finally {
+    await app.close()
+  }
+})
+
 test('session-basics 验收 11: renaming from the menu dialog saves, cancels, persists and falls back to the default title', async () => {
   const userData = freshProfile('actions-rename-menu')
   let launched = await launchSessions(userData)
