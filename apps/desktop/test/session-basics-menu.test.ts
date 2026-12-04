@@ -11,7 +11,7 @@
  * exports are this segment's reading of the spec and live in support/session-basics-ui.ts.
  */
 import { describe, expect, it } from 'vitest'
-import { menuOf, shortcutOf } from './support/session-basics-ui.js'
+import { menuOf, shortcutKeysOf, shortcutOf } from './support/session-basics-ui.js'
 import type { MenuRow, Press } from './support/session-basics-ui.js'
 
 const READ: MenuRow = { archived: false, unread: false, pinnedAt: null }
@@ -226,6 +226,23 @@ describe('session-basics 验收 10: the single keys stand for the items of the m
     expect(await shortcutOf(press('d'), 'page', READ)).toBe('delete')
   })
 
+  it('session-basics 验收 10: a key held down does the item once: the auto-repeats of it stand for nothing', async () => {
+    // Held on A, an archived row's neighbour would be archived next, and the one after it.
+    expect(await shortcutOf(press('a'), 'sidebar', READ)).toBe('archive')
+    const repeated = await Promise.all(
+      ['u', 'p', 'r', 'a', 'd', 'A', 'D'].flatMap((key) =>
+        (['sidebar', 'topbar'] as const).map(
+          async (where) =>
+            [
+              `${where}: ${key}`,
+              await shortcutOf(press(key, { repeat: true }), where, READ),
+            ] as const,
+        ),
+      ),
+    )
+    expect(repeated.filter(([, action]) => action !== null)).toEqual([])
+  })
+
   it('session-basics 验收 10: with Cmd, Ctrl or Alt held, a key stands for nothing', async () => {
     const held = await Promise.all(
       ['u', 'p', 'r', 'a', 'd', 'U', 'D'].flatMap((key) =>
@@ -260,5 +277,19 @@ describe('session-basics 验收 10: the single keys stand for the items of the m
       ]),
     )
     expect(answers.filter(([, action]) => action !== null)).toEqual([])
+  })
+})
+
+describe('session-basics 验收 9: the keys a menu answers are named to assistive technology', () => {
+  it('session-basics 验收 9: the keys are the letters of the menu items in order, none for an item without one', async () => {
+    expect(await shortcutKeysOf('sidebar', READ)).toBe('u p r a d')
+    expect(await shortcutKeysOf('sidebar', PINNED_UNREAD)).toBe('u p r a d')
+    // An archived row has no P.
+    expect(await shortcutKeysOf('sidebar', ARCHIVED)).toBe('u r a d')
+    // The top bar's menu has no U.
+    expect(await shortcutKeysOf('topbar', READ)).toBe('p r a d')
+    expect(await shortcutKeysOf('topbar', ARCHIVED)).toBe('r a d')
+    // 选择 has no key.
+    expect(await shortcutKeysOf('page', READ)).toBe('u p r a d')
   })
 })

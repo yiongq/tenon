@@ -260,3 +260,13 @@ describe('session-basics 验收 6: the list is read a page at a time, the first 
     expect(idsOf(view.snapshot().rows)).toEqual([sid(1), sid(2), sid(3), sid(4), sid(5)])
   })
 })
+
+// A variable specifier, so a module that lacks the export fails the case and not the type check.
+const SESSION_UI = '../src/renderer/src/runtime/session-ui.ts'
+
+describe('session-basics 验收 6: both groups start unfolded', () => {
+  it('session-basics 验收 6: the folded state a window opens with has neither group folded', async () => {
+    const loaded = (await import(SESSION_UI)) as { INITIAL_FOLDED?: unknown }
+    expect(loaded.INITIAL_FOLDED).toEqual({ pinned: false, recent: false })
+  })
+})
