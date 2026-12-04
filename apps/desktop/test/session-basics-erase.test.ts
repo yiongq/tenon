@@ -29,9 +29,11 @@ import { identityFor, removeTempProfiles, tempProfileDir } from './tape/fixtures
 interface Driver {
   readonly connections: Array<{ readonly db: SqliteDatabase; readonly readonly: boolean }>
   readonly statements: string[]
+  /** While set, a `VACUUM` statement throws instead of running. */
+  failVacuum: boolean
 }
 
-const driver: Driver = vi.hoisted(() => ({ connections: [], statements: [] }))
+const driver: Driver = vi.hoisted(() => ({ connections: [], statements: [], failVacuum: false }))
 
 vi.mock('better-sqlite3', async (importOriginal) => {
   const real = await importOriginal<{
@@ -44,6 +46,9 @@ vi.mock('better-sqlite3', async (importOriginal) => {
       const inner = (db[method] as (...args: unknown[]) => unknown).bind(db)
       db[method] = (...args: unknown[]): unknown => {
         driver.statements.push(method === 'pragma' ? `PRAGMA ${String(args[0])}` : String(args[0]))
+        if (driver.failVacuum && /^\s*vacuum\b/i.test(String(args[0]))) {
+          throw new Error('database or disk is full')
+        }
         return inner(...args)
       }
     }
@@ -61,6 +66,7 @@ const opened: TapeStore[] = []
 const readers: SqliteDatabase[] = []
 
 afterEach(async () => {
+  driver.failVacuum = false
   for (const reader of readers.splice(0)) if (reader.open) reader.close()
   for (const store of opened.splice(0)) {
     // oxlint-disable-next-line no-await-in-loop -- one store after another
@@ -327,6 +333,27 @@ describe('session-basics 验收 4: edited and retracted sentinels are gone from 
       expect(remnants(file, manifest.sentinels)).toEqual([])
       await run.store.close()
       expect(remnants(file, manifest.sentinels)).toEqual([])
+    })
+
+    it('session-basics 验收 4: a VACUUM that fails is logged once, the open still succeeds and nothing tries it again', async () => {
+      const profileDir = copy()
+      const before = vacuums()
+      driver.failVacuum = true
+      const first = openSpied(profileDir)
+
+      // The upgrade went through and the store is usable; the failure is one line, not an error.
+      expect(vacuums() - before).toBe(1)
+      expect(first.log.filter((line) => line.includes('VACUUM'))).toHaveLength(1)
+      expect(first.log.join('\n')).toContain('database or disk is full')
+      expect(await first.store.listSessions({ limit: 100 })).toHaveLength(manifest.sessionsLeft)
+      await first.store.close()
+
+      // Version 3 is on the file: the next open does not look for the vacuum again, failing or not.
+      driver.failVacuum = false
+      const second = openSpied(profileDir)
+      await second.store.close()
+      expect(vacuums() - before).toBe(1)
+      expect(second.log.filter((line) => line.includes('VACUUM'))).toEqual([])
     })
 
     it('session-basics 验收 4: reopening it, or opening a new database, does not vacuum again', async () => {
