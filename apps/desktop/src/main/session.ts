@@ -16,6 +16,7 @@ import type {
   MessageRowContract,
   SessionListItem,
 } from '@tenon-app/contracts'
+import { firstTextOf } from '@tenon-app/kernel'
 import type {
   AbsolutePath,
   ContentBlock,
@@ -199,8 +200,10 @@ const ROWS_STEP = 50
  * walking its own pages (`listRootSessions`), so `activeAt` and `firstText` are the list's, to the
  * unit, whatever the head has seen since (a fact that does not move the session projection). The
  * Tape has no query by session id, so the walk starts where the newest of the asked sessions can
- * first appear — no row of a session is later than its head — and stops when all are found. A root
- * with no message is not in the list at all: its row has the head's time and no first text.
+ * first appear — a row is not later than its head, unless a clock that went back stamped the last
+ * fact before the last message — and stops when all are found. One the walk does not find has the
+ * head's time and the first text the list would show. A root with no message is not in the list at
+ * all: its row has the head's time and no first text.
  */
 async function rowsOf(
   { sessions, tape }: ListDeps,
@@ -235,12 +238,16 @@ async function rowsOf(
     }
     after = page.next ?? undefined
   }
-  // Gone from the list since (deleted or emptied meanwhile): the head's time, no text.
-  for (const id of wanted) {
-    const head = heads[sessionIds.indexOf(id)]
-    if (head !== null && head !== undefined)
-      rows.set(id, { activeAt: head.updatedAt, firstText: null })
-  }
+  // Not found by the walk: the list row is later than the head (a clock that went back stamped the
+  // last fact before the last message) or the session left the list meanwhile. The head's time stands
+  // in for `activeAt`; the text is the one the list would show, read from the first message.
+  await Promise.all(
+    [...wanted].map(async (id) => {
+      const head = heads[sessionIds.indexOf(id)]
+      if (head === null || head === undefined) return
+      rows.set(id, { activeAt: head.updatedAt, firstText: await firstTextOf(tape, id) })
+    }),
+  )
   return rows
 }
 
