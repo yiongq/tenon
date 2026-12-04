@@ -52,6 +52,8 @@ import type {
   ProjectionOp,
   ProjectionReducer,
   SessionHead,
+  SessionMetaPatch,
+  SessionMetaRow,
   SessionSummary,
   TapeAppendBatch,
   TapeEntry,
@@ -86,6 +88,7 @@ import {
   assertEntryIdCursor,
   assertReadKinds,
   assertReadLimit,
+  assertSafeInteger,
   assertTapeId,
   canonicalJson,
   contentHash,
@@ -93,12 +96,14 @@ import {
   idempotentAppendResult,
   isStoredEntryProvable,
   joinPath,
+  mergeSessionMeta,
   project,
 } from '@tenon-app/kernel'
 import Database from 'better-sqlite3'
 import type { Database as SqliteConnection, Statement } from 'better-sqlite3'
 import migration001 from './sql/tape.sqlite.sql?raw'
 import migration002 from './sql/tape.sqlite.002.sql?raw'
+import migration003 from './sql/tape.sqlite.003.sql?raw'
 
 /** One file per profile (spec 01 §SQLite 实现约束; phase 0's layout reserved the name). */
 export const SESSIONS_DB_FILE = 'sessions.db'
@@ -110,12 +115,14 @@ export const DEFAULT_BUSY_TIMEOUT_MS = 5000
  * Forward-only, numbered, one transaction each, recorded in the `schema_version` TABLE rather than
  * `PRAGMA user_version` so both dialects take one code path. Each migration is the DDL block of the
  * spec that owns it, and `scripts/check-tape-schema.mjs` pairs them by number — 1 with spec 01's
- * block, 2 with spec 02's (the pending-approval projection, 01 修补 7). A migration is never edited
- * once shipped: migration 1's file stays byte for byte what spec 01 shipped.
+ * block, 2 with spec 02's (the pending-approval projection, 01 修补 7), 3 with the session-basics
+ * spec's (`session_meta`: the one table here that is neither Tape nor a projection). A migration is
+ * never edited once shipped: migration 1's file stays byte for byte what spec 01 shipped.
  */
 const MIGRATIONS: readonly { readonly version: number; readonly sql: string }[] = Object.freeze([
   { version: 1, sql: migration001 },
   { version: 2, sql: migration002 },
+  { version: 3, sql: migration003 },
 ])
 
 /** The newest schema this build can run. A file above it is refused, not migrated backwards. */
@@ -123,6 +130,12 @@ export const PROGRAM_SCHEMA_VERSION = MIGRATIONS.reduce(
   (highest, migration) => Math.max(highest, migration.version),
   0,
 )
+
+/**
+ * A file that was last written before this version carries copies of deleted text in its free pages
+ * (the store did not zero them then). Opening such a file vacuums it once, right after the ladder.
+ */
+const SECURE_DELETE_SINCE_VERSION = 3
 
 /** Rows are read back in one shape; the order is the DDL's. */
 const ENTRY_COLUMNS =
@@ -146,6 +159,9 @@ export const READ_BY_SOURCE_SQL =
 const PENDING_COLUMNS =
   'session_id, run_id, request_seq, call_ordinal, wait_kind, entry_id, created_at'
 const PENDING_ORDER = 'ORDER BY created_at, session_id, run_id, request_seq, call_ordinal'
+
+/** `session_meta`'s columns as the port reads them back. */
+const META_COLUMNS = 'session_id, title, pinned_at, archived_at, unread'
 
 /** Internal page size for the full scans that live behind the port (`rebuildProjections`). */
 const SCAN_PAGE = 1000
@@ -179,6 +195,11 @@ export interface SqliteTapeStoreOptions {
    * clocks stops at the package boundary).
    */
   readonly now?: () => number
+  /**
+   * Where the store writes the one-line notes it owes (docs/features/session-basics §SQLite 实现约束):
+   * a WAL checkpoint a reader blocked, a `VACUUM` that failed. Absent = nothing is written anywhere.
+   */
+  readonly log?: (line: string) => void
 }
 
 /** A value SQLite can bind, or return once normalised. */
@@ -224,6 +245,7 @@ export function createSqliteTapeStore(options: SqliteTapeStoreOptions): TapeStor
   if (tenantId.length === 0) throw new TypeError('identity.tenantId must not be empty')
   const reduce: ProjectionReducer = options.project ?? project
   const now = options.now ?? Date.now
+  const log = options.log ?? ((): void => {})
   const busyTimeoutMs = options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS
   // It goes into a PRAGMA, which takes no parameters, so it is validated rather than interpolated
   // blindly.
@@ -260,6 +282,11 @@ export function createSqliteTapeStore(options: SqliteTapeStoreOptions): TapeStor
     db.pragma(`busy_timeout = ${busyTimeoutMs}`)
     db.pragma('foreign_keys = ON')
     db.pragma('cache_size = -16000')
+    // Per connection, not in the file: every write from here on zeroes the space it frees, so the old
+    // copy a rewrite, a retraction or a page split leaves behind is not left for a later delete to
+    // miss (docs/features/session-basics §SQLite 实现约束; P2: on only while deleting it missed 70 of
+    // 150 layouts, on from the open it missed none).
+    db.pragma('secure_delete = ON')
     // The authoritative re-check: another process may have migrated the file between the read-only
     // probe above and this connection.
     const current = readSchemaVersion(statements)
@@ -270,6 +297,11 @@ export function createSqliteTapeStore(options: SqliteTapeStoreOptions): TapeStor
     if (current >= 1) assertFileTenant()
     migrate(current)
     bindTenant()
+    // A file with data from before `secure_delete` was on holds old copies in its free pages that
+    // nothing but a rewrite of the whole file reaches. Once: the next open sees version 3.
+    if (current >= 1 && current < SECURE_DELETE_SINCE_VERSION) vacuumOnce()
+    // Every open cuts the log to nothing, which also finishes a checkpoint an earlier delete could not.
+    truncateWal('open')
   } catch (error) {
     // A refused file must not leave a handle (and its -wal / -shm companions) behind.
     db.close()
@@ -308,6 +340,46 @@ export function createSqliteTapeStore(options: SqliteTapeStoreOptions): TapeStor
       }
       assertTenant(readText(row, 'tenant_id'))
     })
+  }
+
+  /**
+   * `VACUUM` of a file written before migration 3, then the log is cut by the checkpoint of the open
+   * that follows. A failure (the disk is too full: it needs room for a second copy) is one line and not
+   * retried — the migration has committed, and every later write is under `secure_delete` anyway; only
+   * the copies from before are left (§防谁和怎么定级 「不防什么」).
+   */
+  function vacuumOnce(): void {
+    try {
+      execute('VACUUM')
+    } catch (error) {
+      log(`[tape] ${file}: the one-time VACUUM did not run: ${describe(error)}`)
+    }
+  }
+
+  /**
+   * `PRAGMA wal_checkpoint(TRUNCATE)`: writes the log back into the file and cuts it to zero bytes, so
+   * the old page images in it go too. With a reader holding a snapshot it waits for the reader, and
+   * `busy_timeout` would have it wait five seconds with the main thread — better-sqlite3 is
+   * synchronous — so the timeout is 0 for this one statement: it answers busy at once, one line is
+   * written, and a later delete or open does it. It never throws: it runs after the data change it
+   * belongs to has committed.
+   */
+  function truncateWal(after: 'open' | 'delete'): void {
+    try {
+      db.pragma('busy_timeout = 0')
+      let busy: number
+      try {
+        const rows = db.pragma('wal_checkpoint(TRUNCATE)') as Array<{ busy: number }>
+        busy = rows[0]?.busy ?? 0
+      } finally {
+        db.pragma(`busy_timeout = ${busyTimeoutMs}`)
+      }
+      if (busy !== 0) {
+        log(`[tape] ${file}: the WAL was not truncated after ${after}: a reader holds it; later`)
+      }
+    } catch (error) {
+      log(`[tape] ${file}: the WAL checkpoint after ${after} failed: ${describe(error)}`)
+    }
   }
 
   /** The read-only half, run before the ladder. An absent row is the crash window migration 1 leaves. */
@@ -1123,6 +1195,58 @@ export function createSqliteTapeStore(options: SqliteTapeStoreOptions): TapeStor
       })
     },
 
+    readSessionMeta(sessionIds: readonly string[]): Promise<ReadonlyMap<string, SessionMetaRow>> {
+      return open(() => {
+        assertReadLimit(sessionIds.length, 'sessionIds')
+        for (const sessionId of sessionIds) assertTapeId(sessionId, 'sessionId')
+        const ids = [...new Set(sessionIds)]
+        const rows = prepare(
+          `SELECT ${META_COLUMNS} FROM session_meta WHERE tenant_id = ? ` +
+            `AND session_id IN (${ids.map(() => '?').join(', ')})`,
+        ).all([tenantId, ...ids])
+        return new Map(rows.map((row) => [readText(row, 'session_id'), toMetaRow(row)] as const))
+      })
+    },
+
+    writeSessionMeta(
+      sessionId: string,
+      patch: SessionMetaPatch,
+      writtenAt: number,
+    ): Promise<SessionMetaRow | null> {
+      return open(() => {
+        assertTapeId(sessionId, 'sessionId')
+        assertSafeInteger(writtenAt, 'session meta updatedAt')
+        return transact(() => {
+          // The session is looked up inside the transaction that writes, so a row never outlives it.
+          if (selectHead(sessionId) === undefined) return null
+          const existing = prepare(
+            `SELECT ${META_COLUMNS} FROM session_meta WHERE tenant_id = ? AND session_id = ?`,
+          ).get([tenantId, sessionId])
+          const row = mergeSessionMeta(
+            sessionId,
+            existing === undefined ? undefined : toMetaRow(existing),
+            patch,
+          )
+          prepare(
+            'INSERT INTO session_meta (tenant_id, session_id, title, pinned_at, archived_at, unread, ' +
+              'updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
+              'ON CONFLICT (tenant_id, session_id) DO UPDATE SET title = excluded.title, ' +
+              'pinned_at = excluded.pinned_at, archived_at = excluded.archived_at, ' +
+              'unread = excluded.unread, updated_at = excluded.updated_at',
+          ).run([
+            tenantId,
+            sessionId,
+            row.title,
+            row.pinnedAt,
+            row.archivedAt,
+            row.unread ? 1 : 0,
+            writtenAt,
+          ])
+          return row
+        })
+      })
+    },
+
     resetSession(q: TapeResetSessionQuery): Promise<AppendResult> {
       return open(() => {
         assertTapeId(q.sessionId, 'sessionId')
@@ -1175,10 +1299,10 @@ export function createSqliteTapeStore(options: SqliteTapeStoreOptions): TapeStor
 
     deleteSession(sessionId: string): Promise<void> {
       return open(() => {
-        transact(() => {
+        const deleted = transact(() => {
           // An unknown session changes nothing and does not throw — and under acceptance 4 another
           // tenant's session IS an unknown session, so this must not so much as open a gate.
-          if (selectHead(sessionId) === undefined) return
+          if (selectHead(sessionId) === undefined) return false
           withGate(sessionId, 'delete', () => {
             prepare('DELETE FROM tape_entry WHERE tenant_id = ? AND session_id = ?').run([
               tenantId,
@@ -1186,11 +1310,21 @@ export function createSqliteTapeStore(options: SqliteTapeStoreOptions): TapeStor
             ])
           })
           clearProjections(sessionId)
+          // Not a fact and not a projection, but the user's title for the session is in it: it goes
+          // in the same transaction, so no row of a deleted session outlives it.
+          prepare('DELETE FROM session_meta WHERE tenant_id = ? AND session_id = ?').run([
+            tenantId,
+            sessionId,
+          ])
           prepare('DELETE FROM session_head WHERE tenant_id = ? AND session_id = ?').run([
             tenantId,
             sessionId,
           ])
+          return true
         })
+        // After the commit: the log still holds the page images of what was just deleted until it is
+        // written back and cut (§删除语义).
+        if (deleted) truncateWal('delete')
       })
     },
 
@@ -1361,6 +1495,23 @@ function normaliseValue(value: unknown, column: string, sql: string): SqlValue {
   throw new TypeError(
     `${column} came back as ${typeof value}, which this store does not map (${sql})`,
   )
+}
+
+function toMetaRow(row: SqlRow): SessionMetaRow {
+  const unread = readInt(row, 'unread')
+  if (unread !== 0 && unread !== 1) throw columnError('unread', unread, '0 or 1')
+  return {
+    sessionId: readText(row, 'session_id'),
+    title: readNullableText(row, 'title'),
+    pinnedAt: readNullableInt(row, 'pinned_at'),
+    archivedAt: readNullableInt(row, 'archived_at'),
+    unread: unread === 1,
+  }
+}
+
+/** An error as one line of text. */
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 function columnError(column: string, value: unknown, expected: string): Error {

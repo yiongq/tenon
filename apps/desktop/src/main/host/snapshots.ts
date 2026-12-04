@@ -1139,6 +1139,14 @@ export class DesktopSnapshots implements HostSnapshots {
       return new Set(ids.filter((id) => live.has(id)))
     })
   }
+  /**
+   * Whether `setWorkspace` has been called for the session in this run and `removeSession` has not
+   * forgotten it since: a draft (a new chat with a folder chosen and no first message) has a folder
+   * here and no head in the Tape. A folder the host only found on disk at start is not configured.
+   */
+  isConfigured(sessionId: string): boolean {
+    return this.sessions.get(sessionId)?.configured === true
+  }
   async removeSession(sessionId: string): Promise<void> {
     await this.ready
     const session = this.session(sessionId)

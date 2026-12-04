@@ -57,7 +57,7 @@ import { registerApprovalRoutes } from './approval-routes.js'
 import { recoveryDelayMs, startRecovery } from './startup-recovery.js'
 import { e2eRouteSeam } from './e2e-routes.js'
 import { openSessionStore } from './tape/open.js'
-import { protectedShellFiles, registerWorkspaceRoutes } from './workspace.js'
+import { dedicatedFolderFor, protectedShellFiles, registerWorkspaceRoutes } from './workspace.js'
 import { replayOnLoad } from './window-replay.js'
 import {
   MIN_WINDOW_HEIGHT,
@@ -75,6 +75,7 @@ import { registerInspectorRoutes } from './inspector-routes.js'
 import { registerSandboxRoutes } from './sandbox-routes.js'
 import { registerSnapshotRoutes, snapshotWindowCanAccess } from './snapshot-routes.js'
 import {
+  createSessionDeletion,
   createSessionRemoval,
   exposeSessionRemoval,
   refuseWhileRemoving,
@@ -334,7 +335,17 @@ async function main(): Promise<void> {
           onRemoval: (sessionId) => folderGrants.invalidate(sessionId),
           log: appLog.line('removal', 'warn'),
         })
-  const removing = (sessionId: string): boolean => removal?.removing(sessionId) ?? false
+  // What main keeps about deleted sessions (session-basics §主进程): the roots this run deleted, which
+  // join "being removed" so a send to one is refused; the orphan sweep of snapshots/ and tool-output/,
+  // after every `session.delete` and once now, after the snapshot host's start-up (session-removal.ts).
+  const deletion = createSessionDeletion({
+    removal,
+    tape,
+    profileDir: absolutePath(host.identity.profileDir),
+    snapshots: host.snapshots,
+    log: appLog.line('sweep', 'warn'),
+  })
+  const removing = deletion.removing
   exposeSessionRemoval(removal, app.isPackaged, process.env)
   const loop =
     sessions === null
@@ -460,7 +471,19 @@ async function main(): Promise<void> {
     gate: recovery.ready,
   })
   registerChatRoutes({ send: broadcast, ipcMain: routes, sessions, loop, gate: recovery.ready })
-  registerSessionRoutes({ ipcMain: routes, sessions, gate: recovery.ready })
+  registerSessionRoutes({
+    ipcMain: routes,
+    sessions,
+    gate: recovery.ready,
+    tape,
+    removal,
+    queue: loop?.queue ?? null,
+    deleted: deletion.deleted,
+    sweep: deletion.sweep,
+    runs: () => loop?.registry ?? null,
+    dedicatedFolder: (sessionId) => dedicatedFolderFor(home, host.identity, sessionId),
+    log: appLog.line('session', 'warn'),
+  })
   registerSnapshotRoutes({
     ipcMain: routes,
     sessions,

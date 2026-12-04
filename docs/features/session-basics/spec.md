@@ -98,7 +98,7 @@ session.delete        { sessionIds } → { deleted: id[]; failed: id[] }
 - `session.mark`：至少带一项；`pinned: true` 与 `archived: true` 同时出现拒收。它和 `session.rename` 只认已有的根会话，其余 id 不出现在 `items` 里。
 - `session.delete`：已经不存在的 id 算 `deleted`（照样清一次它的目录）；不是根会话的、删除抛错的进 `failed`。
 - `session.deletePreview`：只看给的 id 里的根会话；`withFolder` 是其中专用文件夹已建出来的个数，`running` 是其中有没有还没收尾的 Run（停下等批准的 Run 已以 paused 收尾，不算）。
-- 长度一律按 UTF-16 单位（zod 的 `max`），标题按规整前的原文算。
+- 长度一律按 UTF-16 单位（即 `String.length`；zod 的 `max` 数的是码点，合约里用 `refine` 数），标题按规整前的原文算。
 
 ### kernel
 
@@ -141,7 +141,8 @@ deleteSession(rootId: string, children?: readonly string[]): Promise<void> // �
 - `session.rename`、`session.mark`：先用 `rootSessionIds` 筛；`normalizeTitle`（新，同文件）把控制字符换空格、去首尾空白、连续空白并成一个。
 - `session.delete`：用 `rootSessionIds` 分出根会话、已不存在的和其余；先把这批根一起记进 `createSessionRemoval` 现有的「删除中」计数（各自删完或失败才减，期间发送与新 Run 都被拒，翻表后新起的子会话只能来自已在跑的 Run，都在 `parent_link` 里），再调一次 `childSessionsOf`；根会话逐个走 `SessionRemoval.delete`（停 Run、等租约、`deleteSession(root, 它的子会话)`、删快照与根和各子会话的落盘目录、作废文件夹授权，E2），再清掉它在 `apps/desktop/src/main/queue.ts` 里的排队与 held（`DesktopQueue` 只增 `dropRoot(root)`），把 id 记进本次运行的「已删除」集合；最后清扫一次孤儿目录。
 - 「已删除」集合并进 `refuseWhileRemoving` 的判断：发往删过的 id 的发送类请求拒收，不让第一次发送把它重建（E2）。
-- 孤儿目录清扫（`session-removal.ts` → `sweepOrphanFolders`，新）：列出 `snapshots/` 与 `tool-output/` 下名字是 canonical UUID 的目录，逐个用 store 的 `head` 查，本租户没有 head 的算孤儿。`snapshots/` 下的交快照宿主删：调 `host.snapshots.removeSession(id)`（`apps/desktop/src/main/host/snapshots.ts` → `DesktopSnapshots.removeSession`：先等宿主 `ready`，中止并等完进行中的拷贝，删目录，清掉内存里记着的这个会话；没见过的 id 只删目录），清扫自己不碰这个目录；`tool-output/` 下的直接删。每次 `session.delete` 之后跑一次；每次启动在快照宿主 `ready` 之后跑一次（宿主的 `initialize` 先把已有目录认完，清扫再删，两者不交错），不挡启动恢复的闸（孤儿没有 head，列表和路由都碰不到它）。失败只记一行，下次再扫。
+- 孤儿目录清扫（`session-removal.ts` → `sweepOrphanFolders`，新）：列出 `snapshots/` 与 `tool-output/` 下名字是 canonical UUID 的目录，逐个用 store 的 `head` 查，本租户没有 head 的算孤儿，起草中的新对话除外（下一条）。`snapshots/` 下的交快照宿主删：调 `host.snapshots.removeSession(id)`（`apps/desktop/src/main/host/snapshots.ts` → `DesktopSnapshots.removeSession`：先等宿主 `ready`，中止并等完进行中的拷贝，删目录，清掉内存里记着的这个会话；没见过的 id 只删目录），清扫自己不碰这个目录；`tool-output/` 下的直接删。每次 `session.delete` 之后跑一次；每次启动在快照宿主 `ready` 之后跑一次（宿主的 `initialize` 先把已有目录认完，清扫再删，两者不交错），不挡启动恢复的闸（孤儿没有 head、也没有会话在用它，列表和路由都碰不到它）。失败只记一行，下次再扫。
+- 清扫认得起草中的新对话：选了文件夹、还没发第一句的新对话，宿主已为它建出 `snapshots/<id>/`，store 里却没有 head，它正在用，不是孤儿。清扫先问宿主（`apps/desktop/src/main/host/snapshots.ts` → `DesktopSnapshots.isConfigured`，新）：本次运行里配过工作区的会话不扫；宿主启动时从盘上认出来、本次运行没人配过工作区的目录，仍算孤儿。
 - 专用文件夹与用户选的文件夹，删除时一概不碰；`deletePreview` 的 `withFolder` 只用来在确认框里写明它们保留。
 
 ### 渲染端
@@ -213,7 +214,7 @@ deleteSession(rootId: string, children?: readonly string[]): Promise<void> // �
 - 边界：渲染端（显示模型输出，按不可信算）→ 主进程，经 contracts 校验；渲染端只给 id，是不是根会话、属不属于本租户、清扫哪个目录都由主进程按自己的数据定。
 - 防谁：
   - 手滑的用户：能点任何按钮、按任何键；拿不到一步删除，都要过确认框，焦点默认在「取消」。
-  - 带坏参数的请求（渲染端的 bug、被内容带偏的界面）：能发合约允许的任何请求；拿不到 profile 以外的路径（id 必须是 canonical UUID，清扫只动 profile 下两个目录里名字是 UUID、没有 head 的），拿不到别的租户（store 绑租户，01 验收 4）。
+  - 带坏参数的请求（渲染端的 bug、被内容带偏的界面）：能发合约允许的任何请求；拿不到 profile 以外的路径（id 必须是 canonical UUID，清扫只动 profile 下两个目录里名字是 UUID、没有 head、宿主也没为它配过工作区的），拿不到别的租户（store 绑租户，01 验收 4）。
 - 不防什么：
   - 被攻破的渲染端不经确认框直接调 `session.delete`：它今天已能直接调 `mcp.delete`、`customVendor.delete` 删配置，同一级；靠 renderer 沙箱与内容消毒（00、02）。要更严就改走主进程原生确认框，另开一份。
   - 已发给模型服务商的内容、备份软件里的副本、文件系统层的副本（系统快照、SSD 磨损均衡）：不在本机程序掌控内。
@@ -257,7 +258,7 @@ deleteSession(rootId: string, children?: readonly string[]): Promise<void> // �
    - 正式：store 打开后 `PRAGMA secure_delete` 读回 1；删目标会话后，连接开着时和关掉之后，`sessions.db` 与 `-wal` 的字节里都找不到任何一段哨兵。
    - checkpoint 被挡：另一个连接持着读事务时删会话，`deleteSession` 1 秒内 resolve（不卡满 5 秒），注入的 `log` 收到一行；读者结束后再删一个会话或重开 store，之后扫不到。
    - 老库：夹具是迁移 2 时期的 store 写好的库文件（写、删过一个带哨兵的会话，删后还扫得到），连同生成脚本留在仓库里；重开后迁移 3 跑完扫不到，`VACUUM` 只跑这一次（包住驱动数，再重开不跑）。
-   - 清扫：`snapshots/` 与 `tool-output/` 下没有 head 的 UUID 目录在启动时和删除后被删，有 head 的、名字不是 UUID 的不动；`snapshots/` 下的经 `removeSession(id)` 删（用例数调用，清扫自己不删这个目录），启动那次在快照宿主 `ready` 之后才列目录；删目录抛错时记一行、下次启动删掉；`deletePreview` 的两个数照 §合约 的定义。
+   - 清扫：`snapshots/` 与 `tool-output/` 下没有 head 的 UUID 目录在启动时和删除后被删，有 head 的、名字不是 UUID 的不动；`snapshots/` 下的经 `removeSession(id)` 删（用例数调用，清扫自己不删这个目录），启动那次在快照宿主 `ready` 之后才列目录；删目录抛错时记一行、下次启动删掉；起草中的新对话（真 `DesktopSnapshots` 上 `setWorkspace` 过、store 里没有 head）的 `snapshots/<id>/` 在删别的会话后仍在、宿主仍认得它，而宿主启动时从盘上认出来、没人配过工作区的 UUID 目录照样被清扫；`deletePreview` 的两个数照 §合约 的定义。
 5. 合约（单测）：五条路由在 `ipcRoutes` 里；多余字段、非 canonical 的 id、标题超 200、`limit` 或 id 数超 200、空 id 列表、`session.mark` 一项都不带、`pinned` 与 `archived` 同为 true，都被拒。
 6. 侧栏分组（单测）：「置顶」只有置顶且没归档的、按置顶时刻倒序，没有就不出；「最近」是没置顶没归档的最新 8 个；有会话就出「查看全部」，一个都没有只写「还没有对话」；加载中与第一页读失败两种文案，「重试」再读一次；后面某页读失败时已显示的照旧，「重试」从那页接着读；只剩已归档的只出「查看全部」；两组初始都展开；只读到第一页时，置顶组只出已读到的置顶行，后面的页读到后补进来。
 7. 侧栏行（e2e）：长标题单行省略、悬停出全名；当前行带 `aria-current="page"`；未读行有圆点；悬停或键盘焦点在行上出「…」；新会话发出第一句后出现在「最近」最上面并高亮；组名能折叠、展开。
@@ -295,3 +296,6 @@ deleteSession(rootId: string, children?: readonly string[]): Promise<void> // �
 ## 修订记录
 
 从 ready 起每次改动记一行：日期 · 哪一节 · 为什么 · 相关的提交号或 PR 号。
+
+- 2026-12-04 · §主进程「孤儿目录清扫」、§攻击面里清扫那一句、验收 4 的清扫一条 · 新增接口 `DesktopSnapshots.isConfigured`（及清扫所用 `OrphanSnapshotHost` 的可选成员 `isConfigured`），owner 2026-12-04 对话里经提问点名同意，原话「同意 session-basics 加 isConfigured（推荐）」；效果上只少删、不放宽规矩 4：起草中的新对话有 `snapshots/<id>/` 而没有 head，照「没有 head 就是孤儿」会在删别的会话时被扫掉，孤儿改为没有 head 且本次运行里快照宿主没为它配过工作区，原「列表和路由都碰不到它」一句随之改写 · eb1d895（修复）、6a35f2b（复现）
+- 2026-12-04 · §合约 长度一行 · 澄清：「按 UTF-16 单位」是原意，括号里「zod 的 `max`」与它不符（zod 4.6.5 的 `max` 数码点，101 个表情会放过），合约一直用 `refine` 数 UTF-16 单位，括号改成照实写 · 4ede74e（合约）、142d3d3（响应一侧的用例）

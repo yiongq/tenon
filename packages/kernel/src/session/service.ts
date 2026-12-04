@@ -71,6 +71,11 @@ import { readSessionEntries } from '../loop/batch.js'
 import { createTape } from '../tape/tape.js'
 import type { TapeFact } from '../tape/tape.js'
 import { carryEntries, readSessionFacts } from './facts.js'
+import * as listing from './listing.js'
+import type { RootSessionRow, SessionListCursor } from './listing.js'
+
+export { FIRST_TEXT_MAX, firstTextOf } from './listing.js'
+export type { RootSessionRow, SessionListCursor } from './listing.js'
 
 /**
  * How far down the newest-first session list `latestSession` looks for one with messages. A page, not
@@ -252,8 +257,32 @@ export interface SessionService {
     change: WorkspaceChange
     dedicated: AbsolutePath
   }): Promise<WorkspaceResult>
-  /** Physical delete: facts, head, projections, cursors. */
-  deleteSession(sessionId: string): Promise<void>
+  /**
+   * Physical delete of a root and, one by one before it, every sub-agent session that points at it
+   * (docs/features/session-basics §kernel): `children` when given (an empty list counts), otherwise a
+   * `childSessionsOf([sessionId])` of its own; plus the ones the root's current incarnation links, which
+   * the list may predate. Each is its own gated transaction and the root goes last, so a failure in the
+   * middle leaves the root still listed, and a second call finishes the job. A clear
+   * (`resetSession`) leaves the sub-agent sessions alone.
+   */
+  deleteSession(sessionId: string, children?: readonly string[]): Promise<void>
+  /**
+   * One page of the root sessions that have messages, sub-agent sessions and empty ones left out, in
+   * `listSessions` order (`updatedAt` descending, then session id). `next` is null when nothing follows.
+   * `limit` is 1..`MAX_READ_LIMIT`.
+   */
+  listRootSessions(q: { readonly limit: number; readonly after?: SessionListCursor }): Promise<{
+    readonly items: readonly RootSessionRow[]
+    readonly next: SessionListCursor | null
+  }>
+  /** Which of the ids are existing root sessions; 1..`MAX_READ_LIMIT` ids, else `TapeReadLimitError`. */
+  rootSessionIds(sessionIds: readonly string[]): Promise<ReadonlySet<string>>
+  /**
+   * Each root's sub-agent sessions, earlier incarnations' included, off one walk over every session;
+   * 1..`MAX_READ_LIMIT` roots, else `TapeReadLimitError`. The store has no index by parent, so a caller
+   * with several roots asks once.
+   */
+  childSessionsOf(rootIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>
   /**
    * What a renderer opens on after a restart: the newest session that HAS messages and the last
    * `limit` of them, or null when the store holds none at all.
@@ -361,16 +390,7 @@ export function constructSessionService(
    * session with no `profile_set` (phase 1's) is a root (§启动恢复与发送防护).
    */
   async function rootSessionOf(sessionId: string): Promise<string> {
-    const first = await tape.readBySource({
-      sessionId,
-      sourceType: 'session',
-      sourceId: sessionId,
-      limit: 8,
-    })
-    const profile = first.find((entry) => entry.name === 'session/profile_set')
-    const parent = (profile?.payload['subagentOf'] as { sessionId?: unknown } | undefined)
-      ?.sessionId
-    return typeof parent === 'string' ? parent : sessionId
+    return (await listing.parentOf(tape, sessionId)).parent ?? sessionId
   }
 
   /** The rows with each assistant row's calls attached, read off the Tape once per page. */
@@ -454,10 +474,25 @@ export function constructSessionService(
       })
     },
 
-    deleteSession(sessionId: string): Promise<void> {
-      // The root's mailbox too: a sub-agent card its tree waits on is closed first (§待批表).
-      return loop.removalTurn(sessionId, () => tape.deleteSession(sessionId))
+    deleteSession(sessionId: string, children?: readonly string[]): Promise<void> {
+      // The root's mailbox too: a sub-agent card its tree waits on is closed first (§待批表). The
+      // children go first, one transaction each, the root last: a failure in between leaves the root
+      // listed and a second delete finishes it.
+      return loop.removalTurn(sessionId, async () => {
+        const scanned =
+          children ?? (await listing.childSessionsOf(tape, [sessionId])).get(sessionId) ?? []
+        const linked = await listing.linkedChildren(tape, sessionId)
+        for (const child of new Set([...scanned, ...linked])) {
+          // oxlint-disable-next-line no-await-in-loop -- one gated transaction after another
+          await tape.deleteSession(child)
+        }
+        await tape.deleteSession(sessionId)
+      })
     },
+
+    listRootSessions: (q) => listing.listRootSessions(tape, q),
+    rootSessionIds: (sessionIds) => listing.rootSessionIds(tape, sessionIds),
+    childSessionsOf: (rootIds) => listing.childSessionsOf(tape, rootIds),
 
     async latestSession(q): Promise<LatestSession | null> {
       // `listSessions` is newest first — but it ranks by `updated_at`, which `session/start` bumps
