@@ -208,10 +208,14 @@ export {
   TapeTenantMismatchError,
   assertReadKinds,
   assertReadLimit,
+  assertSafeInteger,
+  mergeSessionMeta,
 } from './tape/store.js'
 export type {
   MessageRow,
   SessionHead,
+  SessionMetaPatch,
+  SessionMetaRow,
   SessionSummary,
   TapeAppendBatch,
   TapeListMessagesQuery,
@@ -365,7 +369,7 @@ export type {
   SnapshotPreviewResult,
   SnapshotRestoreResult,
 } from './loop/restore.js'
-export { createSessionService } from './session/service.js'
+export { FIRST_TEXT_MAX, createSessionService } from './session/service.js'
 export type {
   AnswerResult,
   ContinueRunResult,
@@ -374,9 +378,11 @@ export type {
   ListMessagesQuery,
   RecoverResult,
   ResumeResult,
+  RootSessionRow,
   SendQuery,
   SendResult,
   SessionIncarnation,
+  SessionListCursor,
   SessionMessageRow,
   SessionService,
   SessionServiceOptions,

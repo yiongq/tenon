@@ -242,18 +242,20 @@ describe('opening the file (acceptance 18)', () => {
     await first.store.close()
 
     const raw = rawConnection(first.file)
-    expect(PROGRAM_SCHEMA_VERSION).toBe(2)
+    expect(PROGRAM_SCHEMA_VERSION).toBe(3)
     expect(raw.prepare('SELECT version FROM schema_version ORDER BY version').all()).toEqual([
       { version: 1 },
       { version: 2 },
+      { version: 3 },
     ])
-    // Both DDL files' objects, all of them, in one file.
+    // The three DDL files' objects, all of them, in one file.
     expect(tableNames(raw)).toEqual([
       'message_projection',
       'pending_approval_projection',
       'projection_cursor',
       'schema_version',
       'session_head',
+      'session_meta',
       'session_projection',
       'tape_entry',
       'tape_maintenance',
@@ -280,6 +282,7 @@ describe('opening the file (acceptance 18)', () => {
     expect(raw.prepare('SELECT version FROM schema_version ORDER BY version').all()).toEqual([
       { version: 1 },
       { version: 2 },
+      { version: 3 },
     ])
     raw.close()
     await opened.store.close()
@@ -338,9 +341,11 @@ describe('opening the file (acceptance 18)', () => {
 
     const upgraded = openStore({ label: 'v1-upgrade', profileDir })
     const raw = rawConnection(dbFile(profileDir))
+    // The ladder carries on past 2 (session-basics' migration 3); what this case checks is rung 2.
     expect(raw.prepare('SELECT version FROM schema_version ORDER BY version').all()).toEqual([
       { version: 1 },
       { version: 2 },
+      { version: 3 },
     ])
     expect(tableNames(raw)).toContain('pending_approval_projection')
     raw.close()

@@ -1478,13 +1478,16 @@ it.each(['reset', 'delete'] as const)(
     if (pending?.waitKind !== 'approval') throw new Error('missing child card')
     if (action === 'reset') await h.service.resetSession(SESSION)
     else await h.service.deleteSession(SESSION)
-    // §待批表: the child's Tape outlives the root's facts, so its row is closed, not left listed.
+    // §待批表: a clear leaves the child's Tape behind the root's facts, so its row is closed, not left
+    // listed. A delete (session-basics: it cascades) takes the child's Tape with the root's, so there is
+    // no row to close and nothing left to answer.
     expect(await h.service.listPendingRoots({ limit: 20 })).toEqual([])
     const child = (await h.store.readRange({ sessionId: pending.card.sessionId, limit: 1000 }))
       .entries
-    expect(child.find((e) => e.name === 'tool/approval_resolved')?.payload).toMatchObject({
-      outcome: 'cancelled-by-stop',
-    })
+    expect(
+      child.filter((e) => e.name === 'tool/approval_resolved').map((e) => e.payload['outcome']),
+    ).toEqual(action === 'reset' ? ['cancelled-by-stop'] : [])
+    expect((await h.store.head(pending.card.sessionId)) === null).toBe(action === 'delete')
     expect(await h.store.listPendingApprovals({ limit: 20 })).toEqual([])
     const { service } = restarted(h)
     const delivered = h.host.confirmRequests.length
@@ -1499,7 +1502,7 @@ it.each(['reset', 'delete'] as const)(
         decision: 'allow',
         origin: null,
       }),
-    ).toEqual({ status: 'already-resolved' })
+    ).toEqual({ status: action === 'reset' ? 'already-resolved' : 'not-found' })
   },
 )
 

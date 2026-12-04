@@ -2790,6 +2790,8 @@ export function tapeConformanceCases(
         ['listMessages', () => fixture.store.listMessages({ sessionId, limit: 10 })],
         ['listPendingApprovals', () => fixture.store.listPendingApprovals({ limit: 10 })],
         ['rebuildProjections', () => fixture.store.rebuildProjections(sessionId)],
+        ['readSessionMeta', () => fixture.store.readSessionMeta([sessionId])],
+        ['writeSessionMeta', () => fixture.store.writeSessionMeta(sessionId, { unread: true }, 1)],
         [
           'resetSession',
           () => {
