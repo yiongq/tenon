@@ -451,3 +451,10 @@ on.deleteFlow?.open === true
 说明：验收 8 的 `quietRouteCalls` 是「隔 300ms 两次读数相同」的估计，CI 慢到 CUR 那五个读超过 300ms 时，仍可能在 CUR 的 resume 之前就判为静了；它在 e9d7629 的 CI 上绿。若以后再红在这一例，改成确定的写法：点 CUR 之前记下计数，等它涨到 +1（每次切换恰好一次）再当基线。
 
 - [建议] 第 2 轮「叠两层」的修法里，删除失败改为侧栏底部常驻提示，是 ready 之后新增的状态与界面元素（App 的 notice、SessionUi.notice 与 dismissNotice、Sidebar 的 `<output>` 区与「关闭」），spec 修订记录写成「澄清（只收紧）」、decisions 记成自定，与 docs/spec-driven-dev.md「ready 之后…新增状态、机制…一律先要 owner 点名批准，不能记成自定」不符 · 证据：App.tsx 的 notice 与 setNotice；runtime/session-ui.ts 的 notice、dismissNotice；Sidebar.tsx 的 sidebar-notice · 已修 c897d33（owner 2026-12-05 对话里经提问点名同意，原话「同意 session-basics 加删除失败提示（推荐）」；修订记录改写为「新增，owner 点名」，decisions 那条移进「owner 原话」；「框不叠」那一行仍是收紧，不动）
+
+## 评审 · 2026-12-05 · 审过 11cc006
+
+结论：通过。只看 `git show 11cc006`：只动了 `.github/workflows/ci.yml` 里 `spec-check` 作业的 `timeout-minutes`（30 → 60）这一行，作业的 `needs`、`if` 和三步检查（`spec-check.py`、`--red-on-base`、`--mutants`）都没改，没有放宽任何检查内容；上限只决定跑多久被取消，登记的突变仍须全部变红。c897d33..11cc006 之间除这一行外只改了 log.md、plan.md。owner 在对话里选了「把上限改成 60 分钟（推荐）」。改了门禁文件，不开自动合并，由 owner 合。
+范围：补审一行 CI 改动，新上下文子 agent（Opus），只读；读了 `git show 11cc006`、该作业在 11cc006 上的全文、`git diff --stat c897d33..11cc006`。
+突变：不出（只改了超时上限，没有能出突变的判断逻辑）。
+发现：无。
