@@ -143,8 +143,10 @@ D1–D4 是 2026-12-04 出的卡，owner 当天都选了推荐项。同日 owner
 - 自定：列表恰好读满一页时的 `next`（段 1 实现时定） · 之后没有可列的根会话就回 null：多读一个根才决定有没有下一页，页数恰好整除时最后一页的 `next` 为 null · 不多出一次空读；不改游标定义。
 - 自定：`session.rename` 规整后为空（段 1 实现时定） · 存 `title: null`（回到默认标题），回的 `item.title` 为 null · 空串不进库，合约的 `title` 是 1..200 或 null。
 - 自定：`session.mark` 对已归档行传 `pinned: true`（段 1 实现时定） · 忽略这一项、不写、回当前行，同一批其余的照常处理 · 合约只拒同一请求里 `pinned` 与 `archived` 同为 true；已归档的行再置顶若让 store 抛错，批量会做一半。
-- 自定：合约的长度怎么数（段 1 实现时定） · 标题与首句用 `.refine((s) => s.length <= 200)`，不用 `.max(200)` · 现用的 zod 4.6.5 的 `max` 数的是码点，不是 UTF-16 单位，101 个表情会放过；spec 的「zod 的 `max`」括号与「按 UTF-16 单位」不符，取后者。
-- 自定：`session.rename`、`session.mark` 答的那一行从哪来（段 1 实现时定） · `firstText` 用 kernel 另导出的 `firstTextOf`（同一个切法）；`activeAt` 在「从 head 最后一条事实的时间往下」的一页 `listSessions` 里找这个会话的投影 `updatedAt`，一页里没有就用 head 的 `updatedAt` · 端口没有按 id 查投影的口子，head 的时间只可能比投影晚（工具事实不动投影），一页里几乎总找得到；渲染端本来就从读到的页取时间和首句（验收 33），这一行只管标题与标记。
+- 自定：合约的长度怎么数（段 1 实现时定） · 标题与首句用 `.refine((s) => s.length <= 200)`，不用 `.max(200)` · 现用的 zod 4.6.5 的 `max` 数的是码点，不是 UTF-16 单位，101 个表情会放过；spec 的「zod 的 `max`」括号与「按 UTF-16 单位」不符，取后者；评审第 1 轮已把 spec 的括号改正并记了修订。
+- 自定：`session.rename`、`session.mark` 答的那一行从哪来（段 1 实现时定；评审第 1 轮改） · `activeAt` 与 `firstText` 都取自 `session.list` 自己的取数路径：对要答的会话，从其中最新的 head 时间往下，一页 50 行地走 `listRootSessions`，找齐为止；没有消息的根不在列表里，答 head 的时间与 `firstText: null`；走完仍找不到（期间被删或清空）也是这样 · 端口没有按 id 查投影的口子，不加；原先用一页 `listSessions` 近似，head 比投影晚时（一条不动投影的事实，如待批的权限请求）与列表差一截，列表和答复对不上（评审探针 P2）；复用列表的路径，两处同一来源，一次批量只走一趟。代价：目标行离 head 时间远（其间别的会话很活跃）时多读几页，每页只读那 50 行的两行源。
+- 自定：清扫怎么认起草中的新对话（评审第 1 轮定，lead 裁定为收紧） · `OrphanSnapshotHost` 多一个可选的 `isConfigured(id)`，真宿主 `DesktopSnapshots.isConfigured` 回本次运行里 `setWorkspace` 配过的会话；清扫跳过配过的；宿主启动时从盘上认出来的目录没配过，照样扫 · 不是新机制：宿主本来就记着每个会话配没配过工作区，清扫只是多问一句；判据只看宿主与 store，不靠时间。
+- 自定：删除状态的接线收进一个工厂（评审第 1 轮定） · `createSessionDeletion`（`session-removal.ts`）管「本次运行删过的根」「删除中或已删」「清扫（一次一个、没有 store 不扫）」「启动时那次清扫」，`index.ts` 与测试的 `routeRig` 都用它 · 只是把原来写在 `index.ts` 里的几行挪出来，行为不变；这样「已删的根不能再发送」「启动时清扫」被测试碰得到。
 - 自定：`session.delete` 把请求里的 id 先全记进「删除中」，再放掉不是根的（段 1 实现时定） · `SessionRemoval` 只增 `reserve(ids)`（返回按 id 放一次的函数）和 `delete(id, children?)`；`rootSessionIds` 之前那一小段也不漏 · spec 写的是把这批「根」记进去，分出根要先读一次，读的这一小段里发送还能进；先全记再放，不是新机制，只是提前。
 - 自定：`session.deletePreview` 不等启动恢复的闸（段 1 实现时定） · 它只读根会话、专用文件夹与 Run 登记簿，不碰事实；spec 只点了 `session.list` 与 `session.delete` 等闸。
 - 自定：已不存在的 id 的目录（段 1 实现时定） · 不单独删，由每次 `session.delete` 之后的清扫删（没有 head 的 UUID 目录） · 照单独删就得对没有会话的 id 也停 Run、点「删除中」，第二次删同一个根会多一次停 Run。
