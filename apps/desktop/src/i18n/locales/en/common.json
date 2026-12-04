@@ -16,6 +16,45 @@
     "chatsEmpty": "No chats yet",
     "navigation": "Main navigation"
   },
+  "session": {
+    "groupPinned": "Pinned",
+    "groupRecent": "Recent",
+    "viewAll": "View all",
+    "untitled": "Untitled chat",
+    "loading": "Loading…",
+    "listFailed": "Couldn’t load the session list",
+    "retry": "Retry",
+    "unread": "Unread",
+    "moreActions": "More actions",
+    "menu": {
+      "markUnread": "Mark as unread",
+      "markRead": "Mark as read",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "rename": "Rename",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "delete": "Delete"
+    },
+    "rename": {
+      "title": "Rename",
+      "label": "Chat name",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "delete": {
+      "titleOne": "Delete this chat?",
+      "titleMany": "Delete {count} chats?",
+      "body": "This is permanent and cannot be undone.",
+      "folder": "The dedicated folder is kept.",
+      "running": "A running task is stopped first.",
+      "cancel": "Cancel",
+      "confirm": "Delete",
+      "working": "Deleting…",
+      "close": "Close",
+      "left": "{count, plural, one {# chat} other {# chats}} could not be deleted"
+    }
+  },
   "account": {
     "menu": "Account",
     "localUser": "Local profile",
