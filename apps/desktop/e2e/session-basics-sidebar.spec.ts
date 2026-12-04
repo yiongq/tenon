@@ -66,12 +66,13 @@ test('session-basics 验收 7: sidebar rows truncate, mark the current and unrea
     let { page } = launched
     await listLoaded(page)
 
-    // The two groups: 「置顶」 on top, 「最近」 under it; 「查看全部」 closes the list.
+    // The two groups: 「置顶」 on top, 「最近」 under it. 「查看全部」 comes with the all-sessions page
+    // (segment 3): an entry that does nothing is not drawn (docs/ux/components.md).
     await expect(groupOf(page, 'pinned').getByTestId('sidebar-group-toggle')).toHaveText('置顶')
     await expect(groupOf(page, 'recent').getByTestId('sidebar-group-toggle')).toHaveText('最近')
     await expect.poll(() => groupKeys(page, 'pinned')).toEqual([...SIDEBAR_AT_START.pinned])
     await expect.poll(() => groupKeys(page, 'recent')).toEqual([...SIDEBAR_AT_START.recent])
-    await expect(page.getByTestId('sidebar-view-all')).toHaveText('查看全部')
+    await expect(page.getByTestId('sidebar-view-all')).toHaveCount(0)
     // An archived session (ARCH, the newest of all) is in neither group.
     expect(await sidebarKeys(page)).not.toContain('ARCH')
 
