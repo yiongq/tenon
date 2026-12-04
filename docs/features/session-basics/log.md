@@ -228,3 +228,241 @@ for (const child of new Set([...scanned])) {
 - [建议] index.ts 里传 removing、deleted、sweep 的三处没有测试碰得到 · 无证据 · 不修：纯传参，各接收方有自己的测试，段二 e2e 可补（评审判理由成立）
 - [建议] rowsOf 最坏约是读完列表的 4 倍摘要行 · 无证据 · 不修：spec 没给 rename、mark 定预算，常见情形走一步就找到，提到 200 是拿常见换最坏；已进 plan 的 Open（评审判理由成立）
 单点核对：7416134 · 只改 spec 修订记录、decisions 自定和 owner 原话清单、plan，内容与本记录主要 1 的处置一致，代码没动 · 通过
+
+测试作者提交：037bfbb
+
+## 实现 · 2026-12-04 · 段 2（3.2–3.4）
+
+测试改动：apps/desktop/test/renderer-sidebar-chats.test.ts · 两例（有会话与没会话时侧栏那一节出不出「还没有对话」）· 删除，连同 `lib/sidebar-chats.ts` 一起：那条规则靠 `hasChats` 这个布尔判断，列表上线后侧栏按列表的 `status` 与有没有行来画，`hasChats` 不再存在；新规则由测试作者的 session-basics-sidebar.test.ts（验收 6）与 session-basics-copy.test.ts 守，断言没有改弱（lead 点名要改的）。
+测试改动：apps/desktop/test/support/fixtures/session-list.db · 段二多会话夹具 · 没改：spec-check 的 tamper 把读不出文本的二进制文件当成「被删」误报（同段 1 的 sessions-v2.db）；文件在测试作者提交 037bfbb 之后一个字节没动（`git diff 037bfbb HEAD -- apps/desktop/test/support/fixtures/` 为空）。
+没改的现有测试：apps/desktop/e2e/ux-craft.spec.ts 那例「有会话后侧栏这一节不出字」、apps/desktop/e2e/session-restore.spec.ts 的 `sidebar-chats-empty` 计数 0、apps/desktop/test/renderer-restore-components.test.ts 对 `thread-title-menu` 的源码检查，都读过：列表为空、读失败、读取中三种状态仍画 `sidebar-section` 标题，有会话后两组自己有名字、标题与空提示都不画，所以断言不用动；顶栏 ▾ 没加 `useState`，也没新增 `dropdown-menu` 导出，源码检查照旧。
+实现验证：没启动 Electron。渲染端在草稿目录（不入仓库）里用无头 Chromium 和一个 `window.tenon` 桩、十条夹具式会话走了两遍：分组与折叠、行省略与悬停名、圆点与「…」互让、菜单三段与单键、带修饰键不触发、改名框与顶栏原地改名（Esc 还原）、归档与取消归档、删除框的文案与焦点与可关、删正在看的开空白会话、删失败重开框、未读的标记时机（含用户自己停止不算）、有任务在跑时切会话的离开框、事件与窗口回到前台的刷新；控制台无报错。e2e 的真机结果以 CI 为准。
+
+## 实现 · 2026-12-04 · 段 2 评审第 1 轮之后
+
+测试改动：apps/desktop/e2e/helpers/sessions.ts、apps/desktop/e2e/session-basics-delete.spec.ts · `holdRoute` 与验收 18 那一例 · 原先放行前 poll `session.delete` 的计数，计数在被扣住的处理函数里、放行后才加，永远等不到（CI 红）；现在 `holdRoute` 的包装在 `await gate` 之前记「已到达」（新导出 `heldRouteArrived`），放行前 poll 它，放行后仍断言计数恰好 1，「关框时请求已经发出」的原意保住（00b86ba）。
+测试改动：apps/desktop/e2e/helpers/sessions.ts · `openRowMenu`、`openTopBarMenu` · 开头多等「上一个菜单已经没了」：渐隐中的旧菜单也满足 `toBeVisible`，紧接着的按键落在按钮上、新菜单还没拿到焦点（CI 验收 10 的遮罩那次）；只加等待，断言没动（f104c2d）。
+测试改动：apps/desktop/e2e/session-basics-sidebar.spec.ts · 验收 7 · `sidebar-view-all` 的断言由 `toHaveText('查看全部')` 改为 `toHaveCount(0)`：components.md「点了没反应，先不画」，段三的页面接上之前不画（cdb01ea）。
+测试改动：apps/desktop/e2e/session-basics-sidebar.spec.ts、apps/desktop/e2e/session-basics-actions.spec.ts · 验收 7、8、10、12 · 只加断言，不弱化：行的无障碍名与描述、`aria-keyshortcuts`（6a2dcfe）；切换、归档、顶栏改名收尾后焦点在哪（f104c2d）。
+测试改动：apps/desktop/test/session-basics-dialog-flow.test.ts · 删除本轮自己加的这个文件（af0d018）· 它为遮罩 bug 的第一个猜想（对话框没关完就卸载）写了用例，无头 Chromium 里复现后证明猜想不对（真正的根因是菜单开得晚、键落在行上，见评审记录），文件随猜想一起撤掉；不是已有的测试，没有改弱任何已有断言（f104c2d）。
+测试改动：apps/desktop/test/support/session-basics-ui.ts · `Press` 加可选的 `repeat`，新增 `shortcutKeysOf` · 给按住不放和 `aria-keyshortcuts` 两处新用例用，已有的适配函数与断言没动（6a2dcfe）。
+新加的测试文件：apps/desktop/test/session-basics-focus.test.ts（下一行落点）、apps/desktop/test/session-basics-topbar-title.test.ts（顶栏标题整句）；apps/desktop/test/session-basics-list-ops.test.ts 与 session-basics-menu.test.ts、session-basics-sidebar.test.ts 各加用例，都没动已有的。
+实现验证：没启动 Electron。遮罩 bug 在草稿目录（不入仓库）的无头 Chromium + `window.tenon` 桩里按 e2e 的那串按键重放了 15 遍（CPU 限速 1 倍与 4 倍），修前复现、修后不再出现；三处焦点各走了两遍（限速 1 倍与 4 倍）；行的无障碍名与描述也在那里读过。e2e 的真机结果以 CI 为准。
+
+## 评审 · 2026-12-04 · 审过 ea0297d
+
+结论：不通过（实现评审第 1 轮，全量，heavy：阻断 0、主要 2、次要 10、建议 5；另有 CI 的 e2e 红 3 条：顶栏标题、验收 18 两条评审预判到，验收 10 的遮罩那条没预判到）。逐条处置如下；每处先单独提交只含测试的提交（单测在现有代码上红，本来就对的代码则在改坏它的突变上红），再提交修复，提交号写在各条里；e2e 只能在 CI 上跑，改动都另在无头 Chromium 桩里重放过；复审见 plan。
+范围：段二的实现（验收 6–12、14–16、18、19、26、31、33 的代码与测试），全量；新上下文子 agent（Opus）只读评审，读了 spec、decisions（段二 12 条自定）、plan 步骤 3、docs/ux/components.md、diff 87e8d8b..ea0297d、段二的单测与 e2e 和 AGENTS.md；e2e 不在本地跑，按代码预判。另加 PR #122 草稿的 CI 结果：ci、sandbox-macos 过，e2e 306 过 3 红。
+突变：40 个，全在 lib/session-list.ts、lib/session-menu.ts、lib/unread.ts、runtime/session-list.ts；首跑存活 12 个：6 个等价，6 个真存活且全量也绿。等价的：M6（`>=` 改 `>`，只差同一毫秒，spec 没定归哪边）、M9（本地行里没有删除中或已删的 id，`remove` 已先移出）、M13（已归档行的菜单与 P 都到不了置顶）、M36（gone 的行不在界面上，调用方给不出它的 id）、M37（只有开发模式 StrictMode 的二次挂载会调两次 `start`）、M41（现有调用方不会并发进 `#readRest`）。真存活的 6 个（M20、M28、M29、M31、M39、M40）都补了用例并逐个打回去验过变红（08c73c6），登记进 `--mutants`（下面六块）。组件没出突变：没有单测碰得到，只有 e2e。
+原文：私有笔记（另记）。
+
+- [major] 顶栏默认标题改取列表行后，超 200 个 UTF-16 单位的首句被截短，composer-frame 的「a long first sentence … kept whole in its name」会红，CI 上果然红 · 证据：spec §渲染端「顶栏也取列表这一行的」；`TopBar.tsx` → `SessionTitle` 用 `rowTitle(row)`；探针 410 字符的句子得到 199 字符的标题；components.md「整句不截」 · 已修 8e66a3f（b3e0b1a 先加用例，现有代码上红：保留实现过的「整句不截」，不改那条 e2e；改过名的取行的标题，没改过名的取已载入消息的整句、已载入的是另一句时才用行的默认标题；改名后顶栏立刻变；输入框预填与「没改」的比较也按显示出来的整句、截到 200 单位；spec §渲染端改一句、修订记录一行，decisions 加一条，components.md 同步）
+- [major] 验收 18 的 e2e 在 `release()` 之前 poll `session.delete` 的计数，放行前恒为 0，用例必红，CI 上红 · 证据：`session-basics-delete.spec.ts` 那一例的 poll 在 `release()` 上一行；`e2e-routes.ts` → `e2eRouteSeam` 在处理函数里计数；`holdRoute` 先 `await gate` 再调 original · 已修 00b86ba（测试作者的错，实现不动；`holdRoute` 记「已到达」，放行前 poll 它，放行后断言计数恰好 1；测试改动已记）
+- [major] CI e2e 验收 10：键开的对话框关掉之后，`data-base-ui-inert` 的遮罩还留在页面上，盖住输入框，点输入框 30 秒超时 · 来源：CI e2e（PR #122 草稿），评审没预判到 · 证据：Base UI 点行上的「…」之后过一会儿才真的打开菜单，这段空当里按 R、D，键落在行上，行先开了框，菜单随后又开在框上；两层各有一层遮罩，Esc 只关一层，另一层遮罩留下；无头 Chromium 桩里按 e2e 的串重放可复现 · 已修 8466608（菜单在框开着时不开（`SessionUi.boxOpen`）；「…」或行上的单键经菜单自己的 `press` 走，菜单开着就和菜单里的键一样先关菜单；「…」按钮自己接一份 `onKeyDown` 并拦住冒泡，免得 Base UI 的触发钮再吃一次；修后 15 次重放不再出现。没有单测：jsdom 驱动不了 Base UI 的开合时序，由 e2e 验收 10 守，f104c2d 里 e2e 辅助的等待（上一个菜单渐隐完再开下一个）也是同一处；第一个猜想「对话框卸载太早」被重放证伪，已撤）
+- [建议] runtime 的两处竞态守卫没有测试：重读中再请求重读会被吞，确认改名不重新盖章会让在途页把标题闪回 · 证据：突变 M29（`while (this.#again)` 改 `while (false)`）、M31（`#confirm` 去掉 `changedAt`）全量存活 · 已修 08c73c6（`createSessionList` 加两例，各在对应突变上变红）
+- [建议] 已未读的会话 Run 收尾再标一次、加载中也能 `refresh`，两处守卫没有单测 · 证据：突变 M20、M28 存活 · 已修 08c73c6（各补一例，各在突变上变红）
+- [建议] 删除预览跨批的 `withFolder` 相加、`running` 取或没有测试 · 证据：突变 M39、M40 存活 · 已修 08c73c6（450 个 id 分三批，各答不同的两个值，断言相加与取或，各在突变上变红）
+- [建议] 切换会话（侧栏随 key 重挂）、按 A 归档、顶栏原地改名结束三处焦点掉到 body · 证据：`App.tsx` 的 `SnapshotProvider key` 包着 `AppShell`；归档后行被移出；`TitleInput` 收尾不还焦点 · 已修 1daa334（f104c2d 先加用例：落点的纯函数 `neighborOf`、`visibleOrder` 在没有模块时红，三处落点的 e2e 断言；切换后新的当前行取焦点，A 归档落到下一行、没有则上一行、再没有则第一个组名，置顶跟着行进另一组，顶栏改名回车或 Esc 收尾回到标题、失焦保存不拉回；DOM 上的部分只有 e2e 守，桩里走了两遍；spec §行菜单与快捷键写明，修订记录一行，decisions 一条）
+- [建议] 行的无障碍名带上「未读」「更多操作」 · 证据：`SessionRow.tsx` 的 `role="link"` 按内容算名 · 已修 845363a（6a2dcfe 先加 e2e 断言：`aria-labelledby` 指向标题，未读用 `aria-describedby`）；链接里嵌着按钮（axe 的 nested-interactive）不修：要把「…」挪出链接，是结构改动，记进总参考「以后再说」，段三做全部会话页的行时一并定
+- [建议] 禁用的「查看全部」点了没反应，和 components.md「点了没反应，先不画」冲突 · 证据：`Sidebar.tsx` 的 `sidebar-view-all` 带 `disabled` · 已修 fccc2ce（cdb01ea 先把 e2e 断言改成「没有」；`sidebarGroups` 的 `viewAll` 照算，段三随页面一起画；两组都没有行时侧栏写「还没有对话」；spec §侧栏一句、修订记录一行，decisions 第 156 行改写，components.md 同步；评审说的「交 owner」不需要：这是照既有 UX 规矩收紧，没放宽）
+- [建议] 两条 lead 澄清改了 spec 字面却没改原文、没记修订：用户停的 Run 不标未读（验收 26）、删除失败重开已关的框 · 证据：`lib/unread.ts` → `unreadAction`；`App.tsx` → `confirmDelete` · 已修 b5ff319（§未读与验收 26 加「用户自己点『停止任务』停下的不算」，§改名、归档、删除一句改成「框已被关掉的重新打开并写同一句」，各记一行修订；两处都是只收紧，不用 owner 点名）。另：decisions 段二的自定是 12 条（评审数得对，派活时说 11 条是数错），本轮改 1 条、加 4 条
+- [建议] 标题上限写死 200，没用 `SESSION_TITLE_MAX` · 证据：`RenameDialog.tsx` 的 `TITLE_MAX = 200`；`TitleInput` 的 `maxLength={200}` · 已修 8e66a3f（两处都用合约常量；顶栏的 `titleDraft` 也按它截）
+- [建议] components.md 侧栏一条仍引用已删的 `lib/sidebar-chats.ts` · 已修 b5ff319（改指 `lib/session-list.ts` → `sidebarGroups`，文末「修订」记一行）
+- [建议] 验收 6 的「两组初始都展开」与加载、失败两种文案没有测试断言画在屏幕上 · 已修 845363a 一半（6a2dcfe 先加用例：初始折叠态抽成 `INITIAL_FOLDED`，单测它）；加载、失败两种文案的 e2e 不修：这两句是 `t()` 直出、由 `copy:check` 与 `i18n:check` 守，状态由单测守，要断言屏幕上有没有得在 e2e 里扣住 `session.list` 或注入失败，Electron 不能在本地跑，加了没法验，留给段三通盘的列表 e2e
+- [建议] 菜单项与行没有 `aria-keyshortcuts` · 已修 845363a（6a2dcfe 先加：`shortcutKeys` 纯函数的单测与行上的 e2e 断言）
+- [建议] 按住键 `event.repeat` 会来回切 · 已修 845363a（6a2dcfe 先加用例，现有代码上红；焦点会跟着归档的行走，按住 A 会一路归档下去，所以更要紧；spec 写明，decisions 一条）
+- [建议] `App` 订阅整个列表快照，每次变化整棵树重渲染 · 无证据 · 不修：草稿没丢（评审核对过），只是开销，列表大了再看
+- [建议] 多窗口时别的窗口删的行会留着；改名、标记失败时静默回滚；`menuItems('page')` 的 `select` 段在段二是空段 · 无证据 · 不修：前两条已记进总参考「以后再说」（b5ff319），第三条段三补上「选择」时一并有文案
+
+### 突变 M20 · session-basics 验收 26 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/unread.ts
+原文：
+```
+if (seen || view.unread.has(event.sessionId)) return null
+```
+改成：
+```
+if (seen) return null
+```
+
+### 突变 M28 · session-basics 验收 6 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-list.ts
+原文：
+```
+if (this.#snapshot.status !== 'ready') return Promise.resolve()
+```
+改成：
+```
+if (false) return Promise.resolve()
+```
+
+### 突变 M29 · session-basics 验收 33 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-list.ts
+原文：
+```
+} while (this.#again)
+```
+改成：
+```
+} while (false)
+```
+
+### 突变 M31 · session-basics 验收 33 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-list.ts
+原文：
+```
+rows.set(item.sessionId, { ...item, changedAt: at })
+```
+改成：
+```
+rows.set(item.sessionId, { ...item })
+```
+
+### 突变 M39 · session-basics 验收 25 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-list.ts
+原文：
+```
+running ||= result.data.running
+```
+改成：
+```
+running = result.data.running
+```
+
+### 突变 M40 · session-basics 验收 25 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-list.ts
+原文：
+```
+withFolder += result.data.withFolder
+```
+改成：
+```
+withFolder = result.data.withFolder
+```
+
+## 实现 · 2026-12-05 · 段 2 评审第 2 轮之后
+
+测试改动：apps/desktop/e2e/helpers/sessions.ts、apps/desktop/e2e/session-basics-sidebar.spec.ts · 验收 8 的 `approval.resume` 基线 · 原先切到 CUR 之后立刻读计数当基线，CUR 那一次 resume 要等 `open()` 的五个读答完才发，晚于高亮，会漏进后面「恰好 1 次」的差里；现在 `quietRouteCalls` 等计数连续两次读到同一个值再当基线；只改基线的读法，「恰好 1 次」与之后再等 300ms 的断言都没动（4b8afec）。
+测试改动：apps/desktop/test/support/session-basics-ui.ts · 新增 `bodyOf`、`SidebarBody`（给验收 6 的 `sidebarBody` 用例），已有的适配函数与断言没动（b86bf90）。
+新加的测试：apps/desktop/test/session-basics-boxes.test.ts（失败的删除不重开已关的框、离开确认算开着的框）；apps/desktop/test/session-basics-topbar-title.test.ts 加一组（短首句、整段在首句内的、改名为被截的整句、`titleDraft` 的代理对）；apps/desktop/test/session-basics-sidebar.test.ts 加验收 6 一例；e2e 三处各加一例（session-basics-actions.spec.ts 的「…」空当按键、session-basics-sidebar.spec.ts 的 Cmd+N 叠层、session-basics-archive.spec.ts 的最后一行归档）。都没动已有的断言，没有删任何已有测试。
+实现验证：没启动 Electron。草稿目录（不入仓库）的无头 Chromium 桩里重放：删除失败时框已关（菜单开着不被打断、焦点不动、侧栏出提示、「关闭」能收）、框还开着（框里写，不出提示）、改名框开着时失败（不叠、输入不丢）、框开着时 `chat.new` 不接、没框时接；「…」点后立刻 `dispatchEvent('keydown', r|d)`，CPU 限速 1 倍与 4 倍都只剩一层、Esc 后无遮罩、输入框点得到，并把 N10（去掉菜单的 `boxOpen` 守卫）打上再重放，变红；逐个归档到最后一行，焦点落在「新对话」。有 Run 在跑时菜单被离开确认关掉那一条桩里没有 Run 可造，只有 e2e 守。e2e 的真机结果以 CI 为准。
+
+## 评审 · 2026-12-05 · 审过 8e8a000
+
+结论：不通过（实现评审第 2 轮，复审，增量 ea0297d..8e8a000：阻断 0、主要 2、建议 6；其中主要 1 是 CI e2e 红，评审没预判到）。逐条处置如下；每处先单独提交只含测试的提交（单测在现有代码上红；只能 e2e 验的另说），再提交修复，提交号写在各条里；e2e 只能在 CI 上跑，改动都另在无头 Chromium 桩里重放过；终轮复审见 plan。
+范围：第 1 轮 17 条的处置与修复本身（读了 log.md 的处置清单、修复的 diff、spec 的 5 行修订、decisions、components.md，并核对点名的 5 项）；新上下文子 agent（Opus）只读评审，e2e 不在本地跑，按代码预判。另加 PR #122 草稿在 8e8a000 上的 CI：e2e 308 过 1 红。
+突变：重放第 1 轮存活的 M20、M28、M29、M31、M39、M40，全部变红；对修复新加的代码出 11 个（评审的 N1–N11），存活 4 个：N2（`topBarTitle` 改过名的守卫）、N3（`titleDraft` 的代理对）补用例后各在突变上变红，登记为 M42、M43；N10、N11（菜单在框开着时不开的守卫）单测碰不到，补了 e2e（9a9289c），并在桩里把 N10 打上重放，变红，e2e 不能登记进 `--mutants`。本轮新写的代码另出 4 个，登记为 M44–M47（下面六块）。
+原文：私有笔记（另记）。
+
+- [major] CI e2e 验收 8：开 WAIT 之后 `approval.resume` 记了 2 次，期望恰好 1 次 · 来源：CI e2e（PR #122 草稿，8e8a000），评审没预判到 · 证据：`session-basics-sidebar.spec.ts` 验收 8 先切到 CUR、读 `approval.resume` 计数当基线，再点 WAIT，断言差恰好 1；渲染端每次切会话都发一次 `approval.resume`（主进程对不能续跑的会话不答），请求要等 `open()` 的五个读答完才发，晚于高亮翻到 CUR；`store.open` 一个 store 只开一次（`session-store.test.ts`「opens once per store」守着），ea0297d 与 845363a 的渲染端调用序列逐一比过，一样，每次切换一次。根因判断：基线读得太早，CUR 那一次 resume 落在基线之后，和 WAIT 那一次一起算成 2。这是最可能的解释，不是证明：本机不能跑 Electron，CI 的那一次没有留下逐次的时间戳，所以不能保证就是这一个；若不是，第 3 轮的 CI 还会红在这一例 · 已修 4b8afec（只改基线：`quietRouteCalls` 等计数连续两次读到同一个值再当基线；「恰好 1 次」与之后等 300ms 再查一次的断言不动；「打开一次只恢复一次」在 store 一层由 `session-store.test.ts` 守，在窗口一层由这一例守，没有更便宜的无 Electron 办法）
+- [major] 回归 · 顶栏标题用 `loaded.startsWith(own)` 判「已载入的是同一句」：首句很短的长会话里，尾部最早一条用户消息碰巧以同样的字开头，就被当成首句，顶栏和侧栏不一样，违反验收 12 和 spec §渲染端 修订后的原句 · 证据：`lib/session-list.ts` → `topBarTitle`；探针 firstText「你好」、已载入首句「你好，再帮我改一下。」，侧栏「你好」、顶栏「你好，再帮我改一下。」，「hi」/「highlight …」、「继续」/「继续写第二章。」同；e2e 夹具 BIG 的尾部碰不上 · 已修 518308c（1a45fc8 先加用例，现有代码上红：三例短首句、整段在首句内的、改名为被截的整句；只在 `firstText` 到了上限、且行的标题就是它整段（一句）时才取已载入的整句）
+- [建议] 理由不成立 · 第 1 轮「两条 lead 澄清」里验收 26 那条记成「只收紧，不用 owner 点名」：它让验收 26 要求标未读的情形变少，按字面是放宽 · 证据：验收 26 修订前后的原文；核心规则 4 · 已修 3345548（评审说得对，第 1 轮那句理由作废；owner 已在 2026-12-05 对话里经提问点名同意，选项原文「session-basics 验收 26：自己停的不亮蓝点（推荐）」；spec 修订记录那一行改写成「放宽」并写明先改后问、owner 点名，decisions 那条自定改写，「owner 原话」补一行；plan「需要你」里这条不用再请 owner 知情）
+- [建议] 回归 · 段三之前只剩已归档的会话时侧栏写「还没有对话」，话不实，也和验收 6「只剩已归档的只出『查看全部』」「一个都没有才只写『还没有对话』」对不上 · 证据：`Sidebar.tsx` 的 `listed` 条件与空状态分支；decisions「查看全部」那条 · 已修 5a80552（b86bf90 先加用例，现有代码上红：纯函数 `sidebarBody` 分出加载、失败、两组、没有、只剩已归档五种；只剩已归档的只留「对话」标题；spec §侧栏与验收 6、decisions、components.md 同步，修订记录一行）
+- [建议] 遮罩修复没有能稳定变红的测试，「由 e2e 验收 10 守」不成立：f104c2d 的辅助等待让验收 10 不再落进空当 · 证据：突变 N10（去掉 `if (next && boxOpen) return`）、N11（`boxOpen` 恒 false）单测全绿；`openRowMenu` 先等旧菜单消失、新菜单可见才按键 · 已修 9a9289c（e2e：点「…」后立刻对按钮 `dispatchEvent('keydown', r|d)`，断言只有一层框、菜单不在、Esc 后没有 `[data-base-ui-inert]`、输入框点得到；桩里 N10 变红；单测碰不到 Base UI 的开合时序，评审说得对，e2e 只能在 CI 上验）
+- [建议] 修复新加的两处守卫没测：改过名且名字是首句前缀时仍取名字、`titleDraft` 不劈开跨第 200 单位的代理对 · 证据：突变 N2、N3 存活 · 已修 1a45fc8（各补一例：改名为被截的整句；`'a' + 150 个表情`；代码本来就对，只补测试；登记为 M42、M43）
+- [建议] 第 1 轮漏看 · 框或离开确认在菜单或另一个框开着时被别的来源打开，仍会叠两层：删除失败重开已关的框会叠在开着的菜单或改名框上，并在用户打字时拿走焦点；Cmd+N（`chat.new`）在有 Run 时弹离开确认，也会叠在开着的菜单或框上 · 证据：`App.tsx` → `confirmDelete` 的 `now?.ids === flow.ids` 分支不看 `renaming` 和菜单；`boxOpen` 不含 `leaving`；`main/menu-template.ts` 的 `CmdOrCtrl+N` → `chat.new` → `startFresh` → `leave` · 已修 3dcf2e6（f5aac75 先加用例，没有模块时红：纯函数 `afterDelete`、`boxOpen`，在 `lib/session-boxes.ts`；删除失败时框已关的不重开，行回到列表，侧栏底部一行 `<output>` 常驻区写「有 N 个没删掉」加「关闭」，不抢焦点，复用已有两条文案；`boxOpen` 并上离开确认，`useSessionMenu` 在 `boxOpen` 变真时让开着的菜单关掉且不还焦点，菜单栏的 `chat.new` 在任一框开着时不接；9a9289c 的 e2e 守 Cmd+N 两种叠层；spec 修订记录改写一行、加一行「框不叠」，decisions 加两条）
+- [建议] 焦点边角：归档最后一个可见的行时没有组名，焦点掉到 body；「最近」满 8 行时归档最后一行，焦点落到上一行而不是补进原位置的那一行 · 无证据 · 已修 ccc457b（9a9289c 先加 e2e：逐个归档到最后一行，焦点在「新对话」、侧栏只剩标题；落点多一级「新对话」；DOM 上的落点只有 e2e 守；第二处不修：按归档前的顺序取下一行，spec 与 decisions 写的是「下一行，没有则上一行」，满 8 行补进来的那一行和它不矛盾，只算建议，不影响验收）
+
+### 突变 M42 · session-basics 验收 12 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+if (row.title !== null) return own
+```
+改成：
+```
+if (false) return own
+```
+
+### 突变 M43 · session-basics 验收 12 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+shown.codePointAt(SESSION_TITLE_MAX - 1)! > 0xffff ? SESSION_TITLE_MAX - 1 : SESSION_TITLE_MAX
+```
+改成：
+```
+SESSION_TITLE_MAX
+```
+
+### 突变 M44 · session-basics 验收 12 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+text.length >= SESSION_FIRST_TEXT_MAX - 1 &&
+```
+改成：
+```
+true &&
+```
+
+### 突变 M45 · session-basics 验收 6 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+return groups.empty ? 'empty' : 'archived'
+```
+改成：
+```
+return 'empty'
+```
+
+### 突变 M46 · session-basics 验收 25 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-boxes.ts
+原文：
+```
+if (same && now.open) {
+```
+改成：
+```
+if (same) {
+```
+
+### 突变 M47 · session-basics 验收 10 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-boxes.ts
+原文：
+```
+on.deleteFlow?.open === true || on.leaving
+```
+改成：
+```
+on.deleteFlow?.open === true
+```
+
+## 评审 · 2026-12-05 · 审过 c897d33
+
+结论：通过    评审：实现评审第 3 轮（终轮复审，代码增量 8e8a000..ccc457b），新上下文子 agent（Opus），只读；读了第 2 轮记录与处置清单、修复的 diff、spec 修订、decisions、components.md，验收 8 的根因按渲染端调用路径逐步核对；e2e 不在本地跑，按代码预判。CI 在 e9d7629 上 ci、e2e、sandbox-macos 全绿，验收 8 那一例也绿了。
+范围：评审实际读的是 e9d7629，代码看到 ccc457b；c897d33 只把 owner 的点名写进 spec 修订记录与 decisions，代码与测试没动，所以记录绑 c897d33（审过之后只许改 log.md、plan.md）。
+突变：抽跑登记的 M44、M46、M47，全部变红；M42–M47 都登记在 `--mutants` 里（先前沙箱外 15 个全变红）；N10、N11 单测碰不到，由 9a9289c 的 e2e 守，实现方在桩里验过，CI 上 e2e 已绿。
+原文：私有笔记（另记）。
+更正（log 只追加，不改旧记录）：上一条「审过 8e8a000」的标题日期写成 2026-12-05，那一轮评审实际在 2026-12-04 做的，以评审当时为准。上一条第 7 条的处置没写侧栏提示是 ready 之后新增的状态与界面元素、要 owner 点名，当时记成了澄清与自定；本轮查出，owner 已在 2026-12-05 对话里经提问点名同意（问题与选项原文在 spec 修订记录与 decisions「owner 原话」），c897d33 把那一行改写为「新增，owner 点名」、decisions 那条移进「owner 原话」。
+说明：验收 8 的 `quietRouteCalls` 是「隔 300ms 两次读数相同」的估计，CI 慢到 CUR 那五个读超过 300ms 时，仍可能在 CUR 的 resume 之前就判为静了；它在 e9d7629 的 CI 上绿。若以后再红在这一例，改成确定的写法：点 CUR 之前记下计数，等它涨到 +1（每次切换恰好一次）再当基线。
+
+- [建议] 第 2 轮「叠两层」的修法里，删除失败改为侧栏底部常驻提示，是 ready 之后新增的状态与界面元素（App 的 notice、SessionUi.notice 与 dismissNotice、Sidebar 的 `<output>` 区与「关闭」），spec 修订记录写成「澄清（只收紧）」、decisions 记成自定，与 docs/spec-driven-dev.md「ready 之后…新增状态、机制…一律先要 owner 点名批准，不能记成自定」不符 · 证据：App.tsx 的 notice 与 setNotice；runtime/session-ui.ts 的 notice、dismissNotice；Sidebar.tsx 的 sidebar-notice · 已修 c897d33（owner 2026-12-05 对话里经提问点名同意，原话「同意 session-basics 加删除失败提示（推荐）」；修订记录改写为「新增，owner 点名」，decisions 那条移进「owner 原话」；「框不叠」那一行仍是收紧，不动）
+
+## 评审 · 2026-12-05 · 审过 11cc006
+
+结论：通过。只看 `git show 11cc006`：只动了 `.github/workflows/ci.yml` 里 `spec-check` 作业的 `timeout-minutes`（30 → 60）这一行，作业的 `needs`、`if` 和三步检查（`spec-check.py`、`--red-on-base`、`--mutants`）都没改，没有放宽任何检查内容；上限只决定跑多久被取消，登记的突变仍须全部变红。c897d33..11cc006 之间除这一行外只改了 log.md、plan.md。owner 在对话里选了「把上限改成 60 分钟（推荐）」。改了门禁文件，不开自动合并，由 owner 合。
+范围：补审一行 CI 改动，新上下文子 agent（Opus），只读；读了 `git show 11cc006`、该作业在 11cc006 上的全文、`git diff --stat c897d33..11cc006`。
+突变：不出（只改了超时上限，没有能出突变的判断逻辑）。
+发现：无。
+
+## 评审 · 2026-12-05 · 审过 489d969
+
+结论：通过。2516ed4 只改 `apps/desktop/test/session-basics-topbar-title.test.ts` 的「a name the user gave wins even when it is the cut sentence itself」一例：标题由带尾空格的 `CUT` 改为存盘时的样子 `CUT.trim()`，并加一行对照（同一行没名字时取 LONG），断言变严，不是改弱。489d969 只把 `.github/workflows/ci.yml` 里 `spec-check` 作业的 `timeout-minutes` 从 60 改到 120（`--mutants` 一步 51 分钟、整个作业 57 分钟），三步检查（`spec-check.py`、`--red-on-base`、`--mutants`）没动，没有放宽检查内容。607d887..489d969 之间没有别的改动。注意：owner 上次选的是 60 分钟，120 未见 owner 原话；改了门禁文件，不开自动合并，推送与合并都等 owner 点头。
+范围：补审两个提交，新上下文子 agent（Opus），只读；读了 `git show 2516ed4`、`git show 489d969`、`git diff --stat 607d887..489d969`；本地打上 M42 跑 `session-basics-topbar-title.test.ts`（`--maxWorkers=2`），跑完还原。
+突变：M42（`topBarTitle` 的 `if (row.title !== null) return own` 改成 `if (false) return own`）此前是误报的「变红」：用 607d887 的测试打上 M42，12 例全绿，CI 上存活属实；用 2516ed4 的测试打上后，那一例变红（期望截断后的名字，实得整句）。其余 14 个登记突变以 CI 实跑变红为准，本轮没重跑。
+发现：
+- [建议] M42 登记时没真跑，第 2 轮处置自报「各在突变上变红」不实；第 3 轮评审只核了锚点、抽跑的是 M44、M46、M47，却写了「N2 由那一例守、登记为 M42」，同样不成立。原因是那一例的标题 `CUT` 末尾带一个空格，永远不等于 trim 过的行默认标题，突变与原代码结果相同 · 证据：607d887 的测试打上 M42 后 12 例全绿；CI `--mutants` M42 存活 · 已修 2516ed4

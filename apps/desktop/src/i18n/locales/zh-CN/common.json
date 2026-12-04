@@ -16,6 +16,45 @@
     "chatsEmpty": "还没有对话",
     "navigation": "主导航"
   },
+  "session": {
+    "groupPinned": "置顶",
+    "groupRecent": "最近",
+    "viewAll": "查看全部",
+    "untitled": "未命名对话",
+    "loading": "正在加载…",
+    "listFailed": "会话列表没读出来",
+    "retry": "重试",
+    "unread": "未读",
+    "moreActions": "更多操作",
+    "menu": {
+      "markUnread": "标为未读",
+      "markRead": "标为已读",
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "rename": "改名",
+      "archive": "归档",
+      "unarchive": "取消归档",
+      "delete": "删除"
+    },
+    "rename": {
+      "title": "改名",
+      "label": "会话名称",
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "delete": {
+      "titleOne": "删除这个会话？",
+      "titleMany": "删除 {count} 个会话？",
+      "body": "会永久删除，不能撤销。",
+      "folder": "专用文件夹会保留。",
+      "running": "正在跑的任务会先停下。",
+      "cancel": "取消",
+      "confirm": "删除",
+      "working": "正在删除…",
+      "close": "关闭",
+      "left": "有 {count} 个没删掉"
+    }
+  },
   "account": {
     "menu": "账号",
     "localUser": "本机配置",

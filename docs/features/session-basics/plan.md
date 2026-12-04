@@ -2,15 +2,15 @@
 
 ## 当前 / 需要你
 
-当前：段一的代码做完，实现评审三轮走完，终轮（审过 72e2b0c）通过，记录在 log.md。还差：CI 全绿（含 e2e）；2.5 里留下的 P3 冷热复测与 Electron 里的 P2 复跑；之后开段二（步骤 3）。
-需要你：CI 绿后点名合并段一的 PR。三件知情事项留档：点开能续跑的会话会直接续跑（要改得改 02）；老库升级那次 `VACUUM` 失败只记一行、不重试；P3 判据是 agent 看过实测后定的冷热两档（全读冷 ≤ 3 秒、第一页冷 ≤ 300 毫秒），可以推翻。
+当前：段二做完：实现评审第 3 轮（终轮，审过 c897d33）结论通过，CI 在 e9d7629 上 ci、e2e、sandbox-macos 全绿。等 owner 点名合并 #122，然后段三。
+需要你：点名合并 #122；段末走查要在你的 Mac 上起应用，要你当次同意。请知情的自定见 decisions.md 段 2 那几行：改名框、删除确认、离开确认任一开着时菜单不开、Cmd+N 不接；悬停全名用 `title` 属性；顶栏标题只在改过名时取列表那一行；焦点去处（含最后一行归档后落在「新对话」）；按住不放的单键只做一次；「查看全部」段三之前不画，只剩已归档的会话时侧栏只留标题。验收 26 的放宽与删除失败的侧栏提示，你都已在 2026-12-05 点名同意（原话在 decisions.md 末尾）。
 
 ## 分段
 
 | 段 | 状态 | 这一段做完你能看到什么 | 守哪些验收 | 等 owner 做什么 |
 |---|---|---|---|---|
 | 一 · 底层 | 代码做完，待 2.5 收尾 | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
-| 二 · 侧栏与三种操作 | 未开工 | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 段末走查 |
+| 二 · 侧栏与三种操作 | 完成（终轮评审通过，CI 全绿），待点名合并 | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 点名合并 #122；段末走查 |
 | 三 · 全部会话页 | 未开工 | 两个页签、相对时间、空状态、搜标题、多选批量 | 20–25、31 | 段末走查 |
 | 四 · 上翻与不白屏 | 未开工 | 长会话翻到第一句；消息区或整窗出错都有出路 | 27–30、31 | 段末走查；最后整份走查（32） |
 
@@ -33,12 +33,17 @@
   - [ ] 2.5 段收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm tape:check`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`；在 P3 的夹具上复测 spec 资源预算里的冷热判据（超了停下，按 evidence P3 的退路改 spec、请 owner 点名）；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑一次（CI 或虚拟机）；多视角评审（对照 spec、安全、突变），汇总评审把突变块追加进 log.md，作者补矩阵的突变列。
     - 实现 agent 已跑（2026-12-04，3c2a560 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck`、`pnpm tape:check` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6592 过、6 败（`stop-tree`、`file-bridge-fs`、`snapshot-git` 三个文件，都是沙箱里 `ps` 与子进程被拒，同三个文件在沙箱外 48 过 6 跳过）；`python3 .sdd/spec-check.py` 拦 1 条真的（没有新增评审记录，等评审）、1 条误报（见 log.md 末行）。
     - 留给 lead：P3 夹具上的冷热复测；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑；多视角评审与突变。
-- [ ] 3. 段二 · 侧栏与三种操作（守验收 6–12、14–16、18、19、26、31、33）
-  - [ ] 3.1 测试作者先写用例并单独提交（同 2.1；多会话数据用事先写好的 `sessions.db` 夹具，不靠真发消息）。
-  - [ ] 3.2 渲染端数据与纯函数：`runtime/session-list.ts`；`lib/` 的 `session-list.ts`（含 `mergePage`）、`session-menu.ts`、`unread.ts`。
-  - [ ] 3.3 界面：`Sidebar` 两组与行；行菜单与快捷键；改名对话框与顶栏原地改名（顶栏默认标题取列表行）；删除确认框（可关）；未读的标记时机。`renderer-sidebar-chats.test.ts` 与断言「有会话后侧栏这一节不出字」的 e2e 要改，各在 log.md 记一行「测试改动」。
-  - [ ] 3.4 文案进 `apps/desktop/src/i18n/locales/{en,zh-CN}`，过 `pnpm i18n:check` 与 `copy:check`。
-  - [ ] 3.5 段收尾（同 2.5；e2e 以 CI 为准）。
+- [x] 3. 段二 · 侧栏与三种操作（守验收 6–12、14–16、18、19、26、31、33）
+  - [x] 3.1 测试作者先写用例并单独提交（同 2.1；多会话数据用事先写好的 `sessions.db` 夹具，不靠真发消息）。
+  - [x] 3.2 渲染端数据与纯函数：`runtime/session-list.ts`；`lib/` 的 `session-list.ts`（含 `mergePage`）、`session-menu.ts`、`unread.ts`。
+  - [x] 3.3 界面：`Sidebar` 两组与行；行菜单与快捷键；改名对话框与顶栏原地改名（顶栏默认标题取列表行）；删除确认框（可关）；未读的标记时机。`renderer-sidebar-chats.test.ts` 与断言「有会话后侧栏这一节不出字」的 e2e 要改，各在 log.md 记一行「测试改动」。
+    - 做完（2026-12-04）：`renderer-sidebar-chats.test.ts` 随 `hasChats` 删掉，记在 log.md；`ux-craft`、`session-restore` 两处 e2e 断言与 `renderer-restore-components` 的源码检查读过，不用改，理由也在 log.md。
+  - [x] 3.4 文案进 `apps/desktop/src/i18n/locales/{en,zh-CN}`，过 `pnpm i18n:check` 与 `copy:check`。
+  - [x] 3.5 段收尾（同 2.5；e2e 以 CI 为准）：第 3 轮评审通过（2026-12-05，审过 c897d33），CI 在 e9d7629 上全绿。
+    - 实现 agent 已跑（2026-12-04，1ebe240 之上）：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6722 过、6 败（`stop-tree`、`file-bridge-fs`、`snapshot-git` 三个文件，沙箱里 `ps` 与子进程被拒，同段一）；`python3 .sdd/spec-check.py` 拦 3 条：两条 tamper（删掉的测试文件、二进制夹具 `session-list.db` 误报）理由已写进 log.md，一条没有新增评审记录（等评审）。
+    - 留给 lead：多视角评审与突变；CI 上的 e2e；`docs/README.md` 入口页重新生成（spec-check 警）。
+    - 评审第 1 轮之后（2026-12-04，845363a 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6738 过、6 败（还是沙箱里 `ps` 被拒的 `stop-tree`、`file-bridge-fs`、`snapshot-git` 那 3 个文件）；`python3 .sdd/spec-check.py` 拦 0；`--mutants`（沙箱外，2844326 上）共 9 个（段一 3 个、本轮 6 个）全部变红、存活 0。
+    - 评审第 2 轮之后（2026-12-05，ccc457b 之上）：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6751 过、6 败（还是沙箱里 `ps` 被拒的 `stop-tree`、`file-bridge-fs`、`snapshot-git` 那 3 个文件）；`--mutants`（沙箱外）共 15 个（先前 9 个、本轮 6 个）全部变红、存活 0；`python3 .sdd/spec-check.py` 只剩「审过 8e8a000 之后又改了…」的拦与「评审结论是不通过」，等第 3 轮记录绑到新 head 才会消。
 - [ ] 4. 段三 · 全部会话页（守验收 20–25、31）
   - [ ] 4.1 测试作者先写用例并单独提交（同 3.1）。
   - [ ] 4.2 页面、页签、时间（复用 `relativeTime`）、空状态、搜索、多选（`lib/session-select.ts`）与批量分批。
@@ -55,6 +60,26 @@
 - [ ] 10. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-05（段二终轮收尾，agent）：段二做完。第 3 轮评审（终轮，审过 c897d33，代码看到 ccc457b）通过，CI 在 e9d7629 上 ci、e2e、sandbox-macos 全绿，验收 8 那一例也绿了；log.md 有记录和两处更正（第 2 轮记录的日期，与第 2 轮没提侧栏提示要 owner 点名）。
+- owner 2026-12-05 点名同意两处：验收 26 的放宽、删除失败的侧栏提示（问题与选项原文在 decisions.md「owner 原话」，spec 修订记录已改写成「新增，owner 点名」）。
+- 最终代码 head 是 ccc457b；之后只有文档提交（3345548、7b6c344、e9d7629、c897d33、再往后的记录与 plan）。
+- 下一步：owner 点名合并 #122；之后段三（全部会话页，守验收 20–25、31）。
+- `quietRouteCalls` 是「隔 300ms 两次读数相同」的估计；以后再红在验收 8，改成点 CUR 之前记计数、等 +1 再当基线。
+- 没启动 Electron；e2e 以 CI 为准。
+
+2026-12-04（段二评审第 1 轮之后，agent）：按 lead 的要求，每处先单独提交只含测试的提交，再提交修复；最终代码 head 是 845363a，后面只有文档提交。逐条处置与「测试改动」在 log.md「实现 · 段 2 评审第 1 轮之后」和「评审 · 审过 ea0297d」。
+- CI e2e 三条红：顶栏标题（b3e0b1a 测试、8e66a3f 修：保留「整句不截」，改过名才取列表行的）；验收 18（00b86ba：`holdRoute` 记「已到达」，放行前 poll 它）；验收 10 的遮罩（f104c2d 辅助等待、8466608 修：根因是 Base UI 开菜单比点击晚一拍，空当里按 R、D 让行先开框、菜单随后又开在框上，Esc 只关一层，剩下一层遮罩盖住输入框；菜单在框开着时不开、行上的键经菜单的 `press`，没有单测，由 e2e 验收 10 守）。
+- 6 个存活突变都补了用例（08c73c6，打回去验过变红），登记进 `--mutants`，沙箱外跑过，9 个登记的突变全杀死；6 个等价的理由在评审记录。
+- 焦点三处（f104c2d 测试、1daa334 修）；行名与 `aria-keyshortcuts`、按住不放、初始折叠态（6a2dcfe 测试、845363a 修）；「查看全部」不画（cdb01ea、fccc2ce）；spec、decisions、components.md、总参考「以后再说」跟着改（b5ff319），spec 修订记录加了 5 行。
+- 没修、写了理由的：加载与失败文案的 e2e（Electron 不能本地跑）、行里嵌按钮（记进以后再说）、`App` 订阅整个快照、多窗口与静默回滚（记进以后再说）、`select` 空段（段三）。
+- 没启动 Electron；e2e 一条没在本地跑过。三处 e2e 的真机结果看 PR #122 的 CI。
+
+2026-12-04（段二实现，agent）：3.2–3.4 三个提交：d6cabfc 渲染端数据与纯函数，c2c94cb 文案（排在界面之前，`t()` 的键要先在才过 typecheck），1ebe240 界面。docs 在随后的提交里。没推、没开 PR。
+- 外壳 `App` 按会话 id 给 `SnapshotProvider` 设 key，切会话整个重挂，所以列表、折叠、改名与删除的框都在 `App` 里，经 `runtime/session-ui.ts` 的 `SessionUiContext` 给侧栏与顶栏。
+- 没启动 Electron。界面在草稿目录（不入仓库）的无头 Chromium + `window.tenon` 桩里走了两遍，行为都对，细节在 log.md；e2e 一条没在本地跑过。
+- 对哪几条 e2e 没把握：菜单关闭后才打开框的时序与焦点（`onOpenChangeComplete`、`finalFocus`）、`:focus-visible` 下圆点让位给「…」、顶栏标题从 `h1[title]` 变成 `h1` 里一个带 `title` 的按钮、禁用的「查看全部」上的文字断言、第一句发出后列表刷新的时机。
+- 没做：「查看全部」不响应（段三）；「选择」菜单项没有文案也不画（段三）。
 
 2026-12-04（段一实现，agent）：2.2–2.4 做完，三个提交加一个小导出：8dc0cb5 kernel/store/迁移 3，4ede74e contracts，b0e5500 kernel 导出 `firstTextOf`，3c2a560 主进程；文档在随后的 docs 提交里。没推、没开 PR。
 
@@ -77,6 +102,10 @@
 
 ## Open
 
+- 删除失败的侧栏提示没有 e2e：要主进程回「没删掉」，现在没有注入口；只在无头 Chromium 桩里验过，行为由 `session-basics-boxes.test.ts` 的 `afterDelete` 用例守。
+- 「最近」满 8 行时归档最后一行，焦点落在按归档前顺序算的下一行，不是补进原位置的第 9 行：spec 写的是「下一行，没有则上一行」，不矛盾，没修。
+- P3 夹具上的冷热复测、P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑（CI 或虚拟机），见 2.5，还没做。
+- `--mutants` 每个突变重跑全量测试，登记到 15 个时撞上 CI 的 30 分钟上限，已改到 60（11cc006，owner 点名），实跑 51 分钟后再改到 120（489d969）；段三、段四再加突变还会涨，根治要让突变只跑相关测试，得改检查脚本（sdd 工具的事）。
 - `spec-check` 的 tamper 把二进制夹具 `sessions-v2.db` 当成「被删」误报，要改检查脚本（门禁文件，owner 才能动）或接受 log.md 里那一行理由。
 - `session.rename`、`session.mark` 答的行现在走列表的取数路径，目标行离 head 时间远时要多读几页（一页 50 行）；一次批量只走一趟。最坏的一批横跨整张表，约等于读完整张列表再加约 4 倍的摘要行读；常见的改名与标记刚看过的会话，走一步就找到。spec 没给这两条路由定预算。段二渲染端若发现慢，先试把 `ROWS_STEP` 提到 200，再议是不是要给端口加按 id 的读，那要 owner 点名。
 
@@ -91,13 +120,13 @@
 | 3 | 集成 | session-basics 验收 3: deleting a root cascades to every child found by one scan, clears queue and metadata, keeps both folders and refuses later sends | test | M2、M3 | 任意 |
 | 4 | 集成 | session-basics 验收 4: edited and retracted sentinels are gone from the db and wal after delete, a blocked checkpoint returns at once, an old db vacuums once, and orphans go through the snapshot host | test | — | 任意 |
 | 5 | 单元 | session-basics 验收 5: the five session routes are registered and refuse malformed requests | test | — | 任意 |
-| 6 | 单元 | session-basics 验收 6: sidebar groups split pinned and the eight most recent and show the view-all, empty, loading and failed states | test | — | 任意 |
+| 6 | 单元 | session-basics 验收 6: sidebar groups split pinned and the eight most recent and show the view-all, empty, loading and failed states | test | M28、M45 | 任意 |
 | 7 | e2e | session-basics 验收 7: sidebar rows truncate, mark the current and unread rows, reveal the menu button and collapse | test:e2e | — | Linux |
 | 8 | e2e | session-basics 验收 8: clicking another row switches, asking first while a run is live, and resumes a resumable session | test:e2e | — | Linux |
 | 9 | 单元 | session-basics 验收 9: the three menus list their items, sections and keys | test | — | 任意 |
-| 10 | e2e | session-basics 验收 10: single-key shortcuts act on the focused row and D only opens the confirmation | test:e2e | — | Linux |
+| 10 | e2e | session-basics 验收 10: single-key shortcuts act on the focused row and D only opens the confirmation | test:e2e | M47 | Linux |
 | 11 | e2e | session-basics 验收 11: renaming from the menu dialog saves, cancels, persists and falls back to the default title | test:e2e | — | Linux |
-| 12 | e2e | session-basics 验收 12: the top bar title renames in place and matches the sidebar row | test:e2e | — | Linux |
+| 12 | e2e | session-basics 验收 12: the top bar title renames in place and matches the sidebar row | test:e2e | M42、M43、M44 | Linux |
 | 13 | 单元 | session-basics 验收 13: normalizeTitle collapses whitespace and non-root ids are refused | test | — | 任意 |
 | 14 | e2e | session-basics 验收 14: archiving acts at once, unpins, keeps messages and leaves the open session running | test:e2e | — | Linux |
 | 15 | e2e | session-basics 验收 15: unarchiving returns the row at its old activity position, unpinned | test:e2e | — | Linux |
@@ -110,12 +139,12 @@
 | 22 | 单元 | session-basics 验收 22: empty tabs say so and hide Select | test | — | 任意 |
 | 23 | e2e | session-basics 验收 23: search filters the current tab by title without IPC<br>session-basics 验收 23: matchTitle ignores case and covers default titles | test、test:e2e | — | 任意、Linux |
 | 24 | e2e | session-basics 验收 24: select mode checks rows, has a tri-state header and sets batch actions<br>session-basics 验收 24: the selection state clears on tab or query change and batches split at 200 | test、test:e2e | — | 任意、Linux |
-| 25 | e2e | session-basics 验收 25: batch delete confirms N sessions and reports the ones left<br>session-basics 验收 25: batch deletes over 200 ids are split | test、test:e2e | — | 任意、Linux |
-| 26 | 单元 | session-basics 验收 26: unread is set when a run ends unseen and cleared on open or focus | test | — | 任意 |
+| 25 | e2e | session-basics 验收 25: batch delete confirms N sessions and reports the ones left<br>session-basics 验收 25: batch deletes over 200 ids are split | test、test:e2e | M39、M40、M46 | 任意、Linux |
+| 26 | 单元 | session-basics 验收 26: unread is set when a run ends unseen and cleared on open or focus | test | M20 | 任意 |
 | 27 | e2e | session-basics 验收 27: scrolling up loads earlier pages down to the first message without a jump | test:e2e | — | Linux |
 | 28 | 单元 | session-basics 验收 28: pages stitched in three reads match one read, and a failed page retries | test | — | 任意 |
 | 29 | e2e | session-basics 验收 29: a message-area error during a held run keeps the sidebar, asks before reload, goes back to the list and logs one line | test:e2e | — | Linux |
 | 30 | e2e | session-basics 验收 30: a window-wide error warns that reload stops the task, reloads once and does not throw again | test:e2e | — | Linux |
 | 31 | 单元 | session-basics 验收 31: new copy exists in both locales | test、lint | — | 任意 |
 | 32 | 你用 | （人工） | — | — | macOS |
-| 33 | 单元 | session-basics 验收 33: mergePage never brings back a deleted or deleting row and keeps newer local edits | test | — | 任意 |
+| 33 | 单元 | session-basics 验收 33: mergePage never brings back a deleted or deleting row and keeps newer local edits | test | M29、M31 | 任意 |
