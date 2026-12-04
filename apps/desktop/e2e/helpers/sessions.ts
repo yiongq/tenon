@@ -331,11 +331,14 @@ export async function holdRoute(
       | undefined
     const original = table?.get(name)
     if (table === undefined || original === undefined) throw new Error(`no handler for ${name}`)
-    const store = globalThis as { releaseHeldRoute?: () => void }
+    const store = globalThis as { releaseHeldRoute?: () => void; heldRouteArrived?: boolean }
+    store.heldRouteArrived = false
     const gate = new Promise<void>((resolve) => {
       store.releaseHeldRoute = resolve
     })
     table.set(name, async (...args: unknown[]) => {
+      // Said before the wait: the route's own call count only moves once the gate is open.
+      store.heldRouteArrived = true
       await gate
       return original(...args)
     })
@@ -343,6 +346,13 @@ export async function holdRoute(
   return async () => {
     await app.evaluate(() => (globalThis as { releaseHeldRoute?: () => void }).releaseHeldRoute?.())
   }
+}
+
+/** Whether a request has reached the route `holdRoute` is holding (and is waiting there). */
+export async function heldRouteArrived(app: ElectronApplication): Promise<boolean> {
+  return app.evaluate(
+    () => (globalThis as { heldRouteArrived?: boolean }).heldRouteArrived === true,
+  )
 }
 
 /**
