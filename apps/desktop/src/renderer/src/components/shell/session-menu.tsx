@@ -58,6 +58,7 @@ function SessionMenuItems(props: {
                 key={item.action}
                 data-testid={`session-menu-${item.action}`}
                 variant={item.action === 'delete' ? 'destructive' : 'default'}
+                aria-keyshortcuts={item.key?.toLowerCase()}
                 onClick={() => props.onChoose(item.action)}
               >
                 {label}

@@ -38,7 +38,12 @@ import { RESTORE_LIMIT } from './runtime/restore'
 import { runStateOf } from './runtime/run-state'
 import { createSessionList } from './runtime/session-list'
 import type { DeletePreview } from './runtime/session-list'
-import { SessionUiContext, firstGroupToggle, rowElementOf } from './runtime/session-ui'
+import {
+  INITIAL_FOLDED,
+  SessionUiContext,
+  firstGroupToggle,
+  rowElementOf,
+} from './runtime/session-ui'
 import type { GroupName, SessionUi } from './runtime/session-ui'
 
 /** The conversation on screen: its tape session, the rows it opened with, and how it was opened. */
@@ -207,7 +212,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     void list.start()
   }, [list])
-  const [folded, setFolded] = useState<Record<GroupName, boolean>>({ pinned: false, recent: false })
+  const [folded, setFolded] = useState<Readonly<Record<GroupName, boolean>>>(INITIAL_FOLDED)
   const toggleGroup = useCallback(
     (group: GroupName) => setFolded((before) => ({ ...before, [group]: !before[group] })),
     [],

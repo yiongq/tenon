@@ -1,5 +1,5 @@
 import { EllipsisIcon } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { JSX, KeyboardEvent, MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import type { ListRow } from '@/lib/session-list'
 import { rowTitle } from '@/lib/session-list'
-import { shortcutAction } from '@/lib/session-menu'
+import { shortcutAction, shortcutKeys } from '@/lib/session-menu'
 import type { MenuAction } from '@/lib/session-menu'
 import { cn } from '@/lib/utils'
 import { useSessionUi } from '@/runtime/session-ui'
@@ -44,6 +44,8 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
   const { t, i18n } = useTranslation()
   const name = rowTitle(row, i18n.language, t('session.untitled'))
   const { arrived } = useSessionUi()
+  const titleId = useId()
+  const unreadId = useId()
   const element = useRef<HTMLDivElement>(null)
   const menu = useSessionMenu('sidebar', row, (action, fromMenu) =>
     onAct(
@@ -96,6 +98,11 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
       tabIndex={0}
       data-testid="session-row"
       data-session-id={row.sessionId}
+      // Named by the title alone: the name a link takes from its content would add 「未读」 and the
+      // 「…」 button's label. Being unread is its description.
+      aria-labelledby={titleId}
+      aria-describedby={row.unread ? unreadId : undefined}
+      aria-keyshortcuts={shortcutKeys('sidebar', row)}
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
       onKeyDown={onKeyDown}
@@ -104,12 +111,18 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
         current && 'bg-shell-row-selected',
       )}
     >
-      <span data-testid="session-row-title" title={name} className="min-w-0 flex-1 truncate">
+      <span
+        id={titleId}
+        data-testid="session-row-title"
+        title={name}
+        className="min-w-0 flex-1 truncate"
+      >
         {name}
       </span>
       <span data-row-actions className="grid size-6 shrink-0 place-items-center">
         {row.unread ? (
           <span
+            id={unreadId}
             data-testid="session-row-unread"
             className={cn(
               'pointer-events-none relative col-start-1 row-start-1 size-2 rounded-full bg-fill-accent group-has-[:focus-visible]/row:opacity-0 group-focus-visible/row:opacity-0 group-hover/row:opacity-0',
