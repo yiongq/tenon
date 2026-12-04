@@ -2,14 +2,14 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 ready（2026-12-04 owner 批准，同时点名同意 9 处改动和增补、D5=C、D6=A）。还没开工，下一步是段一（步骤 2）。
+当前：段一的代码做完了（2.2–2.4，提交 8dc0cb5、4ede74e、b0e5500、3c2a560；没推、没开 PR），分支 feat/session-basics-seg1。下一步是 2.5 里留给 lead 的三件：P3 夹具上的冷热复测、Electron 里的 P2 复跑、多视角评审（`spec-check` 现在拦的另一条「没有新增评审记录」就等这一步）。
 需要你：暂无。三件知情事项留档：点开能续跑的会话会直接续跑（要改得改 02）；老库升级那次 `VACUUM` 失败只记一行、不重试；P3 判据是 agent 看过实测后定的冷热两档（全读冷 ≤ 3 秒、第一页冷 ≤ 300 毫秒），可以推翻。
 
 ## 分段
 
 | 段 | 状态 | 这一段做完你能看到什么 | 守哪些验收 | 等 owner 做什么 |
 |---|---|---|---|---|
-| 一 · 底层 | 未开工，draft | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
+| 一 · 底层 | 代码做完，待 2.5 收尾 | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
 | 二 · 侧栏与三种操作 | 未开工 | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 段末走查 |
 | 三 · 全部会话页 | 未开工 | 两个页签、相对时间、空状态、搜标题、多选批量 | 20–25、31 | 段末走查 |
 | 四 · 上翻与不白屏 | 未开工 | 长会话翻到第一句；消息区或整窗出错都有出路 | 27–30、31 | 段末走查；最后整份走查（32） |
@@ -25,12 +25,14 @@
   - [x] 1.6 owner 选 D5=C、D6=A（原话「都按推荐」）、D7=A、D8=A、D9=A（重选为「平时就一直开着」），都在 2026-12-04。
   - [ ] 1.7 owner 点名同意 9 处改动和增补，逐张点名 D5、D6；跑 `python3 .sdd/spec-check.py` 与 `--index`；请 owner 读一页、批 ready。
 - [ ] 2. 段一 · 底层（守验收 1–5、13、17）
-  - [ ] 2.1 测试作者（新上下文，只读 spec 与本 plan，不看实现）先写用例并单独提交，名字照验收矩阵；单测在现有代码上要红；log.md 记一行「测试作者提交：<提交号>」。
-  - [ ] 2.2 kernel：`TapeStore` 的 `readSessionMeta`、`writeSessionMeta`（内存与 SQLite）；迁移 3 与 Postgres 那份，`scripts/check-tape-schema.mjs` 登记；`listRootSessions`、`rootSessionIds`、`childSessionsOf`，`rootSessionOf` 改读 2 行；`deleteSession` 级联；SQLite 打开连接设 `secure_delete = ON`、老库升 3 时跑一次 `VACUUM`、删会话提交后 `busy_timeout` 设 0 截断 WAL、打开时也截一次。
+  - [x] 2.1 测试作者（新上下文，只读 spec 与本 plan，不看实现）先写用例并单独提交，名字照验收矩阵；单测在现有代码上要红；log.md 记一行「测试作者提交：<提交号>」。
+  - [x] 2.2 kernel：`TapeStore` 的 `readSessionMeta`、`writeSessionMeta`（内存与 SQLite）；迁移 3 与 Postgres 那份，`scripts/check-tape-schema.mjs` 登记；`listRootSessions`、`rootSessionIds`、`childSessionsOf`，`rootSessionOf` 改读 2 行；`deleteSession` 级联；SQLite 打开连接设 `secure_delete = ON`、老库升 3 时跑一次 `VACUUM`、删会话提交后 `busy_timeout` 设 0 截断 WAL、打开时也截一次。
     - 测试改动：`packages/kernel/test/loop/subagent-run.test.ts` · `closes the child card its tree waits on when the root is cleared or deleted (%s)` 的 delete 一例 · 级联之后子会话的 Tape 跟根一起删，原断言「删根后还能从子会话 Tape 读到 `tool/approval_resolved`、之后对子卡片 `answer` 回 `already-resolved`」不再成立，改为断言子会话 Tape 为空、`answer` 回会话不存在的那一种；reset 一例不变。做时在 log.md 照记一行。
-  - [ ] 2.3 contracts：五条路由与常量，登记进 `ipcRoutes`。
-  - [ ] 2.4 主进程：`registerSessionRoutes` 接五条路由与 `normalizeTitle`；`session.latest` 跳过已归档的；`DesktopQueue.dropRoot`；本次运行删过的 id 并进 `refuseWhileRemoving`；`sweepOrphanFolders` 接在删除后与启动时（启动那次等快照宿主 `ready`，快照目录经 `host.snapshots.removeSession`）；`index.ts` 接线。
+  - [x] 2.3 contracts：五条路由与常量，登记进 `ipcRoutes`。
+  - [x] 2.4 主进程：`registerSessionRoutes` 接五条路由与 `normalizeTitle`；`session.latest` 跳过已归档的；`DesktopQueue.dropRoot`；本次运行删过的 id 并进 `refuseWhileRemoving`；`sweepOrphanFolders` 接在删除后与启动时（启动那次等快照宿主 `ready`，快照目录经 `host.snapshots.removeSession`）；`index.ts` 接线。
   - [ ] 2.5 段收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm tape:check`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`；在 P3 的夹具上复测 spec 资源预算里的冷热判据（超了停下，按 evidence P3 的退路改 spec、请 owner 点名）；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑一次（CI 或虚拟机）；多视角评审（对照 spec、安全、突变），汇总评审把突变块追加进 log.md，作者补矩阵的突变列。
+    - 实现 agent 已跑（2026-12-04，3c2a560 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck`、`pnpm tape:check` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6592 过、6 败（`stop-tree`、`file-bridge-fs`、`snapshot-git` 三个文件，都是沙箱里 `ps` 与子进程被拒，同三个文件在沙箱外 48 过 6 跳过）；`python3 .sdd/spec-check.py` 拦 1 条真的（没有新增评审记录，等评审）、1 条误报（见 log.md 末行）。
+    - 留给 lead：P3 夹具上的冷热复测；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑；多视角评审与突变。
 - [ ] 3. 段二 · 侧栏与三种操作（守验收 6–12、14–16、18、19、26、31、33）
   - [ ] 3.1 测试作者先写用例并单独提交（同 2.1；多会话数据用事先写好的 `sessions.db` 夹具，不靠真发消息）。
   - [ ] 3.2 渲染端数据与纯函数：`runtime/session-list.ts`；`lib/` 的 `session-list.ts`（含 `mergePage`）、`session-menu.ts`、`unread.ts`。
@@ -54,11 +56,18 @@
 
 ## 交接
 
-2026-12-04：三轮评审与可测性试译都处置完（log.md），owner 批 ready。没有代码改动。下一步：开段一（步骤 2）；后台运行另开一份 spec，在这一份之后做。
+2026-12-04（段一实现，agent）：2.2–2.4 做完，三个提交加一个小导出：8dc0cb5 kernel/store/迁移 3，4ede74e contracts，b0e5500 kernel 导出 `firstTextOf`，3c2a560 主进程；文档（log.md 的「测试改动」与 decisions.md 的「agent 自定」）在随后的 docs 提交里。没推、没开 PR。
+
+- 改了的已有测试都记在 log.md「## 实现」里：`subagent-run.test.ts` 的删除一例、`sqlite-store.test.ts`、`check-tape-schema.test.mjs`、`registry.test.ts`、`session-basics-delete.test.ts` 一例（根被清空后没有消息，补一条）。
+- 接线：preload 不用改（它按注册表放行频道）。`index.ts` 里启动时跑一次清扫、删后每次跑；删过的根并进 `removing`，连 `createDesktopLoop` 的租约拒绝一起生效。
+- 没做：2.5 里留给 lead 的三件。
 
 ## Open
 
-（无。）
+- spec 写「zod 的 `max`」按 UTF-16 单位数，实际 zod 4.6.5 的 `max` 数码点（101 个表情放得过去）；合约里改用 `.refine((s) => s.length <= 200)`，测试要的也是这个。spec 那处括号该改正。
+- `session.rename`、`session.mark` 答的行里 `activeAt` 没有按 id 查投影的口子可取：现在在一页 `listSessions` 里找，找不到用 head 的时间（见 decisions.md 自定）。若段二的渲染端要它与列表分毫不差，得给端口加一个按 id 的读，要 owner 点名。
+- 清扫把「没有 head」当孤儿，而选了工作区、还没发第一句的草稿会话已经有 `snapshots/<id>/`（`DesktopSnapshots.setWorkspace` 先建目录）：删除之后的那次清扫会把它经 `removeSession` 删掉，之后的第一次拍照会重新预热，只丢掉预热，不丢数据。spec 没提这一类；要避开就得让清扫认得草稿，是新机制。
+- `spec-check` 的 tamper 把二进制夹具 `sessions-v2.db` 当成「被删」误报，要改检查脚本（门禁文件，owner 才能动）或接受 log.md 里那一行理由。
 
 ## 验收矩阵
 
