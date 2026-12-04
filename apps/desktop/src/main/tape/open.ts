@@ -21,7 +21,12 @@ export interface OpenSessionStoreOptions {
 
 export function openSessionStore(options: OpenSessionStoreOptions): TapeStore | null {
   try {
-    return createSqliteTapeStore({ identity: options.identity, now: options.now })
+    // `log` is the store's own: a checkpoint a reader blocked, a VACUUM that did not run.
+    return createSqliteTapeStore({
+      identity: options.identity,
+      now: options.now,
+      log: options.log,
+    })
   } catch (error) {
     const cause = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
     options.log(`[tape] sessions.db could not be opened, conversations will not persist: ${cause}`)

@@ -290,6 +290,26 @@ export interface PendingApprovalRow {
   createdAt: number
 }
 
+/**
+ * `session_meta` as the interface reads it (docs/features/session-basics §存盘): what the user did to a
+ * session that is not a fact of the conversation. It is NOT Tape and NOT a projection — it is not in
+ * the hash chain, nothing derives it from facts, and it may be rewritten in place — so a rebuild of the
+ * projections leaves it alone and a clear (a new incarnation) keeps it.
+ */
+export interface SessionMetaRow {
+  readonly sessionId: string
+  /** A title the user gave; null = the default title. */
+  readonly title: string | null
+  /** Milliseconds; null = not pinned. */
+  readonly pinnedAt: number | null
+  /** Milliseconds; null = not archived. An archived session is never pinned. */
+  readonly archivedAt: number | null
+  readonly unread: boolean
+}
+
+/** The fields of a row a write changes; a field left out keeps its value, `null` resets it. */
+export type SessionMetaPatch = Partial<Omit<SessionMetaRow, 'sessionId'>>
+
 export interface TapeListPendingApprovalsQuery {
   /** Required, ≤ `MAX_READ_LIMIT`, like every read. */
   limit: number
@@ -331,6 +351,26 @@ export interface TapeStore {
   rebuildProjections(sessionId: string): Promise<void>
 
   /**
+   * The metadata rows of these sessions (docs/features/session-basics §存盘), one read of 1..
+   * `MAX_READ_LIMIT` ids — more (or none) is a `TapeReadLimitError`, like every read here. An id with
+   * no row, or one that belongs to another tenant, is simply not in the result.
+   */
+  readSessionMeta(sessionIds: readonly string[]): Promise<ReadonlyMap<string, SessionMetaRow>>
+
+  /**
+   * Writes the fields of `patch` onto the session's row, creating it, in one transaction that first
+   * looks the session up: a session this tenant has no head for answers null and writes nothing, so a
+   * row can never outlive its session. `now` is the row's `updatedAt`. Archiving clears the pin in the
+   * same write; a pin on an archived session throws (`mergeSessionMeta`). It touches no fact: the
+   * head, the facts and every projection stay as they were.
+   */
+  writeSessionMeta(
+    sessionId: string,
+    patch: SessionMetaPatch,
+    now: number,
+  ): Promise<SessionMetaRow | null>
+
+  /**
    * Physical reset, one transaction: drop every fact and projection of the session, swap the head
    * to a new incarnation (`last_entry_id` NOT decreased, `last_hash` null, `entry_count` 0), then
    * write the `session/start` the kernel assembled. No head row under this tenant ⇒ nothing is
@@ -338,7 +378,7 @@ export interface TapeStore {
    */
   resetSession(q: TapeResetSessionQuery): Promise<AppendResult>
 
-  /** Physical delete: facts, head, projections, cursors. */
+  /** Physical delete: facts, head, projections, cursors, and the session's `session_meta` row. */
   deleteSession(sessionId: string): Promise<void>
 
   /** Idempotent. Every other method afterwards rejects with `TapeClosedError`. */
@@ -545,5 +585,64 @@ export function assertCurrentIncarnation(
     throw new TapeStaleIncarnationError(
       `session "${sessionId}" is at incarnation ${head.incarnationId}, not ${incarnationId}`,
     )
+  }
+}
+
+/**
+ * The rule both stores owe for a metadata write (docs/features/session-basics §存盘): the row after
+ * `patch` is applied on top of `existing` (a missing row is the all-default one). Archiving clears the
+ * pin in the same write; a write that would leave a session both pinned and archived throws — a pin on
+ * an archived row, or a patch that carries both — and the row stays as it was. It lives on the port next
+ * to the other rules so the stores cannot answer it differently, and so the `CHECK` in the table is
+ * only ever the backstop.
+ *
+ * A `TypeError`, like the other call-site mistakes here: the interface never offers a pin for an
+ * archived session, so reaching this is a programmer error, not a condition of the tape.
+ */
+export function mergeSessionMeta(
+  sessionId: string,
+  existing: SessionMetaRow | undefined,
+  patch: SessionMetaPatch,
+): SessionMetaRow {
+  assertTapeId(sessionId, 'sessionId')
+  if (patch.title !== undefined && patch.title !== null && typeof patch.title !== 'string') {
+    throw new TypeError('session meta title must be a string or null')
+  }
+  if (patch.unread !== undefined && typeof patch.unread !== 'boolean') {
+    throw new TypeError('session meta unread must be a boolean')
+  }
+  if (patch.pinnedAt !== undefined && patch.pinnedAt !== null) {
+    assertSafeInteger(patch.pinnedAt, 'session meta pinnedAt')
+  }
+  if (patch.archivedAt !== undefined && patch.archivedAt !== null) {
+    assertSafeInteger(patch.archivedAt, 'session meta archivedAt')
+  }
+  const base: SessionMetaRow = existing ?? {
+    sessionId,
+    title: null,
+    pinnedAt: null,
+    archivedAt: null,
+    unread: false,
+  }
+  const archivedAt = patch.archivedAt === undefined ? base.archivedAt : patch.archivedAt
+  // Archiving drops the pin in the same write, unless the patch itself sets one: that is a pin on an
+  // archived session, refused below.
+  const pinnedAt =
+    patch.pinnedAt !== undefined
+      ? patch.pinnedAt
+      : patch.archivedAt !== undefined && patch.archivedAt !== null
+        ? null
+        : base.pinnedAt
+  if (pinnedAt !== null && archivedAt !== null) {
+    throw new TypeError(
+      `session "${sessionId}" cannot be both pinned and archived: an archived session has no pin`,
+    )
+  }
+  return {
+    sessionId,
+    title: patch.title === undefined ? base.title : patch.title,
+    pinnedAt,
+    archivedAt,
+    unread: patch.unread === undefined ? base.unread : patch.unread,
   }
 }

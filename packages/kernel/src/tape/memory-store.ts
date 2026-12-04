@@ -52,6 +52,8 @@ import type {
   MessageRow,
   PendingApprovalRow,
   SessionHead,
+  SessionMetaPatch,
+  SessionMetaRow,
   SessionSummary,
   TapeAppendBatch,
   TapeListMessagesQuery,
@@ -78,6 +80,7 @@ import {
   assertSafeInteger,
   assertTapeId,
   idempotentAppendResult,
+  mergeSessionMeta,
 } from './store.js'
 
 export interface MemoryTapeStoreOptions {
@@ -104,10 +107,30 @@ declare const backingBrand: unique symbol
 
 const backings = new WeakMap<MemoryTapeBacking, Map<string, Map<string, SessionState>>>()
 
+/**
+ * `session_meta`, by tenant and then session id: the memory twin of that table. It lives beside the
+ * sessions rather than inside a `SessionState`, because a clear replaces the state and the row must
+ * survive it, while a delete removes both.
+ */
+const metaBackings = new WeakMap<MemoryTapeBacking, Map<string, Map<string, SessionMetaRow>>>()
+
 export function createMemoryTapeBacking(): MemoryTapeBacking {
   const backing = Object.freeze({}) as MemoryTapeBacking
   backings.set(backing, new Map())
+  metaBackings.set(backing, new Map())
   return backing
+}
+
+/** The `session_meta` rows of ONE tenant of a backing: its tenant predicate, like `tenantSessions`. */
+function tenantMeta(backing: MemoryTapeBacking, tenantId: string): Map<string, SessionMetaRow> {
+  const tenants = metaBackings.get(backing)
+  if (tenants === undefined) throw new TypeError('not a backing from createMemoryTapeBacking()')
+  let rows = tenants.get(tenantId)
+  if (rows === undefined) {
+    rows = new Map()
+    tenants.set(tenantId, rows)
+  }
+  return rows
 }
 
 /** The sessions map of ONE tenant of a backing. This lookup is the memory store's tenant predicate. */
@@ -378,7 +401,9 @@ function advanceCursors(tx: SessionState, entryId: number, updatedAt: number): v
 export function createMemoryTapeStore(options: MemoryTapeStoreOptions): TapeStore {
   const tenantId = options.identity.tenantId
   const reduce: ProjectionReducer = options.project ?? project
-  const sessions = tenantSessions(options.backing ?? createMemoryTapeBacking(), tenantId)
+  const backing = options.backing ?? createMemoryTapeBacking()
+  const sessions = tenantSessions(backing, tenantId)
+  const metaRows = tenantMeta(backing, tenantId)
   let closed = false
 
   /**
@@ -745,6 +770,35 @@ export function createMemoryTapeStore(options: MemoryTapeStoreOptions): TapeStor
       })
     },
 
+    readSessionMeta(sessionIds: readonly string[]): Promise<ReadonlyMap<string, SessionMetaRow>> {
+      return open(() => {
+        assertReadLimit(sessionIds.length, 'sessionIds')
+        const found = new Map<string, SessionMetaRow>()
+        for (const sessionId of sessionIds) {
+          assertTapeId(sessionId, 'sessionId')
+          const row = metaRows.get(sessionId)
+          if (row !== undefined) found.set(sessionId, { ...row })
+        }
+        return found
+      })
+    },
+
+    writeSessionMeta(
+      sessionId: string,
+      patch: SessionMetaPatch,
+      now: number,
+    ): Promise<SessionMetaRow | null> {
+      return open(() => {
+        assertTapeId(sessionId, 'sessionId')
+        assertSafeInteger(now, 'session meta updatedAt')
+        // The session is looked up in the same step as the write, so a row never outlives it.
+        if (!sessions.has(sessionId)) return null
+        const row = mergeSessionMeta(sessionId, metaRows.get(sessionId), patch)
+        metaRows.set(sessionId, row)
+        return { ...row }
+      })
+    },
+
     resetSession(q: TapeResetSessionQuery): Promise<AppendResult> {
       return open(() => {
         assertTapeId(q.sessionId, 'sessionId')
@@ -794,8 +848,10 @@ export function createMemoryTapeStore(options: MemoryTapeStoreOptions): TapeStor
 
     deleteSession(sessionId: string): Promise<void> {
       return open(() => {
-        // Facts, head, projections and cursors go together; an unknown session changes nothing.
+        // Facts, head, projections, cursors and the metadata row go together; an unknown session
+        // changes nothing.
         sessions.delete(sessionId)
+        metaRows.delete(sessionId)
       })
     },
 
