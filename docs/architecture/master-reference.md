@@ -1195,3 +1195,6 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 开发版的 Electron 仍认 `ELECTRON_RUN_AS_NODE`，沙箱里的命令可能借它读开发版存的 key（未复现，碰安全） · owner 定要不要查 · 下一份动沙箱或启动的 spec 之前 · packaging 评审未证实项
 - packaging 留下的小项：未证实的四样（Linux 钥匙环能否被沙箱里读到、deb 的 AppArmor 配置是否让沙箱里也能建 user namespace、换版后文件夹授权再不再问、界面文件缺失时 `window.shown` 照不照发）；评审没修的（第三方 action 没钉提交、发布说明只有英文、`build.ts` 进了包、资源路径个别形状多拦一层） · lead · 给别人发包之前 · packaging 开放问题 6、log.md 评审记录
 - `apps/desktop/test/evals-runner.test.ts` 的「stops a cancelled run the same way…」一例在 CI 上偶发失败（2026-12-04，PR #121 首跑红、重跑绿，与当次改动无关），待查时序 · lead · 待定 · session-basics 段 1 的 PR #121 CI
+- 侧栏的行是 `role="link"` 的 div、里面嵌着「…」按钮（axe 的 nested-interactive）；要么把按钮挪出链接、用定位叠上去，要么写明接受 · lead · 段三做全部会话页的行时一并定 · session-basics 段二评审第 1 轮（另记）
+- 将来开第二个窗口时，另一个窗口删掉的会话会留在本窗口的列表里（`mergePage` 保留不在那一页里的行），要加跨窗口的删除通知或整表重读 · lead · 开第二个窗口之前 · session-basics 段二评审第 1 轮（另记）
+- 改名、标记失败时列表静默回滚，用户只看到标题或圆点闪回，没有一句说明；spec 没要求文案 · lead · 做界面报错的统一样式时 · session-basics 段二评审第 1 轮（另记）
