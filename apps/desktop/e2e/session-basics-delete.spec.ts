@@ -11,6 +11,7 @@ import {
   chooseFromTopBar,
   freshProfile,
   heldReply,
+  heldRouteArrived,
   holdRoute,
   launchSessions,
   listLoaded,
@@ -155,8 +156,10 @@ test('session-basics 验收 18: the delete button shows the work under way, the 
     // 「关闭」 puts the box away; the delete goes on in the background.
     await cancel.click()
     await expect(confirm).toBeHidden()
-    await expect.poll(() => routeCalls(launched.app, 'session.delete')).toBe(1)
+    // The request is out and waiting in main before the test lets it through.
+    await expect.poll(() => heldRouteArrived(launched.app)).toBe(true)
     await release()
+    await expect.poll(() => routeCalls(launched.app, 'session.delete')).toBe(1)
     await expect(rowOf(page, 'LONG')).toHaveCount(0)
     expect(await listedIds(page)).not.toContain(FIXTURE.LONG.id)
     expect(await sidebarKeys(page)).not.toContain('LONG')
