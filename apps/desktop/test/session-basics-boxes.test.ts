@@ -1,0 +1,85 @@
+/**
+ * session-basics (docs/features/session-basics) segment 2, review round 2: what may open over the
+ * window while something else is already open over it. A delete the user closed the box on and that
+ * then fails must not bring the box back (it would stack on an open menu or rename box and take the
+ * focus from whatever is being typed): the rows go back to the list and a notice that does not take
+ * the focus says how many are left. And the leave question counts as an open box, so a menu under it
+ * closes and a second New Chat does not stack another one.
+ */
+import { describe, expect, it } from 'vitest'
+import { sid } from './support/session-basics-ui.js'
+
+interface DeleteFlow {
+  ids: readonly string[]
+  open: boolean
+  working: boolean
+  left: number
+}
+
+interface Boxes {
+  afterDelete(
+    now: DeleteFlow | null,
+    flow: DeleteFlow,
+    failed: readonly string[],
+  ): { flow: DeleteFlow | null; notice: number | null }
+  boxOpen(on: { renaming: string | null; deleteFlow: DeleteFlow | null; leaving: boolean }): boolean
+}
+
+// A variable specifier, so a module that is not there yet fails the cases and not the type check.
+const MODULE = '../src/renderer/src/lib/session-boxes.ts'
+const boxes = (): Promise<Boxes> => import(MODULE) as Promise<Boxes>
+
+const IDS = [sid(1), sid(2), sid(3)]
+const flow = (open: boolean): DeleteFlow => ({ ids: IDS, open, working: true, left: 0 })
+
+describe('session-basics 验收 25: what main did not delete comes back to the list, and the box only if it is still open', () => {
+  it('session-basics 验收 25: all deleted leaves no box and no notice, open or closed', async () => {
+    const { afterDelete } = await boxes()
+    for (const open of [true, false]) {
+      const now = flow(open)
+      expect(afterDelete(now, now, [])).toEqual({ flow: null, notice: null })
+    }
+  })
+
+  it('session-basics 验收 25: the box still open asks again about the ones left and writes how many', async () => {
+    const { afterDelete } = await boxes()
+    const now = flow(true)
+    const left = [sid(2), sid(3)]
+    expect(afterDelete(now, now, left)).toEqual({
+      flow: { ids: left, open: true, working: false, left: 2 },
+      notice: null,
+    })
+  })
+
+  it('session-basics 验收 25: a box the user closed stays closed, and a notice says how many are left', async () => {
+    const { afterDelete } = await boxes()
+    const now = flow(false)
+    expect(afterDelete(now, now, [sid(3)])).toEqual({ flow: null, notice: 1 })
+  })
+
+  it('session-basics 验收 25: another box opened meanwhile is left as it is, the notice speaks', async () => {
+    const { afterDelete } = await boxes()
+    const mine = flow(false)
+    const other: DeleteFlow = { ids: [sid(9)], open: true, working: false, left: 0 }
+    expect(afterDelete(other, mine, [sid(1), sid(2)])).toEqual({ flow: other, notice: 2 })
+    expect(afterDelete(other, mine, [])).toEqual({ flow: other, notice: null })
+    // Nothing stands any more (the user closed a box that was not working): a notice, no box.
+    expect(afterDelete(null, mine, [sid(1)])).toEqual({ flow: null, notice: 1 })
+  })
+})
+
+describe('session-basics 验收 10: the leave question counts as an open box', () => {
+  it('session-basics 验收 10: the rename box, the open delete confirmation and the leave question each count', async () => {
+    const { boxOpen } = await boxes()
+    const none = { renaming: null, deleteFlow: null, leaving: false }
+    expect(boxOpen(none)).toBe(false)
+    expect(boxOpen({ ...none, renaming: sid(1) })).toBe(true)
+    expect(boxOpen({ ...none, deleteFlow: flow(true) })).toBe(true)
+    expect(boxOpen({ ...none, leaving: true })).toBe(true)
+  })
+
+  it('session-basics 验收 10: a delete the user closed the box on, still running, is not a box', async () => {
+    const { boxOpen } = await boxes()
+    expect(boxOpen({ renaming: null, deleteFlow: flow(false), leaving: false })).toBe(false)
+  })
+})
