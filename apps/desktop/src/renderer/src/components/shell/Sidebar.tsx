@@ -10,7 +10,7 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { sidebarGroups } from '@/lib/session-list'
+import { sidebarBody, sidebarGroups } from '@/lib/session-list'
 import type { ListRow } from '@/lib/session-list'
 import { useSessionUi } from '@/runtime/session-ui'
 import type { GroupName } from '@/runtime/session-ui'
@@ -76,7 +76,9 @@ function Group(props: {
  * nothing reads as a bug. They come back, one by one, with the page each opens.
  *
  * While the list is loading, did not load, or is empty, the section's heading stands over the one
- * thing there is to say; once there are sessions the two groups name themselves.
+ * thing there is to say; once there are sessions the two groups name themselves. With archived
+ * sessions only there is nothing to say under the heading: 「还没有对话」 would be false, and the page
+ * that lists them is segment 3's.
  */
 export function Sidebar({
   onCollapse,
@@ -87,8 +89,7 @@ export function Sidebar({
   const { t } = useTranslation()
   const ui = useSessionUi()
   const groups = sidebarGroups(ui.list.rows)
-  const listed =
-    ui.list.status === 'ready' && (groups.pinned.length > 0 || groups.recent.length > 0)
+  const body = sidebarBody(ui.list.status, groups)
   return (
     <aside
       data-testid="sidebar"
@@ -124,7 +125,7 @@ export function Sidebar({
       />
 
       <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-        {listed ? (
+        {body === 'groups' ? (
           <>
             {groups.pinned.length > 0 ? (
               <Group name="pinned" label={t('session.groupPinned')} rows={groups.pinned} />
@@ -141,7 +142,7 @@ export function Sidebar({
             >
               {t('sidebar.chats')}
             </h2>
-            {ui.list.status === 'loading' ? (
+            {body === 'loading' ? (
               <p
                 data-testid="sidebar-loading"
                 className="px-2 py-1 font-sans text-micro text-text-muted"
@@ -149,7 +150,7 @@ export function Sidebar({
                 {t('session.loading')}
               </p>
             ) : null}
-            {ui.list.status === 'failed' ? (
+            {body === 'failed' ? (
               <div
                 data-testid="sidebar-list-error"
                 role="alert"
@@ -169,7 +170,7 @@ export function Sidebar({
                 </Button>
               </div>
             ) : null}
-            {ui.list.status === 'ready' ? (
+            {body === 'empty' ? (
               // Information, not a disabled control: muted (4.8:1 on the shell), not disabled (1.9:1).
               // Under the heading, not level with it: the heading is darker, the hint no larger.
               <p

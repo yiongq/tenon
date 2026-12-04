@@ -148,6 +148,23 @@ export function sidebarGroups(rows: readonly ListRow[]): SidebarGroups {
   return { pinned, recent, viewAll: rows.length > 0, empty: rows.length === 0 }
 }
 
+/** What the sidebar's session section draws (spec §侧栏). */
+export type SidebarBody = 'loading' | 'failed' | 'groups' | 'empty' | 'archived'
+
+/**
+ * The section's body from the list's status and its groups: the two groups when any holds a row;
+ * 「还没有对话」 only when there is no row at all; with archived rows alone the heading stands by
+ * itself, because the sessions exist and the page that lists them is segment 3's.
+ */
+export function sidebarBody(
+  status: 'loading' | 'failed' | 'ready',
+  groups: SidebarGroups,
+): SidebarBody {
+  if (status !== 'ready') return status
+  if (groups.pinned.length > 0 || groups.recent.length > 0) return 'groups'
+  return groups.empty ? 'empty' : 'archived'
+}
+
 export interface MergeContext {
   /** When the re-read that brought `page` began. */
   readonly startedAt: number
