@@ -154,7 +154,7 @@ export function createSessionRemoval(deps: SessionRemovalDeps): SessionRemoval {
           await remove(outputFolder)
         } catch (error) {
           deps.log(
-            `[session] ${sessionId}: its tool output was not removed, and nothing sweeps it later: ` +
+            `[session] ${sessionId}: its tool output was not removed, the next sweep tries again: ` +
               (error instanceof Error ? error.message : String(error)),
           )
         }
