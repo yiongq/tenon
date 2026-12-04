@@ -84,14 +84,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      # A push that only touches documents reuses the reports of the green run on the same code:
-      # the key covers every tracked file except docs/ and top-level *.md, and is saved only
-      # after the whole suite passed.
+      # Reuse the reports of an earlier green run on the same code and runner image (this pull
+      # request's, or its base branch's): the key covers every tracked file except docs/ and
+      # top-level *.md, and is saved only after the whole suite passed.
       - name: Fingerprint everything except documents
         id: tree
-        run: echo "hash=$(git ls-files -s -- . ':(exclude)docs' ':(exclude,glob)*.md' | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+        run: echo "hash=$({ echo "$ImageOS $ImageVersion"; git ls-files -s -- . ':(exclude)docs' ':(exclude,glob)*.md'; } | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - name: Reuse a green run of the same code
         id: passed
+        # Not for a fork: a pull request can store under any key it can compute.
+        if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
         uses: actions/cache/restore@v6
         with:
           path: apps/desktop/reports/
@@ -157,9 +159,11 @@ jobs:
       # Same reuse as in `e2e`.
       - name: Fingerprint everything except documents
         id: tree
-        run: echo "hash=$(git ls-files -s -- . ':(exclude)docs' ':(exclude,glob)*.md' | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+        run: echo "hash=$({ echo "$ImageOS $ImageVersion"; git ls-files -s -- . ':(exclude)docs' ':(exclude,glob)*.md'; } | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - name: Reuse a green run of the same code
         id: passed
+        # Not for a fork: a pull request can store under any key it can compute.
+        if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -298,6 +302,7 @@ jobs:
           SANDBOX_MACOS_RESULT: ${{ needs.sandbox-macos.result }}
           SPEC_CHECK_RESULT: ${{ needs.spec-check.result }}
           MUTANTS_RESULT: ${{ needs.mutants.result }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           echo "ci=$CI_RESULT e2e=$E2E_RESULT sandbox-macos=$SANDBOX_MACOS_RESULT spec-check=$SPEC_CHECK_RESULT mutants=$MUTANTS_RESULT"
           [ "$CI_RESULT" = "success" ] || exit 1
@@ -305,3 +310,5 @@ jobs:
           [ "$SANDBOX_MACOS_RESULT" = "success" ] || exit 1
           [ "$SPEC_CHECK_RESULT" = "success" ] || exit 1
           [ "$MUTANTS_RESULT" = "success" ] || exit 1
+          # A draft has not run its mutants, so it never gets a green ci-ok to merge on later.
+          [ "$DRAFT" != "true" ] || { echo "draft: mutants not run"; exit 1; }
