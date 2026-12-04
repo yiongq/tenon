@@ -69,7 +69,8 @@ function Group(props: {
  * 264px, the shell's own background layer, from the top of the window down. On macOS the title bar
  * is hidden, so the traffic lights sit over the brand row's left end (`mac:pl-18` keeps them clear)
  * and the row is the window's drag handle. Order follows master-reference §8.5: brand row ·
- * new chat · sessions (「置顶」 and 「最近」, then 「查看全部」) · account row. The navigation rows for
+ * new chat · sessions (「置顶」 and 「最近」; 「查看全部」 comes with the all-sessions page, segment 3: an
+ * entry that does nothing is not drawn) · account row. The navigation rows for
  * projects, artifacts, scheduled tasks and skills and connectors (`sidebar.projects` ...
  * `sidebar.customize` in the catalogues) are not drawn: each was an inert button, and a row that does
  * nothing reads as a bug. They come back, one by one, with the page each opens.
@@ -86,7 +87,8 @@ export function Sidebar({
   const { t } = useTranslation()
   const ui = useSessionUi()
   const groups = sidebarGroups(ui.list.rows)
-  const listed = ui.list.status === 'ready' && !groups.empty
+  const listed =
+    ui.list.status === 'ready' && (groups.pinned.length > 0 || groups.recent.length > 0)
   return (
     <aside
       data-testid="sidebar"
@@ -129,18 +131,6 @@ export function Sidebar({
             ) : null}
             {groups.recent.length > 0 ? (
               <Group name="recent" label={t('session.groupRecent')} rows={groups.recent} />
-            ) : null}
-            {groups.viewAll ? (
-              // The all-sessions page is segment 3's: until it exists the entry is drawn and does nothing.
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled
-                data-testid="sidebar-view-all"
-                className="w-full justify-start px-2 font-sans text-ui text-text-secondary"
-              >
-                {t('session.viewAll')}
-              </Button>
             ) : null}
           </>
         ) : (
