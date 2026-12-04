@@ -440,3 +440,14 @@ on.deleteFlow?.open === true || on.leaving
 ```
 on.deleteFlow?.open === true
 ```
+
+## 评审 · 2026-12-05 · 审过 c897d33
+
+结论：通过    评审：实现评审第 3 轮（终轮复审，代码增量 8e8a000..ccc457b），新上下文子 agent（Opus），只读；读了第 2 轮记录与处置清单、修复的 diff、spec 修订、decisions、components.md，验收 8 的根因按渲染端调用路径逐步核对；e2e 不在本地跑，按代码预判。CI 在 e9d7629 上 ci、e2e、sandbox-macos 全绿，验收 8 那一例也绿了。
+范围：评审实际读的是 e9d7629，代码看到 ccc457b；c897d33 只把 owner 的点名写进 spec 修订记录与 decisions，代码与测试没动，所以记录绑 c897d33（审过之后只许改 log.md、plan.md）。
+突变：抽跑登记的 M44、M46、M47，全部变红；M42–M47 都登记在 `--mutants` 里（先前沙箱外 15 个全变红）；N10、N11 单测碰不到，由 9a9289c 的 e2e 守，实现方在桩里验过，CI 上 e2e 已绿。
+原文：私有笔记（另记）。
+更正（log 只追加，不改旧记录）：上一条「审过 8e8a000」的标题日期写成 2026-12-05，那一轮评审实际在 2026-12-04 做的，以评审当时为准。上一条第 7 条的处置没写侧栏提示是 ready 之后新增的状态与界面元素、要 owner 点名，当时记成了澄清与自定；本轮查出，owner 已在 2026-12-05 对话里经提问点名同意（问题与选项原文在 spec 修订记录与 decisions「owner 原话」），c897d33 把那一行改写为「新增，owner 点名」、decisions 那条移进「owner 原话」。
+说明：验收 8 的 `quietRouteCalls` 是「隔 300ms 两次读数相同」的估计，CI 慢到 CUR 那五个读超过 300ms 时，仍可能在 CUR 的 resume 之前就判为静了；它在 e9d7629 的 CI 上绿。若以后再红在这一例，改成确定的写法：点 CUR 之前记下计数，等它涨到 +1（每次切换恰好一次）再当基线。
+
+- [建议] 第 2 轮「叠两层」的修法里，删除失败改为侧栏底部常驻提示，是 ready 之后新增的状态与界面元素（App 的 notice、SessionUi.notice 与 dismissNotice、Sidebar 的 `<output>` 区与「关闭」），spec 修订记录写成「澄清（只收紧）」、decisions 记成自定，与 docs/spec-driven-dev.md「ready 之后…新增状态、机制…一律先要 owner 点名批准，不能记成自定」不符 · 证据：App.tsx 的 notice 与 setNotice；runtime/session-ui.ts 的 notice、dismissNotice；Sidebar.tsx 的 sidebar-notice · 已修 c897d33（owner 2026-12-05 对话里经提问点名同意，原话「同意 session-basics 加删除失败提示（推荐）」；修订记录改写为「新增，owner 点名」，decisions 那条移进「owner 原话」；「框不叠」那一行仍是收紧，不动）
