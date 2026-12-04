@@ -1,4 +1,4 @@
-import { SESSION_TITLE_MAX } from '@tenon-app/contracts'
+import { SESSION_FIRST_TEXT_MAX, SESSION_TITLE_MAX } from '@tenon-app/contracts'
 import type { SessionListItem } from '@tenon-app/contracts'
 import { firstSentence } from './first-sentence'
 
@@ -35,10 +35,12 @@ export function rowTitle(
 
 /**
  * What the top bar calls the session on screen. The name the user gave is the row's. Without one the
- * title is the whole first sentence of the messages the window holds (docs/ux/components.md 「顶栏
- * 标题」: kept whole, shortened on screen only by the bar's width), because the row's `firstText` is
- * cut to 200 units; the row's own default is used when what the window holds is another sentence (a
- * long session loads only its tail) or nothing yet.
+ * title is the whole first sentence (docs/ux/components.md 「顶栏标题」: kept whole, shortened on
+ * screen only by the bar's width), which the row does not have when the sentence is longer than
+ * `firstText` (cut to 200 units): then, and only then, the sentence of the messages the window holds
+ * is taken, when it is the one the row starts. Otherwise the row's own default is used: a short first
+ * line is all the row has, and what the window holds may be the tail of a long session, whose earliest
+ * loaded message merely begins with the same letters.
  */
 export function topBarTitle(
   row: Pick<SessionListItem, 'title' | 'firstText'>,
@@ -48,7 +50,10 @@ export function topBarTitle(
 ): string {
   const own = rowTitle(row, locale, untitled)
   if (row.title !== null) return own
-  return loaded !== '' && loaded.startsWith(own) ? loaded : own
+  const text = (row.firstText ?? '').trim()
+  // Cut by main (199 or 200 units, a pair never halved), and the cut text is one sentence: it goes on.
+  const cut = text.length >= SESSION_FIRST_TEXT_MAX - 1 && own === text.replaceAll(/\s+/g, ' ')
+  return cut && loaded.startsWith(own) ? loaded : own
 }
 
 /**
