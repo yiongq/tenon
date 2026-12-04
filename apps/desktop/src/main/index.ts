@@ -57,7 +57,7 @@ import { registerApprovalRoutes } from './approval-routes.js'
 import { recoveryDelayMs, startRecovery } from './startup-recovery.js'
 import { e2eRouteSeam } from './e2e-routes.js'
 import { openSessionStore } from './tape/open.js'
-import { protectedShellFiles, registerWorkspaceRoutes } from './workspace.js'
+import { dedicatedFolderFor, protectedShellFiles, registerWorkspaceRoutes } from './workspace.js'
 import { replayOnLoad } from './window-replay.js'
 import {
   MIN_WINDOW_HEIGHT,
@@ -78,6 +78,7 @@ import {
   createSessionRemoval,
   exposeSessionRemoval,
   refuseWhileRemoving,
+  sweepOrphanFolders,
 } from './session-removal.js'
 
 // Phase 0 runs one local profile. Accounts and organisations arrive with the server host.
@@ -334,8 +335,37 @@ async function main(): Promise<void> {
           onRemoval: (sessionId) => folderGrants.invalidate(sessionId),
           log: appLog.line('removal', 'warn'),
         })
-  const removing = (sessionId: string): boolean => removal?.removing(sessionId) ?? false
+  // The roots this run deleted (session-basics): a send to one of them is refused like one into a
+  // removal in progress, so the first send cannot create it again.
+  const deletedRoots = new Set<string>()
+  const removing = (sessionId: string): boolean =>
+    (removal?.removing(sessionId) ?? false) || deletedRoots.has(sessionId)
   exposeSessionRemoval(removal, app.isPackaged, process.env)
+  // What a deleted or failed-to-delete session left under snapshots/ and tool-output/ (session-basics
+  // §主进程): after every `session.delete`, and once now. One sweep at a time; with no store there is no
+  // way to tell an orphan from a session, so nothing is swept.
+  const sweepLog = appLog.line('sweep', 'warn')
+  let sweeping: Promise<void> = Promise.resolve()
+  const sweepOrphans = (): Promise<void> => {
+    if (tape === null) return Promise.resolve()
+    const run = sweeping.then(() =>
+      sweepOrphanFolders({
+        tape,
+        profileDir: absolutePath(host.identity.profileDir),
+        snapshots: host.snapshots,
+        log: sweepLog,
+      }),
+    )
+    sweeping = run.catch(() => undefined)
+    return run
+  }
+  // Not behind the recovery gate: an orphan has no head, so no list or route can reach it. It waits for
+  // the snapshot host's own start-up inside the sweep.
+  void sweepOrphans().catch((error: unknown) =>
+    sweepLog(
+      `[sweep] startup sweep failed: ${error instanceof Error ? error.message : String(error)}`,
+    ),
+  )
   const loop =
     sessions === null
       ? null
@@ -460,7 +490,19 @@ async function main(): Promise<void> {
     gate: recovery.ready,
   })
   registerChatRoutes({ send: broadcast, ipcMain: routes, sessions, loop, gate: recovery.ready })
-  registerSessionRoutes({ ipcMain: routes, sessions, gate: recovery.ready })
+  registerSessionRoutes({
+    ipcMain: routes,
+    sessions,
+    gate: recovery.ready,
+    tape,
+    removal,
+    queue: loop?.queue ?? null,
+    deleted: deletedRoots,
+    sweep: sweepOrphans,
+    runs: () => loop?.registry ?? null,
+    dedicatedFolder: (sessionId) => dedicatedFolderFor(home, host.identity, sessionId),
+    log: appLog.line('session', 'warn'),
+  })
   registerSnapshotRoutes({
     ipcMain: routes,
     sessions,
