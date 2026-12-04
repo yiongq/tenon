@@ -172,6 +172,8 @@ test('session-basics 验收 8: clicking another row switches, asking first while
     expect(await currentKeys(page)).toEqual(['MIDX'])
     await expect(leave).toHaveCount(0)
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
+    // The sidebar is drawn anew for the session; the focus is on the row that was pressed.
+    await expect(rowOf(page, 'MIDX')).toBeFocused()
 
     // A Run in progress: the click asks first.
     await send(page, '再补一段。')
