@@ -44,6 +44,7 @@ import {
   INITIAL_FOLDED,
   SessionUiContext,
   firstGroupToggle,
+  newChatButton,
   rowElementOf,
 } from './runtime/session-ui'
 import type { GroupName, SessionUi } from './runtime/session-ui'
@@ -289,11 +290,14 @@ export function App(): JSX.Element {
     arriving.current = null
     return true
   }, [])
-  /** Once the sidebar is drawn again: the focus on a row, else on the first group's name. */
+  /**
+   * Once the sidebar is drawn again: the focus on a row, else on the first group's name, else (no
+   * group is left either) on 「新对话」, so it never drops to the page body.
+   */
   const landFocus = useCallback((sessionId: string | null) => {
     requestAnimationFrame(() => {
       const row = sessionId === null ? null : rowElementOf(sessionId)
-      ;(row ?? firstGroupToggle())?.focus()
+      ;(row ?? firstGroupToggle() ?? newChatButton())?.focus()
     })
   }, [])
   const act = useCallback(
