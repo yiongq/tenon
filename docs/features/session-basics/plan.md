@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：段一的代码做完了（2.2–2.4，提交 8dc0cb5、4ede74e、b0e5500、3c2a560；没推、没开 PR），分支 feat/session-basics-seg1。下一步是 2.5 里留给 lead 的三件：P3 夹具上的冷热复测、Electron 里的 P2 复跑、多视角评审（`spec-check` 现在拦的另一条「没有新增评审记录」就等这一步）。
+当前：段一的代码做完了，实现评审第 1 轮（审过 7fc4fd2：主要 4、次要 4、建议 3）的发现也都处理了（2.2–2.4 的提交加上评审后的 6a35f2b 至 0d602ad 与一个文档提交，逐条见 log.md 的评审记录；没推、没开 PR），分支 feat/session-basics-seg1。下一步是 2.5 里留给 lead 的：评审记录现写「不通过」，等复审改结论；P3 夹具上的冷热复测；Electron 里的 P2 复跑。
 需要你：暂无。三件知情事项留档：点开能续跑的会话会直接续跑（要改得改 02）；老库升级那次 `VACUUM` 失败只记一行、不重试；P3 判据是 agent 看过实测后定的冷热两档（全读冷 ≤ 3 秒、第一页冷 ≤ 300 毫秒），可以推翻。
 
 ## 分段
@@ -56,18 +56,22 @@
 
 ## 交接
 
-2026-12-04（段一实现，agent）：2.2–2.4 做完，三个提交加一个小导出：8dc0cb5 kernel/store/迁移 3，4ede74e contracts，b0e5500 kernel 导出 `firstTextOf`，3c2a560 主进程；文档（log.md 的「测试改动」与 decisions.md 的「agent 自定」）在随后的 docs 提交里。没推、没开 PR。
+2026-12-04（段一实现，agent）：2.2–2.4 做完，三个提交加一个小导出：8dc0cb5 kernel/store/迁移 3，4ede74e contracts，b0e5500 kernel 导出 `firstTextOf`，3c2a560 主进程；文档在随后的 docs 提交里。没推、没开 PR。
 
-- 改了的已有测试都记在 log.md「## 实现」里：`subagent-run.test.ts` 的删除一例、`sqlite-store.test.ts`、`check-tape-schema.test.mjs`、`registry.test.ts`、`session-basics-delete.test.ts` 一例（根被清空后没有消息，补一条）。
-- 接线：preload 不用改（它按注册表放行频道）。`index.ts` 里启动时跑一次清扫、删后每次跑；删过的根并进 `removing`，连 `createDesktopLoop` 的租约拒绝一起生效。
-- 没做：2.5 里留给 lead 的三件。
+2026-12-04（段一评审第 1 轮之后，agent）：按 lead 的要求，每处先单独提交只含测试的提交（先在现有代码上红；本来就对的代码，测试在改坏它的突变上红），再提交修复：
+- 草稿会话被清扫：6a35f2b 复现（真 `DesktopSnapshots`）、eb1d895 修（清扫问宿主 `isConfigured`）。
+- 过 1000 个会话的翻页：3147c1c。「一次请求只翻一遍」在 store 层数：1632d51。
+- `index.ts` 的接线：1128b01 测试、b7b9588 把状态收进 `createSessionDeletion`，`index.ts` 与 `routeRig` 共用。
+- rename、mark 答的行：e5c89d4 测试、327781b 修（走列表自己的取数路径，没给端口加按 id 的读；kernel 的 `firstTextOf` 导出撤掉，b0e5500 的那个小导出不再有人用）。
+- 补用例：b96bed2（满页没有 next）、e0a4c31（批里已归档的行不置顶）、142d3d3（响应一侧按 UTF-16 数）、e4d55dd（VACUUM 失败）、0d602ad（tool-output 清扫失败）。
+- 文档：spec 的清扫一句、攻击面一句、验收 4 清扫一条、合约长度一句改了，修订记录两行；decisions 三处；log.md「实现」多一节（测试改动一条、M39 等价的理由）和评审记录。
+- 8 个存活突变：M1、M5、M19、M20、M27、M29、M38 都已杀死，M39 等价。登记了 3 个进 `--mutants`。
+- 没做：建议 1（kernel 不核对 `children` 属于这个根），理由在评审记录；2.5 里 lead 的三件。
 
 ## Open
 
-- spec 写「zod 的 `max`」按 UTF-16 单位数，实际 zod 4.6.5 的 `max` 数码点（101 个表情放得过去）；合约里改用 `.refine((s) => s.length <= 200)`，测试要的也是这个。spec 那处括号该改正。
-- `session.rename`、`session.mark` 答的行里 `activeAt` 没有按 id 查投影的口子可取：现在在一页 `listSessions` 里找，找不到用 head 的时间（见 decisions.md 自定）。若段二的渲染端要它与列表分毫不差，得给端口加一个按 id 的读，要 owner 点名。
-- 清扫把「没有 head」当孤儿，而选了工作区、还没发第一句的草稿会话已经有 `snapshots/<id>/`（`DesktopSnapshots.setWorkspace` 先建目录）：删除之后的那次清扫会把它经 `removeSession` 删掉，之后的第一次拍照会重新预热，只丢掉预热，不丢数据。spec 没提这一类；要避开就得让清扫认得草稿，是新机制。
 - `spec-check` 的 tamper 把二进制夹具 `sessions-v2.db` 当成「被删」误报，要改检查脚本（门禁文件，owner 才能动）或接受 log.md 里那一行理由。
+- `session.rename`、`session.mark` 答的行现在走列表的取数路径，目标行离 head 时间远时要多读几页（一页 50 行）；一次批量只走一趟。段二渲染端若发现慢，再议是不是要给端口加按 id 的读，那要 owner 点名。
 
 ## 验收矩阵
 
@@ -75,9 +79,9 @@
 
 | 验收号 | 层 | 测试用例名 | 门禁命令 | 突变 | 平台 |
 |---|---|---|---|---|---|
-| 1 | 单元 | session-basics 验收 1: listRootSessions lists roots with messages, pages across equal timestamps and cuts firstText on a code point; rootSessionIds and childSessionsOf are bounded | test | — | 任意 |
+| 1 | 单元 | session-basics 验收 1: listRootSessions lists roots with messages, pages across equal timestamps and cuts firstText on a code point; rootSessionIds and childSessionsOf are bounded | test | M1 | 任意 |
 | 2 | 单元 | session-basics 验收 2: session_meta writes leave the tape head alone, stay per tenant, cap reads at 1000 and migrate from v2 | test、lint | — | 任意 |
-| 3 | 集成 | session-basics 验收 3: deleting a root cascades to every child found by one scan, clears queue and metadata, keeps both folders and refuses later sends | test | — | 任意 |
+| 3 | 集成 | session-basics 验收 3: deleting a root cascades to every child found by one scan, clears queue and metadata, keeps both folders and refuses later sends | test | M2、M3 | 任意 |
 | 4 | 集成 | session-basics 验收 4: edited and retracted sentinels are gone from the db and wal after delete, a blocked checkpoint returns at once, an old db vacuums once, and orphans go through the snapshot host | test | — | 任意 |
 | 5 | 单元 | session-basics 验收 5: the five session routes are registered and refuse malformed requests | test | — | 任意 |
 | 6 | 单元 | session-basics 验收 6: sidebar groups split pinned and the eight most recent and show the view-all, empty, loading and failed states | test | — | 任意 |

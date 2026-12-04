@@ -135,3 +135,7 @@
 测试改动：packages/kernel/test/loop/subagent-run.test.ts · 同一用例的 expect 写法 · 上一条初稿用 `if` 分支会被 oxlint 的 `vitest(no-conditional-expect)` 拒，改成用 `action` 选期望值的单条 expect，断言内容不变。
 测试改动：apps/desktop/test/session-basics-delete.test.ts · 「根的 store 抛错时…」一例 · `familyOf` 里根被清空后没有消息，而 `session.list` 只出有消息的根，断言「根还在、列得出来」不会成立；这一例在删除前给根补一条清空后的用户消息（同 cascade 测试的家族），断言不变。
 测试改动：apps/desktop/test/support/fixtures/sessions-v2.db · 迁移 2 到 3 的升级用例所用夹具 · 没改：spec-check 的 tamper 把读不出文本的二进制文件当成「被删」误报；文件在测试作者提交 d0799d3 之后一个字节没动（`git diff d0799d3 HEAD -- apps/desktop/test/support/fixtures/` 为空）。
+
+## 实现 · 2026-12-04 · 段 1 评审第 1 轮之后
+
+测试改动：apps/desktop/test/support/session-basics.ts · `routeRig` · 它原来自己拼「已删的根」「删除中或已删」「清扫」，和 `index.ts` 各写一份，测试碰不到 `index.ts` 的那份（评审主要 4）；现在两边都用 `createSessionDeletion`（b7b9588），断言不变。
