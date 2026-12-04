@@ -2,14 +2,18 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 draft，还没开工。决策卡都定了（2026-12-04）；第 1 轮挑刺评审已处置（log.md）；探针 P2、P3 没跑。
-需要你：点名同意 8 处改动和增补，其中 3 处改已有行为：02 §主进程与 kernel 的循环接口（`deleteSession` 改为连子会话级联删除）、02 §大响应落盘（删目录失败改为清扫孤儿目录）、02 §启动恢复与发送防护（「最近一个会话」跳过已归档的）；其余 5 处是增补：00 §本地持久化布局、01 §存储端口、01 §删除语义、02 §离开会话、02 §界面范围。比如回「session-basics 同意 8 处改动，含 deleteSession 改为级联」。另请留意一条现有规矩：从列表点开能续跑的会话会直接接着跑（发请求、跑工具），要改得改 02。探针、复审和可测性试译处置完后，再请你回一句「session-basics 改 ready」。
+当前：spec 是 draft，还没开工。决策卡都选了（2026-12-04，D9 同日重选）；探针 P2、P3 跑完（evidence.md）；第 1、2 轮挑刺评审已处置（log.md）；等第 3 轮复审（终轮）。
+需要你：
+1. 点名同意 9 处改动和增补，其中 3 处改已有行为：02 §主进程与 kernel 的循环接口（`deleteSession` 改为连子会话级联删除）、02 §大响应落盘（删目录失败改为清扫孤儿目录）、02 §启动恢复与发送防护（「最近一个会话」跳过已归档的）；其余 6 处是增补：00 §本地持久化布局、01 §存储端口、01 §删除语义、01 §SQLite 实现约束、02 §离开会话、02 §界面范围。比如回「session-basics 同意 9 处改动，含 deleteSession 改为级联」。
+2. D5、D6 你说的是一句「都按推荐」；这两张选错难退，decisions 的规矩要逐张点名，批 ready 时请补一句，比如「session-basics D5=C、D6=A」。
+3. 请留意一条现有规矩：从列表点开能续跑的会话会直接接着跑（发请求、跑工具），要改得改 02。
+4. 第 3 轮复审处置完后，再请你回一句「session-basics 改 ready」。
 
 ## 分段
 
 | 段 | 状态 | 这一段做完你能看到什么 | 守哪些验收 | 等 owner 做什么 |
 |---|---|---|---|---|
-| 一 · 底层 | 未开工，draft | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 8 处改动和增补；批 ready |
+| 一 · 底层 | 未开工，draft | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
 | 二 · 侧栏与三种操作 | 未开工 | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 段末走查 |
 | 三 · 全部会话页 | 未开工 | 两个页签、相对时间、空状态、搜标题、多选批量 | 20–25、31 | 段末走查 |
 | 四 · 上翻与不白屏 | 未开工 | 长会话翻到第一句；消息区或整窗出错都有出路 | 27–30、31 | 段末走查；最后整份走查（32） |
@@ -17,18 +21,20 @@
 ## 步骤
 
 - [ ] 1. 改 ready 之前
-  - [ ] 1.1 探针：P2（删后字节里找哨兵，SQLite 夹具）、P3（几千个会话读全列表，SQLite 夹具）；P2 的默认值在 Electron 里复跑一次。结果写进 evidence.md，照「结果是 X 就改什么」改 spec，原始输出放私有笔记。P1 已撤（D7=A）。
+  - [x] 1.1 探针 P2、P3（2026-12-04）：结果与处理写进 evidence.md，原始输出在私有笔记。P2 结果是「还找得到」，owner 重选 D9；P3 原判据不分冷热，换成冷热两档、不加投影列。P1 已撤（D7=A）。Electron 里复跑与冷热复测挪到 2.5。
   - [x] 1.2 第 1 轮挑刺评审（2026-12-04，审过 408537a）：阻断 0、主要 9、次要 17，逐条处置记在 log.md，修在同一天的提交里。
-  - [ ] 1.3 复审（新上下文，Opus）：核对第 1 轮每条处置是否到位，重点看删除的级联与中途失败、清扫、列表合并与删除的竞态（配能跑的小程序，放本文件夹 `research/`）、整窗出错；结论记 log.md「## 评审 · 日期 · 审过 <提交号>」。
+  - [x] 1.3 第 2 轮复审（2026-12-04，审过 f4a43d7）：已修 24、修歪了 1、回归 5，逐条处置记在 log.md。
   - [ ] 1.4 可测性试译（新上下文、没参与起草的子 agent，只读 spec）：「翻不下去、要靠猜」的清单逐条处置，记 log.md「## 可测性试译 · 日期 · 审过 <提交号>」。
-  - [x] 1.5 owner 定 D5=C、D6=A、D7=A、D8=A、D9=A（2026-12-04）。
-  - [ ] 1.6 owner 点名同意 8 处改动和增补；跑 `python3 .sdd/spec-check.py` 与 `--index`；请 owner 读一页、批 ready。
+  - [ ] 1.5 第 3 轮复审（终轮，新上下文）：只判第 2 轮每条「已修 / 没修 / 修歪了」和修复带来的回归；结论记 log.md「## 评审 · 日期 · 审过 <提交号>」。
+  - [x] 1.6 owner 选 D5=C、D6=A（原话「都按推荐」）、D7=A、D8=A、D9=A（重选为「平时就一直开着」），都在 2026-12-04。
+  - [ ] 1.7 owner 点名同意 9 处改动和增补，逐张点名 D5、D6；跑 `python3 .sdd/spec-check.py` 与 `--index`；请 owner 读一页、批 ready。
 - [ ] 2. 段一 · 底层（守验收 1–5、13、17）
   - [ ] 2.1 测试作者（新上下文，只读 spec 与本 plan，不看实现）先写用例并单独提交，名字照验收矩阵；单测在现有代码上要红；log.md 记一行「测试作者提交：<提交号>」。
-  - [ ] 2.2 kernel：`TapeStore` 的 `readSessionMeta`、`writeSessionMeta`（内存与 SQLite）；迁移 3 与 Postgres 那份，`scripts/check-tape-schema.mjs` 登记；`listRootSessions`、`rootSessionIds`；`deleteSession` 级联；SQLite 删会话开 `secure_delete`、提交后截断 WAL。
+  - [ ] 2.2 kernel：`TapeStore` 的 `readSessionMeta`、`writeSessionMeta`（内存与 SQLite）；迁移 3 与 Postgres 那份，`scripts/check-tape-schema.mjs` 登记；`listRootSessions`、`rootSessionIds`、`childSessionsOf`，`rootSessionOf` 改读 2 行；`deleteSession` 级联；SQLite 打开连接设 `secure_delete = ON`、老库升 3 时跑一次 `VACUUM`、删会话提交后 `busy_timeout` 设 0 截断 WAL、打开时也截一次。
+    - 测试改动：`packages/kernel/test/loop/subagent-run.test.ts` · `closes the child card its tree waits on when the root is cleared or deleted (%s)` 的 delete 一例 · 级联之后子会话的 Tape 跟根一起删，原断言「删根后还能从子会话 Tape 读到 `tool/approval_resolved`、之后对子卡片 `answer` 回 `already-resolved`」不再成立，改为断言子会话 Tape 为空、`answer` 回会话不存在的那一种；reset 一例不变。做时在 log.md 照记一行。
   - [ ] 2.3 contracts：五条路由与常量，登记进 `ipcRoutes`。
-  - [ ] 2.4 主进程：`registerSessionRoutes` 接五条路由与 `normalizeTitle`；`session.latest` 跳过已归档的；`DesktopQueue.dropRoot`；本次运行删过的 id 并进 `refuseWhileRemoving`；`sweepOrphanFolders` 接在删除后与启动时；`index.ts` 接线。
-  - [ ] 2.5 段收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm tape:check`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`；多视角评审（对照 spec、安全、突变），汇总评审把突变块追加进 log.md，作者补矩阵的突变列。
+  - [ ] 2.4 主进程：`registerSessionRoutes` 接五条路由与 `normalizeTitle`；`session.latest` 跳过已归档的；`DesktopQueue.dropRoot`；本次运行删过的 id 并进 `refuseWhileRemoving`；`sweepOrphanFolders` 接在删除后与启动时（启动那次等快照宿主 `ready`，快照目录经 `host.snapshots.removeSession`）；`index.ts` 接线。
+  - [ ] 2.5 段收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm tape:check`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`；在 P3 的夹具上复测 spec 资源预算里的冷热判据（超了停下，按 evidence P3 的退路改 spec、请 owner 点名）；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑一次（CI 或虚拟机）；多视角评审（对照 spec、安全、突变），汇总评审把突变块追加进 log.md，作者补矩阵的突变列。
 - [ ] 3. 段二 · 侧栏与三种操作（守验收 6–12、14–16、18、19、26、31、33）
   - [ ] 3.1 测试作者先写用例并单独提交（同 2.1；多会话数据用事先写好的 `sessions.db` 夹具，不靠真发消息）。
   - [ ] 3.2 渲染端数据与纯函数：`runtime/session-list.ts`；`lib/` 的 `session-list.ts`（含 `mergePage`）、`session-menu.ts`、`unread.ts`。
@@ -40,7 +46,7 @@
   - [ ] 4.2 页面、页签、时间（复用 `relativeTime`）、空状态、搜索、多选（`lib/session-select.ts`）与批量分批。
   - [ ] 4.3 段收尾（同 3.5）。
 - [ ] 5. 段四 · 上翻与不白屏（守验收 27–30、31）
-  - [ ] 5.1 测试作者先写用例并单独提交（450 条消息的会话用夹具；29、30 用 `TENON_E2E_RENDER_THROW` 接缝）。
+  - [ ] 5.1 测试作者先写用例并单独提交（450 条消息的会话用夹具；29、30 用 `TENON_E2E_RENDER_THROW` 接缝，29 配扣住不放的假回复）。
   - [ ] 5.2 `SessionStore.loadEarlier` 与快照的 `earlier`；`Thread` 顶部的触发与视口钉住。
   - [ ] 5.3 `ErrorBoundary` 两层、出错文案、`createRoot` 的 `onCaughtError`、测试接缝。
   - [ ] 5.4 段收尾（同 3.5）。
@@ -52,11 +58,11 @@
 
 ## 交接
 
-2026-12-04：处置了第 1 轮挑刺评审（主要 9 条全修；次要 17 条修 16、1 条不修，见 log.md）。owner 同日定了 D5=C、D6=A、D7=A，并新定 D8=A（后台运行另开一份，本 spec 切走仍先问）、D9=A（删时抹干净）。spec 改动：`deleteSession` 级联写成改动并补了 `rootSessionIds`；删目录失败改为孤儿目录清扫（02 §大响应落盘 的改动）；去掉废纸篓；删除时开 `secure_delete` 并截断 WAL；列表合并规则与验收 33；错误边界改测 e2e。02 页头补了 §大响应落盘、§界面范围 的 `Changed by`。没有代码改动。下一步：跑 P2、P3（1.1），再复审（1.3）。
+2026-12-04（第 2 轮）：P2、P3 跑完，第 2 轮复审回来（修歪了 1、回归 5），逐条处置见 log.md。D9 按 owner 重选改为连接打开起就开 `secure_delete`、老库升 3 时跑一次 `VACUUM`、删后截断 WAL 且被读者挡住时当场返回、之后补做；01 多了 §SQLite 实现约束 的增补，页头加了一行 `Changed by`，改动和增补共 9 处。孤儿快照目录改经快照宿主删，写进对 00 §本地持久化布局 的增补，05 不进 Changes。找子会话一次请求翻一遍（`childSessionsOf`）；列表不加投影列，认根读 2 行，判据换成冷热两档。测试接缝写明了触发时机与只抛一轮。D5、D6 的原话如实记成「都按推荐」，「需要你」里请 owner 批 ready 时逐张点名。没有代码改动。下一步：可测性试译（1.4）处置完，等第 3 轮复审（1.5）。
 
 ## Open
 
-（无；P2、P3 见 spec 开放问题。）
+（无。）
 
 ## 验收矩阵
 
@@ -64,10 +70,10 @@
 
 | 验收号 | 层 | 测试用例名 | 门禁命令 | 突变 | 平台 |
 |---|---|---|---|---|---|
-| 1 | 单元 | session-basics 验收 1: listRootSessions lists roots with messages, pages across equal timestamps and cuts firstText on a code point | test | — | 任意 |
+| 1 | 单元 | session-basics 验收 1: listRootSessions lists roots with messages, pages across equal timestamps and cuts firstText on a code point; rootSessionIds and childSessionsOf are bounded | test | — | 任意 |
 | 2 | 单元 | session-basics 验收 2: session_meta writes leave the tape head alone, stay per tenant, cap reads at 1000 and migrate from v2 | test、lint | — | 任意 |
-| 3 | 集成 | session-basics 验收 3: deleting a root cascades to every child, clears queue and metadata, keeps both folders and refuses later sends | test | — | 任意 |
-| 4 | 集成 | session-basics 验收 4: a deleted session's sentinel is gone from the db and wal, and orphan folders are swept | test | — | 任意 |
+| 3 | 集成 | session-basics 验收 3: deleting a root cascades to every child found by one scan, clears queue and metadata, keeps both folders and refuses later sends | test | — | 任意 |
+| 4 | 集成 | session-basics 验收 4: edited and retracted sentinels are gone from the db and wal after delete, a blocked checkpoint returns at once, an old db vacuums once, and orphans go through the snapshot host | test | — | 任意 |
 | 5 | 单元 | session-basics 验收 5: the five session routes are registered and refuse malformed requests | test | — | 任意 |
 | 6 | 单元 | session-basics 验收 6: sidebar groups split pinned and the eight most recent and show the view-all, empty, loading and failed states | test | — | 任意 |
 | 7 | e2e | session-basics 验收 7: sidebar rows truncate, mark the current and unread rows, reveal the menu button and collapse | test:e2e | — | Linux |
@@ -92,8 +98,8 @@
 | 26 | 单元 | session-basics 验收 26: unread is set when a run ends unseen and cleared on open or focus | test | — | 任意 |
 | 27 | e2e | session-basics 验收 27: scrolling up loads earlier pages down to the first message without a jump | test:e2e | — | Linux |
 | 28 | 单元 | session-basics 验收 28: pages stitched in three reads match one read, and a failed page retries | test | — | 任意 |
-| 29 | e2e | session-basics 验收 29: a message-area error keeps the sidebar, offers reload and back to list and logs one line | test:e2e | — | Linux |
-| 30 | e2e | session-basics 验收 30: a window-wide error warns that reload stops the task and reloads once | test:e2e | — | Linux |
+| 29 | e2e | session-basics 验收 29: a message-area error during a held run keeps the sidebar, asks before reload, goes back to the list and logs one line | test:e2e | — | Linux |
+| 30 | e2e | session-basics 验收 30: a window-wide error warns that reload stops the task, reloads once and does not throw again | test:e2e | — | Linux |
 | 31 | 单元 | session-basics 验收 31: new copy exists in both locales | test、lint | — | 任意 |
 | 32 | 你用 | （人工） | — | — | macOS |
-| 33 | 单元 | session-basics 验收 33: mergePage never brings back a deleted row and keeps newer local edits | test | — | 任意 |
+| 33 | 单元 | session-basics 验收 33: mergePage never brings back a deleted or deleting row and keeps newer local edits | test | — | 任意 |

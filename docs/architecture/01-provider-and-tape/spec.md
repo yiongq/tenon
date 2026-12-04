@@ -15,6 +15,7 @@ Changed by: 05（§保留命名空间）
 Changed by: 06（§desktop 接线）
 Changed by: claude-5-5-models（§Provider 层）；claude-5-5-models（§desktop 接线）；claude-5-5-models（§验收标准，第 6 条的读法，§点名 (f)，owner 2026-10-15 定）
 Changed by: session-basics（§存储端口）；session-basics（§删除语义）
+Changed by: session-basics（§SQLite 实现约束）
 
 ## 背景与问题
 

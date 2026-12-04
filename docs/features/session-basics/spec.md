@@ -2,7 +2,7 @@
 
 Status: draft
 Tier: heavy — 删除会话是真删、找不回，还在 Tape 的库里加一张会话元数据表（D4）
-Changes: 00 §本地持久化布局（增补：sessions.db 另放会话元数据表）；01 §存储端口（增补：TapeStore 只增 readSessionMeta、writeSessionMeta，读有上限）；01 §删除语义（增补：删会话同一事务删元数据行，开 secure_delete 删、提交后截断 WAL）；02 §主进程与 kernel 的循环接口（改动：deleteSession 改为连子会话级联删除；增补：listRootSessions、rootSessionIds）；02 §大响应落盘（改动：删目录失败改为删除后与启动时清扫孤儿目录）；02 §离开会话（增补：列表点选等新入口，删除正在看的会话由删除确认代替离开确认，整窗出错先写明会停任务）；02 §界面范围（增补：LeaveRunDialog 的入口不止四个）；02 §启动恢复与发送防护（改动：「最近一个会话」跳过已归档的）
+Changes: 00 §本地持久化布局（增补：sessions.db 另放会话元数据表；删会话时没删掉的快照与落盘目录由之后的清扫补删，快照目录经快照宿主删）；01 §存储端口（增补：TapeStore 只增 readSessionMeta、writeSessionMeta，读有上限）；01 §删除语义（增补：删会话同一事务删元数据行，提交后截断 WAL，被读者挡住时当场返回、之后补做）；01 §SQLite 实现约束（增补：打开连接时多设 secure_delete = ON；老库升到迁移 3 的那次打开跑一次 VACUUM）；02 §主进程与 kernel 的循环接口（改动：deleteSession 改为连子会话级联删除；增补：listRootSessions、rootSessionIds、childSessionsOf）；02 §大响应落盘（改动：删目录失败改为删除后与启动时清扫孤儿目录）；02 §离开会话（增补：列表点选等新入口，删除正在看的会话由删除确认代替离开确认，整窗出错先写明会停任务）；02 §界面范围（增补：LeaveRunDialog 的入口不止四个）；02 §启动恢复与发送防护（改动：「最近一个会话」跳过已归档的）
 
 ## 给你看的一页
 
@@ -28,11 +28,11 @@ Changes: 00 §本地持久化布局（增补：sessions.db 另放会话元数据
 
 不做：切走后任务在后台接着跑（下一份「后台运行」紧接着做；这一份里切走仍先问「停止任务 / 留在这里」，是临时的）；删会话时动专用文件夹（总是留着）；分享页签（没有分享功能）；加入项目、分区、分组排序筛选的视图菜单（没有项目，下一轮再看）；定时任务和产物的行图标（功能还没有）；按对象类型的全局搜索弹窗（只有会话一种对象，先做页内搜）；搜正文；让模型起标题；归档的撤销提示条；Shift 连选；长会话的虚拟列表。
 
-代价和已知限制：删除找不回。专用文件夹总是留着，里面的文件要删得自己去删。已发给模型服务商的内容、备份里的副本、日志里的会话编号都管不到。界面层若被恶意内容攻破，能不经确认框删会话，和它今天能直接删连接器、自定义厂商同一级，这一份不加防护。装回旧版本会拒开会话库（文件不动）。
+代价和已知限制：删除找不回。专用文件夹总是留着，里面的文件要删得自己去删。已发给模型服务商的内容、备份里的副本、日志里的会话编号都管不到；库的索引页里可能还留着被删会话的编号（没有内容）。为了删得干净，会话库平时就把释放的空间清零，升级后第一次打开要把整个库重写一遍（669 MB 约 6.5 秒）。界面层若被恶意内容攻破，能不经确认框删会话，和它今天能直接删连接器、自定义厂商同一级，这一份不加防护。装回旧版本会拒开会话库（文件不动）。
 
-还有：点开一个上次没跑完、能续跑的会话（已归档的也一样），会直接接着跑、发请求、跑工具，这是现有规矩，列表只是多了入口。整窗出错时「重新载入」会停下正在跑的任务，出错界面先写明、不另弹框。连接器调用不理停止时删除会卡住，框可以关、删除在后台接着做。自动变未读今天很少见，蓝点主要来自手动标记。归档不停任务；已归档的照样能打开、发消息，发了也不自动取消归档。开窗把全部会话的标题读进内存；两组的折叠重启后复原；翻到头的长会话会变慢。
+还有：点开一个上次没跑完、能续跑的会话（已归档的也一样），会直接接着跑、发请求、跑工具，这是现有规矩，列表只是多了入口。整窗出错时「重新载入」会停下正在跑的任务，出错界面先写明、不另弹框。连接器调用不理停止时删除会卡住，框可以关、删除在后台接着做。自动变未读今天很少见，蓝点主要来自手动标记。归档不停任务；已归档的照样能打开、发消息，发了也不自动取消归档。开窗把全部会话的标题读进内存，会话上千时置顶组和全部会话页要等后台读完才全（几千个会话冷启动约 1–3 秒）；两组的折叠重启后复原；翻到头的长会话会变慢。
 
-要你定的：卡都定了（2026-12-04：D5=C、D6=A、D7=A，后台运行另开一份即 D8=A，删时抹干净即 D9=A）。还要你点名同意 8 处改动和增补，其中 3 处改已有行为：删会话改为连子会话一起删、删目录失败改为清扫孤儿目录、「最近一个会话」跳过已归档的；其余 5 处是增补（地基那份的数据目录说明一句；会话存储那份的存储接口、删除规则；agent 循环那份的离开会话、界面范围）。agent 自定 56 项你不推翻就算认了。
+要你定的：卡都选了（2026-12-04）。D5、D6 你说的是「都按推荐」（D5=C、D6=A），这两张选错难退，批 ready 时请逐张点名一句；D7=A；后台运行另开一份即 D8=A；D9 重选为「平时就一直开着」即 A。还要你点名同意 9 处改动和增补，其中 3 处改已有行为：删会话改为连子会话一起删、删目录失败改为清扫孤儿目录、「最近一个会话」跳过已归档的；其余 6 处是增补（地基那份的数据目录；会话存储那份的存储接口、删除规则、SQLite 约束；agent 循环那份的离开会话、界面范围）。agent 自定 63 项你不推翻就算认了。
 
 怎么算做完：
 1. 侧栏两组、当前高亮、未读圆点、悬停出「…」；点另一个会话换过去，有任务在跑先问；列表跟着变、删过的不回来（验收 6、7、8、33）
@@ -48,8 +48,8 @@ Changes: 00 §本地持久化布局（增补：sessions.db 另放会话元数据
 ## 外部依据
 
 - 界面结构和行为对齐 owner 2026-12-04 指定的参照，细节逐条写在 §渲染端；文案、颜色、字体是 Tenon 自己的。
-- SQLite：`secure_delete` 打开时被释放的页用零覆盖；WAL 模式下旧页映像留在 `-wal` 里，`wal_checkpoint(TRUNCATE)` 写回主文件并把 WAL 截成 0 字节；better-sqlite3 13.0.3 自带的 3.53.4 默认不开（P2）。
-- React 19：错误边界只在客户端渲染时接错，`renderToStaticMarkup` 里不接；`createRoot` 的 `onCaughtError` 接管接住的错误的默认日志（E9）。仓库事实见 evidence.md E1–E10。
+- SQLite：`secure_delete` 按连接设、不写进文件，开着时释放的空间用零覆盖，better-sqlite3 13.0.3 自带的 3.53.4 默认不开；只在删除时开，抹不掉之前编辑、撤回、页分裂留下的旧副本，从打开起一直开才抹得掉；WAL 模式下旧页映像留在 `-wal` 里，`wal_checkpoint(TRUNCATE)` 写回主文件并把 WAL 截成 0 字节，有读者持着快照时它会等满 `busy_timeout` 再返回 busy（P2 实测）。
+- React 19：错误边界只在客户端渲染时接错，`renderToStaticMarkup` 里不接；并发渲染里抛错，React 先同步重渲一次，重渲不抛就不交给边界；`createRoot` 的 `onCaughtError` 接管接住的错误的默认日志（E9）。仓库事实见 evidence.md E1–E10。
 
 ## 接口
 
@@ -71,7 +71,7 @@ CREATE TABLE session_meta (
 ) STRICT;
 ```
 
-- 迁移 3：`apps/desktop/src/main/tape/sql/tape.sqlite.003.sql` 与 `apps/server/sql/tape.postgres.003.sql`，`scripts/check-tape-schema.mjs` 登记第 3 条、锚在这一块（anchorTable `session_meta`）。只建表。
+- 迁移 3：`apps/desktop/src/main/tape/sql/tape.sqlite.003.sql` 与 `apps/server/sql/tape.postgres.003.sql`，`scripts/check-tape-schema.mjs` 登记第 3 条、锚在这一块（anchorTable `session_meta`）。只建表；老库那次 `VACUUM` 在 store 代码里跑，不进迁移文件（§对 01 的增补）。投影表不加列，`PROJECTION_VERSION` 不变。
 - 它不是 Tape 也不是投影：不进哈希链、不由事实推出、可以就地改，重建投影不碰它。
 - 写之前在同一事务里查 `session_head`，会话不存在就不写、回 null。归档的那次写同时清空 `pinned_at`；给已归档的行置顶，store 抛错。
 
@@ -118,13 +118,17 @@ export interface SessionListCursor { readonly activeAt: number; readonly session
 export interface RootSessionRow { readonly sessionId: string; readonly activeAt: number; readonly firstText: string | null }
 listRootSessions(q: { limit: number; after?: SessionListCursor }):
   Promise<{ items: readonly RootSessionRow[]; next: SessionListCursor | null }>
-/** 给的 id 里哪些是已有的根会话；1..MAX_READ_LIMIT 个 */
+/** 给的 id 里哪些是已有的根会话；1..MAX_READ_LIMIT 个，超了抛 TapeReadLimitError */
 rootSessionIds(sessionIds: readonly string[]): Promise<ReadonlySet<string>>
+/** 把全部会话翻一遍，回「根 → subagentOf 指向它的会话」；1..MAX_READ_LIMIT 个根，同上 */
+childSessionsOf(rootIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>
+deleteSession(rootId: string, children?: readonly string[]): Promise<void> // 已有，改为级联
 ```
 
-- 认根只用 02 的那条规则：`session/profile_set` 不带 `subagentOf`，没有它的 01 时期会话也算根（`rootSessionOf` 的同一读法）。
+- 认根只用 02 的那条规则：`session/profile_set` 不带 `subagentOf`，没有它的 01 时期会话也算根（`rootSessionOf` 的同一读法）。只读会话自己来源的前 2 行：子会话开头那一批固定是 `session/start`、`session/profile_set`（`packages/kernel/src/loop/mailbox.ts` 里起子会话的 `opening`），`rootSessionOf` 一并从 8 行改成 2 行（P3：认根占全读时间的 84–89%，大头是每次多读的 6 行）。
 - `listRootSessions`：只出根会话且 `lastMessageAt` 不为 null 的，次序同 `TapeStore.listSessions`（`updatedAt` 倒序、同时刻按会话 id 升序）。游标：用 `updatedBefore: activeAt + 1` 读，跳过同一 `activeAt` 里 id 不大于游标的行；一页被跳过的行占满就接着读。同一毫秒超过 1000 个会话翻不过去，不防。`firstText`：第一条消息行是 user 时，text 块用 `\n` 连起来截到 200 个 UTF-16 单位，不拆代理对（照 02 §大响应落盘 的切法），否则 null；kernel 另写一份 200，测试守两边相等。
-- `deleteSession(rootId)` 改为级联，在根会话的同一个 `removalTurn` 里依次：照旧先收口根会话等着的子 agent 卡片；找出 `profile_set.subagentOf` 指向它的所有会话（含之前各 incarnation 留下的），逐个删；最后删根。每个是一个开闸事务。中途失败时根还在、列得出来，再删一次补完；已删掉的子会话按「Tape 为空」显示。`ofLiveTree` 不动：清空会话仍留着子会话。
+- `childSessionsOf`：`listSessions` 分页把全部会话（含子会话）翻一遍，每个读前 2 行认 `subagentOf`，只回给的根的子会话（含之前各 incarnation 留下的）。端口没有按父会话查的索引，所以一次 `session.delete` 请求只调它一次，不按根各翻一遍。
+- `deleteSession(rootId, children?)` 改为级联，在根会话的同一个 `removalTurn` 里依次：照旧先收口根会话等着的子 agent 卡片；要删的子会话 = `children`（不传就自己调一次 `childSessionsOf([rootId])`）并上根当前 incarnation 的 `session/parent_link` 列出的（补上翻表之后、停 Run 之前新起的），逐个删；最后删根。每个是一个开闸事务。中途失败时根还在、列得出来，再删一次补完；已删掉的子会话按「Tape 为空」显示。`ofLiveTree` 不动：清空会话仍留着子会话。
 
 ### 主进程
 
@@ -132,14 +136,14 @@ rootSessionIds(sessionIds: readonly string[]): Promise<ReadonlySet<string>>
 
 - `session.list`：`listRootSessions` 的一页并上 `readSessionMeta`。`session.latest`：kernel 选中的会话已归档时，取最近一个没归档的、读它的尾部；都归档了回 null。
 - `session.rename`、`session.mark`：先用 `rootSessionIds` 筛；`normalizeTitle`（新，同文件）把控制字符换空格、去首尾空白、连续空白并成一个。
-- `session.delete`：用 `rootSessionIds` 分出根会话、已不存在的和其余；根会话逐个走 `SessionRemoval.delete`（停 Run、等租约、`deleteSession`、删快照与落盘目录、作废文件夹授权，E2），再清掉它在 `apps/desktop/src/main/queue.ts` 里的排队与 held（`DesktopQueue` 只增 `dropRoot(root)`），把 id 记进本次运行的「已删除」集合；最后清扫一次孤儿目录。
+- `session.delete`：用 `rootSessionIds` 分出根会话、已不存在的和其余；对这批根调一次 `childSessionsOf`；根会话逐个走 `SessionRemoval.delete`（停 Run、等租约、`deleteSession(root, 它的子会话)`、删快照与根和各子会话的落盘目录、作废文件夹授权，E2），再清掉它在 `apps/desktop/src/main/queue.ts` 里的排队与 held（`DesktopQueue` 只增 `dropRoot(root)`），把 id 记进本次运行的「已删除」集合；最后清扫一次孤儿目录。
 - 「已删除」集合并进 `refuseWhileRemoving` 的判断：发往删过的 id 的发送类请求拒收，不让第一次发送把它重建（E2）。
-- 孤儿目录清扫（`session-removal.ts` → `sweepOrphanFolders`，新）：`snapshots/` 与 `tool-output/` 下名字是 canonical UUID、在本租户 store 里没有 head 的目录，删掉；每次 `session.delete` 之后和每次启动（store 打开后、闸放开前）各跑一次，失败只记一行，下次再扫。
+- 孤儿目录清扫（`session-removal.ts` → `sweepOrphanFolders`，新）：列出 `snapshots/` 与 `tool-output/` 下名字是 canonical UUID 的目录，逐个用 store 的 `head` 查，本租户没有 head 的算孤儿。`snapshots/` 下的交快照宿主删：调 `host.snapshots.removeSession(id)`（`apps/desktop/src/main/host/snapshots.ts` → `DesktopSnapshots.removeSession`：先等宿主 `ready`，中止并等完进行中的拷贝，删目录，清掉内存里记着的这个会话；没见过的 id 只删目录），清扫自己不碰这个目录；`tool-output/` 下的直接删。每次 `session.delete` 之后跑一次；每次启动在快照宿主 `ready` 之后跑一次（宿主的 `initialize` 先把已有目录认完，清扫再删，两者不交错），不挡启动恢复的闸（孤儿没有 head，列表和路由都碰不到它）。失败只记一行，下次再扫。
 - 专用文件夹与用户选的文件夹，删除时一概不碰；`deletePreview` 的 `withFolder` 只用来在确认框里写明它们保留。
 
 ### 渲染端
 
-数据：新的 `runtime/session-list.ts` 开窗时把 `session.list` 全部页读进内存，第一页先显示；自己的操作就地改；收到 user-message、done、error 事件和窗口回到前台时重读第一页，按 `lib/session-list.ts` → `mergePage` 合并：本窗口删过和正在删的 id 不再并回；某行在这次重读开始之后有本地改动的，保留本地的标题、置顶、归档、未读，只取页里的 `activeAt` 与 `firstText`；不在这一页的行留着；次序按 `activeAt`。
+数据：新的 `runtime/session-list.ts` 开窗时把 `session.list` 全部页读进内存，第一页先显示、其余页接着在后台读；读完之前，置顶组、全部会话页和搜索只含已读到的行，全部会话页列表末尾写「正在加载…」；自己的操作就地改；收到 user-message、done、error 事件和窗口回到前台时重读第一页，按 `lib/session-list.ts` → `mergePage` 合并：本窗口删过和正在删的 id 不再并回；某行在这次重读开始之后有本地改动的，保留本地的标题、置顶、归档、未读，只取页里的 `activeAt` 与 `firstText`；不在这一页的行留着；次序按 `activeAt`。
 
 纯函数在 `lib/`：`session-list.ts`（`rowTitle`、`sidebarGroups`、`tabRows`、`matchTitle`、`mergePage`）、`session-menu.ts`（`menuItems`、`shortcutAction`）、`session-select.ts`、`unread.ts`；时间用现有的 `lib/relative-time.ts` → `relativeTime`。显示的标题：改过的标题，否则 `firstText` 的第一句（同 `lib/session-title.ts`），都没有写「未命名对话」；顶栏也取列表这一行的，还不在列表里的新会话才用已载入的消息算。
 
@@ -184,14 +188,14 @@ rootSessionIds(sessionIds: readonly string[]): Promise<ReadonlySet<string>>
 - 上翻：`SessionStore` 只增 `loadEarlier(): Promise<void>` 和快照字段 `earlier: 'idle' | 'loading' | 'failed' | 'start'`；离顶部不到一屏时用 `session.messages` 的 `beforeOrderSeq` 读前 200 条，不满一页是 `start`；视口钉在原来最上面那条。
 - 错误边界：新组件 `components/shell/ErrorBoundary.tsx` 两层。消息区一层（以会话 id 为 key）：「这个会话显示出错了」「重新载入」「回到列表」，「重新载入」先过离开确认，「回到列表」打开全部会话页、不停任务。整窗一层：「界面出错了」，一句「重新载入会停下正在跑的任务。」和「重新载入」，不另弹框（离开确认框也在出错的界面里）。
 - 日志：`main.tsx` 的 `createRoot` 设 `onCaughtError`，接住的错误只记一行，由已有的界面报错日志记成 `renderer.error`；两层边界自己不再打。
-- 测试接缝：非安装版在 `TENON_E2E_RENDER_THROW=message` 或 `window` 时，主进程经 `additionalArguments`（同已有的 `--tenon-locale`）告诉渲染端，让消息区或顶层组件在下一次渲染时抛一次。
+- 测试接缝：非安装版在 `TENON_E2E_RENDER_THROW=message` 或 `window` 时，主进程经 `additionalArguments` 加 `--tenon-render-throw=<值>`（同已有的 `--tenon-locale`，按 `isPackaged` 关），preload 读 `process.argv`，在 `window.tenon` 上多暴露一个字段 `e2eRenderThrow: 'message' | 'window' | null`。`window`：页面载入后顶层组件一渲染就抛；`message`：窗口收到某个 Run 的第一条助手文字增量之后，消息区一渲染就抛，所以抛的时候那个 Run 正在跑。触发后每次渲染都抛（React 并发渲染出错会同步重试一次，抛一次就撤会被重试吞掉），直到对应那层边界接住（`componentDidCatch`）才撤，同时往 `sessionStorage` 记一个键；同一窗口里重载后读到这个键就不再触发，所以只抛一轮。
 
 ## 一直要成立的规矩
 
 1. 改名、置顶、标未读、归档只写 `session_meta`，不往 Tape 写事实：前后 `head()` 的 `lastEntryId`、`lastHash` 不变（由测试守）。
 2. `session_meta` 每行带 `tenant_id`，store 只读写自己租户的行；别的租户的 id 读回空、写回 null（由测试守）。
 3. 元数据只写给 Tape 里存在的会话，查 head 与写在同一事务；已归档的行没有置顶（由测试守）。
-4. 删会话后，根与 `subagentOf` 指向它的会话在 `tape_entry`、`session_head`、投影、游标、`session_meta` 里没有一行，库文件和 `-wal` 里找不到它的内容；`snapshots/<id>/` 与各自的 `tool-output/<id>/` 最迟在下次启动后不在（由测试守）。
+4. 删会话后，根与 `subagentOf` 指向它的会话在 `tape_entry`、`session_head`、投影、游标、`session_meta` 里没有一行（提交即成立）；库文件和 `-wal` 里找不到它的消息文字与改过的标题，含之前编辑、撤回留下的旧版本：删除后那次 `wal_checkpoint(TRUNCATE)` 成功就当场成立，被读者挡住时最迟在之后某次删除或下次打开 store 的 checkpoint 成功后成立；会话 id 可能还留在索引内部页里，不算；`snapshots/<id>/` 与各自的 `tool-output/<id>/` 最迟在下次启动后不在（由测试守）。
 5. 删会话不碰任何工作区文件夹，专用的和用户选的都不碰（由测试守）。
 6. 删除只在确认框点「删除」之后发生；菜单和 D 只开确认框（由测试守）。
 7. 列表只出根会话；归档、取消归档不改消息，也不改最近活动时间（由测试守）。
@@ -209,27 +213,30 @@ rootSessionIds(sessionIds: readonly string[]): Promise<ReadonlySet<string>>
   - 带坏参数的请求（渲染端的 bug、被内容带偏的界面）：能发合约允许的任何请求；拿不到 profile 以外的路径（id 必须是 canonical UUID，清扫只动 profile 下两个目录里名字是 UUID、没有 head 的），拿不到别的租户（store 绑租户，01 验收 4）。
 - 不防什么：
   - 被攻破的渲染端不经确认框直接调 `session.delete`：它今天已能直接调 `mcp.delete`、`customVendor.delete` 删配置，同一级；靠 renderer 沙箱与内容消毒（00、02）。要更严就改走主进程原生确认框，另开一份。
-  - 已发给模型服务商的内容、备份软件里的副本：不在本机掌控内。
+  - 已发给模型服务商的内容、备份软件里的副本、文件系统层的副本（系统快照、SSD 磨损均衡）：不在本机程序掌控内。
   - 日志里的会话 id 与诊断行：按日志大小轮转过期，删会话不改日志（E7）。
-- 资源预算：批量一次最多 200 个 id，超了合约拒收、渲染端分批；`readSessionMeta`、`rootSessionIds` 一次最多 1000 个；标题与搜索词最多 200 字；列表一页最多 200 行；删除逐个串行，每个先等进行中的 Run 停下，不理停止的连接器调用照 02 的停止规矩拖住它，确认框可关。
+  - 库里索引内部页的分隔键：被删会话的 id 与租户串可能还在，没有消息文字（P2 实测全程开 `secure_delete` 后 0–1 处）。
+  - 升到迁移 3 那次的 `VACUUM` 失败（比如磁盘剩余不够一个库大小）：记一行、不重试，升级之前删掉的会话留下的旧副本留着；之后的删除照样抹干净。
+- 资源预算：批量一次最多 200 个 id，超了合约拒收、渲染端分批；`readSessionMeta`、`rootSessionIds`、`childSessionsOf` 一次最多 1000 个；标题与搜索词最多 200 字；列表一页最多 200 行，第一页先显示、其余后台读完；删除逐个串行，每个先等进行中的 Run 停下，不理停止的连接器调用照 02 的停止规矩拖住它，确认框可关。冷热判据（P3 夹具：5000 个根、各带 2 个子会话，共 14 748 个会话；冷 = 新进程且页缓存先被挤掉，热 = 同一进程再跑一次）：第一页 200 行热 ≤ 100 毫秒、冷 ≤ 300 毫秒；读完全部页热 ≤ 1 秒、冷 ≤ 3 秒；一次批量删 200 个根，找子会话那一遍热 ≤ 1 秒、冷 ≤ 4 秒，之后逐个删（典型小会话含 checkpoint 中位 1.4–1.7 毫秒），扫描随会话总数线性增长。
 - 定级表：
   - blocker：删了没点名的会话；不经确认框能删；动了任何工作区文件夹；读到或删到别的租户的数据。
-  - major：删完后 Tape、元数据、库文件或 `-wal` 里还留着这个会话的内容；下次启动后目录还在；改名、置顶、标未读、归档改了 Tape 或消息；删过的会话被重建。
+  - major：删完后 Tape 或元数据里还有它的行；checkpoint 成功之后库文件或 `-wal` 里还留着它的消息文字或改过的标题；下次启动后目录还在；清扫绕过快照宿主删快照目录；改名、置顶、标未读、归档改了 Tape 或消息；删过的会话被重建。
   - 建议：日志里的残留（已写进不防什么）；删除失败的文案不清楚。
 
 ## 对 00 的增补
 
-§本地持久化布局：`sessions.db` 除了 Tape，另放会话元数据表 `session_meta`（改过的标题、置顶、归档、未读，见本 spec §存盘）。它不由 Tape 推出，删掉 `sessions.db` 这些也一起没了。
+§本地持久化布局：`sessions.db` 除了 Tape，另放会话元数据表 `session_meta`（改过的标题、置顶、归档、未读，见本 spec §存盘）。它不由 Tape 推出，删掉 `sessions.db` 这些也一起没了。`snapshots/<sessionId>/`（05 的增补）与 `tool-output/<sessionId>/`（02 的增补）删会话时没删掉的，由之后的孤儿目录清扫补删：前者仍经快照宿主的 `removeSession` 删，后者由主进程直接删（规则见本 spec §主进程）。
 
 ## 对 01 的增补
 
 - §存储端口：`TapeStore` 只增 `readSessionMeta`（一次 1..1000 个 id，守 §不变量 第 16 条）、`writeSessionMeta`，签名见本 spec §kernel；表见 §存盘（迁移 3，DDL 锚在本 spec）。它不是 Tape 也不是投影：不进哈希链、不由事实推出，可以就地改，重建投影不碰它。
-- §删除语义：「删会话」一行在同一事务里另删它的 `session_meta` 行；SQLite 实现在 `secure_delete` 开着时删，提交后 `wal_checkpoint(TRUNCATE)`，被读者挡住时记一行、下次删除或启动时再做。「清空会话」不动元数据。Postgres 那份到云端那一阶段再定。
+- §删除语义：「删会话」一行在同一事务里另删它的 `session_meta` 行。SQLite 实现在每个删会话事务提交后跑一次 `PRAGMA wal_checkpoint(TRUNCATE)`，这一句前把 `busy_timeout` 临时设 0、跑完设回配置的值（5000）：有读者持着快照时当场返回 busy，不让主进程卡满 5 秒；返回 busy 就记一行，等之后某次删除或下次打开 store 时再做（每次打开 store 也跑一次）。被释放的空间清零靠 §SQLite 实现约束 的 `secure_delete`。「清空会话」不动元数据。Postgres 那份到云端那一阶段再定。
+- §SQLite 实现约束：「每次打开连接依次执行」的五条之后加 `secure_delete = ON`（按连接、不写进文件，所以每次打开都设）：此后每次写释放的空间都清零，编辑、撤回、页分裂留下的旧副本不再留到删会话之后（P2：只在删除时开，150 个随机布局里 70 个删后还找得到旧副本；从打开起一直开为 0）。打开前版本低于 3 的库（有数据的老库），迁移梯子跑完、store 交出去之前跑一次 `VACUUM` 再 `wal_checkpoint(TRUNCATE)`，清掉升级之前留下的旧副本；失败记一行、不重试。新建的库不跑。代价：删除慢约 25%，写入在测量噪声内；升级后第一次打开要重写整个库（669 MB 约 6.5 秒，要有一个库大小的剩余空间）。
 
 ## 对 02 的增补
 
-- §主进程与 kernel 的循环接口（改动）：`deleteSession` 从「只删这一个 id」改为级联，规则见本 spec §kernel。`removalTurn` 注释里「子会话的 Tape 比根活得久」只对清空会话还成立；多事务中途失败时根还在、可重删。增补：`SessionService` 只增 `listRootSessions`、`rootSessionIds`。
-- §大响应落盘（改动）：「删目录失败不在启动时清扫」改为：每次删除之后和每次启动时，清扫没有 head 的会话留下的 `snapshots/`、`tool-output/` 目录，规则见本 spec §主进程。
+- §主进程与 kernel 的循环接口（改动）：`deleteSession` 从「只删这一个 id」改为级联，多一个可选参数 `children`，规则见本 spec §kernel。`removalTurn` 注释里「子会话的 Tape 比根活得久」只对清空会话还成立；多事务中途失败时根还在、可重删。增补：`SessionService` 只增 `listRootSessions`、`rootSessionIds`、`childSessionsOf`。
+- §大响应落盘（改动）：「删目录失败不在启动时清扫」改为：每次删除之后和每次启动时，清扫没有 head 的会话留下的 `tool-output/` 目录，`snapshots/` 下的同样清扫、经快照宿主删，规则见本 spec §主进程。
 - §离开会话：第 1 条的入口多三个：侧栏或全部会话页里点另一个会话、全部会话页的「新对话」、消息区出错时的「重新载入」，之后按第 4 条切换（打开能续跑的会话照第 4 条续跑）。归档正在看的会话不算离开。删除正在看的会话不另问离开：确认框写明任务会先停下，点「删除」即同意，删完开空白新会话。整窗出错时界面先写明「重新载入会停下正在跑的任务」，不另弹框。
 - §界面范围：`LeaveRunDialog` 一行的「入口四个」按上一条读。
 - §启动恢复与发送防护（改动，02 已留给阶段 6 重定）：desktop 的 `session.latest` 选中的根会话已归档时，改取最近一个没归档、有消息的根会话，都归档了回 null；kernel 的 `latestSession` 不变。
@@ -238,12 +245,18 @@ rootSessionIds(sessionIds: readonly string[]): Promise<ReadonlySet<string>>
 
 （单测）跑 Vitest；（集成）是主进程加真 SQLite 的 Vitest；（e2e）是 Electron e2e，只在 CI 跑，多会话与长会话用事先写好的 `sessions.db` 夹具。用例名带 `session-basics 验收 N`。
 
-1. `listRootSessions`（单测，内存与 SQLite）：子 agent 会话、没有消息行的不出；按 `updatedAt` 倒序；`limit: 2` 分页读 5 个（3 个同一时刻），每个正好出一次；同一时刻的会话比一页多时也翻得过去；`firstText` 取首条用户消息、超 200 截断且不拆代理对，首条不是 user 时为 null；两处 200 相等。
+1. `listRootSessions`（单测，内存与 SQLite）：子 agent 会话、没有消息行的不出；按 `updatedAt` 倒序；`limit: 2` 分页读 5 个（3 个同一时刻），每个正好出一次；同一时刻的会话比一页多时也翻得过去；`firstText` 取首条用户消息、超 200 截断且不拆代理对，首条不是 user 时为 null；两处 200 相等。`rootSessionIds` 只回已有的根会话（子会话、不存在的 id 不回）；`childSessionsOf` 回每个根的子会话，含清空前留下的、不含别的根的；两者给 1001 个 id 都抛 `TapeReadLimitError`。
 2. 元数据存法（单测，内存与 SQLite）：写了读得回；归档同时清掉置顶，给已归档的置顶抛错；写前写后 `lastEntryId`、`lastHash` 不变；不存在的会话回 null、没有行；`readSessionMeta` 给 1001 个 id 抛 `TapeReadLimitError`；别的租户读回空、写回 null；重建投影后行还在；迁移 2 的库跑迁移 3，会话一个不少、新表为空；`pnpm tape:check` 通过。
-3. 删除清单（集成）：删一个根会话，它有两个现在的子会话和一个清空前留下的子会话、有快照、有落盘输出、在等批准、排着一条消息、有专用文件夹和用户选的文件夹。删完：这些会话在 `tape_entry`、`session_head`、投影、游标、`session_meta` 里都没有行，快照目录与各 `tool-output/` 目录不在，待批列表与排队里没有它，两个文件夹都在；有进行中的 Run 时先以 `user-stop` 停一次；再发往这个 id 的 `chat.send` 被拒；再删一次算 `deleted`。子会话删完、根那步失败时，根仍可列出、打开时子会话按空显示，再删一次补完。store 抛错时快照与落盘目录都不动。
-4. 抹除与清扫（集成）：消息里带一段哨兵文字的会话删掉后，`sessions.db` 与 `-wal` 的字节里找不到哨兵；`snapshots/` 与 `tool-output/` 下没有 head 的 UUID 目录在启动时和删除后被删，有 head 的、名字不是 UUID 的不动；删目录抛错时记一行、下次启动删掉；`deletePreview` 的两个数对。
+3. 删除清单（集成）：删一个根会话，它有两个现在的子会话和一个清空前留下的子会话、有快照、有落盘输出、在等批准、排着一条消息、有专用文件夹和用户选的文件夹。删完：这些会话在 `tape_entry`、`session_head`、投影、游标、`session_meta` 里都没有行，快照目录与各 `tool-output/` 目录不在，待批列表与排队里没有它，两个文件夹都在；有进行中的 Run 时先以 `user-stop` 停一次；再发往这个 id 的 `chat.send` 被拒；再删一次算 `deleted`。子会话删完、根那步失败时，根仍可列出、打开时子会话按空显示，再删一次补完。store 抛错时快照与落盘目录都不动。一次 `session.delete` 删 3 个根，`childSessionsOf` 只调 1 次（用例数调用）；翻表之后、停 Run 之前根又起了一个子会话，它也被删掉。
+4. 抹除与清扫（集成，真 SQLite 文件）：
+   - 夹具：目标会话写几条各带不同哨兵的消息（含一条约 5 KB 的），接着把其中几条改写（旧版本带哨兵）、撤回几条，再写足量的别的会话（至少 40 条、每条约 300 字节，让哨兵所在的页分裂）；改两次它的标题（旧标题也是哨兵）。
+   - 对照：同一夹具在关着 `secure_delete` 的连接上写、删、checkpoint 后，主库里还找得到至少一段哨兵（证明夹具造得出旧副本，找不到这条用例就算无效）。
+   - 正式：store 打开后 `PRAGMA secure_delete` 读回 1；删目标会话后，连接开着时和关掉之后，`sessions.db` 与 `-wal` 的字节里都找不到任何一段哨兵。
+   - checkpoint 被挡：另一个连接持着读事务时删会话，删除 1 秒内返回（不卡满 5 秒）、记一行；读者结束后再删一个会话或重开 store，之后扫不到。
+   - 老库：用迁移 2 的库（在关着 `secure_delete` 的连接上写、删过一个带哨兵的会话，删后还扫得到）重开，迁移 3 之后扫不到、`VACUUM` 只跑这一次（再重开不跑）。
+   - 清扫：`snapshots/` 与 `tool-output/` 下没有 head 的 UUID 目录在启动时和删除后被删，有 head 的、名字不是 UUID 的不动；`snapshots/` 下的经 `removeSession(id)` 删（用例数调用，清扫自己不删这个目录），启动那次在快照宿主 `ready` 之后才列目录；删目录抛错时记一行、下次启动删掉；`deletePreview` 的两个数对。
 5. 合约（单测）：五条路由在 `ipcRoutes` 里；多余字段、非 canonical 的 id、标题超 200、`limit` 或 id 数超 200、空 id 列表、`session.mark` 一项都不带、`pinned` 与 `archived` 同为 true，都被拒。
-6. 侧栏分组（单测）：「置顶」只有置顶且没归档的、按置顶时刻倒序，没有就不出；「最近」是没置顶没归档的最新 8 个；有会话就出「查看全部」，一个都没有只写「还没有对话」；加载中与读失败两种文案，「重试」再读一次；两组初始都展开。
+6. 侧栏分组（单测）：「置顶」只有置顶且没归档的、按置顶时刻倒序，没有就不出；「最近」是没置顶没归档的最新 8 个；有会话就出「查看全部」，一个都没有只写「还没有对话」；加载中与读失败两种文案，「重试」再读一次；两组初始都展开；只读到第一页时，置顶组只出已读到的置顶行，后面的页读到后补进来。
 7. 侧栏行（e2e）：长标题单行省略、悬停出全名；当前行带 `aria-current="page"`；未读行有圆点；悬停或键盘焦点在行上出「…」；新会话发出第一句后出现在「最近」最上面并高亮；组名能折叠、展开。
 8. 切换（e2e）：点另一行，消息流换成那个会话的尾部，高亮跟过去；有进行中的 Run 先弹「停止任务 / 留在这里」，「留在这里」不切换、`chat.stop` 0 次，「停止任务」恰好 1 次后切换；暂停或空闲时直接切换；点开一个能续跑的会话，`approval.resume` 恰好 1 次。
 9. 菜单内容（单测）：三种菜单的项、分段、快捷键与 §行菜单与快捷键 的表一致；未读、置顶时换成「标为已读」「取消置顶」；全部会话页的行多「选择」。
@@ -266,15 +279,15 @@ rootSessionIds(sessionIds: readonly string[]): Promise<ReadonlySet<string>>
 26. 未读（单测）：Run 结束或停下等批准时，窗口没焦点、显示的不是它、或全部会话页开着 → 调一次标未读；有焦点且消息区正显示它 → 不调；打开未读会话、或回到前台时正显示它 → 标已读；手动标未读的正在看的会话，下次打开或回到前台前保持未读。
 27. 上翻（e2e）：打开 450 条消息的会话先显示最后 200 条；滚到顶部附近读前 200 条接上，原来最上面那条在视口里差 ≤ 2px；再翻一次读到 50 条，之后不再请求；读时顶部写「正在加载更早的消息…」。
 28. 拼接（单测）：同一组行分三页读进来拼出的消息流与一次读出的一样，含工具调用和结果分在两页的情形；`loadEarlier` 失败时顶部写「更早的消息没读出来」和「重试」，点了再读同一页。
-29. 消息区出错（e2e，经测试接缝）：只有消息区换成出错界面，侧栏照常能点；「回到列表」打开全部会话页、`chat.stop` 0 次；换一个会话后消息区恢复；有进行中的 Run 时「重新载入」先过离开确认；`renderer.error` 只多一行。
-30. 整窗出错（e2e，经测试接缝）：整窗换成「界面出错了」、停任务那一句和「重新载入」，点了窗口重新载入一次。
+29. 消息区出错（e2e，`TENON_E2E_RENDER_THROW=message`）：假的模型端点先流一段文字、其余扣住不放（`apps/desktop/test/support/fake-anthropic.ts` 的 `ScriptedReply` 带扣住的步骤，同 `apps/desktop/e2e/navigation.spec.ts` → `heldReply`），发一句话，收到第一段文字后只有消息区换成出错界面，侧栏照常能点，`renderer.error` 只多一行；点「重新载入」弹离开确认，选「留在这里」不重载、`chat.stop` 0 次；点「回到列表」打开全部会话页、`chat.stop` 0 次；放开扣住的回复，Run 正常结束；再点侧栏里另一个会话，消息区恢复、不再出错。
+30. 整窗出错（e2e，`TENON_E2E_RENDER_THROW=window`）：载入后整窗换成「界面出错了」、停任务那一句和「重新载入」；点了窗口重载一次，重载后是正常界面、不再出错（只抛一轮）。
 31. 文案（单测）：本 spec 新加的界面文字 `zh-CN` 与 `en` 都有，过 `pnpm i18n:check` 与 `copy:check`。
 32. 走查（人工）：你看一遍侧栏两组、行菜单、两种改名、归档与取消归档、删除确认（危险色、压暗背景）、全部会话页（细线、悬停底色）、搜索、多选、未读圆点、上翻、两种出错界面的观感与文案，并点开一个能续跑的会话看它接着跑。
-33. 列表合并（单测）：重读第一页在删除前发出、删除后才回来，删掉的行不回来；重读开始后本地改了名的行保留新名、取页里的 `activeAt`；不在这一页的行留着。
+33. 列表合并（单测）：重读第一页在删除前发出、删除后才回来，删掉的行不回来；删除还没回、重读的页里有它，也不并回；重读开始后本地改了名的行保留新名、取页里的 `activeAt`；不在这一页的行留着。
 
 ## 开放问题
 
-1. P2（删后字节里找不到哨兵）、P3（几千个会话时开窗读列表多久）在批 ready 前跑完，按 evidence.md 写好的改法处理。
+（无。P2、P3 已在 2026-12-04 跑完，结果与处理见 evidence.md；冷热判据在段一收尾时于同一夹具复测，见 plan。）
 
 ## 修订记录
 
