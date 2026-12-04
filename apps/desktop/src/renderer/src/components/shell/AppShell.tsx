@@ -9,8 +9,6 @@ export interface AppShellProps {
   onNewChat: () => void
   locale: LocaleSetting
   onLocaleChange: (next: LocaleSetting) => void
-  /** Whether any chat exists: the sidebar's empty hint is for when none does. */
-  hasChats: boolean
   /** The session on screen, by its first message (lib/session-title.ts); empty while it has none. */
   title: string
   children: ReactNode
@@ -24,16 +22,7 @@ export interface AppShellProps {
  * positioned descendant can extend the document past `overflow-hidden` and scroll the shell.
  */
 export function AppShell(props: AppShellProps): JSX.Element {
-  const {
-    collapsed,
-    onCollapsedChange,
-    onNewChat,
-    locale,
-    onLocaleChange,
-    hasChats,
-    title,
-    children,
-  } = props
+  const { collapsed, onCollapsedChange, onNewChat, locale, onLocaleChange, title, children } = props
   return (
     <div
       data-testid="app-root"
@@ -45,7 +34,6 @@ export function AppShell(props: AppShellProps): JSX.Element {
           onNewChat={onNewChat}
           locale={locale}
           onLocaleChange={onLocaleChange}
-          hasChats={hasChats}
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col bg-surface-0">

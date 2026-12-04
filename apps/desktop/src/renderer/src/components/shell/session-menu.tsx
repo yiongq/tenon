@@ -1,0 +1,139 @@
+import { Fragment, useRef, useState } from 'react'
+import type { JSX, KeyboardEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+} from '@/components/ui/dropdown-menu'
+import { menuItems, shortcutAction } from '@/lib/session-menu'
+import type { MenuAction, MenuRow, MenuWhere } from '@/lib/session-menu'
+
+/** What an item says; the all-sessions page's 「选择」 is segment 3's and has none yet. */
+function labelOf(t: TFunction, action: MenuAction): string | null {
+  switch (action) {
+    case 'mark-unread':
+      return t('session.menu.markUnread')
+    case 'mark-read':
+      return t('session.menu.markRead')
+    case 'pin':
+      return t('session.menu.pin')
+    case 'unpin':
+      return t('session.menu.unpin')
+    case 'rename':
+      return t('session.menu.rename')
+    case 'archive':
+      return t('session.menu.archive')
+    case 'unarchive':
+      return t('session.menu.unarchive')
+    case 'delete':
+      return t('session.menu.delete')
+    case 'select':
+      return null
+  }
+}
+
+/** The actions that put something on screen (a box, an input): they wait until the menu is gone. */
+const OPENS_SOMETHING: ReadonlySet<MenuAction> = new Set(['rename', 'delete', 'select'])
+
+function SessionMenuItems(props: {
+  readonly where: MenuWhere
+  readonly row: MenuRow
+  readonly onChoose: (action: MenuAction) => void
+}): JSX.Element {
+  const { t } = useTranslation()
+  const sections = menuItems(props.where, props.row)
+  return (
+    <>
+      {sections.map((section, index) => (
+        <Fragment key={section.map((item) => item.action).join('+')}>
+          {index > 0 ? <DropdownMenuSeparator /> : null}
+          {section.map((item) => {
+            const label = labelOf(t, item.action)
+            if (label === null) return null
+            return (
+              <DropdownMenuItem
+                key={item.action}
+                data-testid={`session-menu-${item.action}`}
+                variant={item.action === 'delete' ? 'destructive' : 'default'}
+                onClick={() => props.onChoose(item.action)}
+              >
+                {label}
+                {item.key === null ? null : <DropdownMenuShortcut>{item.key}</DropdownMenuShortcut>}
+              </DropdownMenuItem>
+            )
+          })}
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
+/** What a menu host spreads on its root and its content, and the items that go inside it. */
+export interface SessionMenuHandle {
+  readonly root: {
+    readonly open: boolean
+    readonly onOpenChange: (open: boolean) => void
+    readonly onOpenChangeComplete: (open: boolean) => void
+  }
+  readonly content: {
+    readonly 'data-testid': string
+    readonly onKeyDown: (event: KeyboardEvent) => void
+    readonly finalFocus: () => boolean
+  }
+  readonly items: JSX.Element
+}
+
+/**
+ * One session menu (spec session-basics §行菜单与快捷键): what to spread on the menu's root and on its
+ * content, and its items. A single key does the item it stands for while the menu is open. An item
+ * that opens a box or an input waits until the menu has closed completely and does not hand the focus
+ * back to the trigger, so the box or the input gets it without a fight (and without the blur that
+ * would save a rename on the spot).
+ */
+export function useSessionMenu(
+  where: MenuWhere,
+  row: MenuRow,
+  onAct: (action: MenuAction) => void,
+): SessionMenuHandle {
+  const [open, setOpen] = useState(false)
+  const pending = useRef<MenuAction | null>(null)
+  /** The menu closed for an item that opens something: the focus is not handed back to the trigger. */
+  const keepFocus = useRef(false)
+  const choose = (action: MenuAction): void => {
+    if (OPENS_SOMETHING.has(action)) {
+      pending.current = action
+      keepFocus.current = true
+    } else {
+      onAct(action)
+    }
+    setOpen(false)
+  }
+  return {
+    root: {
+      open,
+      onOpenChange: (next) => {
+        if (next) keepFocus.current = false
+        setOpen(next)
+      },
+      onOpenChangeComplete: (opened) => {
+        if (opened || pending.current === null) return
+        const action = pending.current
+        pending.current = null
+        onAct(action)
+      },
+    },
+    content: {
+      'data-testid': 'session-menu',
+      onKeyDown: (event) => {
+        const action = shortcutAction(event, where, row, { typing: false, selecting: false })
+        if (action === null) return
+        event.preventDefault()
+        choose(action)
+      },
+      finalFocus: () => !keepFocus.current,
+    },
+    items: <SessionMenuItems where={where} row={row} onChoose={choose} />,
+  }
+}

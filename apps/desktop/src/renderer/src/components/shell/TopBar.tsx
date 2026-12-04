@@ -1,15 +1,105 @@
 import { ThreadTitleMenu } from '../thread/ThreadTitleMenu'
 import { PanelLeftOpenIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { rowTitle, titleEdit } from '@/lib/session-list'
+import type { ListRow } from '@/lib/session-list'
 import { cn } from '@/lib/utils'
+import { useSessionUi } from '@/runtime/session-ui'
+import { useSessionMenu } from './session-menu'
 
 export interface TopBarProps {
   collapsed: boolean
   onExpand: () => void
+  /** The session on screen named by its loaded messages: used until the list has its row. */
   title: string
+}
+
+/** The title turned into an input (§改名、归档、删除): Enter or losing focus saves, Esc puts it back. */
+function TitleInput(props: {
+  readonly initial: string
+  readonly onSave: (typed: string) => void
+  readonly onCancel: () => void
+}): JSX.Element {
+  const { t } = useTranslation()
+  const input = useRef<HTMLInputElement>(null)
+  // Enter unmounts the input, which blurs it in some engines: the first way out is the only one.
+  const settled = useRef(false)
+  useEffect(() => {
+    input.current?.focus()
+    input.current?.select()
+  }, [])
+  const finish = (save: boolean): void => {
+    if (settled.current) return
+    settled.current = true
+    if (save) props.onSave(input.current?.value ?? props.initial)
+    else props.onCancel()
+  }
+  return (
+    <input
+      ref={input}
+      data-testid="app-title-input"
+      aria-label={t('session.rename.label')}
+      defaultValue={props.initial}
+      maxLength={200}
+      autoComplete="off"
+      className="app-no-drag h-7 w-80 max-w-full rounded-sm border border-input bg-transparent px-2 font-sans text-ui font-medium text-text-primary outline-none selection:bg-primary selection:text-primary-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          finish(true)
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          finish(false)
+        }
+      }}
+      onBlur={() => finish(true)}
+    />
+  )
+}
+
+/**
+ * The title of a session the list has a row for: pressing it renames in place, and the ▾ beside it
+ * is the session's menu (without 「标为未读」: the session on show is not marked unread by a click).
+ */
+function SessionTitle({ row }: { readonly row: ListRow }): JSX.Element {
+  const { t, i18n } = useTranslation()
+  const ui = useSessionUi()
+  const [editing, setEditing] = useState(false)
+  const shown = rowTitle(row, i18n.language, t('session.untitled'))
+  const menu = useSessionMenu('topbar', row, (action) => {
+    if (action === 'rename') setEditing(true)
+    else ui.act(action, row.sessionId)
+  })
+  const save = (typed: string): void => {
+    setEditing(false)
+    const edit = titleEdit(row, typed, i18n.language, t('session.untitled'))
+    if (edit.send) ui.rename(row.sessionId, edit.title)
+  }
+  return (
+    <>
+      <h1 className="min-w-0">
+        {editing ? (
+          <TitleInput initial={shown} onSave={save} onCancel={() => setEditing(false)} />
+        ) : (
+          <button
+            type="button"
+            data-testid="app-title"
+            title={shown}
+            onClick={() => setEditing(true)}
+            className="app-no-drag -ml-1.5 block max-w-full truncate rounded-sm px-1.5 py-0.5 text-left font-sans text-ui font-medium text-text-primary outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {shown}
+          </button>
+        )}
+      </h1>
+      <ThreadTitleMenu session={menu} />
+    </>
+  )
 }
 
 /**
@@ -19,6 +109,10 @@ export interface TopBarProps {
  */
 export function TopBar({ collapsed, onExpand, title }: TopBarProps): JSX.Element {
   const { t } = useTranslation()
+  const ui = useSessionUi()
+  // The list's row names the session as the sidebar does; a new session the list has not caught up
+  // with yet is named by the messages the window holds.
+  const row = ui.rowOf(ui.currentId)
   return (
     <header
       data-testid="topbar"
@@ -45,7 +139,9 @@ export function TopBar({ collapsed, onExpand, title }: TopBarProps): JSX.Element
           <TooltipContent>{t('sidebar.expand')}</TooltipContent>
         </Tooltip>
       ) : null}
-      {title === '' ? null : (
+      {row !== undefined ? (
+        <SessionTitle row={row} />
+      ) : title === '' ? null : (
         <>
           <h1
             data-testid="app-title"

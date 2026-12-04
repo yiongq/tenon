@@ -1,5 +1,7 @@
 import { SnapshotProvider } from './runtime/SnapshotProvider'
 import {
+  chatEvent,
+  chatEventSchema,
   chatNew,
   chatStop,
   configGet,
@@ -9,15 +11,34 @@ import {
   sessionMessages,
 } from '@tenon-app/contracts'
 import type { Config, LocaleSetting, MessageRowContract } from '@tenon-app/contracts'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { JSX } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AppShell } from './components/shell/AppShell'
+import { DeleteSessionsDialog } from './components/shell/DeleteSessionsDialog'
 import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
+import { RenameDialog } from './components/shell/RenameDialog'
 import { Thread } from './components/thread/Thread'
+import { rowTitle, titleEdit } from './lib/session-list'
+import type { MenuAction } from './lib/session-menu'
+import { unreadAction } from './lib/unread'
+import type { UnreadEvent } from './lib/unread'
 import { ChatProvider } from './runtime/ChatProvider'
 import { NavigationContext } from './runtime/conversation'
 import { RESTORE_LIMIT } from './runtime/restore'
 import { runStateOf } from './runtime/run-state'
+import { createSessionList } from './runtime/session-list'
+import type { DeletePreview } from './runtime/session-list'
+import { SessionUiContext } from './runtime/session-ui'
+import type { GroupName, SessionUi } from './runtime/session-ui'
 
 /** The conversation on screen: its tape session, the rows it opened with, and how it was opened. */
 interface Conversation {
@@ -35,7 +56,19 @@ function freshConversation(sessionId: string = crypto.randomUUID()): Conversatio
   return { sessionId, rows: [], resumeOnOpen: false }
 }
 
+/** The delete confirmation (and the delete under way behind it, which closing the box leaves running). */
+interface DeleteFlow {
+  /** The ids this box asks about; the same array stands for the box until it is done. */
+  readonly ids: readonly string[]
+  readonly open: boolean
+  /** 「删除」 was pressed and main has not answered. */
+  readonly working: boolean
+  /** How many of the last try main did not delete; the box writes it while it is open. */
+  readonly left: number
+}
+
 export function App(): JSX.Element {
+  const { t, i18n } = useTranslation()
   const [conversation, setConversation] = useState<Conversation>(() => freshConversation())
   const [config, setConfig] = useState<Config>({
     sandbox: { profile: 'workspace-write', allowedDomains: [], packageManagers: false },
@@ -56,13 +89,9 @@ export function App(): JSX.Element {
   /** A move that waits on the leave dialog: taken on 「停止任务」, dropped on 「留在这里」. */
   const [leaving, setLeaving] = useState<(() => void) | null>(null)
   /**
-   * Whether any chat exists: one restored from the tape, one gone back to, or one this window has
-   * a message in. Only ever turns true — a chat does not stop existing because the window moved on
-   * to a new one. The sidebar's 「还没有对话」 is for when it is false.
+   * The session on screen names itself (lib/session-title.ts); another session's title is not shown.
+   * The top bar uses it until the session list has a row for the session.
    */
-  const [hasChats, setHasChats] = useState(false)
-  const noteChat = useCallback(() => setHasChats(true), [])
-  /** The session on screen names itself (lib/session-title.ts); another session's title is not shown. */
   const [named, setNamed] = useState({ sessionId: '', title: '' })
   const noteTitle = useCallback(
     (sessionId: string, title: string) => setNamed({ sessionId, title }),
@@ -116,7 +145,6 @@ export function App(): JSX.Element {
           (result) => {
             if (move !== moves.current) return
             show({ sessionId, rows: result.ok ? result.data : [], resumeOnOpen: true })
-            setHasChats(true)
           },
         )
       }),
@@ -139,20 +167,12 @@ export function App(): JSX.Element {
         // Answered — whatever the answer: sending is possible from here (B15).
         setRestoring(false)
         if (!result.ok || result.data === null) return
-        // A stored chat exists, whether or not this window shows it (a New Chat may have won).
-        setHasChats(true)
         if (superseded.current) return
         setConversation({
           sessionId: result.data.sessionId,
           rows: result.data.messages,
           resumeOnOpen: false,
         })
-      })
-    } else {
-      // A window opened for a new chat shows none of the stored ones, but they exist, and the
-      // sidebar must not say otherwise: ask for one row, only to know whether there is any.
-      void invokeRoute(window.tenon, sessionLatest, { limit: 1 }).then((result) => {
-        if (result.ok && result.data !== null) setHasChats(true)
       })
     }
     const unsubscribe = window.tenon.on(chatNew.channel, startFresh)
@@ -171,43 +191,208 @@ export function App(): JSX.Element {
     })
   }, [])
 
+  // ---- The session list (spec session-basics §渲染端) -------------------------------------------
+  // Owned here, above the keyed provider: the shell below remounts with every session, and the list,
+  // the folded groups and the boxes opened from a row must not go with it.
+  const list = useMemo(() => createSessionList(window.tenon), [])
+  const listState = useSyncExternalStore(list.subscribe, list.getSnapshot)
+  useEffect(() => {
+    void list.start()
+  }, [list])
+  const [folded, setFolded] = useState<Record<GroupName, boolean>>({ pinned: false, recent: false })
+  const toggleGroup = useCallback(
+    (group: GroupName) => setFolded((before) => ({ ...before, [group]: !before[group] })),
+    [],
+  )
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [deleteFlow, setDeleteFlow] = useState<DeleteFlow | null>(null)
+
+  /** The one mark an event calls for (lib/unread.ts), taken against what the window looks like now. */
+  const applyUnread = useCallback(
+    (event: UnreadEvent) => {
+      const unread = new Set<string>()
+      for (const row of list.getSnapshot().rows) if (row.unread) unread.add(row.sessionId)
+      const action = unreadAction(event, {
+        focused: document.hasFocus(),
+        shown: current.current,
+        // The all-sessions page (segment 3) is not there yet to cover the message area.
+        listOpen: false,
+        unread,
+      })
+      if (action !== null) void list.mark([action.sessionId], { unread: action.unread })
+    },
+    [list],
+  )
+  useEffect(() => {
+    const off = window.tenon.on(chatEvent.channel, (payload) => {
+      const parsed = chatEventSchema.safeParse(payload)
+      if (!parsed.success) return
+      const event = parsed.data
+      if (event.type === 'user-message' || event.type === 'done' || event.type === 'error') {
+        void list.refresh()
+      }
+      if (event.type === 'done' || event.type === 'error') {
+        // The user's own 「停止任务」 is not news: they were there when it ended.
+        applyUnread({
+          type: 'run-ended',
+          sessionId: event.sessionId,
+          userStopped: event.endReason?.code === 'user-stopped',
+        })
+      }
+    })
+    const returned = (): void => {
+      void list.refresh()
+      applyUnread({ type: 'returned' })
+    }
+    window.addEventListener('focus', returned)
+    return () => {
+      off()
+      window.removeEventListener('focus', returned)
+    }
+  }, [list, applyUnread])
+  const listReady = listState.status === 'ready'
+  useEffect(() => {
+    if (listReady) applyUnread({ type: 'opened', sessionId: conversation.sessionId })
+  }, [listReady, conversation.sessionId, applyUnread])
+
+  const openSession = useCallback(
+    (sessionId: string) => {
+      if (sessionId !== current.current) switchTo(sessionId)
+    },
+    [switchTo],
+  )
+  const act = useCallback(
+    (action: MenuAction, sessionId: string) => {
+      switch (action) {
+        case 'mark-unread':
+        case 'mark-read':
+          void list.mark([sessionId], { unread: action === 'mark-unread' })
+          return
+        case 'pin':
+        case 'unpin':
+          void list.mark([sessionId], { pinned: action === 'pin' })
+          return
+        case 'archive':
+        case 'unarchive':
+          void list.mark([sessionId], { archived: action === 'archive' })
+          return
+        case 'rename':
+          setRenaming(sessionId)
+          return
+        case 'delete':
+          setDeleteFlow({ ids: [sessionId], open: true, working: false, left: 0 })
+          return
+        case 'select':
+          return
+      }
+    },
+    [list],
+  )
+  const sessionUi = useMemo<SessionUi>(
+    () => ({
+      list: listState,
+      currentId: conversation.sessionId,
+      folded,
+      toggleGroup,
+      rowOf: (sessionId) => listState.rows.find((row) => row.sessionId === sessionId),
+      open: openSession,
+      act,
+      rename: (sessionId, title) => {
+        void list.rename(sessionId, title)
+      },
+      retry: () => {
+        void list.retry()
+      },
+    }),
+    [listState, conversation.sessionId, folded, toggleGroup, openSession, act, list],
+  )
+
+  const previewDelete = useCallback(
+    (sessionIds: readonly string[]): Promise<DeletePreview | null> => list.preview(sessionIds),
+    [list],
+  )
+  /**
+   * 「删除」: the rows go at once, main answers later. The box stays up while it works and can be
+   * closed, which leaves the delete to finish. What main did not delete is put back and the box is
+   * asked again about those; a box the user closed meanwhile comes back for them. The session on
+   * screen being gone, the window shows a blank new one (the Run it had was stopped by main, so
+   * there is nothing to ask about leaving).
+   */
+  const confirmDelete = (flow: DeleteFlow): void => {
+    setDeleteFlow({ ...flow, working: true })
+    void list.remove(flow.ids).then(({ deleted, failed }) => {
+      if (deleted.includes(current.current)) show(freshConversation())
+      const again: DeleteFlow = { ids: failed, open: true, working: false, left: failed.length }
+      setDeleteFlow((now) => {
+        if (now?.ids === flow.ids) return failed.length === 0 ? null : again
+        // Another box was opened meanwhile: it is not taken over; none, or a closed one, makes room.
+        return failed.length > 0 && (now === null || !now.open) ? again : now
+      })
+    })
+  }
+  const closeDelete = (): void =>
+    setDeleteFlow((now) => (now === null ? null : now.working ? { ...now, open: false } : null))
+  const renamingRow = renaming === null ? undefined : list.rowOf(renaming)
+
   return (
-    <SnapshotProvider key={conversation.sessionId} sessionId={conversation.sessionId}>
-      <AppShell
-        collapsed={config.sidebarCollapsed}
-        onCollapsedChange={(sidebarCollapsed) => patch({ sidebarCollapsed })}
-        onNewChat={startFresh}
-        locale={config.locale}
-        onLocaleChange={(locale: LocaleSetting) => patch({ locale })}
-        hasChats={hasChats}
-        title={named.sessionId === conversation.sessionId ? named.title : ''}
-      >
-        <NavigationContext.Provider value={navigation}>
-          <ChatProvider
-            key={conversation.sessionId}
-            sessionId={conversation.sessionId}
-            initialRows={conversation.rows}
-            resumeOnOpen={conversation.resumeOnOpen}
-            onStartSession={startSession}
-            onHasMessages={noteChat}
-            onTitle={noteTitle}
-            canSend={!restoring}
-          >
-            <Thread />
-          </ChatProvider>
-        </NavigationContext.Provider>
-        <LeaveRunDialog
-          open={leaving !== null}
-          onStay={() => setLeaving(null)}
-          onStop={() => {
-            const move = leaving
-            setLeaving(null)
-            void invokeRoute(window.tenon, chatStop, { sessionId: current.current }).then(() =>
-              move?.(),
-            )
+    <SessionUiContext.Provider value={sessionUi}>
+      <SnapshotProvider key={conversation.sessionId} sessionId={conversation.sessionId}>
+        <AppShell
+          collapsed={config.sidebarCollapsed}
+          onCollapsedChange={(sidebarCollapsed) => patch({ sidebarCollapsed })}
+          onNewChat={startFresh}
+          locale={config.locale}
+          onLocaleChange={(locale: LocaleSetting) => patch({ locale })}
+          title={named.sessionId === conversation.sessionId ? named.title : ''}
+        >
+          <NavigationContext.Provider value={navigation}>
+            <ChatProvider
+              key={conversation.sessionId}
+              sessionId={conversation.sessionId}
+              initialRows={conversation.rows}
+              resumeOnOpen={conversation.resumeOnOpen}
+              onStartSession={startSession}
+              onTitle={noteTitle}
+              canSend={!restoring}
+            >
+              <Thread />
+            </ChatProvider>
+          </NavigationContext.Provider>
+          <LeaveRunDialog
+            open={leaving !== null}
+            onStay={() => setLeaving(null)}
+            onStop={() => {
+              const move = leaving
+              setLeaving(null)
+              void invokeRoute(window.tenon, chatStop, { sessionId: current.current }).then(() =>
+                move?.(),
+              )
+            }}
+          />
+        </AppShell>
+      </SnapshotProvider>
+      {renaming !== null && renamingRow !== undefined ? (
+        <RenameDialog
+          sessionId={renaming}
+          title={rowTitle(renamingRow, i18n.language, t('session.untitled'))}
+          onSave={(typed) => {
+            setRenaming(null)
+            const edit = titleEdit(renamingRow, typed, i18n.language, t('session.untitled'))
+            if (edit.send) void list.rename(renaming, edit.title)
           }}
+          onClose={() => setRenaming(null)}
         />
-      </AppShell>
-    </SnapshotProvider>
+      ) : null}
+      {deleteFlow?.open === true ? (
+        <DeleteSessionsDialog
+          sessionIds={deleteFlow.ids}
+          left={deleteFlow.left}
+          working={deleteFlow.working}
+          preview={previewDelete}
+          onConfirm={() => confirmDelete(deleteFlow)}
+          onClose={closeDelete}
+        />
+      ) : null}
+    </SessionUiContext.Provider>
   )
 }

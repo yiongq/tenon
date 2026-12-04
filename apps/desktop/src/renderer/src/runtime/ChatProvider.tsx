@@ -32,8 +32,6 @@ export interface ChatProviderProps {
   resumeOnOpen?: boolean | undefined
   /** Moves the window to a new, empty session (「用新模型开新会话」). */
   onStartSession?: ((sessionId: string) => void) | undefined
-  /** Called once the session on screen holds a message (the shell notes that a chat exists). */
-  onHasMessages?: (() => void) | undefined
   /** The session's title (lib/session-title.ts), whenever it changes; empty while it has no message. */
   onTitle?: ((sessionId: string, title: string) => void) | undefined
   /** False while startup recovery's restore is in flight: nothing can be sent yet (B15). */
@@ -70,7 +68,6 @@ export function ChatProvider({
   initialRows,
   resumeOnOpen,
   onStartSession,
-  onHasMessages,
   onTitle,
   canSend,
   children,
@@ -96,10 +93,6 @@ export function ChatProvider({
   }, [store, resumeOnOpen])
   useEffect(() => store.setCanSend(canSend !== false), [store, canSend])
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  const hasMessages = snapshot.model.turns.length > 0
-  useEffect(() => {
-    if (hasMessages) onHasMessages?.()
-  }, [hasMessages, onHasMessages])
   const title = sessionTitle(snapshot.model.turns, i18n.language)
   useEffect(() => onTitle?.(sessionId, title), [onTitle, sessionId, title])
   const { data: refreshedRounds } = useSnapshotRounds()
