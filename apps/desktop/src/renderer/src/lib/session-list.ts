@@ -1,3 +1,4 @@
+import { SESSION_TITLE_MAX } from '@tenon-app/contracts'
 import type { SessionListItem } from '@tenon-app/contracts'
 import { firstSentence } from './first-sentence'
 
@@ -33,6 +34,35 @@ export function rowTitle(
 }
 
 /**
+ * What the top bar calls the session on screen. The name the user gave is the row's. Without one the
+ * title is the whole first sentence of the messages the window holds (docs/ux/components.md 「顶栏
+ * 标题」: kept whole, shortened on screen only by the bar's width), because the row's `firstText` is
+ * cut to 200 units; the row's own default is used when what the window holds is another sentence (a
+ * long session loads only its tail) or nothing yet.
+ */
+export function topBarTitle(
+  row: Pick<SessionListItem, 'title' | 'firstText'>,
+  loaded: string,
+  locale: string,
+  untitled: string,
+): string {
+  const own = rowTitle(row, locale, untitled)
+  if (row.title !== null) return own
+  return loaded !== '' && loaded.startsWith(own) ? loaded : own
+}
+
+/**
+ * The text a title box starts with: the title shown, cut to what a title can be (`SESSION_TITLE_MAX`
+ * UTF-16 units), a surrogate pair never halved.
+ */
+export function titleDraft(shown: string): string {
+  if (shown.length <= SESSION_TITLE_MAX) return shown
+  const end =
+    shown.codePointAt(SESSION_TITLE_MAX - 1)! > 0xffff ? SESSION_TITLE_MAX - 1 : SESSION_TITLE_MAX
+  return shown.slice(0, end)
+}
+
+/**
  * A title as main stores it (`normalizeTitle` of the main process's session.ts, the same rule): control
  * characters become spaces, runs of white space become one, the ends are trimmed. Nothing left means
  * no name of its own. The window needs it to tell a save that changes nothing from one that does.
@@ -54,9 +84,12 @@ export function titleEdit(
   typed: string,
   locale: string,
   untitled: string,
+  /** The title on screen when it is not `rowTitle` (the top bar's whole sentence). */
+  shown: string = rowTitle(row, locale, untitled),
 ): { readonly send: false } | { readonly send: true; readonly title: string } {
   const title = normalizeTitle(typed)
-  if (title === rowTitle(row, locale, untitled)) return { send: false }
+  // The box opens on `titleDraft(shown)`: saving it as it opened (trimmed as any save is) is no change.
+  if (title === shown || title === normalizeTitle(titleDraft(shown))) return { send: false }
   if (title === '' && row.title === null) return { send: false }
   return { send: true, title }
 }

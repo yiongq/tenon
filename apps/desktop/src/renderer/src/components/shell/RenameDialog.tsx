@@ -1,3 +1,4 @@
+import { SESSION_TITLE_MAX } from '@tenon-app/contracts'
 import { useRef } from 'react'
 import type { FormEvent, JSX } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -5,9 +6,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { rowElementOf } from '@/runtime/session-ui'
-
-/** The longest title main takes (`session.rename`'s request). */
-const TITLE_MAX = 200
 
 /**
  * The rename box of the row menu and of the R key (spec session-basics §改名、归档、删除): the title as
@@ -48,7 +46,7 @@ export function RenameDialog(props: {
             data-testid="rename-input"
             aria-label={t('session.rename.label')}
             defaultValue={props.title}
-            maxLength={TITLE_MAX}
+            maxLength={SESSION_TITLE_MAX}
             autoComplete="off"
             // The box gives the focus to this input when it opens, and the title is selected with it.
             onFocus={(event) => event.currentTarget.select()}
