@@ -292,6 +292,7 @@ export function App(): JSX.Element {
     () => ({
       list: listState,
       currentId: conversation.sessionId,
+      boxOpen: renaming !== null || deleteFlow?.open === true,
       folded,
       toggleGroup,
       rowOf: (sessionId) => listState.rows.find((row) => row.sessionId === sessionId),
@@ -304,7 +305,17 @@ export function App(): JSX.Element {
         void list.retry()
       },
     }),
-    [listState, conversation.sessionId, folded, toggleGroup, openSession, act, list],
+    [
+      listState,
+      conversation.sessionId,
+      renaming,
+      deleteFlow,
+      folded,
+      toggleGroup,
+      openSession,
+      act,
+      list,
+    ],
   )
 
   const previewDelete = useCallback(

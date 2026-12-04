@@ -8,6 +8,7 @@ import {
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
 import { menuItems, shortcutAction } from '@/lib/session-menu'
+import { useSessionUi } from '@/runtime/session-ui'
 import type { MenuAction, MenuRow, MenuWhere } from '@/lib/session-menu'
 
 /** What an item says; the all-sessions page's 「选择」 is segment 3's and has none yet. */
@@ -83,6 +84,12 @@ export interface SessionMenuHandle {
     readonly finalFocus: () => boolean
   }
   readonly items: JSX.Element
+  /**
+   * A single key pressed on the host while the menu may be open (the menu's popup takes the focus a
+   * moment after it opens, and until then the key goes to the host). With the menu open it is the
+   * menu's item, so the menu closes as it does for a key inside it; with the menu closed, the action.
+   */
+  readonly press: (action: MenuAction) => void
 }
 
 /**
@@ -97,6 +104,7 @@ export function useSessionMenu(
   row: MenuRow,
   onAct: (action: MenuAction) => void,
 ): SessionMenuHandle {
+  const { boxOpen } = useSessionUi()
   const [open, setOpen] = useState(false)
   const pending = useRef<MenuAction | null>(null)
   /** The menu closed for an item that opens something: the focus is not handed back to the trigger. */
@@ -114,6 +122,10 @@ export function useSessionMenu(
     root: {
       open,
       onOpenChange: (next) => {
+        // Base UI opens a menu a moment after the click, and a key pressed in that gap acts on the row
+        // and may open a box (R, D). The menu then does not open over the box: it would take the focus
+        // from it, and Esc would close one of the two and leave the other over the whole page.
+        if (next && boxOpen) return
         if (next) keepFocus.current = false
         setOpen(next)
       },
@@ -135,5 +147,6 @@ export function useSessionMenu(
       finalFocus: () => !keepFocus.current,
     },
     items: <SessionMenuItems where={where} row={row} onChoose={choose} />,
+    press: (action) => (open ? choose(action) : onAct(action)),
   }
 }
