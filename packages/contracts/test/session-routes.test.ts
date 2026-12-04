@@ -133,6 +133,36 @@ describe('session-basics 验收 5: the five session routes are registered and re
     })
   })
 
+  describe('session.list answers count UTF-16 units too', () => {
+    const item = {
+      sessionId: A,
+      title: null,
+      firstText: null,
+      activeAt: 1700,
+      pinnedAt: null,
+      archived: false,
+      unread: false,
+    }
+
+    it('session-basics 验收 5: a list row with a title or a first text of 101 emoji (202 units) is refused, 100 emoji fit', () => {
+      for (const field of ['title', 'firstText'] as const) {
+        expect(
+          answers('session.list', { items: [{ ...item, [field]: '😀'.repeat(100) }], next: null }),
+        ).toBe(true)
+        expect(
+          answers('session.list', { items: [{ ...item, [field]: '😀'.repeat(101) }], next: null }),
+        ).toBe(false)
+        // The same row inside the answers of rename and mark.
+        expect(
+          answers('session.rename', { ok: true, item: { ...item, [field]: '😀'.repeat(101) } }),
+        ).toBe(false)
+        expect(answers('session.mark', { items: [{ ...item, [field]: '😀'.repeat(101) }] })).toBe(
+          false,
+        )
+      }
+    })
+  })
+
   describe('session.rename', () => {
     it('session-basics 验收 5: session.rename takes a title of up to 200 UTF-16 units, empty included', () => {
       expect(accepts('session.rename', { sessionId: A, title: 'Weekly report' })).toBe(true)
