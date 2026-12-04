@@ -31,6 +31,11 @@ export interface DesktopQueue extends RunQueue {
   heldItem(root: string, queuedId: string): void
   /** Every root whose queue is not empty, as `chat.queue` shows it: what a new window is re-sent. */
   views(): ReadonlyArray<readonly [string, QueueView]>
+  /**
+   * The root is deleted (session-basics): its queued messages and its hold go, and the empty view is
+   * pushed so a window drops them too. Nothing queued for a session that no longer exists is ever sent.
+   */
+  dropRoot(root: string): void
 }
 
 export function createRunQueue(
@@ -129,6 +134,12 @@ export function createRunQueue(
       return [...new Set([...queues.keys(), ...held.keys()])].map(
         (root) => [root, viewOf(root)] as const,
       )
+    },
+    dropRoot(root): void {
+      if (!queues.has(root) && !held.has(root)) return
+      queues.delete(root)
+      held.delete(root)
+      notify(root)
     },
   }
 }

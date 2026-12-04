@@ -13,6 +13,7 @@ import {
   fakeRuns,
   folderWithFile,
   gateOf,
+  messageFact,
   metaOf,
   openKind,
   pendingApprovalFact,
@@ -216,6 +217,12 @@ describe('session-basics 验收 3: deleting a root cascades to every child found
     const opened = openKind('sqlite', 'delete-fails')
     const seed = createSeeder(opened.store)
     const { root, stale, one, two } = await familyOf(opened, seed, 1000)
+    // The clear emptied the root: a root with no message is not listed, and this case checks that it is.
+    await opened.store.append({
+      sessionId: root.sessionId,
+      incarnationId: root.incarnationId,
+      entries: [messageFact('user', seed.uuid(), 0, 'after the clear', 1200)],
+    })
     const profileDir = opened.profileDir
     const profile = absolutePath(profileDir)
     let failing: ReturnType<typeof storeFailingDeletes> | null = null
