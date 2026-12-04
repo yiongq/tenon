@@ -2,12 +2,12 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 ready。第 1–8 步做完：两个平台的打包冒烟在 f177931 上过了，实现评审第 1 轮不通过（2 major，已修）、第 2 轮（审 6d75c2c）通过，记在 log.md。下一步：ci-ok 绿后 owner 点名合并 PR #117，再推 v0.1.1 tag（第 9 步）。
-需要你：ci-ok 绿后说一句合 #117；合并后推 `v0.1.1` tag；发布之前删掉 v0.1.0 的草稿。
+当前：spec 是 implemented（owner 2026-12-04 批）。全部步骤做完，v0.1.1 已发布。
+需要你：无。
 
 ## 步骤
 
-- [ ] 1. 改 ready 之前
+- [x] 1. 改 ready 之前
   - [x] 1.1 owner 定了 D5（C，这一版先不拿）、D6（A），spec、页头与总参考已按结果改；spec-check 已跑。
   - [x] 1.2 可测性试译（审 460565b）：清单逐条处置，记在 log.md 的「可测性试译」。
   - [x] 1.3 第 1 轮评审（审 460565b，不通过：1 blocker、4 major、6 建议）：全部按 lead 的方向改进 spec，记在 log.md。
@@ -29,11 +29,11 @@
 - [x] 6. 本地检查：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm build`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`。不起 Electron、不打包。
 - [x] 7. CI 打包（PR 改了 `apps/desktop/package.json` 等，release 工作流自动在 PR 上打包冒烟）：两个平台冒烟过；顺带回答 spec 开放问题 1（asar 实际内容、Linux 上 Electron 许可文件与 `libffmpeg.so` 的路径），对不上照开放问题 1 改并记修订。这份预计不改 `release.yml`；万一要改，它是门禁文件：推送由 owner 做，PR 只在 owner 点名后合并，不开自动合并。
 - [x] 8. 新上下文独立评审（对照 spec、看补充是否漏项、看测试能不能被假实现骗过），带证据的问题按细则 8 处置，记 log.md。
-- [ ] 9. owner 推 `v0.1.1` tag：只在合并后的提交上、第 7 步两个平台冒烟都绿之后推（tag 收不回，红了只能发 0.1.2）；CI 建草稿；owner 删掉 v0.1.0 的草稿（tag 留着）。把这次运行的运行号与两个构建 job 冒烟通过的用例名记进 log.md（冒烟在平时的 CI 里只被跳过，改 implemented 时 trace 以它为准）。
-- [ ] 10. 对照验收逐条核对；spec 开放问题与本 plan 的 Open 要么写明已定，要么挪进总参考「以后再说」（「从 Mac 包拿掉 apply-seccomp」起草时已登记）；总参考「以后再说」里挡上线那一行删掉，阶段表这一行的状态跟着改。
-- [ ] 11. 清理：核实用的临时文件与分支不留在仓库里。
-- [ ] 12. 准备走查：场景是草稿页、下载两个包、打开汇总（验收 12）；lead 先在 CI 产物上自己走一遍，不在 owner 的 Mac 上起应用。
-- [ ] 13. owner 验收 → 改 Status
+- [x] 9. owner 推 `v0.1.1` tag：只在合并后的提交上、第 7 步两个平台冒烟都绿之后推（tag 收不回，红了只能发 0.1.2）；CI 建草稿；owner 删掉 v0.1.0 的草稿（tag 留着）。把这次运行的运行号与两个构建 job 冒烟通过的用例名记进 log.md（冒烟在平时的 CI 里只被跳过，改 implemented 时 trace 以它为准）。
+- [x] 10. 对照验收逐条核对；spec 开放问题与本 plan 的 Open 要么写明已定，要么挪进总参考「以后再说」（「从 Mac 包拿掉 apply-seccomp」起草时已登记）；总参考「以后再说」里挡上线那一行删掉，阶段表这一行的状态跟着改。
+- [x] 11. 清理：核实用的临时文件与分支不留在仓库里。
+- [x] 12. 准备走查：场景是草稿页、下载两个包、打开汇总（验收 12）；lead 先在 CI 产物上自己走一遍，不在 owner 的 Mac 上起应用。
+- [x] 13. owner 验收 → 改 Status
 
 ## 交接
 
@@ -44,9 +44,4 @@
 
 ## Open
 
-1. spec 开放问题 1 由第 7 步的 CI 打包定；2 已定（glibc 2.39）；3 已定（D9、D10）。
-2. 已定，不改：libdbus 的 host 留在 `@napi-rs/keyring@2.1.0` 加手写 where；想挂平台包要改测试作者的「每个平台包宿主下正好一条 native 条目」那条断言，spec 两种写法都允许，汇总里这一行今天是对的。
-3. 已定：Rust 标准库一组按 D10 的写法补进两份 crates（944ceae），compiler_builtins 二进制里没有证据，没列。
-4. 已关：glibc 的 `source` 网址评审核过，页面列着 noble 的 2.39 系列。
-5. lead 定：不改，进总参考「以后再说」（评审第 2 轮复核为建议级）。原情况：`findInlined` 只认 `.pnpm/<目录>/node_modules/<名>/` 这一种标记布局（spec 接口只写了它），`intl-messageformat.iife.js` 里还有 `.aspect_rules_js` 布局的标记，被静默跳过；今天这三个 @formatjs 包本来就有行，不缺条目。要不要加警告或报错是新行为，要 owner 点头，或写进已知限制。
-6. modules.json 的长度 0 过滤在 Rollup 4 里碰不到（`chunk.modules` 不列长度 0 的模块），留着当防御，用手造的 bundle 守着。
+（无）

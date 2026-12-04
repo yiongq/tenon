@@ -116,3 +116,21 @@
 发现：
 - [建议] 标准库一组只按二进制里的 /rust/deps 路径列，没像 app 的 crates 那样按依赖图列：std 自用的 cfg-if、libc 副本，Linux 上 miniz_oxide 依赖的 adler2，unwind、panic_unwind、std_detect、compiler_builtins 没有名字行；许可证都在允许的那一类、全文已在汇总里 · 证据：rust-lang/rust 48a229ce 下 library/std/Cargo.toml 的依赖；crates.io miniz_oxide 0.8.9 的依赖列 adler2 ^2.0；supplement.json 两份 crates · 不修：许可证全文已在汇总里，只缺名字行；D10 已把「Rust 库清单是手抄、版本部分推定」记为已知限制，进总参考「以后再说」
 - [建议] collectExternals 和真树对照用例共用一个盲点：两边都在读不到 package.json 的节点停下，若某包的完整打印只落在这种节点下、别处只有占位，它的子树两边都漏、用例照绿；今天的树上只有 1 个占位且完整打印可达，冒烟验收 2 兜底 · 证据：licenses-real.test.ts 验收 6 真树用例的 visit 与 third-party-licenses.mjs collectExternals 的 visit 同样先判 manifest === null；electron-builder 26.18.0 pnpmNodeModulesCollector 对占位去磁盘补依赖（#10253） · 不修：今天的树上不出现，冒烟验收 2 兜底；进总参考「以后再说」
+
+## 发布 · 2026-12-04
+
+- PR #117 合进 dev（a14e742），owner 原话「绿了就合 #117」。owner 在 a14e742 上打并推了 `v0.1.1`。
+- release 工作流运行 47231831047：version、build-linux、build-mac、release 四个 job 全过；两个构建 job 里含包冒烟（验收 1–4）。CI 建了 v0.1.1 草稿，带 `tenon_0.1.1_arm64.zip`（142,540,080 字节）与 `tenon_0.1.1_amd64.deb`（113,676,328 字节）。
+- owner 原话「发布并删旧草稿」：lead 把 v0.1.1 发布（2026-12-04T00:12:19Z），删了 v0.1.0 的草稿；`v0.1.0`、`v0.1.1` 两个 tag 都在。
+- spec 开放问题 1：两个平台的冒烟验收 2、4 在真包上通过，`collectExternals` 收的和真包 asar 对得上，Linux 上 Electron 的许可文件在预期位置，没有要照真包改的。
+
+## 走查 · 2026-12-04（lead 在已发布的包上走，没在 owner 的 Mac 上起应用）
+
+- 从发布页下载两个包；从 Mac 包里取出 `Tenon.app/Contents/Resources/licenses/THIRD-PARTY-LICENSES.txt`：首行 `Third-party software in Tenon 0.1.1 for macOS arm64`，4305 行，215 行带全文编号的索引。
+- 抽看的行：`ffmpeg@electron-44.4.1 | LGPL-2.1-or-later | electron | see LICENSES.chromium.html`；`glibc@2.39 | LGPL-2.1-or-later | sandbox/seccomp/arm64/apply-seccomp`，带上游源码位置；`node-forge@1.4.0 | BSD-3-Clause (declared: (BSD-3-Clause OR GPL-2.0))`；`sqlite@3.53.4 | blessing`。
+- 资源目录里 `LICENSE`、`NOTICE`、`LICENSE.electron.txt`、`LICENSES.chromium.html` 都在。
+- 没做的：Linux 包没解开看（靠 CI 冒烟）；没在真机上装。验收 12（人工）等 owner 自己翻一眼或认可这份记录。
+
+## 验收 · 2026-12-04
+
+owner 原话「third-party-licenses 改 implemented」（对话）。owner 没有自己翻包，认可的是上面「走查」一节的记录（lead 在已发布的 Mac 包上走的；Linux 包靠 CI 冒烟）；验收 12（人工）以这份记录为准。
