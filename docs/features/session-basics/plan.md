@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：段二 3.1–3.4 做完并提交（分支 feat/session-basics-seg2，没推、没开 PR）；段一已合入（87e8d8b）。还差 3.5：多视角评审，CI 全绿（含 e2e，本地没起 Electron，e2e 的真机结果只能看 CI）。
-需要你：段二评审后点名合并；段末走查要在你的 Mac 上起应用，要你当次同意。三件自定请知情（见 decisions.md 段 2 那几行）：用户自己点「停止任务」结束的任务不标未读；确认删除后行马上离开列表、失败再放回；悬停全名用 `title` 属性。
+当前：段二 3.1–3.4 做完；实现评审第 1 轮（审过 ea0297d）的发现和 PR #122 草稿 CI 的 3 条红 e2e 都已处置并推到 feat/session-basics-seg2，记录在 log.md。还差 3.5：这一轮修完的复审，和 CI 全绿（e2e 本地没起 Electron，真机结果只能看 CI；这一轮修的遮罩与焦点只在无头 Chromium 桩里验过）。
+需要你：段二评审通过后点名合并；段末走查要在你的 Mac 上起应用，要你当次同意。请知情的自定见 decisions.md 段 2 那几行：用户自己点「停止任务」结束的任务不标未读；确认删除后行马上离开列表、失败再放回；悬停全名用 `title` 属性；顶栏标题只在改过名时取列表那一行；焦点去处；按住不放的单键只做一次；「查看全部」段三之前不画。
 
 ## 分段
 
@@ -42,6 +42,7 @@
   - [ ] 3.5 段收尾（同 2.5；e2e 以 CI 为准）。
     - 实现 agent 已跑（2026-12-04，1ebe240 之上）：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6722 过、6 败（`stop-tree`、`file-bridge-fs`、`snapshot-git` 三个文件，沙箱里 `ps` 与子进程被拒，同段一）；`python3 .sdd/spec-check.py` 拦 3 条：两条 tamper（删掉的测试文件、二进制夹具 `session-list.db` 误报）理由已写进 log.md，一条没有新增评审记录（等评审）。
     - 留给 lead：多视角评审与突变；CI 上的 e2e；`docs/README.md` 入口页重新生成（spec-check 警）。
+    - 评审第 1 轮之后（2026-12-04，845363a 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6738 过、6 败（还是沙箱里 `ps` 被拒的 `stop-tree`、`file-bridge-fs`、`snapshot-git` 那 3 个文件）；`python3 .sdd/spec-check.py` 拦 0；`--mutants`（沙箱外，2844326 上）共 9 个（段一 3 个、本轮 6 个）全部变红、存活 0。
 - [ ] 4. 段三 · 全部会话页（守验收 20–25、31）
   - [ ] 4.1 测试作者先写用例并单独提交（同 3.1）。
   - [ ] 4.2 页面、页签、时间（复用 `relativeTime`）、空状态、搜索、多选（`lib/session-select.ts`）与批量分批。
@@ -58,6 +59,13 @@
 - [ ] 10. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-04（段二评审第 1 轮之后，agent）：按 lead 的要求，每处先单独提交只含测试的提交，再提交修复；最终代码 head 是 845363a，后面只有文档提交。逐条处置与「测试改动」在 log.md「实现 · 段 2 评审第 1 轮之后」和「评审 · 审过 ea0297d」。
+- CI e2e 三条红：顶栏标题（b3e0b1a 测试、8e66a3f 修：保留「整句不截」，改过名才取列表行的）；验收 18（00b86ba：`holdRoute` 记「已到达」，放行前 poll 它）；验收 10 的遮罩（f104c2d 辅助等待、8466608 修：根因是 Base UI 开菜单比点击晚一拍，空当里按 R、D 让行先开框、菜单随后又开在框上，Esc 只关一层，剩下一层遮罩盖住输入框；菜单在框开着时不开、行上的键经菜单的 `press`，没有单测，由 e2e 验收 10 守）。
+- 6 个存活突变都补了用例（08c73c6，打回去验过变红），登记进 `--mutants`，沙箱外跑过，9 个登记的突变全杀死；6 个等价的理由在评审记录。
+- 焦点三处（f104c2d 测试、1daa334 修）；行名与 `aria-keyshortcuts`、按住不放、初始折叠态（6a2dcfe 测试、845363a 修）；「查看全部」不画（cdb01ea、fccc2ce）；spec、decisions、components.md、总参考「以后再说」跟着改（b5ff319），spec 修订记录加了 5 行。
+- 没修、写了理由的：加载与失败文案的 e2e（Electron 不能本地跑）、行里嵌按钮（记进以后再说）、`App` 订阅整个快照、多窗口与静默回滚（记进以后再说）、`select` 空段（段三）。
+- 没启动 Electron；e2e 一条没在本地跑过。三处 e2e 的真机结果看 PR #122 的 CI。
 
 2026-12-04（段二实现，agent）：3.2–3.4 三个提交：d6cabfc 渲染端数据与纯函数，c2c94cb 文案（排在界面之前，`t()` 的键要先在才过 typecheck），1ebe240 界面。docs 在随后的提交里。没推、没开 PR。
 - 外壳 `App` 按会话 id 给 `SnapshotProvider` 设 key，切会话整个重挂，所以列表、折叠、改名与删除的框都在 `App` 里，经 `runtime/session-ui.ts` 的 `SessionUiContext` 给侧栏与顶栏。
@@ -100,7 +108,7 @@
 | 3 | 集成 | session-basics 验收 3: deleting a root cascades to every child found by one scan, clears queue and metadata, keeps both folders and refuses later sends | test | M2、M3 | 任意 |
 | 4 | 集成 | session-basics 验收 4: edited and retracted sentinels are gone from the db and wal after delete, a blocked checkpoint returns at once, an old db vacuums once, and orphans go through the snapshot host | test | — | 任意 |
 | 5 | 单元 | session-basics 验收 5: the five session routes are registered and refuse malformed requests | test | — | 任意 |
-| 6 | 单元 | session-basics 验收 6: sidebar groups split pinned and the eight most recent and show the view-all, empty, loading and failed states | test | — | 任意 |
+| 6 | 单元 | session-basics 验收 6: sidebar groups split pinned and the eight most recent and show the view-all, empty, loading and failed states | test | M28 | 任意 |
 | 7 | e2e | session-basics 验收 7: sidebar rows truncate, mark the current and unread rows, reveal the menu button and collapse | test:e2e | — | Linux |
 | 8 | e2e | session-basics 验收 8: clicking another row switches, asking first while a run is live, and resumes a resumable session | test:e2e | — | Linux |
 | 9 | 单元 | session-basics 验收 9: the three menus list their items, sections and keys | test | — | 任意 |
@@ -119,12 +127,12 @@
 | 22 | 单元 | session-basics 验收 22: empty tabs say so and hide Select | test | — | 任意 |
 | 23 | e2e | session-basics 验收 23: search filters the current tab by title without IPC<br>session-basics 验收 23: matchTitle ignores case and covers default titles | test、test:e2e | — | 任意、Linux |
 | 24 | e2e | session-basics 验收 24: select mode checks rows, has a tri-state header and sets batch actions<br>session-basics 验收 24: the selection state clears on tab or query change and batches split at 200 | test、test:e2e | — | 任意、Linux |
-| 25 | e2e | session-basics 验收 25: batch delete confirms N sessions and reports the ones left<br>session-basics 验收 25: batch deletes over 200 ids are split | test、test:e2e | — | 任意、Linux |
-| 26 | 单元 | session-basics 验收 26: unread is set when a run ends unseen and cleared on open or focus | test | — | 任意 |
+| 25 | e2e | session-basics 验收 25: batch delete confirms N sessions and reports the ones left<br>session-basics 验收 25: batch deletes over 200 ids are split | test、test:e2e | M39、M40 | 任意、Linux |
+| 26 | 单元 | session-basics 验收 26: unread is set when a run ends unseen and cleared on open or focus | test | M20 | 任意 |
 | 27 | e2e | session-basics 验收 27: scrolling up loads earlier pages down to the first message without a jump | test:e2e | — | Linux |
 | 28 | 单元 | session-basics 验收 28: pages stitched in three reads match one read, and a failed page retries | test | — | 任意 |
 | 29 | e2e | session-basics 验收 29: a message-area error during a held run keeps the sidebar, asks before reload, goes back to the list and logs one line | test:e2e | — | Linux |
 | 30 | e2e | session-basics 验收 30: a window-wide error warns that reload stops the task, reloads once and does not throw again | test:e2e | — | Linux |
 | 31 | 单元 | session-basics 验收 31: new copy exists in both locales | test、lint | — | 任意 |
 | 32 | 你用 | （人工） | — | — | macOS |
-| 33 | 单元 | session-basics 验收 33: mergePage never brings back a deleted or deleting row and keeps newer local edits | test | — | 任意 |
+| 33 | 单元 | session-basics 验收 33: mergePage never brings back a deleted or deleting row and keeps newer local edits | test | M29、M31 | 任意 |
