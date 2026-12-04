@@ -15,6 +15,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  bodyOf,
   createListView,
   fakeListBridge,
   groupsOf,
@@ -94,6 +95,20 @@ describe('session-basics 验收 6: sidebar groups split pinned and the eight mos
 
   it('session-basics 验收 6: with no row at all there is no 「查看全部」 and the list is empty (「还没有对话」)', async () => {
     expect(await groupsOf([])).toEqual({ pinned: [], recent: [], viewAll: false, empty: true })
+  })
+
+  it('session-basics 验收 6: what the section draws: loading and failed say so, rows make the groups, none at all is 「还没有对话」, and archived rows alone are not 「还没有对话」', async () => {
+    const live = [row(1, { activeAt: 100 })]
+    const archived = [row(2, { activeAt: 200, archived: true })]
+    expect(await bodyOf('loading', [])).toBe('loading')
+    expect(await bodyOf('failed', [])).toBe('failed')
+    expect(await bodyOf('ready', live)).toBe('groups')
+    expect(await bodyOf('ready', [row(3, { activeAt: 50, pinnedAt: 9 })])).toBe('groups')
+    expect(await bodyOf('ready', [...live, ...archived])).toBe('groups')
+    expect(await bodyOf('ready', [])).toBe('empty')
+    // The sessions are there, only archived: the page that lists them (「查看全部」) is segment 3's, so
+    // the section is its heading alone, not a sentence that says there are none.
+    expect(await bodyOf('ready', archived)).toBe('archived')
   })
 
   it('session-basics 验收 6: a row shows the name the user gave it, else the first sentence of its first text, else 「未命名对话」', async () => {

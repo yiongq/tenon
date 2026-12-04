@@ -99,6 +99,28 @@ export async function groupsOf(rows: readonly ListRow[]): Promise<Groups> {
   }
 }
 
+/** What the sidebar's session section is made of while the all-sessions page is not there yet. */
+export type SidebarBody = 'loading' | 'failed' | 'groups' | 'empty' | 'archived'
+
+/**
+ * `sidebarBody(status, rows)`: assumed to take the list's status and the rows read so far and answer
+ * what the section draws: the loading line, the failed line with 「重试」, the two groups, 「还没有对话」
+ * (no row at all), or only the heading (every row archived).
+ */
+export async function bodyOf(
+  status: 'loading' | 'failed' | 'ready',
+  rows: readonly ListRow[],
+): Promise<SidebarBody> {
+  const loaded = (await import(LIB_LIST)) as Record<string, unknown>
+  const sidebarGroups = loaded['sidebarGroups'] as (rows: readonly ListRow[]) => unknown
+  const sidebarBody = loaded['sidebarBody']
+  if (typeof sidebarBody !== 'function') throw new Error(`${LIB_LIST} does not export sidebarBody`)
+  return (sidebarBody as (status: string, groups: unknown) => SidebarBody)(
+    status,
+    sidebarGroups(rows),
+  )
+}
+
 /**
  * `rowTitle(row, locale, untitled)`: the title a row shows: the name the user gave it, else the first
  * sentence of `firstText` (as `lib/session-title.ts` cuts it), else `untitled` (the catalogue's
