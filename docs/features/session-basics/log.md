@@ -195,3 +195,26 @@ for (const child of new Set([...scanned, ...linked])) {
 ```
 for (const child of new Set([...scanned])) {
 ```
+
+## 评审 · 2026-12-04 · 审过 0dbea67
+
+结论：不通过（实现评审第 2 轮，复审：第 1 轮 11 条里已修 9、不修照录 1、处置不成立 1，另有修复带来的退化 1）。不通过只因主要 1 的处置，现已补上 owner 点名同意的原话；这一轮之后又改了代码（退化的修复和一条日志文案），所以按规矩不在这里改成通过，终轮（第 3 轮）由评审者对最终代码提交判，记录另写。处置如下。
+范围：增量，只看 7fc4fd2..0dbea67；新上下文子 agent（Opus）只读，读了第 1 轮的发现、修复的 diff、log.md 的处置清单、docs/spec-driven-dev.md §4「改动两条路」和 spec「防谁和怎么定级」。评审指出处置清单没带风险清单：每处修复的新风险与边界这样补记，修草稿判据的 eb1d895 只多问宿主一句，边界是「配过工作区」，起草中的会话都在其内，宿主从盘上认出来的目录不在其内；b7b9588 只是把几行状态挪进工厂；327781b 的代价是目标行离 head 时间远时多读几页（decisions 已记）。
+突变：重放第 1 轮存活的 8 个，7 个现在变红（翻页停止条件、去掉传 `children`、满页给 `next`、已归档行置顶、响应 `title` 换回 `.max`，以及挪进 `createSessionDeletion` 的去掉已删拒绝与去掉启动清扫），1 个仍等价（理由同第 1 轮记录）；登记块 M1–M3 在 0dbea67 上手工重放都变红；另打 5 个检查修复自己的用例（草稿判据、真孤儿仍扫、删后清扫、VACUUM 失败、tool-output 删失败），都变红。第 2 轮之后的改动：退化的复现在现有代码上两种 store 都红，修后变绿；`--mutants` 在 72e2b0c 上重跑结果见 plan 交接。
+原文：私有笔记（另记）。
+
+- [major] 清扫把草稿会话当孤儿（第 1 轮主要 1） · 证据：第 1 轮探针 P1；eb1d895 后复现不再成立，草稿判据和「盘上认出来的照样扫」两处改坏都变红；第 1 轮记录里这条写的「lead 裁定为收紧，不交 owner」不成立，修法给 `DesktopSnapshots` 新增了接口 `isConfigured`，按 docs/spec-driven-dev.md §4 不算收紧，要 owner 点名 · 已修 eb1d895（owner 2026-12-04 对话里经提问点名同意，原话「同意 session-basics 加 isConfigured（推荐）」，已记进 spec 修订记录与 decisions 的 owner 原话，提交 7416134；代码没再动）
+- [major] 内部 1000 行翻页没测（第 1 轮主要 2） · 证据：`sessionRows` 的 `<` 改 `<=` 存活 · 已修 3147c1c
+- [major] 「一次请求只翻一遍」计数空心（第 1 轮主要 3） · 证据：不传 `children` 存活 · 已修 1632d51
+- [major] `index.ts` 的接线没测（第 1 轮主要 4） · 证据：去掉已删的根拒绝、去掉启动清扫都存活 · 已修 b7b9588
+- [建议] rename、mark 的 `activeAt` 和列表对不上（第 1 轮次要 1） · 证据：探针 P2 · 已修 327781b
+- [建议] 长度按 UTF-16 数，spec 括号没改（第 1 轮次要 2） · 证据：列表项 `title` 换回 `.max` 存活 · 已修 52a7d6f、142d3d3
+- [建议] 已归档行跳过置顶没测（第 1 轮次要 3） · 证据：去掉条件存活 · 已修 e0a4c31
+- [建议] 恰好满页 `next` 为 null 没测（第 1 轮次要 4） · 证据：读满一页也给 `next` 存活 · 已修 b96bed2
+- [建议] kernel `deleteSession` 不核对 `children` 属于这个根 · 无证据 · 不修：唯一调用方传的是翻表结果（评审判理由属实）
+- [建议] tool-output 删失败没有用例 · 无证据 · 已修 0d602ad
+- [建议] 老库 VACUUM 失败没有用例 · 无证据 · 已修 e4d55dd
+- [建议] 修复引入的退化：head 低于列表行时（后追加的事实时间戳更早，比如时钟回拨），rename、mark 答的 `firstText` 变成 null · 证据：根会话 2000 有用户消息，再追加一条 1999 的待批权限请求，list 答「hello there」，rename、mark 答 null；在 7fc4fd2 上答「hello there」（两种 store） · 已修 4ced910（e1a4050 先加用例，两种 store 在原代码上都红；走完列表没找到、但有消息的会话，`firstText` 按首条消息取，`activeAt` 仍是 head 的时间，只作参考）
+- [建议] `index.ts` 里传 `removing`、`deleted`、`sweep` 的三处仍没有测试碰得到 · 无证据 · 不修：纯传参，每个接收方（租约拒绝、`refuseWhileRemoving`、路由）各有自己的测试；要守它只能在 `index.ts` 的源文本上写断言，比它守的三行更脆，或者等段二的 e2e（删后发送被拒、重启后孤儿目录不在）自然覆盖
+- [建议] `rowsOf` 每步读一页最多 1000 行摘要，最坏约是读完列表的 4 倍摘要行 · 无证据 · 不修：spec 没给 rename、mark 定预算，常见情形走一步就找到；`ROWS_STEP` 提到 200 会让常见情形每次多读 150 行的首句，是拿常见换最坏；已写进 plan 的 Open，段二真慢再改
+- [建议] `createSessionRemoval` 的 `delete` 里日志仍写「nothing sweeps it later」，有了清扫已不对 · 无证据 · 已修 72e2b0c（只改文案：下次清扫再试）
