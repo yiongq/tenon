@@ -345,3 +345,98 @@ withFolder += result.data.withFolder
 ```
 withFolder = result.data.withFolder
 ```
+
+## 实现 · 2026-12-05 · 段 2 评审第 2 轮之后
+
+测试改动：apps/desktop/e2e/helpers/sessions.ts、apps/desktop/e2e/session-basics-sidebar.spec.ts · 验收 8 的 `approval.resume` 基线 · 原先切到 CUR 之后立刻读计数当基线，CUR 那一次 resume 要等 `open()` 的五个读答完才发，晚于高亮，会漏进后面「恰好 1 次」的差里；现在 `quietRouteCalls` 等计数连续两次读到同一个值再当基线；只改基线的读法，「恰好 1 次」与之后再等 300ms 的断言都没动（4b8afec）。
+测试改动：apps/desktop/test/support/session-basics-ui.ts · 新增 `bodyOf`、`SidebarBody`（给验收 6 的 `sidebarBody` 用例），已有的适配函数与断言没动（b86bf90）。
+新加的测试：apps/desktop/test/session-basics-boxes.test.ts（失败的删除不重开已关的框、离开确认算开着的框）；apps/desktop/test/session-basics-topbar-title.test.ts 加一组（短首句、整段在首句内的、改名为被截的整句、`titleDraft` 的代理对）；apps/desktop/test/session-basics-sidebar.test.ts 加验收 6 一例；e2e 三处各加一例（session-basics-actions.spec.ts 的「…」空当按键、session-basics-sidebar.spec.ts 的 Cmd+N 叠层、session-basics-archive.spec.ts 的最后一行归档）。都没动已有的断言，没有删任何已有测试。
+实现验证：没启动 Electron。草稿目录（不入仓库）的无头 Chromium 桩里重放：删除失败时框已关（菜单开着不被打断、焦点不动、侧栏出提示、「关闭」能收）、框还开着（框里写，不出提示）、改名框开着时失败（不叠、输入不丢）、框开着时 `chat.new` 不接、没框时接；「…」点后立刻 `dispatchEvent('keydown', r|d)`，CPU 限速 1 倍与 4 倍都只剩一层、Esc 后无遮罩、输入框点得到，并把 N10（去掉菜单的 `boxOpen` 守卫）打上再重放，变红；逐个归档到最后一行，焦点落在「新对话」。有 Run 在跑时菜单被离开确认关掉那一条桩里没有 Run 可造，只有 e2e 守。e2e 的真机结果以 CI 为准。
+
+## 评审 · 2026-12-05 · 审过 8e8a000
+
+结论：不通过（实现评审第 2 轮，复审，增量 ea0297d..8e8a000：阻断 0、主要 2、建议 6；其中主要 1 是 CI e2e 红，评审没预判到）。逐条处置如下；每处先单独提交只含测试的提交（单测在现有代码上红；只能 e2e 验的另说），再提交修复，提交号写在各条里；e2e 只能在 CI 上跑，改动都另在无头 Chromium 桩里重放过；终轮复审见 plan。
+范围：第 1 轮 17 条的处置与修复本身（读了 log.md 的处置清单、修复的 diff、spec 的 5 行修订、decisions、components.md，并核对点名的 5 项）；新上下文子 agent（Opus）只读评审，e2e 不在本地跑，按代码预判。另加 PR #122 草稿在 8e8a000 上的 CI：e2e 308 过 1 红。
+突变：重放第 1 轮存活的 M20、M28、M29、M31、M39、M40，全部变红；对修复新加的代码出 11 个（评审的 N1–N11），存活 4 个：N2（`topBarTitle` 改过名的守卫）、N3（`titleDraft` 的代理对）补用例后各在突变上变红，登记为 M42、M43；N10、N11（菜单在框开着时不开的守卫）单测碰不到，补了 e2e（9a9289c），并在桩里把 N10 打上重放，变红，e2e 不能登记进 `--mutants`。本轮新写的代码另出 4 个，登记为 M44–M47（下面六块）。
+原文：私有笔记（另记）。
+
+- [major] CI e2e 验收 8：开 WAIT 之后 `approval.resume` 记了 2 次，期望恰好 1 次 · 来源：CI e2e（PR #122 草稿，8e8a000），评审没预判到 · 证据：`session-basics-sidebar.spec.ts` 验收 8 先切到 CUR、读 `approval.resume` 计数当基线，再点 WAIT，断言差恰好 1；渲染端每次切会话都发一次 `approval.resume`（主进程对不能续跑的会话不答），请求要等 `open()` 的五个读答完才发，晚于高亮翻到 CUR；`store.open` 一个 store 只开一次（`session-store.test.ts`「opens once per store」守着），ea0297d 与 845363a 的渲染端调用序列逐一比过，一样，每次切换一次。根因判断：基线读得太早，CUR 那一次 resume 落在基线之后，和 WAIT 那一次一起算成 2。这是最可能的解释，不是证明：本机不能跑 Electron，CI 的那一次没有留下逐次的时间戳，所以不能保证就是这一个；若不是，第 3 轮的 CI 还会红在这一例 · 已修 4b8afec（只改基线：`quietRouteCalls` 等计数连续两次读到同一个值再当基线；「恰好 1 次」与之后等 300ms 再查一次的断言不动；「打开一次只恢复一次」在 store 一层由 `session-store.test.ts` 守，在窗口一层由这一例守，没有更便宜的无 Electron 办法）
+- [major] 回归 · 顶栏标题用 `loaded.startsWith(own)` 判「已载入的是同一句」：首句很短的长会话里，尾部最早一条用户消息碰巧以同样的字开头，就被当成首句，顶栏和侧栏不一样，违反验收 12 和 spec §渲染端 修订后的原句 · 证据：`lib/session-list.ts` → `topBarTitle`；探针 firstText「你好」、已载入首句「你好，再帮我改一下。」，侧栏「你好」、顶栏「你好，再帮我改一下。」，「hi」/「highlight …」、「继续」/「继续写第二章。」同；e2e 夹具 BIG 的尾部碰不上 · 已修 518308c（1a45fc8 先加用例，现有代码上红：三例短首句、整段在首句内的、改名为被截的整句；只在 `firstText` 到了上限、且行的标题就是它整段（一句）时才取已载入的整句）
+- [建议] 理由不成立 · 第 1 轮「两条 lead 澄清」里验收 26 那条记成「只收紧，不用 owner 点名」：它让验收 26 要求标未读的情形变少，按字面是放宽 · 证据：验收 26 修订前后的原文；核心规则 4 · 已修 3345548（评审说得对，第 1 轮那句理由作废；owner 已在 2026-12-05 对话里经提问点名同意，选项原文「session-basics 验收 26：自己停的不亮蓝点（推荐）」；spec 修订记录那一行改写成「放宽」并写明先改后问、owner 点名，decisions 那条自定改写，「owner 原话」补一行；plan「需要你」里这条不用再请 owner 知情）
+- [建议] 回归 · 段三之前只剩已归档的会话时侧栏写「还没有对话」，话不实，也和验收 6「只剩已归档的只出『查看全部』」「一个都没有才只写『还没有对话』」对不上 · 证据：`Sidebar.tsx` 的 `listed` 条件与空状态分支；decisions「查看全部」那条 · 已修 5a80552（b86bf90 先加用例，现有代码上红：纯函数 `sidebarBody` 分出加载、失败、两组、没有、只剩已归档五种；只剩已归档的只留「对话」标题；spec §侧栏与验收 6、decisions、components.md 同步，修订记录一行）
+- [建议] 遮罩修复没有能稳定变红的测试，「由 e2e 验收 10 守」不成立：f104c2d 的辅助等待让验收 10 不再落进空当 · 证据：突变 N10（去掉 `if (next && boxOpen) return`）、N11（`boxOpen` 恒 false）单测全绿；`openRowMenu` 先等旧菜单消失、新菜单可见才按键 · 已修 9a9289c（e2e：点「…」后立刻对按钮 `dispatchEvent('keydown', r|d)`，断言只有一层框、菜单不在、Esc 后没有 `[data-base-ui-inert]`、输入框点得到；桩里 N10 变红；单测碰不到 Base UI 的开合时序，评审说得对，e2e 只能在 CI 上验）
+- [建议] 修复新加的两处守卫没测：改过名且名字是首句前缀时仍取名字、`titleDraft` 不劈开跨第 200 单位的代理对 · 证据：突变 N2、N3 存活 · 已修 1a45fc8（各补一例：改名为被截的整句；`'a' + 150 个表情`；代码本来就对，只补测试；登记为 M42、M43）
+- [建议] 第 1 轮漏看 · 框或离开确认在菜单或另一个框开着时被别的来源打开，仍会叠两层：删除失败重开已关的框会叠在开着的菜单或改名框上，并在用户打字时拿走焦点；Cmd+N（`chat.new`）在有 Run 时弹离开确认，也会叠在开着的菜单或框上 · 证据：`App.tsx` → `confirmDelete` 的 `now?.ids === flow.ids` 分支不看 `renaming` 和菜单；`boxOpen` 不含 `leaving`；`main/menu-template.ts` 的 `CmdOrCtrl+N` → `chat.new` → `startFresh` → `leave` · 已修 3dcf2e6（f5aac75 先加用例，没有模块时红：纯函数 `afterDelete`、`boxOpen`，在 `lib/session-boxes.ts`；删除失败时框已关的不重开，行回到列表，侧栏底部一行 `<output>` 常驻区写「有 N 个没删掉」加「关闭」，不抢焦点，复用已有两条文案；`boxOpen` 并上离开确认，`useSessionMenu` 在 `boxOpen` 变真时让开着的菜单关掉且不还焦点，菜单栏的 `chat.new` 在任一框开着时不接；9a9289c 的 e2e 守 Cmd+N 两种叠层；spec 修订记录改写一行、加一行「框不叠」，decisions 加两条）
+- [建议] 焦点边角：归档最后一个可见的行时没有组名，焦点掉到 body；「最近」满 8 行时归档最后一行，焦点落到上一行而不是补进原位置的那一行 · 无证据 · 已修 ccc457b（9a9289c 先加 e2e：逐个归档到最后一行，焦点在「新对话」、侧栏只剩标题；落点多一级「新对话」；DOM 上的落点只有 e2e 守；第二处不修：按归档前的顺序取下一行，spec 与 decisions 写的是「下一行，没有则上一行」，满 8 行补进来的那一行和它不矛盾，只算建议，不影响验收）
+
+### 突变 M42 · session-basics 验收 12 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+if (row.title !== null) return own
+```
+改成：
+```
+if (false) return own
+```
+
+### 突变 M43 · session-basics 验收 12 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+shown.codePointAt(SESSION_TITLE_MAX - 1)! > 0xffff ? SESSION_TITLE_MAX - 1 : SESSION_TITLE_MAX
+```
+改成：
+```
+SESSION_TITLE_MAX
+```
+
+### 突变 M44 · session-basics 验收 12 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+text.length >= SESSION_FIRST_TEXT_MAX - 1 &&
+```
+改成：
+```
+true &&
+```
+
+### 突变 M45 · session-basics 验收 6 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+return groups.empty ? 'empty' : 'archived'
+```
+改成：
+```
+return 'empty'
+```
+
+### 突变 M46 · session-basics 验收 25 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-boxes.ts
+原文：
+```
+if (same && now.open) {
+```
+改成：
+```
+if (same) {
+```
+
+### 突变 M47 · session-basics 验收 10 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-boxes.ts
+原文：
+```
+on.deleteFlow?.open === true || on.leaving
+```
+改成：
+```
+on.deleteFlow?.open === true
+```
