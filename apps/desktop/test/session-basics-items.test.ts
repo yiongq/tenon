@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  STORE_KINDS,
   closeAllStores,
   createSeeder,
   openKind,
@@ -127,4 +128,40 @@ describe('session-basics 验收 13: the row rename and mark answer with is the l
       activeAt: 1500,
     })
   })
+})
+
+describe('session-basics 验收 13: a head older than the list row still gets the row its first text', () => {
+  for (const kind of STORE_KINDS) {
+    it(`session-basics 验收 13: rename and mark answer the first text the list shows when the last fact is stamped before the last message (${kind})`, async () => {
+      const opened = openKind(kind, 'items-clock-back')
+      const seed = createSeeder(opened.store)
+      const root = await seed.root({
+        at: 2000,
+        messages: [{ role: 'user', content: 'hello there', at: 2000 }],
+      })
+      // The clock went back a millisecond: the fact that follows is stamped 1999, so the head's time
+      // is below the time of the list row (2000), which the walk for the row cannot start from.
+      await opened.store.append({
+        sessionId: root.sessionId,
+        incarnationId: root.incarnationId,
+        entries: [pendingApprovalFact(seed.uuid(), 1999)],
+      })
+      const rig = routeRig(opened)
+      const row = (await listed(rig)).get(root.sessionId)
+      expect(row).toMatchObject({ activeAt: 2000, firstText: 'hello there' })
+
+      const renamed = (await rig.ipc.call('session.rename', {
+        sessionId: root.sessionId,
+        title: 'Named',
+      })) as Envelope<{ ok: boolean; item: Item }>
+      const marked = (await rig.ipc.call('session.mark', {
+        sessionIds: [root.sessionId],
+        unread: true,
+      })) as Envelope<{ items: Item[] }>
+
+      // `activeAt` is not compared: with the head below the row, the head's time stands in for it.
+      expect(renamed.data.item.firstText).toBe('hello there')
+      expect(marked.data.items.map((item) => item.firstText)).toEqual(['hello there'])
+    })
+  }
 })
