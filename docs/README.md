@@ -19,7 +19,7 @@
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
 - [packaging](features/packaging/spec.md) · implemented · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：无必须做的。可选：草稿要不要点「发布」；仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D…
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
-- [session-basics](features/session-basics/spec.md) · draft · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：点名同意 9 处改动和增补；逐张点名 D5、D6；知道三件事（点开能续跑的会话会直接续跑、老库 VACUUM 失败不重…
+- [session-basics](features/session-basics/spec.md) · ready · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：暂无。三件知情事项留档：点开能续跑的会话会直接续跑（要改得改 02）；老库升级那次 `VACUUM` 失败只记一行、不…
 - [third-party-licenses](features/third-party-licenses/spec.md) · implemented · 两个安装包各带一份第三方许可证汇总，列出包里每个别人写的组件和它的许可证全文；许可证不在允许清单里、或手写补充漏了项，构建就失败。发 0.1.1，清掉「挡上线… · 需要你：无。
 
 ## 被改过的节
@@ -36,7 +36,7 @@
 - 01 §存储端口 ← session-basics
 - 01 §删除语义 ← session-basics
 - 01 §SQLite 实现约束 ← session-basics
-- 02 §主进程与 kernel 的循环接口 ← 06 ← claude-5-5-models ← 03 ← session-basics
+- 02 §主进程与 kernel 的循环接口 ← 06 ← claude-5-5-models ← session-basics ← 03
 - 02 §工具调用的收口 ← 04
 - 02 §可逆性 ← 05 ← 06
 - 02 §内置工具的默认档位 ← 05
