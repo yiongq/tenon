@@ -72,6 +72,7 @@
 - 主要 1 的处置改正：`isConfigured` 是 ready 之后新增的接口，不是「只收紧」；spec 修订记录那一行改为 owner 点名同意（对话，经提问，原话「同意 session-basics 加 isConfigured（推荐）」），decisions 的自定改写并在 owner 原话清单加一行。代码没动。
 - 退化 1：e1a4050 先加用例（两种 store 都红），4ced910 修：走完列表没找到、但有消息的会话，`firstText` 按首条消息取（kernel 再导出 `firstTextOf`）；`activeAt` 仍是 head 的时间，head 低于列表行时它本来就只作参考。
 - 72e2b0c：删根时 tool-output 删不掉的那行日志不再写「没人再扫」。
+- 最终代码 head 是 72e2b0c。在它之上：format、lint、typecheck、tape:check 全绿；全量 vitest 6616 过、6 败（还是沙箱里 `ps` 被拒的那 3 个文件，沙箱外 48 过 6 跳过）；`spec-check --mutants`（沙箱外）登记的 3 个全杀死。
 - 不做：`index.ts` 里传 `removing`、`deleted`、`sweep` 的三处纯传参（理由在记录里）；`ROWS_STEP` 提到 200（理由在记录里）。
 
 ## Open
