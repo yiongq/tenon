@@ -6,27 +6,8 @@
  * messages the window holds, and only a name the user gave comes from the list's row.
  */
 import { describe, expect, it } from 'vitest'
-import * as listLib from '../src/renderer/src/lib/session-list.js'
+import { titleDraft, titleEdit, topBarTitle } from '../src/renderer/src/lib/session-list.js'
 import { row } from './support/session-basics-ui.js'
-
-// Read by name off the module, so a function that is not there yet fails its own cases and not the
-// type check of the whole commit; the fix replaces this with plain imports.
-const { titleDraft, topBarTitle } = listLib as unknown as {
-  titleDraft: (shown: string) => string
-  topBarTitle: (
-    listed: { title: string | null; firstText: string | null },
-    loaded: string,
-    locale: string,
-    untitled: string,
-  ) => string
-}
-const titleEdit = listLib.titleEdit as unknown as (
-  listed: { title: string | null; firstText: string | null },
-  typed: string,
-  locale: string,
-  untitled: string,
-  shown?: string,
-) => ReturnType<typeof listLib.titleEdit>
 
 const UNTITLED = '未命名对话'
 const WORDS = Array.from({ length: 60 }, (_, n) => `word${String(n)}`).join(' ')

@@ -1,3 +1,4 @@
+import { SESSION_TITLE_MAX } from '@tenon-app/contracts'
 import { ThreadTitleMenu } from '../thread/ThreadTitleMenu'
 import { PanelLeftOpenIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -5,7 +6,7 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { rowTitle, titleEdit } from '@/lib/session-list'
+import { titleDraft, titleEdit, topBarTitle } from '@/lib/session-list'
 import type { ListRow } from '@/lib/session-list'
 import { cn } from '@/lib/utils'
 import { useSessionUi } from '@/runtime/session-ui'
@@ -44,7 +45,7 @@ function TitleInput(props: {
       data-testid="app-title-input"
       aria-label={t('session.rename.label')}
       defaultValue={props.initial}
-      maxLength={200}
+      maxLength={SESSION_TITLE_MAX}
       autoComplete="off"
       className="app-no-drag h-7 w-80 max-w-full rounded-sm border border-input bg-transparent px-2 font-sans text-ui font-medium text-text-primary outline-none selection:bg-primary selection:text-primary-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       onKeyDown={(event) => {
@@ -66,25 +67,36 @@ function TitleInput(props: {
  * The title of a session the list has a row for: pressing it renames in place, and the ▾ beside it
  * is the session's menu (without 「标为未读」: the session on show is not marked unread by a click).
  */
-function SessionTitle({ row }: { readonly row: ListRow }): JSX.Element {
+function SessionTitle({
+  row,
+  loaded,
+}: {
+  readonly row: ListRow
+  /** The session's first sentence by the messages the window holds: kept whole when it is the row's. */
+  readonly loaded: string
+}): JSX.Element {
   const { t, i18n } = useTranslation()
   const ui = useSessionUi()
   const [editing, setEditing] = useState(false)
-  const shown = rowTitle(row, i18n.language, t('session.untitled'))
+  const shown = topBarTitle(row, loaded, i18n.language, t('session.untitled'))
   const menu = useSessionMenu('topbar', row, (action) => {
     if (action === 'rename') setEditing(true)
     else ui.act(action, row.sessionId)
   })
   const save = (typed: string): void => {
     setEditing(false)
-    const edit = titleEdit(row, typed, i18n.language, t('session.untitled'))
+    const edit = titleEdit(row, typed, i18n.language, t('session.untitled'), shown)
     if (edit.send) ui.rename(row.sessionId, edit.title)
   }
   return (
     <>
       <h1 className="min-w-0">
         {editing ? (
-          <TitleInput initial={shown} onSave={save} onCancel={() => setEditing(false)} />
+          <TitleInput
+            initial={titleDraft(shown)}
+            onSave={save}
+            onCancel={() => setEditing(false)}
+          />
         ) : (
           <button
             type="button"
@@ -110,8 +122,9 @@ function SessionTitle({ row }: { readonly row: ListRow }): JSX.Element {
 export function TopBar({ collapsed, onExpand, title }: TopBarProps): JSX.Element {
   const { t } = useTranslation()
   const ui = useSessionUi()
-  // The list's row names the session as the sidebar does; a new session the list has not caught up
-  // with yet is named by the messages the window holds.
+  // The list's row carries the name the user gave; without one the session is named by the whole
+  // first sentence of the messages the window holds, and a new session the list has not caught up
+  // with yet, by those alone.
   const row = ui.rowOf(ui.currentId)
   return (
     <header
@@ -140,7 +153,7 @@ export function TopBar({ collapsed, onExpand, title }: TopBarProps): JSX.Element
         </Tooltip>
       ) : null}
       {row !== undefined ? (
-        <SessionTitle row={row} />
+        <SessionTitle row={row} loaded={title} />
       ) : title === '' ? null : (
         <>
           <h1
