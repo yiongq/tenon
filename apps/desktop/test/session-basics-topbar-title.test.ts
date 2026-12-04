@@ -42,12 +42,54 @@ describe('session-basics 验收 12: the top bar title of a session with no name 
   })
 })
 
+describe('session-basics 验收 12: the whole sentence is taken only where the list has cut one', () => {
+  // The row of a session with a short opening has all of it. What the window holds may be the tail of
+  // a long session, whose earliest loaded message just starts with the same letters; it is not the
+  // first sentence (验收 12: the same title as the sidebar row has).
+  it.each([
+    ['你好', '你好，再帮我改一下。', 'zh-CN', '你好'],
+    ['hi', 'highlight the bug in parser.ts.', 'en', 'hi'],
+    ['继续', '继续写第二章。', 'zh-CN', '继续'],
+  ])(
+    'session-basics 验收 12: a first line of %s is that, not the %s the tail begins with',
+    (text, tail, locale, expected) => {
+      const listed = row(1, { activeAt: 100, firstText: text })
+      expect(topBarTitle(listed, tail, locale, UNTITLED)).toBe(expected)
+    },
+  )
+
+  it('session-basics 验收 12: a sentence the list cut and a tail that is another sentence: the row names it', () => {
+    const listed = row(1, { activeAt: 100, firstText: CUT })
+    // The row's own default is the sentence as the list has it, a trailing space dropped.
+    expect(topBarTitle(listed, '再列一遍。', 'en', UNTITLED)).toBe(CUT.trim())
+  })
+
+  it('session-basics 验收 12: a cut text whose first sentence ended inside it is that sentence, whatever the window holds', () => {
+    const text = `${'a'.repeat(50)}。${'b'.repeat(149)}`
+    expect(text).toHaveLength(200)
+    const listed = row(1, { activeAt: 100, firstText: text })
+    expect(topBarTitle(listed, `${'a'.repeat(50)}。她`, 'zh-CN', UNTITLED)).toBe(
+      `${'a'.repeat(50)}。`,
+    )
+  })
+
+  it('session-basics 验收 12: a name the user gave wins even when it is the cut sentence itself', () => {
+    // Renamed to the first 200 units of the sentence: the window's whole sentence begins with it too.
+    const named = row(1, { activeAt: 100, firstText: CUT, title: CUT })
+    expect(topBarTitle(named, LONG, 'en', UNTITLED)).toBe(CUT)
+  })
+})
+
 describe('session-basics 验收 12: renaming in place from a title longer than a title can be', () => {
   it('session-basics 验收 12: the box starts with the title cut to 200 units, never halving a surrogate pair', () => {
     expect(titleDraft('短标题')).toBe('短标题')
     expect(titleDraft(LONG)).toBe(CUT)
     const emoji = '😀'.repeat(150)
     expect(titleDraft(emoji)).toBe('😀'.repeat(100))
+    // One letter first: the 200th unit is now the first half of a pair, and the pair is left out.
+    const odd = `a${'😀'.repeat(150)}`
+    expect(titleDraft(odd)).toBe(`a${'😀'.repeat(99)}`)
+    expect(titleDraft(odd)).toHaveLength(199)
   })
 
   it('session-basics 验收 12: saving the box as it opened changes nothing, whether the shown title was cut or not', () => {
