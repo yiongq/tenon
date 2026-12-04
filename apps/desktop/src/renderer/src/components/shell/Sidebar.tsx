@@ -1,40 +1,92 @@
 import type { LocaleSetting } from '@tenon-app/contracts'
-import { MessageSquarePlusIcon, PanelLeftCloseIcon } from 'lucide-react'
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  MessageSquarePlusIcon,
+  PanelLeftCloseIcon,
+} from 'lucide-react'
+import { useId } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { sidebarChats } from '@/lib/sidebar-chats'
+import { sidebarGroups } from '@/lib/session-list'
+import type { ListRow } from '@/lib/session-list'
+import { useSessionUi } from '@/runtime/session-ui'
+import type { GroupName } from '@/runtime/session-ui'
 import { AccountMenu } from './AccountMenu'
 import { NavItem } from './NavItem'
+import { SessionRow } from './SessionRow'
 
 export interface SidebarProps {
   onCollapse: () => void
   onNewChat: () => void
   locale: LocaleSetting
   onLocaleChange: (next: LocaleSetting) => void
-  /** Whether any chat exists (lib/sidebar-chats.ts). */
-  hasChats: boolean
+}
+
+/** One of the two groups (spec session-basics §侧栏): its name folds it, its rows are `SessionRow`s. */
+function Group(props: {
+  readonly name: GroupName
+  readonly label: string
+  readonly rows: readonly ListRow[]
+}): JSX.Element {
+  const ui = useSessionUi()
+  const body = useId()
+  const folded = ui.folded[props.name]
+  const Chevron = folded ? ChevronRightIcon : ChevronDownIcon
+  return (
+    <div data-testid="sidebar-group" data-group={props.name} className="flex flex-col gap-0.5">
+      <button
+        type="button"
+        data-testid="sidebar-group-toggle"
+        aria-expanded={!folded}
+        aria-controls={body}
+        onClick={() => ui.toggleGroup(props.name)}
+        className="flex w-full items-center gap-1 rounded-sm px-2 py-1 text-left font-sans text-micro font-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <Chevron className="size-3 shrink-0" aria-hidden />
+        <span>{props.label}</span>
+      </button>
+      <div id={body} className="flex flex-col gap-0.5">
+        {folded
+          ? null
+          : props.rows.map((row) => (
+              <SessionRow
+                key={row.sessionId}
+                row={row}
+                current={row.sessionId === ui.currentId}
+                onOpen={ui.open}
+                onAct={ui.act}
+              />
+            ))}
+      </div>
+    </div>
+  )
 }
 
 /**
  * 264px, the shell's own background layer, from the top of the window down. On macOS the title bar
  * is hidden, so the traffic lights sit over the brand row's left end (`mac:pl-18` keeps them clear)
  * and the row is the window's drag handle. Order follows master-reference §8.5: brand row ·
- * new chat · chats and tasks · account row. The navigation rows for projects, artifacts, scheduled
- * tasks and skills and connectors (`sidebar.projects` ... `sidebar.customize` in the catalogues) are
- * not drawn: each was an inert button, and a row that does nothing reads as a bug. They come back,
- * one by one, with the page each opens.
+ * new chat · sessions (「置顶」 and 「最近」, then 「查看全部」) · account row. The navigation rows for
+ * projects, artifacts, scheduled tasks and skills and connectors (`sidebar.projects` ...
+ * `sidebar.customize` in the catalogues) are not drawn: each was an inert button, and a row that does
+ * nothing reads as a bug. They come back, one by one, with the page each opens.
+ *
+ * While the list is loading, did not load, or is empty, the section's heading stands over the one
+ * thing there is to say; once there are sessions the two groups name themselves.
  */
 export function Sidebar({
   onCollapse,
   onNewChat,
   locale,
   onLocaleChange,
-  hasChats,
 }: SidebarProps): JSX.Element {
   const { t } = useTranslation()
-  const chats = sidebarChats(hasChats)
+  const ui = useSessionUi()
+  const groups = sidebarGroups(ui.list.rows)
+  const listed = ui.list.status === 'ready' && !groups.empty
   return (
     <aside
       data-testid="sidebar"
@@ -69,25 +121,76 @@ export function Sidebar({
         testId="nav-item"
       />
 
-      <div className="mt-3 flex min-h-0 flex-1 flex-col">
-        {chats.heading ? (
-          <h2
-            data-testid="sidebar-section"
-            className="px-2 py-1 font-sans text-micro font-medium text-text-secondary"
-          >
-            {t('sidebar.chats')}
-          </h2>
-        ) : null}
-        {chats.emptyHint ? (
-          // Information, not a disabled control: muted (4.8:1 on the shell), not disabled (1.9:1).
-          // Under the heading, not level with it: the heading is darker, the hint no larger.
-          <p
-            data-testid="sidebar-chats-empty"
-            className="px-2 py-1 font-sans text-micro text-text-muted"
-          >
-            {t('sidebar.chatsEmpty')}
-          </p>
-        ) : null}
+      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+        {listed ? (
+          <>
+            {groups.pinned.length > 0 ? (
+              <Group name="pinned" label={t('session.groupPinned')} rows={groups.pinned} />
+            ) : null}
+            {groups.recent.length > 0 ? (
+              <Group name="recent" label={t('session.groupRecent')} rows={groups.recent} />
+            ) : null}
+            {groups.viewAll ? (
+              // The all-sessions page is segment 3's: until it exists the entry is drawn and does nothing.
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled
+                data-testid="sidebar-view-all"
+                className="w-full justify-start px-2 font-sans text-ui text-text-secondary"
+              >
+                {t('session.viewAll')}
+              </Button>
+            ) : null}
+          </>
+        ) : (
+          <div className="flex flex-col">
+            <h2
+              data-testid="sidebar-section"
+              className="px-2 py-1 font-sans text-micro font-medium text-text-secondary"
+            >
+              {t('sidebar.chats')}
+            </h2>
+            {ui.list.status === 'loading' ? (
+              <p
+                data-testid="sidebar-loading"
+                className="px-2 py-1 font-sans text-micro text-text-muted"
+              >
+                {t('session.loading')}
+              </p>
+            ) : null}
+            {ui.list.status === 'failed' ? (
+              <div
+                data-testid="sidebar-list-error"
+                role="alert"
+                className="flex flex-col items-start"
+              >
+                <p className="px-2 py-1 font-sans text-micro text-text-muted">
+                  {t('session.listFailed')}
+                </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  data-testid="sidebar-list-retry"
+                  onClick={ui.retry}
+                  className="px-2 font-sans text-ui"
+                >
+                  {t('session.retry')}
+                </Button>
+              </div>
+            ) : null}
+            {ui.list.status === 'ready' ? (
+              // Information, not a disabled control: muted (4.8:1 on the shell), not disabled (1.9:1).
+              // Under the heading, not level with it: the heading is darker, the hint no larger.
+              <p
+                data-testid="sidebar-chats-empty"
+                className="px-2 py-1 font-sans text-micro text-text-muted"
+              >
+                {t('sidebar.chatsEmpty')}
+              </p>
+            ) : null}
+          </div>
+        )}
       </div>
 
       <AccountMenu locale={locale} onLocaleChange={onLocaleChange} />

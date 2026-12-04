@@ -17,8 +17,13 @@ import { tx } from '@/lib/tx'
 import { decisionKey } from '@/lib/decision-copy'
 import { visible } from '@/lib/visible'
 import { useSnapshotRounds } from '@/runtime/SnapshotProvider'
+import type { SessionMenuHandle } from '../shell/session-menu'
 
-export function ThreadTitleMenu() {
+/**
+ * The top bar's ▾. It holds the record of this round (when the session has one) and, given `session`,
+ * the session's own menu above it (rename, archive, delete; spec session-basics §行菜单与快捷键).
+ */
+export function ThreadTitleMenu({ session }: { readonly session?: SessionMenuHandle }) {
   const { t } = useTranslation()
   const { sessionId, data, refresh } = useSnapshotRounds()
   const [open, setOpen] = useState(false)
@@ -48,10 +53,11 @@ export function ThreadTitleMenu() {
     record?.round === undefined
       ? []
       : recordRows(record.messages, currentRound ?? { ...record.round, canRestore: false })
-  if (data === null && !open) return null
+  const hasRecord = data !== null || open
+  if (!hasRecord && session === undefined) return null
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu {...session?.root}>
         <DropdownMenuTrigger
           render={
             <Button
@@ -65,16 +71,22 @@ export function ThreadTitleMenu() {
         >
           <ChevronDown />
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-auto font-sans">
-          <DropdownMenuItem
-            onClick={() => {
-              setRecord(null)
-              setFailed(false)
-              setOpen(true)
-            }}
-          >
-            {t('snapshot.record.title')}
-          </DropdownMenuItem>
+        <DropdownMenuContent className="w-auto min-w-40 font-sans" {...session?.content}>
+          {session?.items}
+          {session !== undefined && hasRecord ? (
+            <hr className="-mx-1 my-1 h-px border-0 bg-border-subtle" />
+          ) : null}
+          {hasRecord ? (
+            <DropdownMenuItem
+              onClick={() => {
+                setRecord(null)
+                setFailed(false)
+                setOpen(true)
+              }}
+            >
+              {t('snapshot.record.title')}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={open} onOpenChange={setOpen}>

@@ -1,0 +1,117 @@
+import { EllipsisIcon } from 'lucide-react'
+import type { JSX, KeyboardEvent, MouseEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import type { ListRow } from '@/lib/session-list'
+import { rowTitle } from '@/lib/session-list'
+import { shortcutAction } from '@/lib/session-menu'
+import type { MenuAction } from '@/lib/session-menu'
+import { cn } from '@/lib/utils'
+import { useSessionMenu } from './session-menu'
+
+export interface SessionRowProps {
+  readonly row: ListRow
+  /** The session the message area shows. */
+  readonly current: boolean
+  readonly onOpen: (sessionId: string) => void
+  readonly onAct: (action: MenuAction, sessionId: string) => void
+}
+
+/**
+ * Whether the event happened inside this row's own element. A menu's popup is drawn in the document
+ * body but is still the row's child for React: what happens inside it is not the row's.
+ */
+function mine(event: MouseEvent | KeyboardEvent): boolean {
+  return event.currentTarget.contains(event.target as Node)
+}
+
+/**
+ * A row of the sidebar (spec session-basics §侧栏): the title on one line, the unread dot on the right
+ * and, once the pointer or the keyboard focus is on the row, 「…」 in its place. The whole row is the
+ * click target and can take the focus: pressing it opens the session, and a single key does what the
+ * row's menu item with that key does (§行菜单与快捷键). The full name is the title's `title`, which
+ * is the name a pointer resting on the row gets.
+ */
+export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JSX.Element {
+  const { t, i18n } = useTranslation()
+  const name = rowTitle(row, i18n.language, t('session.untitled'))
+  const menu = useSessionMenu('sidebar', row, (action) => onAct(action, row.sessionId))
+
+  const onClick = (event: MouseEvent): void => {
+    if (!mine(event)) return
+    if ((event.target as Element).closest('[data-row-actions]') !== null) return
+    onOpen(row.sessionId)
+  }
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (!mine(event)) return
+    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      onOpen(row.sessionId)
+      return
+    }
+    const action = shortcutAction(event, 'sidebar', row, { typing: false, selecting: false })
+    if (action === null) return
+    event.preventDefault()
+    onAct(action, row.sessionId)
+  }
+
+  return (
+    <div
+      // A link to a session that holds a button (「…」): the row itself must take the focus (single
+      // keys act on it) and a native `a` or `button` cannot hold another button.
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above
+      role="link"
+      tabIndex={0}
+      data-testid="session-row"
+      data-session-id={row.sessionId}
+      aria-current={current ? 'page' : undefined}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      className={cn(
+        'group/row ctl-h-compact flex cursor-default items-center gap-1 rounded-sm pr-1 pl-2 font-sans text-ui text-text-primary outline-none select-none hover:bg-shell-row-hover focus-visible:ring-3 focus-visible:ring-ring/50',
+        current && 'bg-shell-row-selected',
+      )}
+    >
+      <span data-testid="session-row-title" title={name} className="min-w-0 flex-1 truncate">
+        {name}
+      </span>
+      <span data-row-actions className="grid size-6 shrink-0 place-items-center">
+        {row.unread ? (
+          <span
+            data-testid="session-row-unread"
+            className={cn(
+              'pointer-events-none relative col-start-1 row-start-1 size-2 rounded-full bg-fill-accent group-has-[:focus-visible]/row:opacity-0 group-focus-visible/row:opacity-0 group-hover/row:opacity-0',
+              menu.root.open && 'opacity-0',
+            )}
+          >
+            <span className="sr-only">{t('session.unread')}</span>
+          </span>
+        ) : null}
+        <DropdownMenu {...menu.root}>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('session.moreActions')}
+                data-testid="session-row-menu"
+                className="col-start-1 row-start-1 opacity-0 group-focus-visible/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
+              />
+            }
+          >
+            <EllipsisIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-auto min-w-40 font-sans" {...menu.content}>
+            {menu.items}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </span>
+    </div>
+  )
+}

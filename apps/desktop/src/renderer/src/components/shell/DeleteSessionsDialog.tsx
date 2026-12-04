@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'react'
+import type { JSX } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import type { DeletePreview } from '@/runtime/session-list'
+import { rowElementOf } from '@/runtime/session-ui'
+
+/**
+ * The delete confirmation (spec session-basics §改名、归档、删除): centred over a dimmed window, the
+ * focus on 「取消」, Esc is 「取消」, no tick-box. `deletePreview` adds what is true of these sessions: a
+ * dedicated folder is kept, a running task stops first. Pressing 「删除」 turns the button into
+ * 「正在删除…」 and 「取消」 into 「关闭」: closing leaves the delete to finish in the background.
+ * What was not deleted is written under the sentence when the box is still open, and 「删除」 then
+ * asks again for those only (the caller hands in the ones left).
+ */
+export function DeleteSessionsDialog(props: {
+  readonly sessionIds: readonly string[]
+  /** How many of the last try were not deleted; 0 on the first. */
+  readonly left: number
+  /** 「删除」 was pressed and main has not answered. */
+  readonly working: boolean
+  /** What main would delete with these ids; reads it when this opens. */
+  readonly preview: (sessionIds: readonly string[]) => Promise<DeletePreview | null>
+  readonly onConfirm: () => void
+  readonly onClose: () => void
+}): JSX.Element {
+  const { t } = useTranslation()
+  const { sessionIds, preview } = props
+  const [answer, setAnswer] = useState<{
+    readonly ids: readonly string[]
+    readonly facts: DeletePreview | null
+  } | null>(null)
+  useEffect(() => {
+    let current = true
+    void preview(sessionIds).then((facts) => {
+      if (current) setAnswer({ ids: sessionIds, facts })
+    })
+    return () => {
+      current = false
+    }
+  }, [sessionIds, preview])
+  // undefined: not answered yet; null: main did not say (then no extra sentence is true to write).
+  const facts = answer !== null && answer.ids === sessionIds ? answer.facts : undefined
+  const count = sessionIds.length
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.onClose()
+      }}
+    >
+      <AlertDialogContent
+        data-testid="delete-dialog"
+        finalFocus={() => (count === 1 ? rowElementOf(sessionIds[0] ?? '') : null) ?? true}
+        className="font-sans"
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle className="font-sans">
+            {count === 1 ? t('session.delete.titleOne') : t('session.delete.titleMany', { count })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{t('session.delete.body')}</AlertDialogDescription>
+          {facts !== undefined && facts !== null && facts.withFolder > 0 ? (
+            <p className="text-sm text-muted-foreground">{t('session.delete.folder')}</p>
+          ) : null}
+          {facts !== undefined && facts !== null && facts.running ? (
+            <p className="text-sm text-muted-foreground">{t('session.delete.running')}</p>
+          ) : null}
+          {props.left > 0 ? (
+            <p role="alert" className="text-sm text-text-danger">
+              {t('session.delete.left', { count: props.left })}
+            </p>
+          ) : null}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel data-testid="delete-cancel">
+            {props.working ? t('session.delete.close') : t('session.delete.cancel')}
+          </AlertDialogCancel>
+          <Button
+            variant="destructive"
+            data-testid="delete-confirm"
+            disabled={facts === undefined || props.working}
+            onClick={props.onConfirm}
+          >
+            {props.working ? t('session.delete.working') : t('session.delete.confirm')}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
