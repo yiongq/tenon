@@ -332,3 +332,118 @@ export const sessionModelChoice = defineRoute('session.modelChoice', {
   request: z.object({ sessionId: canonicalSessionIdSchema }),
   response: sessionModelChoiceResponse,
 })
+
+// ----- session-basics: the list of conversations and what is done to it -------------------------
+
+/** A title, and the first text of a list row, are at most this many UTF-16 units (see `utf16Max`). */
+export const SESSION_TITLE_MAX = 200
+/** Restates the kernel's `FIRST_TEXT_MAX`; a test keeps the two equal (contracts imports no kernel). */
+export const SESSION_FIRST_TEXT_MAX = 200
+/** One list page, and one batch of ids, is at most this many. */
+export const SESSION_BATCH_MAX = 200
+
+/**
+ * At most `max` UTF-16 units, the length `String.length` reports and the kernel cuts a first text by.
+ * zod 4's own `max` counts code points, which would let a string of astral characters through at twice
+ * the length.
+ */
+function utf16Max(max: number): (text: string) => boolean {
+  return (text) => text.length <= max
+}
+
+/** Where the next page starts: strictly after this row in list order (`activeAt` desc, id asc). */
+const sessionListCursorSchema = z
+  .object({ activeAt: z.number().int(), sessionId: canonicalSessionIdSchema })
+  .strict()
+
+/**
+ * One row of the list: a root session that has messages. `title` is the name the user gave it (null =
+ * show the default), `firstText` the start of its first user message, `activeAt` the projection's
+ * `updatedAt`; `archived` and `unread` are `session_meta`'s, `pinnedAt` the moment it was pinned.
+ */
+export const sessionListItemSchema = z.object({
+  sessionId: canonicalSessionIdSchema,
+  title: z
+    .string()
+    .min(1)
+    .refine(utf16Max(SESSION_TITLE_MAX), { message: 'title is too long' })
+    .nullable(),
+  firstText: z
+    .string()
+    .refine(utf16Max(SESSION_FIRST_TEXT_MAX), { message: 'first text is too long' })
+    .nullable(),
+  activeAt: z.number().int(),
+  pinnedAt: z.number().int().nullable(),
+  archived: z.boolean(),
+  unread: z.boolean(),
+})
+export type SessionListItem = z.infer<typeof sessionListItemSchema>
+
+const sessionIdsSchema = z.array(canonicalSessionIdSchema).min(1).max(SESSION_BATCH_MAX)
+const sessionIdsRequest = z.object({ sessionIds: sessionIdsSchema }).strict()
+
+/** The root sessions with messages, archived ones included, newest first; one page at a time. */
+export const sessionList = defineRoute('session.list', {
+  request: z
+    .object({
+      limit: z.number().int().min(1).max(SESSION_BATCH_MAX),
+      after: sessionListCursorSchema.optional(),
+    })
+    .strict(),
+  response: z.object({
+    items: z.array(sessionListItemSchema),
+    next: sessionListCursorSchema.nullable(),
+  }),
+})
+
+/** The title is as typed (up to 200 units); main trims it and an empty result clears the name. */
+export const sessionRename = defineRoute('session.rename', {
+  request: z
+    .object({
+      sessionId: canonicalSessionIdSchema,
+      title: z.string().refine(utf16Max(SESSION_TITLE_MAX), { message: 'title is too long' }),
+    })
+    .strict(),
+  response: z.discriminatedUnion('ok', [
+    z.object({ ok: z.literal(true), item: sessionListItemSchema }),
+    z.object({ ok: z.literal(false), code: z.literal('unknown-session') }),
+  ]),
+})
+
+/** Pin, unread and archive for up to 200 sessions at once; answers the rows it changed. */
+export const sessionMark = defineRoute('session.mark', {
+  request: z
+    .object({
+      sessionIds: sessionIdsSchema,
+      pinned: z.boolean().optional(),
+      unread: z.boolean().optional(),
+      archived: z.boolean().optional(),
+    })
+    .strict()
+    .refine(
+      (request) =>
+        request.pinned !== undefined ||
+        request.unread !== undefined ||
+        request.archived !== undefined,
+      { message: 'sets nothing' },
+    )
+    .refine((request) => !(request.pinned === true && request.archived === true), {
+      message: 'an archived session is not pinned',
+    }),
+  response: z.object({ items: z.array(sessionListItemSchema) }),
+})
+
+/** What a delete of these sessions would take: dedicated folders already made, and whether one runs. */
+export const sessionDeletePreview = defineRoute('session.deletePreview', {
+  request: sessionIdsRequest,
+  response: z.object({ withFolder: z.number().int().min(0), running: z.boolean() }),
+})
+
+/** Deletes root sessions with their sub-agent sessions and folders, one after another. */
+export const sessionDelete = defineRoute('session.delete', {
+  request: sessionIdsRequest,
+  response: z.object({
+    deleted: z.array(canonicalSessionIdSchema),
+    failed: z.array(canonicalSessionIdSchema),
+  }),
+})
