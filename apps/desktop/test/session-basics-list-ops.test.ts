@@ -188,4 +188,94 @@ describe('session-basics 验收 26: a Run the user stopped themselves is not new
       unreadAction({ type: 'run-ended', sessionId: sid(1), userStopped: true }, view),
     ).toBeNull()
   })
+
+  it('session-basics 验收 26: a session that is unread already is not marked again when another Run of it ends', () => {
+    const unread = { ...view, unread: new Set([sid(1)]) }
+    expect(unreadAction({ type: 'run-ended', sessionId: sid(1) }, unread)).toBeNull()
+  })
+})
+
+describe('session-basics 验收 33: the re-reads of the first page are one at a time and fold in what the user did meanwhile', () => {
+  it('session-basics 验收 33: a re-read asked for while one is under way is made once more after it, however many ask', async () => {
+    const second = Promise.withResolvers<unknown>()
+    let reads = 0
+    const bridge = bridgeOf({
+      'session.list': () => {
+        reads += 1
+        return reads === 2 ? second.promise : ok({ items: PAGE, next: null })
+      },
+    })
+    const list = createSessionList(bridge)
+    await list.start()
+    const first = list.refresh()
+    // Two more while the second read of the first page is out: they ask for one more, not two.
+    const again = [list.refresh(), list.refresh()]
+    second.resolve(ok({ items: PAGE, next: null }))
+    await Promise.all([first, ...again])
+    expect(bridge.calls.filter((call) => call.channel === 'session.list')).toHaveLength(3)
+  })
+
+  it('session-basics 验收 33: a name main has confirmed is not undone by a page that was read before it', async () => {
+    let clock = 1000
+    const page = Promise.withResolvers<unknown>()
+    let reads = 0
+    const named = { ...PAGE[0]!, title: '十二月周报' }
+    const bridge = bridgeOf({
+      'session.list': () => {
+        reads += 1
+        return reads === 2 ? page.promise : ok({ items: PAGE, next: null })
+      },
+      'session.rename': () => ok({ ok: true, item: named }),
+    })
+    const list = createSessionList(bridge, () => clock)
+    await list.start()
+    // A re-read begins; the user renames and main confirms while it is still out; then it comes back
+    // with the row as it was before.
+    const reading = list.refresh()
+    clock = 1100
+    const renaming = list.rename(sid(1), '十二月周报')
+    clock = 1200
+    await renaming
+    clock = 1300
+    page.resolve(ok({ items: PAGE, next: null }))
+    await reading
+    expect(list.rowOf(sid(1))?.title).toBe('十二月周报')
+  })
+
+  it('session-basics 验收 6: a re-read is not made while the first page is still loading or has failed', async () => {
+    const first = Promise.withResolvers<unknown>()
+    const bridge = bridgeOf({ 'session.list': () => first.promise })
+    const list = createSessionList(bridge)
+    const starting = list.start()
+    await list.refresh()
+    expect(bridge.calls.filter((call) => call.channel === 'session.list')).toHaveLength(1)
+    first.resolve(failed())
+    await starting
+    expect(list.getSnapshot().status).toBe('failed')
+    await list.refresh()
+    expect(bridge.calls.filter((call) => call.channel === 'session.list')).toHaveLength(1)
+  })
+})
+
+describe('session-basics 验收 25: the delete preview of a batch is the sum of its batches', () => {
+  it('session-basics 验收 25: 450 ids are previewed in three batches; the folders add up and a task running in any of them counts', async () => {
+    const ids = Array.from({ length: 450 }, (_, n) => sid(n + 1))
+    const answers = [
+      { withFolder: 2, running: false },
+      { withFolder: 3, running: true },
+      { withFolder: 4, running: false },
+    ]
+    let batch = 0
+    const bridge = bridgeOf({
+      'session.list': () => ok({ items: [], next: null }),
+      'session.deletePreview': () => ok(answers[batch++]),
+    })
+    const list = createSessionList(bridge)
+    await list.start()
+    expect(await list.preview(ids)).toEqual({ withFolder: 9, running: true })
+    const sent = bridge.calls
+      .filter((call) => call.channel === 'session.deletePreview')
+      .map((call) => (call.request as { sessionIds: string[] }).sessionIds.length)
+    expect(sent).toEqual([200, 200, 50])
+  })
 })
