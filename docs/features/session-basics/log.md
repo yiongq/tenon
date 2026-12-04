@@ -458,3 +458,11 @@ on.deleteFlow?.open === true
 范围：补审一行 CI 改动，新上下文子 agent（Opus），只读；读了 `git show 11cc006`、该作业在 11cc006 上的全文、`git diff --stat c897d33..11cc006`。
 突变：不出（只改了超时上限，没有能出突变的判断逻辑）。
 发现：无。
+
+## 评审 · 2026-12-05 · 审过 489d969
+
+结论：通过。2516ed4 只改 `apps/desktop/test/session-basics-topbar-title.test.ts` 的「a name the user gave wins even when it is the cut sentence itself」一例：标题由带尾空格的 `CUT` 改为存盘时的样子 `CUT.trim()`，并加一行对照（同一行没名字时取 LONG），断言变严，不是改弱。489d969 只把 `.github/workflows/ci.yml` 里 `spec-check` 作业的 `timeout-minutes` 从 60 改到 120（`--mutants` 一步 51 分钟、整个作业 57 分钟），三步检查（`spec-check.py`、`--red-on-base`、`--mutants`）没动，没有放宽检查内容。607d887..489d969 之间没有别的改动。注意：owner 上次选的是 60 分钟，120 未见 owner 原话；改了门禁文件，不开自动合并，推送与合并都等 owner 点头。
+范围：补审两个提交，新上下文子 agent（Opus），只读；读了 `git show 2516ed4`、`git show 489d969`、`git diff --stat 607d887..489d969`；本地打上 M42 跑 `session-basics-topbar-title.test.ts`（`--maxWorkers=2`），跑完还原。
+突变：M42（`topBarTitle` 的 `if (row.title !== null) return own` 改成 `if (false) return own`）此前是误报的「变红」：用 607d887 的测试打上 M42，12 例全绿，CI 上存活属实；用 2516ed4 的测试打上后，那一例变红（期望截断后的名字，实得整句）。其余 14 个登记突变以 CI 实跑变红为准，本轮没重跑。
+发现：
+- [建议] M42 登记时没真跑，第 2 轮处置自报「各在突变上变红」不实；第 3 轮评审只核了锚点、抽跑的是 M44、M46、M47，却写了「N2 由那一例守、登记为 M42」，同样不成立。原因是那一例的标题 `CUT` 末尾带一个空格，永远不等于 trim 过的行默认标题，突变与原代码结果相同 · 证据：607d887 的测试打上 M42 后 12 例全绿；CI `--mutants` M42 存活 · 已修 2516ed4
