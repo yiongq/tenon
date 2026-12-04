@@ -139,3 +139,59 @@
 ## 实现 · 2026-12-04 · 段 1 评审第 1 轮之后
 
 测试改动：apps/desktop/test/support/session-basics.ts · `routeRig` · 它原来自己拼「已删的根」「删除中或已删」「清扫」，和 `index.ts` 各写一份，测试碰不到 `index.ts` 的那份（评审主要 4）；现在两边都用 `createSessionDeletion`（b7b9588），断言不变。
+测试改动：apps/desktop/test/session-basics-sweep.test.ts · 新加「tool-output 的孤儿目录删不掉」一例，带 `it.skipIf(process.getuid?.() === 0)` · 它靠一个打不开的子目录让 `rm` 失败，root 不受权限限制，会一直删成功；不是为了让红的变绿，普通用户下照常跑（本地与 CI 都是），也没有改弱已有用例（0d602ad）。
+
+## 评审 · 2026-12-04 · 审过 7fc4fd2
+
+结论：不通过（实现评审第 1 轮：阻断 0、主要 4、次要 4 并入建议、建议 3）。逐条处置如下；每处先单独提交只含测试的提交（在现有代码上红，本来就对的代码则在改坏它的突变上红），再提交修复，提交号写在各条里；复审见 plan。
+范围：段一的实现（验收 1–5、13、17 的代码与测试），全量，heavy；新上下文子 agent（Opus）只读评审，读了 spec、decisions、plan 步骤 2、diff 4224e48..7fc4fd2、段一的测试和 AGENTS.md。
+突变：38 个，相关测试首跑存活 8 个，全量也全部存活；修后 7 个有了会变红的用例，逐个打回去验过：翻页停止条件 `<` 改 `<=`、去掉传给 `removal.delete` 的 `children`、去掉已删的根的发送拒绝、去掉启动清扫、去掉「已归档的行跳过置顶」、响应里的 `title` 换回 `.max(200)`、满页也给 `next`（后一个即评审里的那一个，评审内部编号的 M1、M38、M19、M20、M27、M29、M5）。另 1 个是等价突变：不删翻表找到的子会话的 tool-output 目录，同一个请求末尾的清扫会把它们删掉（子会话已经没有 head），清扫失败则下次启动再删，仍满足规矩 4，没有行为可观察，所以不补用例。登记 3 个（下面的 M1–M3，评审内部编号的 M1、M38、M6）。
+原文：私有笔记（另记）。
+
+- [major] 清扫把草稿会话（选了文件夹、还没发送、没有 head）当孤儿，删任何会话都会经 `removeSession` 扫掉它的 `snapshots/<id>` 和快照宿主里的状态，和第一次发送撞上时第一轮没有快照 · 证据：复现在 `apps/desktop/test/session-basics-draft-sweep.test.ts`（真 `DesktopSnapshots`，`setWorkspace` 之后对另一个会话 `session.delete`，目录被删）；spec §主进程原句「孤儿没有 head，列表和路由都碰不到它」对草稿不成立 · 已修 eb1d895（lead 裁定这是收紧，不交 owner；先 6a35f2b 单独提交复现；孤儿改为没有 head、且本次运行里宿主没为它配过工作区，启动时从盘上认出来的目录仍扫；spec 与验收 4 的清扫一条已改，修订记录在 52a7d6f）
+- [major] 内部按 1000 行翻页的边界没测：只读第一页也全绿，会话过 1000 个后列表不全，翻表也漏掉更早的根的子会话 · 证据：翻页停止条件 `<` 改成 `<=` 后相关测试与全量都存活 · 已修 3147c1c（1010 个会话，同一时刻的 8 个跨过第 1000 行，两种 store、四种 limit 列全；最老的根带陈旧子会话、其后 520 个更新的根各带一个子会话，翻表与不带列表的删除都找得到；改回 `<=` 变红）
+- [major] 「一次请求只翻一遍」的计数经 service 代理，kernel 内部的翻表绕过了它，不传 `children` 也全绿 · 证据：把 `removal.delete(id, children.get(id) ?? [])` 改成 `removal.delete(id)` 后全量存活 · 已修 1632d51（在 store 端口数 `listSessions`，1、3、5 个根的一次 `session.delete` 都恰好翻一遍；去掉传 `children` 变红）
+- [major] `index.ts` 的接线（已删的根拒绝发送、启动时清扫）没有测试碰得到 · 证据：去掉 `deletedRoots` 的检查、去掉启动时的清扫，全量都存活 · 已修 b7b9588（1128b01 先加用例；这几行状态收进 `session-removal.ts` 的 `createSessionDeletion`，`index.ts` 与 `routeRig` 共用，两个突变各变红）
+- [建议] `session.rename`、`session.mark` 答的 `activeAt` 取自 head，会和列表对不上；这是评审的「次要 1」 · 证据：探针 P2，列表是 1000，rename 答 5000（一条不动投影的待批权限请求在其后） · 已修 327781b（e5c89d4 先加用例；改成走列表自己的取数路径 `listRootSessions`，两处同一来源，没给端口加按 id 的读；撤掉 kernel 里没人再用的 `firstTextOf` 导出）
+- [建议] 标题长度按 UTF-16 数是对的，但 spec §合约「（zod 的 `max`）」没改也没记修订，响应一侧的 `title`、`firstText` 没有表情用例；评审的「次要 2」 · 证据：把列表项的 `title` 换回 `.max(200)`，全量存活 · 已修 52a7d6f（spec 括号改正，修订记录一行；142d3d3 在响应一侧加 101 个表情的用例，`title` 与 `firstText` 各换回 `.max` 都变红）
+- [建议] `session.mark` 遇到已归档的行跳过置顶（自定）没有测试；评审的「次要 3」 · 证据：去掉 `markPatch` 里这个条件，全量存活 · 已修 e0a4c31（一批里夹一个已归档的行，`pinned: true` 之后它原样返回、其余置顶，改坏变红）
+- [建议] 「列表恰好读满一页时 `next` 为 null」（自定）没有测试；评审的「次要 4」 · 证据：读满一页也给 `next`，全量存活 · 已修 b96bed2（4 个会话 limit 2，后面还有没消息的根和子会话，最后一页 `next` 为 null，两种 store；改坏变红）
+- [建议] kernel 的 `deleteSession(root, children)` 不核对传进来的 `children` 属于这个根 · 无证据 · 不修：唯一的调用方传的是翻表结果，够不着；以后有别的调用方再加核对
+- [建议] 清扫测试没有 `tool-output/` 的 `rm` 失败（记一行、下次再删）的用例 · 证据：无，只是缺口 · 已修 0d602ad（一个带打不开的子目录的孤儿，记一行、下一个照扫、之后一次成功；失败抛出去变红；root 下跳过）
+- [建议] 老库一次性 `VACUUM` 失败（记一行、不重试，spec 写明）没有用例 · 证据：无，只是缺口 · 已修 e4d55dd（让驱动的 `VACUUM` 抛错：打开成功、一行日志、再打开不再试；去掉捕获、或失败后把版本退回去，各变红）
+
+### 突变 M1 · session-basics 验收 1 · 门禁 test
+
+文件：packages/kernel/src/session/listing.ts
+原文：
+```
+if (page.length < MAX_READ_LIMIT || last === undefined) return
+```
+改成：
+```
+if (page.length <= MAX_READ_LIMIT || last === undefined) return
+```
+
+### 突变 M2 · session-basics 验收 3 · 门禁 test
+
+文件：apps/desktop/src/main/session.ts
+原文：
+```
+await removal.delete(id, children.get(id) ?? [])
+```
+改成：
+```
+await removal.delete(id)
+```
+
+### 突变 M3 · session-basics 验收 3 · 门禁 test
+
+文件：packages/kernel/src/session/service.ts
+原文：
+```
+for (const child of new Set([...scanned, ...linked])) {
+```
+改成：
+```
+for (const child of new Set([...scanned])) {
+```
