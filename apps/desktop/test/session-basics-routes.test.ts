@@ -183,6 +183,39 @@ describe('session-basics 验收 13: rename normalisation and which ids the route
     expect(back.data.items[0]).toMatchObject({ pinnedAt: null, archived: false })
   })
 
+  it('session-basics 验收 13: a batch that pins an archived session leaves it as it is and pins the others', async () => {
+    const opened = openKind('memory', 'mark-pin-archived')
+    const { older, middle, newest } = await seeded(opened)
+    const rig = routeRig(opened)
+    await rig.ipc.call('session.mark', { sessionIds: [middle.sessionId], archived: true })
+
+    const answer = (await rig.ipc.call('session.mark', {
+      sessionIds: [older.sessionId, middle.sessionId, newest.sessionId],
+      pinned: true,
+    })) as Envelope<{
+      items: Array<{ sessionId: string; archived: boolean; pinnedAt: number | null }>
+    }>
+
+    expect(answer.ok).toBe(true)
+    expect(answer.data.items.map((item) => item.sessionId)).toEqual([
+      older.sessionId,
+      middle.sessionId,
+      newest.sessionId,
+    ])
+    const [first, second, third] = answer.data.items
+    expect(first?.pinnedAt).toEqual(expect.any(Number))
+    expect(second).toMatchObject({ archived: true, pinnedAt: null })
+    expect(third?.pinnedAt).toEqual(expect.any(Number))
+    const stored = await metaOf(opened.store).readSessionMeta([
+      older.sessionId,
+      middle.sessionId,
+      newest.sessionId,
+    ])
+    expect(stored.get(middle.sessionId)?.pinnedAt ?? null).toBeNull()
+    expect(stored.get(older.sessionId)?.pinnedAt).toEqual(expect.any(Number))
+    expect(stored.get(newest.sessionId)?.pinnedAt).toEqual(expect.any(Number))
+  })
+
   it('session-basics: session.list pages roots newest first, archived ones included, with their marks', async () => {
     const opened = openKind('memory', 'list-route')
     const { older, middle, newest, child } = await seeded(opened)
