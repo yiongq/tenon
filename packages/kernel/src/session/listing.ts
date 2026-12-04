@@ -116,12 +116,8 @@ function cutFirstText(text: string): string {
   return text.slice(0, cut)
 }
 
-/**
- * The first message row, when it is the user's and has a text block: those blocks, joined by `\n`, cut
- * at `FIRST_TEXT_MAX`. A list row carries it, and so does the one row `session.rename` and
- * `session.mark` answer with.
- */
-export async function firstTextOf(
+/** The first message row, when it is the user's and has a text block: those blocks, joined by `\n`. */
+async function firstTextOf(
   tape: Pick<Tape, 'listMessages'>,
   sessionId: string,
 ): Promise<string | null> {
