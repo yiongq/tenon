@@ -369,7 +369,7 @@ export type {
   SnapshotPreviewResult,
   SnapshotRestoreResult,
 } from './loop/restore.js'
-export { FIRST_TEXT_MAX, createSessionService, firstTextOf } from './session/service.js'
+export { FIRST_TEXT_MAX, createSessionService } from './session/service.js'
 export type {
   AnswerResult,
   ContinueRunResult,

@@ -16,7 +16,6 @@ import type {
   MessageRowContract,
   SessionListItem,
 } from '@tenon-app/contracts'
-import { firstTextOf } from '@tenon-app/kernel'
 import type {
   AbsolutePath,
   ContentBlock,
@@ -55,10 +54,7 @@ export interface SessionRoutesDeps {
    * The store `sessions` writes through: where `session_meta` lives, and whether an id still has a
    * head. Absent or null, the five list routes answer as for an empty store.
    */
-  tape?: Pick<
-    TapeStore,
-    'head' | 'listSessions' | 'listMessages' | 'readSessionMeta' | 'writeSessionMeta'
-  > | null
+  tape?: Pick<TapeStore, 'head' | 'listMessages' | 'readSessionMeta' | 'writeSessionMeta'> | null
   /** What `session.delete` stops, waits for and removes with (session-removal.ts). */
   removal?: Pick<SessionRemoval, 'delete' | 'reserve'> | null
   /** The queued messages of a root that is deleted go with it. */
@@ -195,26 +191,57 @@ async function unarchivedLatest(
   }
 }
 
+/** How many of the list's rows one step of `rowsOf` reads while it looks for the sessions asked about. */
+const ROWS_STEP = 50
+
 /**
- * The row `session.rename` and `session.mark` answer with. `firstText` is the kernel's own cut. The
- * Tape has no query by session id for the projection's `updatedAt`, so it is looked for in the one
- * page of sessions that starts at the head's last fact (the projection is never later than the head,
- * and almost always the same); when it is not in that page the head's time stands in. The renderer
- * takes both from a page it reads, not from this row (spec §渲染端, 验收 33).
+ * The rows `session.rename` and `session.mark` answer with, found where `session.list` finds them: by
+ * walking its own pages (`listRootSessions`), so `activeAt` and `firstText` are the list's, to the
+ * unit, whatever the head has seen since (a fact that does not move the session projection). The
+ * Tape has no query by session id, so the walk starts where the newest of the asked sessions can
+ * first appear — no row of a session is later than its head — and stops when all are found. A root
+ * with no message is not in the list at all: its row has the head's time and no first text.
  */
-async function rowOf(
-  { tape }: ListDeps,
-  sessionId: string,
-  meta: SessionMetaRow | undefined,
-): Promise<SessionListItem | null> {
-  const head = await tape.head(sessionId)
-  if (head === null) return null
-  const page = await tape.listSessions({
-    limit: SESSION_BATCH_MAX,
-    updatedBefore: head.updatedAt + 1,
+async function rowsOf(
+  { sessions, tape }: ListDeps,
+  sessionIds: readonly string[],
+): Promise<Map<string, { readonly activeAt: number; readonly firstText: string | null }>> {
+  const rows = new Map<string, { readonly activeAt: number; readonly firstText: string | null }>()
+  const heads = await Promise.all(sessionIds.map((id) => tape.head(id)))
+  const speakers = await Promise.all(
+    sessionIds.map(async (id) => (await tape.listMessages({ sessionId: id, limit: 1 })).length > 0),
+  )
+  const wanted = new Set<string>()
+  let newest = -Infinity
+  sessionIds.forEach((id, index) => {
+    const head = heads[index]
+    if (head === null || head === undefined) return
+    // A root without a message is not listed: it has nothing to look for.
+    if (speakers[index] === true) {
+      wanted.add(id)
+      newest = Math.max(newest, head.updatedAt)
+    } else {
+      rows.set(id, { activeAt: head.updatedAt, firstText: null })
+    }
   })
-  const activeAt = page.find((row) => row.sessionId === sessionId)?.updatedAt ?? head.updatedAt
-  return itemOf({ sessionId, activeAt, firstText: await firstTextOf(tape, sessionId) }, meta)
+  let after: SessionListCursor | undefined =
+    wanted.size === 0 ? undefined : { activeAt: newest, sessionId: '' }
+  while (after !== undefined && wanted.size > 0) {
+    // oxlint-disable-next-line no-await-in-loop -- the next page starts where this one ended
+    const page = await sessions.listRootSessions({ limit: ROWS_STEP, after })
+    for (const row of page.items) {
+      if (!wanted.delete(row.sessionId)) continue
+      rows.set(row.sessionId, { activeAt: row.activeAt, firstText: row.firstText })
+    }
+    after = page.next ?? undefined
+  }
+  // Gone from the list since (deleted or emptied meanwhile): the head's time, no text.
+  for (const id of wanted) {
+    const head = heads[sessionIds.indexOf(id)]
+    if (head !== null && head !== undefined)
+      rows.set(id, { activeAt: head.updatedAt, firstText: null })
+  }
+  return rows
 }
 
 /** One id once, in the order given. */
@@ -267,10 +294,10 @@ function registerSessionListRoutes(deps: SessionRoutesDeps): void {
       { title: normalized === '' ? null : normalized },
       Date.now(),
     )
-    const item = written === null ? null : await rowOf(store, sessionId, written)
-    return item === null
+    const row = written === null ? undefined : (await rowsOf(store, [sessionId])).get(sessionId)
+    return written === null || row === undefined
       ? { ok: false as const, code: 'unknown-session' as const }
-      : { ok: true as const, item }
+      : { ok: true as const, item: itemOf({ sessionId, ...row }, written) }
   })
 
   registerRoute(ipcMain, sessionMark, async (request) => {
@@ -280,7 +307,7 @@ function registerSessionListRoutes(deps: SessionRoutesDeps): void {
     const ids = distinct(request.sessionIds).filter((id) => roots.has(id))
     const before = await metaOf(store.tape, ids)
     const now = Date.now()
-    const items: SessionListItem[] = []
+    const answered: Array<{ sessionId: string; meta: SessionMetaRow | undefined }> = []
     for (const sessionId of ids) {
       const current = before.get(sessionId)
       const patch = markPatch(request, current, now)
@@ -292,12 +319,19 @@ function registerSessionListRoutes(deps: SessionRoutesDeps): void {
           : // oxlint-disable-next-line no-await-in-loop -- one session at a time keeps a batch's writes in order
             await store.tape.writeSessionMeta(sessionId, patch, now)
       // The session is gone since the roots were read: nothing to answer for it.
-      if (written === null) continue
-      // oxlint-disable-next-line no-await-in-loop -- the row of the session just written
-      const item = await rowOf(store, sessionId, written)
-      if (item !== null) items.push(item)
+      if (written !== null) answered.push({ sessionId, meta: written })
     }
-    return { items }
+    // One walk over the list's pages for the whole batch.
+    const rows = await rowsOf(
+      store,
+      answered.map((one) => one.sessionId),
+    )
+    return {
+      items: answered.flatMap(({ sessionId, meta }) => {
+        const row = rows.get(sessionId)
+        return row === undefined ? [] : [itemOf({ sessionId, ...row }, meta)]
+      }),
+    }
   })
 
   registerRoute(ipcMain, sessionDeletePreview, async ({ sessionIds }) => {

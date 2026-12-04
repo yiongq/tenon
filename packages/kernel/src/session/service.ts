@@ -74,7 +74,7 @@ import { carryEntries, readSessionFacts } from './facts.js'
 import * as listing from './listing.js'
 import type { RootSessionRow, SessionListCursor } from './listing.js'
 
-export { FIRST_TEXT_MAX, firstTextOf } from './listing.js'
+export { FIRST_TEXT_MAX } from './listing.js'
 export type { RootSessionRow, SessionListCursor } from './listing.js'
 
 /**
