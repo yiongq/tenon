@@ -144,8 +144,8 @@ D1–D4 是 2026-12-04 出的卡，owner 当天都选了推荐项。同日 owner
 - 自定：`session.rename` 规整后为空（段 1 实现时定） · 存 `title: null`（回到默认标题），回的 `item.title` 为 null · 空串不进库，合约的 `title` 是 1..200 或 null。
 - 自定：`session.mark` 对已归档行传 `pinned: true`（段 1 实现时定） · 忽略这一项、不写、回当前行，同一批其余的照常处理 · 合约只拒同一请求里 `pinned` 与 `archived` 同为 true；已归档的行再置顶若让 store 抛错，批量会做一半。
 - 自定：合约的长度怎么数（段 1 实现时定） · 标题与首句用 `.refine((s) => s.length <= 200)`，不用 `.max(200)` · 现用的 zod 4.6.5 的 `max` 数的是码点，不是 UTF-16 单位，101 个表情会放过；spec 的「zod 的 `max`」括号与「按 UTF-16 单位」不符，取后者；评审第 1 轮已把 spec 的括号改正并记了修订。
-- 自定：`session.rename`、`session.mark` 答的那一行从哪来（段 1 实现时定；评审第 1 轮改） · `activeAt` 与 `firstText` 都取自 `session.list` 自己的取数路径：对要答的会话，从其中最新的 head 时间往下，一页 50 行地走 `listRootSessions`，找齐为止；没有消息的根不在列表里，答 head 的时间与 `firstText: null`；走完仍找不到（期间被删或清空）也是这样 · 端口没有按 id 查投影的口子，不加；原先用一页 `listSessions` 近似，head 比投影晚时（一条不动投影的事实，如待批的权限请求）与列表差一截，列表和答复对不上（评审探针 P2）；复用列表的路径，两处同一来源，一次批量只走一趟。代价：目标行离 head 时间远（其间别的会话很活跃）时多读几页，每页只读那 50 行的两行源。
-- 自定：清扫怎么认起草中的新对话（评审第 1 轮定，lead 裁定为收紧） · `OrphanSnapshotHost` 多一个可选的 `isConfigured(id)`，真宿主 `DesktopSnapshots.isConfigured` 回本次运行里 `setWorkspace` 配过的会话；清扫跳过配过的；宿主启动时从盘上认出来的目录没配过，照样扫 · 不是新机制：宿主本来就记着每个会话配没配过工作区，清扫只是多问一句；判据只看宿主与 store，不靠时间。
+- 自定：`session.rename`、`session.mark` 答的那一行从哪来（段 1 实现时定；评审第 1 轮改） · `activeAt` 与 `firstText` 都取自 `session.list` 自己的取数路径：对要答的会话，从其中最新的 head 时间往下，一页 50 行地走 `listRootSessions`，找齐为止；没有消息的根不在列表里，答 head 的时间与 `firstText: null`；走完仍找不到、但会话有消息的（期间被删，或 head 的时间低于列表行：一条后追加的事实被时钟回拨盖了更早的时间戳），`activeAt` 用 head 的时间，`firstText` 按首条消息取（列表同一个切法，kernel 导出 `firstTextOf`）· 端口没有按 id 查投影的口子，不加；原先用一页 `listSessions` 近似，head 比投影晚时（一条不动投影的事实，如待批的权限请求）与列表差一截，列表和答复对不上（评审探针 P2）；复用列表的路径，两处同一来源，一次批量只走一趟。代价：目标行离 head 时间远（其间别的会话很活跃）时多读几页，每页只读那 50 行的两行源。
+- 自定：清扫怎么认起草中的新对话（评审第 1 轮定；新增接口，owner 点名同意，见末尾原话） · `OrphanSnapshotHost` 多一个可选的 `isConfigured(id)`，真宿主 `DesktopSnapshots.isConfigured` 回本次运行里 `setWorkspace` 配过的会话；清扫跳过配过的；宿主启动时从盘上认出来的目录没配过，照样扫 · 宿主本来就记着每个会话配没配过工作区，清扫只是多问一句；判据只看宿主与 store，不靠时间。它是 ready 之后新增的接口，不算「只收紧」（docs/spec-driven-dev.md §4），所以要 owner 点名，不由 lead 裁定。
 - 自定：删除状态的接线收进一个工厂（评审第 1 轮定） · `createSessionDeletion`（`session-removal.ts`）管「本次运行删过的根」「删除中或已删」「清扫（一次一个、没有 store 不扫）」「启动时那次清扫」，`index.ts` 与测试的 `routeRig` 都用它 · 只是把原来写在 `index.ts` 里的几行挪出来，行为不变；这样「已删的根不能再发送」「启动时清扫」被测试碰得到。
 - 自定：`session.delete` 把请求里的 id 先全记进「删除中」，再放掉不是根的（段 1 实现时定） · `SessionRemoval` 只增 `reserve(ids)`（返回按 id 放一次的函数）和 `delete(id, children?)`；`rootSessionIds` 之前那一小段也不漏 · spec 写的是把这批「根」记进去，分出根要先读一次，读的这一小段里发送还能进；先全记再放，不是新机制，只是提前。
 - 自定：`session.deletePreview` 不等启动恢复的闸（段 1 实现时定） · 它只读根会话、专用文件夹与 Run 登记簿，不碰事实；spec 只点了 `session.list` 与 `session.delete` 等闸。
@@ -166,3 +166,4 @@ D1–D4 是 2026-12-04 出的卡，owner 当天都选了推荐项。同日 owner
 - 2026-12-04 · 删除残留：选「删时抹干净（推荐）」· 对话。即 D9 原 A，后被下一条取代。
 - 2026-12-04 · D9 重选（P2 结果出来后）：「平时就一直开着（推荐）」· 对话，由 lead 转交。即 D9 = A。
 - 2026-12-04 · D7：「总是留着」· 对话。
+- 2026-12-04 · 清扫认起草中的新对话，给 `DesktopSnapshots` 新增 `isConfigured`：「同意 session-basics 加 isConfigured（推荐）」· 对话，经提问，选项原文。

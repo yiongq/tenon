@@ -297,5 +297,5 @@ deleteSession(rootId: string, children?: readonly string[]): Promise<void> // �
 
 从 ready 起每次改动记一行：日期 · 哪一节 · 为什么 · 相关的提交号或 PR 号。
 
-- 2026-12-04 · §主进程「孤儿目录清扫」、§攻击面里清扫那一句、验收 4 的清扫一条 · 收紧（lead 裁定，不放宽任何要求）：起草中的新对话有 `snapshots/<id>/` 而没有 head，照「没有 head 就是孤儿」会在删别的会话时被扫掉；孤儿改为没有 head 且本次运行里快照宿主没为它配过工作区，原「列表和路由都碰不到它」一句随之改写 · eb1d895（修复）、6a35f2b（复现）
+- 2026-12-04 · §主进程「孤儿目录清扫」、§攻击面里清扫那一句、验收 4 的清扫一条 · 新增接口 `DesktopSnapshots.isConfigured`（及清扫所用 `OrphanSnapshotHost` 的可选成员 `isConfigured`），owner 2026-12-04 对话里经提问点名同意，原话「同意 session-basics 加 isConfigured（推荐）」；效果上只少删、不放宽规矩 4：起草中的新对话有 `snapshots/<id>/` 而没有 head，照「没有 head 就是孤儿」会在删别的会话时被扫掉，孤儿改为没有 head 且本次运行里快照宿主没为它配过工作区，原「列表和路由都碰不到它」一句随之改写 · eb1d895（修复）、6a35f2b（复现）
 - 2026-12-04 · §合约 长度一行 · 澄清：「按 UTF-16 单位」是原意，括号里「zod 的 `max`」与它不符（zod 4.6.5 的 `max` 数码点，101 个表情会放过），合约一直用 `refine` 数 UTF-16 单位，括号改成照实写 · 4ede74e（合约）、142d3d3（响应一侧的用例）
