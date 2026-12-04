@@ -18,8 +18,12 @@ export interface SessionUi {
   readonly list: SessionListSnapshot
   /** The session the message area shows. */
   readonly currentId: string
-  /** The rename box or the delete confirmation is open: a menu does not open over it. */
+  /** The rename box, the delete confirmation or the leave question is open: a menu does not open over it. */
   readonly boxOpen: boolean
+  /** How many sessions a delete whose box was closed did not delete; null when there is nothing to say. */
+  readonly notice: number | null
+  /** The user closed the notice. */
+  dismissNotice(): void
   /** Which of the two groups the user folded (not kept over a restart). */
   readonly folded: Readonly<Record<GroupName, boolean>>
   toggleGroup(group: GroupName): void
@@ -50,6 +54,8 @@ const NO_UI: SessionUi = {
   list: NOT_LOADED,
   currentId: '',
   boxOpen: false,
+  notice: null,
+  dismissNotice: () => {},
   folded: INITIAL_FOLDED,
   toggleGroup: () => {},
   rowOf: () => undefined,
