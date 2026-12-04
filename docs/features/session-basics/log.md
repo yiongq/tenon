@@ -125,3 +125,13 @@
 - [建议] N7 · P3 的判据是看过数据后改的，evidence 却写成第 2 轮评审要求的 · 证据：第 2 轮报告的修法只有一次请求翻一遍或投影加列，没提冷热两档 · 已修 287b43c（evidence 与 decisions 改成 agent 看过实测后自定，可推翻；plan「需要你」第 5 条写明全读冷启动从 1 秒放宽到 3 秒、第一页冷 ≤ 300 毫秒）
 - [建议] N8 · 验收 23「等全部页读完再筛」和 §渲染端、decisions「读完前搜索只含已读到的」打架（可测性修订引入） · 证据：三处原文 · 已修 287b43c（统一成先筛已读到的；验收 23 改为打字筛选本身不发 IPC，后台读页的不算；可测性试译里验收 23 那条的处置随之作废）
 测试作者提交：d0799d3
+
+## 实现 · 2026-12-04 · 段 1（2.2–2.4）
+
+测试改动：packages/kernel/test/loop/subagent-run.test.ts · 「reset / delete 后子 agent 的待批行」删除那一支 · 删除改成级联，子会话的 Tape 随根一起删掉，不再有行可关；改成断言子 Tape 为空、没有 head、`answer` 回 `not-found`，清空那一支不变（lead 点名要改的）。
+测试改动：apps/desktop/test/tape/sqlite-store.test.ts · schema 版本、迁移阶梯、表清单三处 · 迁移 3 加了 `session_meta` 表，版本 3，阶梯 `[1,2,3]`（lead 点名要改的）。
+测试改动：scripts/check-tape-schema.test.mjs · 夹具与阶梯用例 · 登记了第 3 条迁移后，夹具只传两条迁移就缺第 3 条的文件；夹具补上第三条，配对清单加 `[3, 'session_meta']`，「缺登记」那例改成 `[first]` 报迁移 2 和 3 缺、版本号用 `{...third, version: 4}`（lead 没点名，是登记第 3 条的直接后果）。
+测试改动：packages/contracts/test/registry.test.ts · `ROUTE_CHANNELS` 的完整清单 · 加五条 `session.*`（lead 点名要改的）。
+测试改动：packages/kernel/test/loop/subagent-run.test.ts · 同一用例的 expect 写法 · 上一条初稿用 `if` 分支会被 oxlint 的 `vitest(no-conditional-expect)` 拒，改成用 `action` 选期望值的单条 expect，断言内容不变。
+测试改动：apps/desktop/test/session-basics-delete.test.ts · 「根的 store 抛错时…」一例 · `familyOf` 里根被清空后没有消息，而 `session.list` 只出有消息的根，断言「根还在、列得出来」不会成立；这一例在删除前给根补一条清空后的用户消息（同 cascade 测试的家族），断言不变。
+测试改动：apps/desktop/test/support/fixtures/sessions-v2.db · 迁移 2 到 3 的升级用例所用夹具 · 没改：spec-check 的 tamper 把读不出文本的二进制文件当成「被删」误报；文件在测试作者提交 d0799d3 之后一个字节没动（`git diff d0799d3 HEAD -- apps/desktop/test/support/fixtures/` 为空）。
