@@ -40,7 +40,7 @@ import type { FixtureKey } from '../../test/support/session-list-fixture.js'
 import type { ScriptedReply } from '../../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './launch.js'
 import type { LaunchedApp } from './launch.js'
-import { COUNT_ROUTES } from './navigation.js'
+import { COUNT_ROUTES, routeCalls } from './navigation.js'
 import { expect } from './test.js'
 import { providerEnv } from './tools.js'
 
@@ -379,4 +379,26 @@ export async function openWaitingFromBanner(page: Page, key: 'WAIT' | 'ARCH'): P
     await go.first().click()
     await expect(shown).toHaveText(FIXTURE[key].firstText)
   }
+}
+
+/**
+ * How many times main received `channel`, read once nothing more is arriving (two reads 300 ms apart
+ * agree). Opening a session asks main to resume it only after the reads that open it have come back,
+ * so the request of the switch just made arrives a moment after the highlight has moved: a count taken
+ * as the baseline of the next switch would otherwise take that request for the next switch's own.
+ */
+export async function quietRouteCalls(app: ElectronApplication, channel: string): Promise<number> {
+  let before = -1
+  await expect
+    .poll(
+      async () => {
+        const now = await routeCalls(app, channel)
+        const quiet = now === before
+        before = now
+        return quiet
+      },
+      { intervals: [300], timeout: 15_000 },
+    )
+    .toBe(true)
+  return before
 }
