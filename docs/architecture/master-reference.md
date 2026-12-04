@@ -965,7 +965,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 - §10 清单逐条
 - 会话列表、编辑重发、分支
 - 记忆、知识库按 §6.3 简化版；本地版定时任务；Projects 页
-- **任务模式界面**（`docs/features/task-mode-ui`，原阶段 4d；2026-11-06 owner「4d 挪阶段 6」）：内容见阶段 4「任务模式成型」一条，在 06 之后起草
+- **会话与基础可用**（[session-basics](../features/session-basics/spec.md)，draft）：2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份
 - **Research（深度检索）**（2026-09-17 补；此前 parity 审计误归为「不做」，并非 owner 决定）：编排者 + 并行子 agent + 引用后置，架构照 Anthropic 公开的多 agent 检索系统文章（orchestrator-worker、子 agent 各自独立上下文、按题目复杂度定并行度与预算、引用由单独一步补），内部提示词不公开，自己写；数据源 = 网络搜索 + 已授权连接器；UI 照 `docs/ux/parity-audit-2026-09-12.md` 的「深度检索卡 / 检索面板」四行与录屏 02；前置：阶段 2 子 agent 契约与提示层、阶段 5 连接器与右面板；成本约为普通对话十倍以上，必须提示缓存 + 单次预算上限
 - **读**：§9 拆解方法、§10 打磨清单
 - **验收**：§10 清单逐项打钩；键盘可达性与 reduced-motion 降级通过检查；空 / 加载 / 错误态每个界面各有截图对照；一个需要 5 次以上检索的问题得到带引用的报告，来源面板可下钻到正文上标；中途停止保留已收集的来源与部分报告
@@ -1106,7 +1106,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 4c | [06-approval-modes](06-approval-modes/spec.md) | 审批档位 | implemented | 自动档免问能还原的改动与沙箱里的命令，撤不回与按规则拦的照问（06 D1–D10） |
 | 5 | `07`（目录待起草） | 扩展层、MCP Apps 和 Artifacts | 规划中 | Skills、Plugins 和 Connectors 复用已有权限与 OAuth |
 | 6 | 待起草 | 聊天体验、记忆、知识库和 Research | 规划中 | Research 有单次预算上限 |
-| 6（原 4d） | `docs/features/task-mode-ui`（待起草） | 任务模式界面 | 规划中 | 2026-11-06 owner「4d 挪阶段 6」，在 06 之后起草 |
+| 6（原 4d） | [session-basics](../features/session-basics/spec.md) | 会话与基础可用：会话列表、改名、归档、标题筛选、历史上翻、出错不白屏 | draft | 2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份 |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
 | 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | implemented | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
@@ -1119,9 +1119,8 @@ Claude Desktop 的概念 → Tenon 的实现：
 - [auto-tier-hardening](../features/auto-tier-hardening/spec.md)：沙箱补拦 .git 转向文件（§对 04 的增补）；外带检查认连接器为来源与出口（§对 02 的增补）；core.hooksPath 与常见钩子工具进自动执行名单（§对 05 的增补）
 - [06-approval-modes](06-approval-modes/spec.md)：覆盖写类命令进「撤不回」模式表、`>` 重定向在自动档里照问（原「命令的『撤不回』模式表不认覆盖写类」一行，06 D2、D3）；Delete 的审批卡标题改成「删除这个文件？」（原「Delete 的审批卡标题」一行）
 - [05-file-bridge](05-file-bridge/spec.md)：文件工具认沙箱的凭据清单与会被自动执行的位置（原「文件工具不认沙箱的凭据清单」一行）；收起的工具行给完成但出错的调用加失败标记（原「执行失败的工具调用收起后和成功的长得一样」一行，05 D38）
-- 渲染层没有错误边界，一处异常整窗白屏，打包版里没法恢复，冷启动又回到同一个会话 · lead · 待定 · 2026-10-22 外部调研（另记）
+- [session-basics](../features/session-basics/spec.md)：会话列表（原「没有会话列表，点『新对话』后旧会话在界面上回不去」一行）；渲染层错误边界（原「渲染层没有错误边界，一处异常整窗白屏」一行）
 - 重试与长时间等待对用户不可见，半截回复消失后只剩「思考中…」，没有原因也没有计时 · lead · 待定 · 2026-10-22 外部调研（另记）
-- 没有会话列表，点「新对话」后旧会话在界面上回不去 · lead · 待定 · 2026-10-22 外部调研（另记）；02 §留到后续阶段；01 plan Open
 - 单个长回合撑满上下文后，之后的消息接连溢出，最坏会话一直卡住（要修补 02） · lead · 待定 · 2026-10-22 外部调研（另记）
 - 模型请求不走系统代理与 `HTTPS_PROXY`，也不信任系统根证书；证书错误没有单独归类 · lead · 待定 · 2026-10-22 外部调研（另记）
 - 评测门禁只数记录不看结果：没有通过率阈值、没有 pass^k、不与上一版比、收下 dirty 工作区跑出的记录 · lead · 待定 · 2026-10-22 外部调研（另记）
