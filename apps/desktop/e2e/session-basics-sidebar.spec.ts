@@ -13,6 +13,7 @@ import {
   launchSessions,
   listLoaded,
   listedRow,
+  quietRouteCalls,
   rowOf,
   sidebarKeys,
   switchTo,
@@ -209,8 +210,10 @@ test('session-basics 验收 8: clicking another row switches, asking first while
     await expect(rowOf(page, 'CUR')).toHaveAttribute('aria-current', 'page')
     await expect(leave).toHaveCount(0)
 
-    // A session that can go on: opening it resumes it, once.
-    const resumed = await routeCalls(app, 'approval.resume')
+    // A session that can go on: opening it resumes it, once. Every switch asks for a resume (main
+    // answers nothing for a session that cannot), the one into CUR among them, and its request
+    // arrives after the highlight has moved: it is waited for before the count is taken.
+    const resumed = await quietRouteCalls(app, 'approval.resume')
     await rowOf(page, 'WAIT').click()
     await expect(rowOf(page, 'WAIT')).toHaveAttribute('aria-current', 'page')
     await expect(page.getByTestId('approval-card')).toHaveCount(1)
