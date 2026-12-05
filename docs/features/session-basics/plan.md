@@ -2,16 +2,16 @@
 
 ## 当前 / 需要你
 
-当前：段二已合并（#122）。段三测试已由测试作者提交（b866980，步骤 4.1），下一步 4.2 实现：先让 `session-basics-{page,select,time,copy-page}.test.ts` 变绿，再做页面。
-需要你：点名合并 #122；段末走查要在你的 Mac 上起应用，要你当次同意。请知情的自定见 decisions.md 段 2 那几行：改名框、删除确认、离开确认任一开着时菜单不开、Cmd+N 不接；悬停全名用 `title` 属性；顶栏标题只在改过名时取列表那一行；焦点去处（含最后一行归档后落在「新对话」）；按住不放的单键只做一次；「查看全部」段三之前不画，只剩已归档的会话时侧栏只留标题。验收 26 的放宽与删除失败的侧栏提示，你都已在 2026-12-05 点名同意（原话在 decisions.md 末尾）。
+当前：段三实现做完（步骤 4.2，代码在 ac60a92，文档在其后），下一步 4.3：lead 评审、CI 上的 e2e、突变；段二已合并（#122）。单测、format、lint、typecheck 全绿，e2e 没在本地跑。
+需要你：段末走查要在你的 Mac 上起应用，要你当次同意。请知情的自定：段三实现时 lead 给的九处澄清（页里离开确认的「留在这里」、换会话后页关掉、选择模式里搜索与 Esc 的先后、没读完不说「空」、批量标记失败与删除取消时的勾选、未命名行的搜索、切页签清勾选）都记进了 spec 修订记录与 decisions.md 末几行；段二那几行仍有效：改名框、删除确认、离开确认任一开着时菜单不开、Cmd+N 不接；悬停全名用 `title` 属性；顶栏标题只在改过名时取列表那一行；焦点去处；按住不放的单键只做一次。「查看全部」现在画出来了，只剩已归档的会话时侧栏仍只留标题。有一处没照做、等你们定：lead 的澄清「搜索藏起勾着的行时勾选保留」与 spec「改搜索词清空勾选」及验收 24 的 e2e 相冲，实现按 spec，见 Open 第一条。
 
 ## 分段
 
 | 段 | 状态 | 这一段做完你能看到什么 | 守哪些验收 | 等 owner 做什么 |
 |---|---|---|---|---|
 | 一 · 底层 | 代码做完，待 2.5 收尾 | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
-| 二 · 侧栏与三种操作 | 完成（终轮评审通过，CI 全绿），待点名合并 | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 点名合并 #122；段末走查 |
-| 三 · 全部会话页 | 未开工 | 两个页签、相对时间、空状态、搜标题、多选批量 | 20–25、31 | 段末走查 |
+| 二 · 侧栏与三种操作 | 完成，已合并（#122） | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 段末走查 |
+| 三 · 全部会话页 | 实现做完，待评审、CI 与段末走查 | 两个页签、相对时间、空状态、搜标题、多选批量 | 20–25、31 | 段末走查 |
 | 四 · 上翻与不白屏 | 未开工 | 长会话翻到第一句；消息区或整窗出错都有出路 | 27–30、31 | 段末走查；最后整份走查（32） |
 
 ## 步骤
@@ -46,7 +46,7 @@
     - 评审第 2 轮之后（2026-12-05，ccc457b 之上）：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6751 过、6 败（还是沙箱里 `ps` 被拒的 `stop-tree`、`file-bridge-fs`、`snapshot-git` 那 3 个文件）；`--mutants`（沙箱外）共 15 个（先前 9 个、本轮 6 个）全部变红、存活 0；`python3 .sdd/spec-check.py` 只剩「审过 8e8a000 之后又改了…」的拦与「评审结论是不通过」，等第 3 轮记录绑到新 head 才会消。
 - [ ] 4. 段三 · 全部会话页（守验收 20–25、31）
   - [x] 4.1 测试作者先写用例并单独提交（同 3.1）：b866980（2026-12-05）。纯函数接口是测试作者定的，写在 `apps/desktop/test/support/session-basics-page.ts` 文件头：`lib/session-list.ts` 加 `tabRows`、`matchTitle`、`pageView`、`PageTab`；新模块 `lib/session-select.ts` 有 `startSelect`、`stopSelect`、`toggleRow`、`headerCheck`、`toggleHeader`、`clearPicks`、`batchButtons`、`batchPatch`、`afterBatchDelete`。e2e 的元素名在 `e2e/helpers/sessions.ts` 文件头（`sessions-*`、`sidebar-view-all`）。
-  - [ ] 4.2 页面、页签、时间（复用 `relativeTime`）、空状态、搜索、多选（`lib/session-select.ts`）与批量分批。
+  - [x] 4.2 页面、页签、时间（复用 `relativeTime`）、空状态、搜索、多选（`lib/session-select.ts`）与批量分批。做完（2026-12-05，ac60a92）：`lib/session-list.ts` 加 `tabRows`、`matchTitle`、`pageView`，新模块 `lib/session-select.ts`，组件 `SessionsPage`、`SessionsPageRow`、`SessionsSelectBar`，`AppShell` 加 `overlay`，行菜单加「选择」，侧栏「查看全部」打开页；批量分批发在 `runtime/session-list.ts` 里本来就有，页上直接用 `mark` 与 `remove`。
   - [ ] 4.3 段收尾（同 3.5）。
 - [ ] 5. 段四 · 上翻与不白屏（守验收 27–30、31）
   - [ ] 5.1 测试作者先写用例并单独提交（450 条消息的会话用夹具；29、30 用 `TENON_E2E_RENDER_THROW` 接缝，29 配扣住不放的假回复）。
@@ -60,6 +60,13 @@
 - [ ] 10. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-05（段三实现，agent）：4.2 做完，代码与文案在 ac60a92，文档（spec 修订记录、decisions、log、components.md、本 plan）在其后的提交里。没改任何测试文件，没启动 Electron，e2e 一条没在本地跑过；页在草稿目录（不入仓库）的无头 Chromium + `window.tenon` 桩里按 e2e 的步骤走了一遍（见 log.md「实施」）。
+- 做法：全部会话页是 `AppShell` 的 `overlay`，盖在 `<main>` 上，下面的消息区加 `inert`，Thread 不卸载、任务照跑；页开合是 `App` 里的 `pageOpen`，`show()` 是换会话的唯一出口，在那里一并关页。`SessionUi` 多了 `pageOpen`、`openPage`、`closePage`、`newChat`、`mark`、`askDelete`；批量删除经 `DeleteFlow.onAnswer` 把每次答复（含重问后的）报给页，页按 `afterBatchDelete` 改勾选。没有新路由、新接口，批量按 200 分批原来就在 `runtime/session-list.ts`。
+- 检查：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6809 过、6 败（还是沙箱里 `ps` 被拒的 `stop-tree`、`file-bridge-fs`、`snapshot-git` 那 3 个文件）；`python3 .sdd/spec-check.py` 只剩「没有新增评审记录」一条拦（等评审），其余是警。
+- 与 lead 澄清冲突、没照做的一条：（i）「搜索藏起勾着的行时勾选保留」。spec §全部会话页、验收 24 都写「改搜索词清空勾选」，`e2e/session-basics-page.spec.ts` 验收 24 末段（勾 CUR 后把词从「周报」改成「十二月」，行还是 CUR，数却要回到 0）也这么断言。实现按 spec 与 e2e，改词一律清勾选；这样勾着的行不会被搜索藏起来，（i）的其余三句（表头只看可见行、批量作用于全部勾着的、计数是全部勾着的）自然成立。要照（i）改，得先改 spec 与那一例 e2e，要 owner 点名。
+- 可能在 CI 上红的 e2e：验收 20 三例（真任务在跑时页盖在上面、`inert` 与焦点在真 Electron 里的表现，桩里只模拟了 `run.state`）、验收 25（重启后三个会话没了，靠主进程，这边没动）、验收 10 页上单键（`row.focus()` 之后按键，行是 `div role=link` 加 `tabIndex=0`）、验收 24 的 `checkState(all)`（表头复选框的 `aria-checked` 三态）。桩里它们的步骤都走通了。
+- 没做：页上的行没有虚拟化（每行带一个菜单根，读完整张表几千行时会慢；spec 的预算只管读，不管画），记进 Open；多选模式下按 Tab 的顺序没单独调（行是唯一的 Tab 停靠点，复选框 `aria-hidden`）。
 
 2026-12-05（段三测试作者，agent）：4.1 做完，提交 b866980，只改测试、夹具和辅助，没动实现。
 - 单测 4 个新文件：`session-basics-page.test.ts`（验收 20 的页签行、22、23）、`session-basics-select.test.ts`（24、25）、`session-basics-time.test.ts`（21）、`session-basics-copy-page.test.ts`（31）；e2e 一个新文件 `session-basics-page.spec.ts`。在现有代码上：page、select、copy-page 红（导入失败或文案没有），time 一开始就绿（`relativeTime` 早有，写它是为了钉住边界）。用一份临时参考实现验过 page、select 38 例都能变绿，又各打了 8 个突变都变红，临时实现已撤。
@@ -109,6 +116,8 @@
 
 ## Open
 
+- 澄清（i）与 spec 冲突，没实现：lead 要「搜索藏起勾着的行时勾选保留」，spec 与验收 24 要「改搜索词清空勾选」（详见交接）。实现按 spec；owner 若要（i），先点名改 spec 与验收 24 那一例 e2e（测试作者改）。
+- 全部会话页的行没有虚拟化：行数到几千时每行一个菜单根，渲染会慢；spec 的资源预算只管读与删，不管画。要不要加窗口化，段三评审或走查后再议。
 - 删除失败的侧栏提示没有 e2e：要主进程回「没删掉」，现在没有注入口；只在无头 Chromium 桩里验过，行为由 `session-basics-boxes.test.ts` 的 `afterDelete` 用例守。
 - 「最近」满 8 行时归档最后一行，焦点落在按归档前顺序算的下一行，不是补进原位置的第 9 行：spec 写的是「下一行，没有则上一行」，不矛盾，没修。
 - P3 夹具上的冷热复测、P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑（CI 或虚拟机），见 2.5，还没做。
