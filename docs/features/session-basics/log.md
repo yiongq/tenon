@@ -1124,3 +1124,12 @@ earlier: 'idle',
 - [major] 出错界面一出现就无条件抢焦点（本轮修复带出的退化）：消息区出错由数据触发，用户正在顶栏改标题时，标题拿走焦点，`TitleInput` 失焦即存，打了一半的标题被存下；侧栏行的焦点也被拿走；改名框开着时焦点被陷阱弹回并全选（按 Radix FocusScope 源码推断） · 证据：`ErrorBoundary.tsx` → `Heading` 的 `useEffect(() => heading.current?.focus(), [])` 不看焦点原在哪；顶栏、侧栏在消息区边界外，`AppShell` 只在页开着时给消息区 `inert`；`TopBar.tsx` → `TitleInput` 的 `onBlur={() => finish(true, false)}`；1003a81 上不动焦点，06ff1c3 才加；spec 新句「两种出错界面一出现，键盘焦点落在它们的标题上」没有条件，理由只在焦点原在消息区时成立；定级表没有焦点这一行，按段三第 2 轮同类退化（晚到的删除答复抢焦点）定 · 已修 2ec95e5
 - 需要 owner 点名：本轮没有新的（上面那条按收紧改 spec 那句即可；若保留无条件抢焦点才要点名）
 - 其余判过的：静态导入没改任何断言、缺导出仍是那一例报错、没有 mock 或模块级状态，隔离不变；7219864 的「读在途时又滚动」「按 id 重开」是澄清，「焦点与拖动带」是收紧（焦点半句要加条件）；③ 单列为改动，owner 原话在问题与选项说明里点了 session-basics（lead 转交，逐字与否无从核对）；旧修订行原地改写、重开后焦点落 body，记以后再说
+
+## 评审 · 2026-12-05 · 审过 b4023a0
+
+结论：通过（实现复审第 3 轮，增量：只看 1b45153..b4023a0；阻断 0、主要 0；第 2 轮的 1 条主要已修好；e2e 以 CI 为准）    评审：新上下文子 agent（Opus），只读；读了第 2 轮的发现与处置、修复的 diff、spec §未读、上翻、错误边界 与修订记录最后一行、log「实现 · 2026-12-05 · 段 4 评审第 2 轮之后」、TopBar 的 `SessionTitle` 与 `TitleInput`、`runtime/session-list.ts` 的行更新、React DOM 提交时的焦点还原；e2e 没在本地跑，看的是 CI（#127）：b4023a0（run 47500464433）评审时待 CI，之后 ci、e2e（19 分 52 秒，含 7e42025 新加的一例）、sandbox-macos 全绿；1b45153（run 47491672246）也全绿
+突变：复审不出新突变；实跑登记的 M81–M84 全部 4 个，只跑 `vitest related lib/error-focus.ts` 就 4/4 变红，都红在本意那一例；`Heading` 问不问 `takesFocus`、整窗传 `always` 只有 e2e 杀得了，不登记；运行后 `git status` 干净
+发现：
+- [major] 出错界面一出现就无条件抢焦点（第 2 轮，06ff1c3 带出的退化） · 证据：第 2 轮 · 已修 2ec95e5，已复审（`Heading` 在 effect 里问 `takesFocus(document.activeElement, document)`，只在 null、body、documentElement 时拿，整窗传 `always`；React 先在 mutation 阶段删掉消息区子树再跑 passive effect，被删元素不在 `restoreSelection` 还原之列，所以原在消息区里的焦点此时已在 body，顶栏、侧栏、模态框、页（inert）里的不动；7e42025 的 e2e 在顶栏改标题时放行文字，断言焦点、值不变、`session.rename` 0 次；`TitleInput` 只在行消失或 `editing` 变化时卸掉，session-list 只合并不清空，不会重挂；验收 29、30 的「标题获得焦点」仍成立）
+- 需要 owner 点名：没有（spec 那句加条件，相对 owner 认过的原文是收紧；修订记录另加一行，旧行不动）
+- 其余判过的：a65ccbc 只改导入方式，四例断言逐字不变；log.md 本增量只追加（+82/−0）；plan「当前」写「没推送」已过时，记以后再说
