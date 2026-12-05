@@ -144,6 +144,68 @@ test('session-basics 验收 29: a message-area error during a held run keeps the
 })
 
 /**
+ * The message area's error comes from data (a run's first words), not from anything the user did, so
+ * it must not take the keyboard from what the user is in the middle of (spec §渲染端 「错误边界」): the
+ * top bar's title being edited saves on blur, so a heading that took the focus would save half a name
+ * and send `session.rename`. The run is held before its first words, so the title is open and has
+ * words typed in it when the words come and the area fails.
+ */
+test('session-basics 验收 29: an error that comes while the top bar title is being edited leaves the focus, the typed words and the name alone', async () => {
+  const hold = deferred()
+  fake = await startFakeAnthropic({
+    replies: [
+      {
+        steps: [
+          { type: 'wait', until: hold.promise },
+          { type: 'text', text: '还在写' },
+        ],
+      },
+    ],
+  })
+  const userData = freshProfile('error-title-edit')
+  const { app, page } = await launchSessions(userData, {
+    baseURL: fake.baseURL,
+    env: renderThrowEnv('message'),
+  })
+  const view = page.getByTestId('error-message')
+  const bar = page.getByTestId('app-title')
+  const field = page.getByTestId('app-title-input')
+  try {
+    await listLoaded(page)
+    await expect(bar).toHaveText(FIXTURE.CUR.title)
+    await send(page, '继续写。')
+    await expect(page.getByTestId('user-text').last()).toHaveText('继续写。')
+    await expect(view).toHaveCount(0)
+
+    // The title is open with half a name in it, and the run's first words are still to come.
+    await bar.click()
+    await expect(field).toBeFocused()
+    await field.fill('改到一半')
+    await expect(field).toHaveValue('改到一半')
+
+    // They come: the message area becomes the error view, and the title keeps what it had.
+    hold.resolve()
+    await expect(view).toBeVisible()
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue('改到一半')
+    await expect(view.getByTestId('error-message-title')).not.toBeFocused()
+    await page.waitForTimeout(500)
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue('改到一半')
+    expect(await routeCalls(app, 'session.rename')).toBe(0)
+
+    // Esc puts the name back: nothing was saved on the way.
+    await field.press('Escape')
+    await expect(field).toHaveCount(0)
+    await expect(bar).toHaveText(FIXTURE.CUR.title)
+    expect(await routeCalls(app, 'session.rename')).toBe(0)
+  } finally {
+    hold.resolve()
+    await app.close()
+  }
+})
+
+/**
  * 「重新载入」 of the message area is the way back into the session by its id (spec §对 02 的增补, 02
  * §离开会话 第 4 条): after the leave question, the session that failed is opened again, tail read and
  * all, and the window is not loaded again. The session is CUR, archived first: it stays on screen, but
