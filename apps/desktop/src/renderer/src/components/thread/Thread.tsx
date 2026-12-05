@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { ComposerSlots } from '@/components/composer/ComposerSlots'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import { Composer } from './Composer'
+import { EarlierTop } from './EarlierTop'
 import { AssistantMessage, UserMessage } from './Message'
 import { StatusLine } from './StatusLine'
 import { PendingApprovalBanner, QueuedBubbles, ResumeRow } from './ThreadExtras'
@@ -86,6 +87,7 @@ export function Thread(): JSX.Element {
             no outer margin of their own, so nothing stacks (Message.tsx). The status line of a
             running round hangs 8px under the message above it. */}
         <div className="mx-auto w-full max-w-[720px] [&>*+*]:mt-6 [&>[data-role=assistant]+[data-role=assistant]]:mt-2 [&>[data-role]+[data-testid=status-line]]:mt-2">
+          <EarlierTop />
           <PendingApprovalBanner />
           {unfinishedRestore(data) ? (
             <output
