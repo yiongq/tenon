@@ -31,6 +31,7 @@
  * the page's rows are not the sidebar's, so the two have test ids of their own:
  *
  *   sessions-page          the page;  sessions-page-title  its heading 「全部会话」
+ *   sessions-back          the button at the heading's left (accessible name 「返回」): puts the page away
  *   sessions-tab           one of the two tabs; `data-tab` is `active` (「进行中」) or `archived`
  *                          (「已归档」), and `aria-selected` is true on the one that is open
  *   sessions-search-toggle the search icon;  sessions-search  the box (placeholder 「搜索标题…」), there
@@ -41,7 +42,8 @@
  *     sessions-row-time    the time at the right;  sessions-row-unread  the dot before it
  *     sessions-row-menu    the 「…」 that takes the time's place when the pointer is on the row; the
  *                          menu it opens is the sidebar's `session-menu`, with `session-menu-select`
- *     sessions-row-check   the box at the row's left while select mode is on
+ *     sessions-row-check   the box at the row's left while select mode is on (for the eye: the row
+ *                          itself is the checkbox for assistive technology and carries `aria-checked`)
  *   sessions-select-bar    what select mode puts where the tabs were
  *     sessions-select-count 「N 项已选」;  sessions-select-all  the header box;  sessions-select-exit  the ×
  *     sessions-batch-<action>  the icon buttons: pin, mark-unread, archive, unarchive, delete; each is
@@ -497,16 +499,20 @@ export async function checkState(box: Locator): Promise<CheckState> {
   })
 }
 
-/** The rows whose box is ticked, top to bottom, as fixture keys. */
+/**
+ * The rows that are ticked, top to bottom, as fixture keys. A row says so itself with `aria-checked`
+ * while select mode is on (that is what a screen reader reads); the box drawn inside it is not looked at.
+ */
 export async function pickedKeys(page: Page): Promise<string[]> {
-  const ticked = await page.getByTestId('sessions-row-check').evaluateAll((boxes) =>
-    boxes.flatMap((box) => {
-      const aria = box.getAttribute('aria-checked')
-      const on = aria === null ? (box as HTMLInputElement).checked : aria === 'true'
-      const id = box.closest('[data-testid="sessions-row"]')?.getAttribute('data-session-id')
-      return on && id !== null && id !== undefined ? [id] : []
-    }),
-  )
+  const ticked = await page
+    .getByTestId('sessions-row')
+    .evaluateAll((rows) =>
+      rows.flatMap((row) =>
+        row.getAttribute('aria-checked') === 'true'
+          ? [row.getAttribute('data-session-id') ?? '']
+          : [],
+      ),
+    )
   return ticked.map(keyOfId)
 }
 
