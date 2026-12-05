@@ -9,7 +9,8 @@
  * instead of failing the type check. The shapes below are the contract the cases hold the code to:
  *
  *   lib/session-page.ts (new module)
- *     escStep({ searchFocused, selecting }): 'close-search' | 'leave-select' | 'close-page'
+ *     escStep({ searchFocused, selecting, popupOpen? }):
+ *       'popup' | 'close-search' | 'leave-select' | 'close-page'   (popupOpen: review round 2)
  *     rowPress(sessionId, shown, pageOpen): 'switch' | 'return' | 'nothing'
  *     pageCloseFocus({ row, viewAll }): 'row' | 'view-all' | 'composer'
  *     afterBatchMark(current, ticked, ok): Selection
@@ -31,21 +32,23 @@ async function exported<T>(path: string, name: string): Promise<T> {
   return found as T
 }
 
-export type EscStep = 'close-search' | 'leave-select' | 'close-page'
+export type EscStep = 'popup' | 'close-search' | 'leave-select' | 'close-page'
 
 /**
- * What Esc does on the page once no menu and no box is open (those take their own Esc): in the search
- * box it puts the search away; else it leaves select mode; else it closes the page.
+ * What Esc does on the page. A menu or a box drawn over it is not inside it and takes its own Esc; a
+ * tooltip or a menu opened by one of the page's own buttons (`popupOpen`) takes it too, and the page
+ * does nothing. Else: in the search box it puts the search away; else it leaves select mode; else it
+ * closes the page.
  */
 export async function escStepOf(on: {
   searchFocused: boolean
   selecting: boolean
+  popupOpen?: boolean
 }): Promise<EscStep> {
   return (
-    await exported<(on: { searchFocused: boolean; selecting: boolean }) => EscStep>(
-      LIB_PAGE,
-      'escStep',
-    )
+    await exported<
+      (on: { searchFocused: boolean; selecting: boolean; popupOpen?: boolean }) => EscStep
+    >(LIB_PAGE, 'escStep')
   )(on)
 }
 
