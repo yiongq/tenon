@@ -5,7 +5,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { FIXTURE } from '../test/support/session-list-fixture.js'
 import type { FixtureKey } from '../test/support/session-list-fixture.js'
-import { endCodes, routeCalls } from './helpers/navigation.js'
+import { endCodes, newChatFromSidebar, routeCalls } from './helpers/navigation.js'
 import {
   allRouteCalls,
   batchActions,
@@ -16,6 +16,7 @@ import {
   expectNoDialog,
   freshProfile,
   groupKeys,
+  groupOf,
   heldReply,
   isShown,
   launchSessions,
@@ -200,6 +201,8 @@ test('session-basics 验收 20: with a task running the page asks before a row o
     await expect(leave).toHaveCount(0)
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
+    // The page the focus was on is gone: it is on the sidebar's row of the session shown.
+    await expect(rowOf(page, 'CUR')).toBeFocused()
 
     // The row of another session asks; 「留在这里」 moves nothing and stops nothing.
     await openAllSessions(page)
@@ -263,12 +266,122 @@ test('session-basics 验收 20: a task keeps running while the page is open', as
     await expect(pageOf(page)).toBeVisible()
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
 
-    // Back at the session, the whole reply is there.
+    // The Run ended where nobody was looking (the page was over it): the session is unread, on the
+    // page, in the sidebar and in what main stores (验收 26: 「全部会话页开着」 marks unread).
+    await expect(pageRow(page, 'CUR').getByTestId('sessions-row-unread')).toBeVisible()
+    await expect(rowOf(page, 'CUR').getByTestId('session-row-unread')).toBeVisible()
+    await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(true)
+
+    // Back at the session, the whole reply is there, the session is read again (the user opened it),
+    // and the focus is on its row.
     await pageRow(page, 'CUR').click()
     await expect(pageOf(page)).toBeHidden()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写，写完了。')
+    await expect(rowOf(page, 'CUR').getByTestId('session-row-unread')).toHaveCount(0)
+    await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(false)
+    await expect(rowOf(page, 'CUR')).toBeFocused()
   } finally {
     hold.resolve()
+    await app.close()
+  }
+})
+
+test('session-basics 验收 20: a session the sidebar does not list, switched to from the page, leaves the focus on 「查看全部」', async () => {
+  const userData = freshProfile('page-focus')
+  const { app, page } = await launchSessions(userData)
+  try {
+    await listLoaded(page)
+    // Both groups folded: the sidebar draws no row, as it does for a session outside its eight.
+    await groupOf(page, 'pinned').getByTestId('sidebar-group-toggle').click()
+    await groupOf(page, 'recent').getByTestId('sidebar-group-toggle').click()
+    await expect(page.getByTestId('session-row')).toHaveCount(0)
+    await openAllSessions(page)
+    await pageRow(page, 'UNR').click()
+    await expect(pageOf(page)).toBeHidden()
+    await expect(page.getByTestId('user-text').first()).toHaveText(FIXTURE.UNR.firstText)
+    // No row of the session to take it: not the page body, 「查看全部」 which opened the page.
+    await expect(page.getByTestId('sidebar-view-all')).toBeFocused()
+  } finally {
+    await app.close()
+  }
+})
+
+test('session-basics 验收 20: the page has a way out: 「返回」 and Esc go back to the open session, its draft kept, Esc taking search and select mode first', async () => {
+  const userData = freshProfile('page-exit')
+  const { app, page } = await launchSessions(userData)
+  try {
+    await listLoaded(page)
+    const back = page.getByTestId('sessions-back')
+    const toggle = page.getByTestId('sessions-select-toggle')
+    const search = page.getByTestId('sessions-search')
+
+    // 「返回」: back to the session on screen, the focus on its row in the sidebar.
+    await openAllSessions(page)
+    await expect(back).toBeVisible()
+    await expect(back).toHaveAccessibleName('返回')
+    await back.click()
+    await expect(pageOf(page)).toBeHidden()
+    await expect(rowOf(page, 'CUR')).toBeFocused()
+
+    // A new conversation with a draft nobody sent is in no list: no row leads back to it, and a
+    // way out of the page that is not a row is the only one.
+    await newChatFromSidebar(page)
+    await expect(page.getByTestId('thread-empty')).toBeVisible()
+    const draft = page.getByTestId('composer-input')
+    await draft.fill('写到一半的草稿')
+    await openAllSessions(page)
+    await back.click()
+    await expect(pageOf(page)).toBeHidden()
+    await expect(page.getByTestId('thread-empty')).toBeVisible()
+    await expect(draft).toHaveValue('写到一半的草稿')
+    // The session has no row to take the focus: 「查看全部」, which opened the page, does.
+    await expect(page.getByTestId('sidebar-view-all')).toBeFocused()
+
+    // Esc with nothing on the page to put away does the same.
+    await openAllSessions(page)
+    await page.keyboard.press('Escape')
+    await expect(pageOf(page)).toBeHidden()
+    await expect(draft).toHaveValue('写到一半的草稿')
+    await expect(page.getByTestId('sidebar-view-all')).toBeFocused()
+
+    // A menu open on a row takes the Esc: it closes, the page stays.
+    await openAllSessions(page)
+    await openPageRowMenu(page, 'MIDX')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('session-menu')).toHaveCount(0)
+    await expect(pageOf(page)).toBeVisible()
+
+    // The search box takes it first (it puts the search away), then the page's own Esc closes.
+    await page.getByTestId('sessions-search-toggle').click()
+    await search.fill('周报')
+    await expect.poll(() => pageKeys(page)).toEqual(['CUR'])
+    await search.press('Escape')
+    await expect(search).toBeHidden()
+    await expect(pageOf(page)).toBeVisible()
+    await expect.poll(() => pageKeys(page)).toEqual(ACTIVE_ORDER)
+
+    // Select mode takes it next: it leaves select mode, the page stays.
+    await toggle.click()
+    await pageRow(page, 'UNR').click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('sessions-select-bar')).toBeHidden()
+    await expect(pageOf(page)).toBeVisible()
+    // With the box and select mode both there, the search box (focus in it) goes before select mode.
+    await page.getByTestId('sessions-search-toggle').click()
+    await toggle.click()
+    await search.press('Escape')
+    await expect(search).toBeHidden()
+    await expect(page.getByTestId('sessions-select-bar')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('sessions-select-bar')).toBeHidden()
+    await expect(pageOf(page)).toBeVisible()
+
+    // Nothing left to put away: the page closes, and the draft is still there.
+    await page.keyboard.press('Escape')
+    await expect(pageOf(page)).toBeHidden()
+    await expect(draft).toHaveValue('写到一半的草稿')
+    expect(await routeCalls(app, 'chat.stop')).toBe(0)
+  } finally {
     await app.close()
   }
 })
@@ -497,6 +610,13 @@ test('session-basics 验收 24: select mode checks rows, has a tri-state header 
     await expect(bar).toBeVisible()
     await expect(count).toHaveText('1 项已选')
     expect(await pickedKeys(page)).toEqual(['MIDX'])
+    // In select mode the same item adds its row to the ticks already made and keeps them.
+    await pageRow(page, 'UNR').click()
+    await expect(count).toHaveText('2 项已选')
+    await openPageRowMenu(page, 'WAIT')
+    await menuItem(page, 'select').click()
+    await expect(count).toHaveText('3 项已选')
+    expect(await pickedKeys(page)).toEqual(['UNR', 'WAIT', 'MIDX'])
     await page.getByTestId('sessions-select-exit').click()
 
     // A change of the search word forgets the ticks, and the header then speaks for the rows left.
@@ -540,6 +660,7 @@ test('session-basics 验收 24: the batch actions set the mark on every ticked r
     await pageRow(page, 'MIDX').click()
     await batchButton(page, 'mark-unread').click()
     await expect(bar).toBeHidden()
+    await expect(toggle).toBeFocused()
     await expect(page.getByTestId('sessions-row-unread')).toHaveCount(2)
     await expect(pageRow(page, 'UNR').getByTestId('sessions-row-unread')).toBeVisible()
     await expect(pageRow(page, 'MIDX').getByTestId('sessions-row-unread')).toBeVisible()
@@ -554,6 +675,7 @@ test('session-basics 验收 24: the batch actions set the mark on every ticked r
     await pageRow(page, 'WAIT').click()
     await batchButton(page, 'pin').click()
     await expect(bar).toBeHidden()
+    await expect(toggle).toBeFocused()
     await expect.poll(async () => (await listedRow(page, 'PIN1')).pinnedAt).not.toBeNull()
     await expect.poll(async () => (await listedRow(page, 'WAIT')).pinnedAt).not.toBeNull()
     await expect
@@ -567,6 +689,7 @@ test('session-basics 验收 24: the batch actions set the mark on every ticked r
     await pageRow(page, 'PINX').click()
     await batchButton(page, 'archive').click()
     await expect(bar).toBeHidden()
+    await expect(toggle).toBeFocused()
     await expect
       .poll(() => pageKeys(page))
       .toEqual(ACTIVE_ORDER.filter((key) => key !== 'LONG' && key !== 'PINX'))
@@ -586,6 +709,7 @@ test('session-basics 验收 24: the batch actions set the mark on every ticked r
     await pageRow(page, 'PINX').click()
     await batchButton(page, 'unarchive').click()
     await expect(bar).toBeHidden()
+    await expect(toggle).toBeFocused()
     await expect.poll(() => pageKeys(page)).toEqual(['ARCH'])
     await openTab(page, 'active')
     await expect.poll(() => pageKeys(page)).toEqual(ACTIVE_ORDER)
@@ -692,6 +816,8 @@ test('session-basics 验收 25: batch delete confirms N sessions, deletes them i
     const sidebar = await sidebarKeys(page)
     for (const key of gone) expect(sidebar).not.toContain(key)
     await expect(page.getByTestId('sessions-select-bar')).toBeHidden()
+    // The button that was pressed is gone with the bar: the focus is on 「选择」, not on the body.
+    await expect(page.getByTestId('sessions-select-toggle')).toBeFocused()
     const ids = await listedIds(page)
     for (const key of gone) expect(ids).not.toContain(FIXTURE[key].id)
     await expect.poll(() => routeCalls(launched.app, 'session.delete')).toBe(1)
