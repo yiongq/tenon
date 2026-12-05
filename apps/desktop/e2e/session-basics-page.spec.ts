@@ -288,6 +288,55 @@ test('session-basics 验收 20: a task keeps running while the page is open', as
   }
 })
 
+test('session-basics 验收 26: a Run that ended behind the page is read once 「返回」 or Esc takes the user back to it', async () => {
+  const first = deferred()
+  const second = deferred()
+  fake = await startFakeAnthropic({
+    replies: [
+      heldReply('还在写', first.promise, '，写完了。'),
+      heldReply('又在写', second.promise, '，又写完了。'),
+    ],
+  })
+  const userData = freshProfile('page-back-read')
+  const { app, page } = await launchSessions(userData, { baseURL: fake.baseURL })
+  try {
+    await listLoaded(page)
+    await recordPushes(app)
+    const sidebarDot = rowOf(page, 'CUR').getByTestId('session-row-unread')
+
+    // The Run ends under the page; 「返回」 shows the session again, and the user has seen it: read.
+    await send(page, '继续写。')
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
+    await openAllSessions(page)
+    first.resolve()
+    await expect.poll(() => endCodes(app)).toEqual(['completed'])
+    await expect(pageRow(page, 'CUR').getByTestId('sessions-row-unread')).toBeVisible()
+    await expect(sidebarDot).toBeVisible()
+    await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(true)
+    await page.getByTestId('sessions-back').click()
+    await expect(pageOf(page)).toBeHidden()
+    await expect(sidebarDot).toHaveCount(0)
+    await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(false)
+
+    // The same with Esc, for a second Run.
+    await send(page, '再写一段。')
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('又在写')
+    await openAllSessions(page)
+    second.resolve()
+    await expect.poll(() => endCodes(app)).toEqual(['completed', 'completed'])
+    await expect(sidebarDot).toBeVisible()
+    await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(pageOf(page)).toBeHidden()
+    await expect(sidebarDot).toHaveCount(0)
+    await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(false)
+  } finally {
+    first.resolve()
+    second.resolve()
+    await app.close()
+  }
+})
+
 test('session-basics 验收 20: a session the sidebar does not list, switched to from the page, leaves the focus on 「查看全部」', async () => {
   const userData = freshProfile('page-focus')
   const { app, page } = await launchSessions(userData)
