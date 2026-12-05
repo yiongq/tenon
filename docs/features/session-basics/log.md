@@ -792,3 +792,125 @@ M65 已在工作树上实跑：`apps/desktop/test/session-basics*` 里 `deleteFo
 - [建议] 「返回」和 Esc 关页不标已读，点正看着的行却标 · 证据：第 2 轮 · 已修 3117eb4，已复审（三条路共用 closePage，只在窗口有焦点且当前会话未读时标；换会话、新对话、删当前会话走 show()，不经 closePage；e2e 验收 26 两段）
 - [建议] 页的 Esc 不让开着的提示，收提示的 Esc 也退出多选 · 证据：第 2 轮 · 已修 c60a692，已复审（页里能带 data-popup-open 的只有批量钮的提示和行菜单的触发钮，菜单开着时焦点在菜单里；提示收了下一次 Esc 照常，没找到该关页却关不了的情形；e2e 一例）
 - [建议] spec 正文点正看着的那一行一句，删掉了泛指的「它的未读标记随之清掉」，新句子只说 Run 在页后面结束而未读的；实现与修订记录②是任何未读（含手动标的）都清，正文比实现窄 · 证据：git show 79cee78 -- docs/features/session-basics/spec.md；lib/unread.ts → unreadAction 的 opened 分支 · 不修：复审新看到的文字出入，不算进结论，进以后再说
+
+## 实现 · 2026-12-05 · 段 4
+
+提交（按先后，都没推送）：031f226（上翻：`lib/earlier.ts`、`SessionStore.loadEarlier` 与快照的 `earlier`、`EarlierTop`）、69f0df3（错误边界两层、出错文案、`onCaughtError`、测试接缝）、729ff59（测试：假桥补字段）、之后的文档提交（spec 澄清、本记录、plan）。测试作者的 70185ee（单测）、01f64f8（e2e）、11ff552（说明）在这些之前，没动。
+
+澄清（只收紧）：测试作者在 spec 留白处选了六种读法，都写进了 spec 正文（§未读、上翻、错误边界两条与验收 30 各加一句）和修订记录最后一条：游标是显示着的存储最旧一行的 `orderSeq`；`loading` 时再调不开第二次读、`start` 时不读、`failed` 时再读同一页；失败后滚动不自动重试、只有「重试」再读；「最上面那条消息」是底边落在视口顶边之下的第一条；消息区「重新载入」选「留在这里」时出错界面留着、不跳转、不 `chat.stop`；验收 30 重载之后 `renderer.error` 的行数不再增加。逐条核过：没有放宽要求、没有新机制、没有改已合入的接口（preload 多的 `e2eRenderThrow` 与 `--tenon-render-throw` 是 spec 测试接缝一段原文写的），不需要 owner 点名。
+
+测试改动：apps/desktop/test/session-store.test.ts · `fakeBridge` · 预加载桥新增必填字段 `e2eRenderThrow`，假桥补 `e2eRenderThrow: null`，没改任何断言（729ff59，单独一个提交）。其余测试文件没动。
+
+实现验证：没启动 Electron，没在本地跑 e2e。无头 Chromium 加 `window.tenon` 桩（桩在草稿目录，不入仓库；服务已关）里，对构建出的渲染端按两个新 e2e 的步骤走了一遍：450 条的会话先显示最后 200 条，没滚动前不读、不写提示；滚到顶部附近读到 400 条，原来最上面那条的位置差 ≤ 2px（页读回来时视口在近顶部、在最顶部、读的时候用户还在滚动，三种都量了）；再翻一次到 450 条后不再请求，第一条在最前；失败时写「更早的消息没读出来」与「重试」，滚动不自动重试，点「重试」读同一页；快速滑动再滚只读两次。消息区出错：只剩消息区换成出错界面、侧栏还能点，`renderer.error` 一行；有任务在跑时点「重新载入」弹离开确认，「留在这里」出错界面还在、`chat.stop` 0 次、没重载；「回到列表」打开全部会话页；`sessionStorage` 的键已写。整窗出错：「界面出错了」、停任务那一句与「重新载入」，`renderer.error` 一行；点「重新载入」后是正常界面。桩里看到的与 CI 上的 Electron 可能不同的地方见 plan.md 交接。
+
+检查：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 无报错；全量 `pnpm vitest run --maxWorkers=2`：3 个文件败、370 过、4 跳过（377 个文件），6 例败 6886 例过 150 跳过，败的是沙箱里 `spawn EPERM` 的 `stop-tree`（4 例）、`file-bridge-fs`（1 例）、`snapshot-git`（1 例），单跑这三个文件也是这 6 例；`python3 .sdd/spec-check.py` 在写文档之前拦 0、警 3（plan 没动、overview 没动、session-store.test.ts 那一行）。`--mutants` 整个门禁没在本机跑。
+
+突变：登记 M66–M74 共 9 个，都在工作树上实跑过：每个打上之后，`apps/desktop/test/session-basics-earlier.test.ts`、`session-basics-render-throw.test.ts`、`session-store.test.ts` 里有例变红，恢复后原样（`git status` 干净）。M66 红在三个「不到一屏就读」的例（599/600、700/900、0），M67 与 M68 红在验收 27 的两个读页用例，M69 红在「同一时刻只有一次读」，M70 红在拼接顺序与失败重试几例，M71 红在失败后的 `failed` 状态，M72 红在顶部写「更早的消息没读出来」那一例，M73 红在十个「别的值不开」的例，M74 红在「安装版根本不读环境变量」那一例。注意：M66、M72、M73、M74 改的文件（`lib/earlier.ts`、`main/render-throw-seam.ts`）测试支持文件是用拼出来的路径动态导入的，`vitest related` 找不到测试（实测「No test files found」），`--mutants` 对这四个会退回全量 `test` 门禁，耗时比其他的长（见 plan.md Open）。不登记：滚动触发与视口钉位（验收 27 的 2px）、两层边界的接线、重载与 `sessionStorage` 只抛一轮、「回到列表」与「留在这里」的去向（验收 29、30）只有 e2e 能杀。
+
+### 突变 M66 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/earlier.ts
+原文：
+```
+  return top.earlier === 'idle' && top.scrollTop < top.clientHeight
+```
+改成：
+```
+  return top.earlier === 'idle' && top.scrollTop < top.clientHeight / 2
+```
+
+### 突变 M67 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+page.length < RESTORE_LIMIT ? 'start' : 'idle'
+```
+改成：
+```
+page.length <= RESTORE_LIMIT ? 'start' : 'idle'
+```
+
+### 突变 M68 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+this.#oldest = first.orderSeq
+```
+改成：
+```
+this.#oldest = first.entryId
+```
+
+### 突变 M69 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+if (earlier === 'loading' || earlier === 'start') return
+```
+改成：
+```
+if (earlier === 'start') return
+```
+
+### 突变 M70 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+turns: [...threadFromRows(page).turns, ...model.turns]
+```
+改成：
+```
+turns: [...model.turns, ...threadFromRows(page).turns]
+```
+
+### 突变 M71 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+this.#set({ earlier: 'failed' })
+```
+改成：
+```
+this.#set({ earlier: 'idle' })
+```
+
+### 突变 M72 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/earlier.ts
+原文：
+```
+earlier === 'loading' || earlier === 'failed' ? earlier : null
+```
+改成：
+```
+earlier === 'loading' ? earlier : null
+```
+
+### 突变 M73 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/main/render-throw-seam.ts
+原文：
+```
+return value === 'message' || value === 'window' ?
+```
+改成：
+```
+return value !== undefined && value !== '' ?
+```
+
+### 突变 M74 · session-basics 验收 30 · 门禁 test
+
+文件：apps/desktop/src/main/render-throw-seam.ts
+原文：
+```
+  if (isPackaged) return []
+```
+改成：
+```
+  if (isPackaged && env[RENDER_THROW_ENV] === undefined) return []
+```
