@@ -74,10 +74,10 @@
 
 1. 列表：renderer 开窗把 `session.list` 的全部页读进内存（`runtime/session-list.ts`，一页 200 行，第一页先显示，其余在后台读）；收到 user-message、done、error 事件和窗口回到前台时重读第一页，按 `lib/session-list.ts` → `mergePage` 并回去：本窗口删过和正在删的不再并回，重读开始后在本地改过的行保留本地的标题与标记。main 用 kernel 的 `listRootSessions` 取一页有消息的根会话（子 agent 起的会话不出），并上 `TapeStore.readSessionMeta` 读出的改名、置顶、归档、未读。全部会话页的搜索只在 renderer 内存里比标题，不发 IPC。`session.list` 与 `session.delete` 等启动恢复的闸；`session.latest` 碰到 kernel 选中的会话已归档时，改取最近一个没归档的。
 2. 改名与标记：`session.rename`、`session.mark` 先用 `rootSessionIds` 筛出已有的根会话，再 `writeSessionMeta`（改名先经 `normalizeTitle` 规整，规整后为空就是回到默认标题）。只写 `session_meta`、不往 Tape 写事实；归档同时清掉置顶，已归档的不能置顶。
-3. 删除：确认框打开时 renderer 发 `session.deletePreview`（专用文件夹已建出几个、有没有还没收尾的 Run），点「删除」才发 `session.delete`。main 先把这批 id 记成「删除中」（发送类请求与新 Run 都拒），用一次 `childSessionsOf` 找出整批的子会话，再逐个根走 `SessionRemoval.delete`：作废它的文件夹授权，停 Run（`user-stop`）并等租约收尾，kernel 的 `deleteSession` 在根的 `removalTurn` 里逐个删子会话、最后删根（每个一个事务，同一事务删它的 `session_meta` 行，提交后截断 WAL），之后经快照宿主删 `snapshots/<id>/`、删根与各子会话的 `tool-output/` 目录。删完清掉它在发送队列里的排队与 held（`DesktopQueue.dropRoot`），id 记进本次运行的「已删除」集合，此后发往它的发送类请求由 `refuseWhileRemoving` 拒收。专用文件夹和用户选的文件夹都不碰。
-4. 孤儿目录清扫（`session-removal.ts` → `sweepOrphanFolders`）：每次 `session.delete` 之后跑一次，每次启动在快照宿主 `ready` 之后跑一次（不挡启动恢复的闸）。`snapshots/` 与 `tool-output/` 下名字是 canonical UUID、本租户没有 head 的目录算孤儿，前者交 `DesktopSnapshots.removeSession` 删，后者直接删；本次运行里快照宿主配过工作区的（选了文件夹、还没发第一句的新对话）不算。删不掉记一行，下次再扫。
+3. 删除：确认框打开时 renderer 发 `session.deletePreview`（专用文件夹已建出几个、有没有还没收尾的 Run），点「删除」才发 `session.delete`。main 先把这批 id 记成「删除中」（发送类请求与新 Run 都拒），用一次 `childSessionsOf` 找出整批的子会话，再逐个根走 `SessionRemoval.delete`：作废它还没答的文件夹授权 token（06 D42；「以后都允许」记下的不动），停 Run（`user-stop`）并等租约收尾，kernel 的 `deleteSession` 在根的 `removalTurn` 里逐个删子会话、最后删根（每个一个事务，同一事务删它的 `session_meta` 行，提交后截断 WAL），之后经快照宿主删 `snapshots/<id>/`、删根与各子会话的 `tool-output/` 目录。删完清掉它在发送队列里的排队与 held（`DesktopQueue.dropRoot`），id 记进本次运行的「已删除」集合，此后发往它的发送类请求由 `refuseWhileRemoving` 拒收。专用文件夹和用户选的文件夹都不碰。
+4. 孤儿目录清扫（`session-removal.ts` → `sweepOrphanFolders`）：每次 `session.delete` 之后跑一次，每次启动在快照宿主 `ready` 之后跑一次（不挡启动恢复的闸）。`snapshots/` 与 `tool-output/` 下名字是 canonical UUID、本租户没有 head 的目录算孤儿，前者交 `DesktopSnapshots.removeSession` 删，后者直接删；`snapshots/` 下本次运行里快照宿主配过工作区的（选了文件夹、还没发第一句的新对话）不算孤儿。删不掉记一行，下次再扫。
 5. 长会话往上翻：开窗只读尾部 200 条；离顶部不到一屏时 `SessionStore.loadEarlier` 用 `session.messages` 的 `beforeOrderSeq`（眼下显示的最旧一行的 `orderSeq`）读前 200 条接上，不满一页就是到头了。
-6. 出错：renderer 有两层 `ErrorBoundary`。消息区一层以会话 id 为 key，出错只换掉消息区，「重新载入」过离开确认后按 id 重新打开这个会话；整窗一层在 `main.tsx` 最外面，「重新载入」重载整个窗口，main 随之停下这个窗口里正在跑的 Run。接住的错误由 `createRoot` 的 `onCaughtError` 记一行，经已有的界面报错日志记成 `renderer.error`。
+6. 出错：renderer 有两层 `ErrorBoundary`。消息区一层的 key 是「会话 id:重新载入次数」，换会话或重新载入都重来，出错只换掉消息区，「重新载入」过离开确认后按 id 重新打开这个会话；整窗一层是 `main.tsx` 里最外层的 `ErrorBoundary`（在语言与主题的 provider 里面），「重新载入」重载整个窗口，main 随之停下这个窗口里正在跑的 Run。接住的错误由 `createRoot` 的 `onCaughtError` 记一行，经已有的界面报错日志记成 `renderer.error`。
 
 ### 配置与密钥
 
@@ -146,7 +146,7 @@
 
 主进程（main 和跑在里面的 kernel）可信、持有全部特权；下面这些都不可信，检查都放在主进程一侧。
 
-- **渲染进程**：按「可能被攻破」设计。每个窗口 `contextIsolation` 开、`nodeIntegration` 关、`sandbox` 开，导航钉在应用自己的页面，网页权限只放剪贴板写；preload 只放行登记的通道，`registerRoute` 两端 zod 校验；渲染端传不进路径，工作区文件夹只能经主进程自己的对话框或它读出的预填加入；没「以后都允许」过的文件夹还要经授权框，渲染端只带回主进程发的一次性 token，文件夹取主进程记下的那份（06 D42）。会话路由只收会话 id：是不是根会话、属不属于本租户、清扫哪个目录，都由主进程按自己的数据定；删除确认框在渲染端，被攻破的渲染端能不经它直接调 `session.delete`，和它能直接删连接器、自定义厂商同一级（session-basics §防谁和怎么定级）。
+- **渲染进程**：按「可能被攻破」设计。每个窗口 `contextIsolation` 开、`nodeIntegration` 关、`sandbox` 开，导航钉在应用自己的页面，网页权限只放剪贴板写；preload 只放行登记的通道，`registerRoute` 两端 zod 校验；渲染端传不进路径，工作区文件夹只能经主进程自己的对话框或它读出的预填加入；没「以后都允许」过的文件夹还要经授权框，渲染端只带回主进程发的一次性 token，文件夹取主进程记下的那份（06 D42）。会话路由不收路径，只用会话 id 指认：是不是根会话、属不属于本租户、清扫哪个目录，都由主进程按自己的数据定；删除确认框在渲染端，被攻破的渲染端能不经它直接调 `session.delete`，和它能直接删连接器、自定义厂商同一级，后果更重：删了找不回，一次请求最多 200 个（session-basics §防谁和怎么定级）。
 - **模型输出**（含工具调用的参数）：每次调用都过 kernel 的 `decide()`，deny > 必须问 > 允许；策略和用户可以放宽，Inspector 只能收紧；工作区内外按解过链接的真实路径判；会改动的调用先出审批卡。自动档只在第 7 层放宽两类：快照可用时工作区里的 Write、Edit、有快照的 Delete，和沙箱生效时 macOS 上的命令；撤不回的、工作区外的、联网与连接器、被策略或检查要求问的照旧问，免问的命令拿不到令牌类环境变量（06）。
 - **MCP 工具的描述、注解与结果**：`readOnlyHint`、`destructiveHint` 永不放宽判定，只读 `requiresUserInteraction`（只会更严）；结果当不可信内容；输入 schema 在 worker 线程里校验。
 - **抓回来的网页和搜索结果**：WebFetch 经 `fetchUntrusted` 在主进程查 DNS 结果，拒回环、私网、链路本地与 CGNAT，并钉住查过的地址；会话碰过私有数据又读过不可信内容后，模型自己写出的网址要先问（外带检查）。
