@@ -720,3 +720,32 @@ for (const batch of chunks(ids, 250)) {
 实现验证：没启动 Electron，没在本地跑 e2e。无头 Chromium 加 `window.tenon` 桩（草稿目录，不入仓库）里按新加 e2e 的步骤走了一遍，控制台无报错：「返回」钮与它的名字、各层 Esc（菜单、搜索框、多选、关页）、关页后焦点（侧栏当前行、没有行时在「查看全部」）、新对话里草稿保留、Run 在页后面结束的未读与点回后已读、批量标记与批量删除全成功后焦点在「选择」钮、部分没删掉时框重问不丢答复、从页上与侧栏上开的改名框和删除框收起后焦点各回各的行、多选里行菜单「选择」保留已勾的、隐藏勾选可达。A1、A3 在桩里打上会变红，旧的页优先 `rowElementOf` 打回去会红，都已还原。
 检查：`pnpm format:check` 全部通过，`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）与 `pnpm typecheck` 无报错；全量 `pnpm vitest run --maxWorkers=2`：3 个文件败、366 过、4 跳过，6 例败 6830 例过 150 跳过，败的都是沙箱里已知的 `stop-tree`、`file-bridge-fs`、`snapshot-git`；`apps/desktop/test/session-basics*` 27 个文件 337 例全过；`python3 .sdd/spec-check.py` 拦 0 条是评审记录提交之前的状态，加了评审结论「不通过」之后会拦到复审为止，其余是警。`--mutants` 整个门禁没在本机跑。master-reference 还是 1200 行。
 没把握、可能在 CI 上红的：见 plan.md 交接。
+
+
+## 实现 · 2026-12-05 · 段 3 评审第 2 轮之后
+
+提交（按先后，都没推送）：8ce47b3（单测加 e2e，先在现有代码上红）、45100e6（修：晚到的删除答复不抢焦点）、6f0b4d7（e2e，先红）、3117eb4（修：「返回」与 Esc 也标已读）、8c7628c（单测加 e2e，先红）、c60a692（修：页的 Esc 让给页上按钮开着的提示）。评审记录不动，第 2 轮的评审记录由 lead 写。
+
+处置：
+- major（晚到的批量删除成功答复抢焦点）：`confirmDelete` 在改框之前按 `boxStillOpen` 算出「框还开着吗」，经 `onAnswer(failed, boxOpen)` 交给页；页按 `lib/session-page.ts` 的 `deleteFocus` 决定：没删全不动，框还开着或焦点会随选择条丢失（在条上的钮，或已在 body）才落到「选择」，否则不动。先红的原因：单测调用的 `deleteFocus`、`boxStillOpen` 在当时的代码里不存在，用例在运行时报「没有导出」；e2e 那例（点「关闭」、在搜索框打字、放行延后的删除答复）在旧代码上红，因为旧回调在答复到时无条件排一个 `requestAnimationFrame` 把焦点挪到「选择」，搜索框丢了焦点，后面接着打的字落不进去。e2e 没在本地跑，同样的步骤在无头 Chromium 桩里旧代码红、新代码绿。
+- 「返回」与 Esc 不标已读：判为澄清、不改 spec 的要求。spec §未读写的触发是「打开未读会话」，页上三条回到正看着的会话的路（点那一行、「返回」、Esc）都是又看到它，原先只有点行的一条标，另两条漏了；改后三条共用 `App` 的 `closePage`（关页，并按「打开」标已读）。边角：手动标未读的正在看的会话，经页回去也会标已读，同点行，没有新增。守它的只有 e2e（接线在 `App`，单测够不到）。
+- 「以后再说」两条：（一）Esc 监听不看 `defaultPrevented`：弹层的收起处理挂在 `document` 上，跑在页根的原生监听之后，也不看 `defaultPrevented`，所以这个判据没用；真能触发的是页上按钮的提示开着时，键盘落在批量钮上按 Esc，提示收了、多选也被页退了。页的 Esc 先看页里有没有带 `data-popup-open` 的触发钮，有就让给弹层（`escStep` 加 `popupOpen`，先返回 `'popup'`）；单测加 e2e，先红再修。（二）菜单开着、焦点在触发钮上按 Esc：在无头桩里鼠标与键盘打开行菜单，焦点都进了菜单，走不到这一状态；同一个守卫顺带兜住它，不另写用例。
+
+测试改动：没有改弱任何已有测试，都是新加：apps/desktop/test/session-basics-page-flow.test.ts（`deleteFocus` 三例、`escStep` 的 `popupOpen` 一例）、apps/desktop/test/session-basics-boxes.test.ts（`boxStillOpen` 一例，测试用的 `DeleteFlow` 接口加 `boxOpen` 参数）、apps/desktop/test/support/session-basics-page-flow.ts（`deleteFocusOf`，`escStepOf` 加可选 `popupOpen`）、apps/desktop/e2e/session-basics-page.spec.ts（三例）。
+
+实现验证：没启动 Electron，没在本地跑 e2e。三例新 e2e 的步骤在无头 Chromium 桩里走过：晚到答复三轮（焦点丢了落「选择」；框关了且焦点在搜索框，不动；框开着，落「选择」）、「返回」与 Esc 后各有一次 `session.mark unread:false`（旧代码没有）、提示开着按 Esc 只收提示。顺带看到：用户在删除进行中关掉确认框，框被卸掉，焦点落到 body（不在「删除」钮上）；这是旧行为，`focusAtRisk` 已把它算作要落「选择」的情形，没动。
+检查：`pnpm format:check`、`pnpm lint`、`pnpm typecheck` 无报错；全量 `pnpm vitest run --maxWorkers=2`：3 个文件败、366 过、4 跳过，6 例败 6835 例过 150 跳过，败的还是沙箱里 `ps` 被拒的 `stop-tree`、`file-bridge-fs`、`snapshot-git`。
+
+### 突变 M65 · session-basics 验收 25 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-page.ts
+原文：
+```
+  return on.boxOpen || on.focusAtRisk ? 'toggle' : 'stay'
+```
+改成：
+```
+  return 'toggle'
+```
+
+M65 已在工作树上实跑：`apps/desktop/test/session-basics*` 里 `deleteFocus` 的「框关了答复晚到，不动焦点」那一例变红，恢复后绿。另试了一个没登记的突变（`escStep` 去掉对 `popupOpen` 的判断），「提示开着」一例同样变红；没登记，因为这条还有 e2e 一并守着，登记只会拉长 `--mutants` 的耗时（见 plan.md Open）。
