@@ -125,9 +125,12 @@ describe('session-basics 验收 24: a batch button asks main for a mark and ends
   it('session-basics 验收 24: a batch that main did not take puts select mode back with the same rows ticked', async () => {
     const ticked = { on: true, ids: [B, D] }
     const page = holder(ticked)
-    const { sink } = sinkOf(false)
+    // An answer that arrives later, as main's does: an already-settled one is taken in the same turn.
+    const answer = Promise.withResolvers<boolean>()
+    const { sink } = sinkOf(answer.promise)
     await runBatchOf('archive', ticked, sink, page.update)
     expect(page.state).toEqual({ on: false, ids: [] })
+    answer.resolve(false)
     await settle()
     expect(page.state).toEqual({ on: true, ids: [B, D] })
   })
