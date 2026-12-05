@@ -1143,3 +1143,21 @@ earlier: 'idle',
 - 第 8 步 清理：#121、#122、#125、#127 四个合并的新增行里没有 `console.log`、`debugger`、`.only`、探针；`test.skip` 3 处与 `it.skipIf` 1 处都有理由；新增的夹具与生成脚本都有测试引用。
 - 没做完的：2.5 的 P3 冷热复测与 P2 在 Electron 里复跑，没有记录，仍在 plan Open；全部会话页首次渲染没量；段末走查与验收 32。
 - 看到的文字出入，没改 spec：侧栏区头代码里是「对话与任务」，spec 修订记录简写成「对话」；删除确认框在预览答回前「删除」不可点，spec 没写。
+
+## 评审 · 2026-12-06 · 审过 e83f90a
+
+结论：不通过（收尾的文档提交，第 1 轮，全量：e83f90a 相对 dev 43cce7b；阻断 0、主要 2、建议 8）    评审：新上下文子 agent（Opus），只读；读了提交的 diff、spec、plan 与 log，逐句对了 `packages/contracts`、`apps/desktop/src/main` 的 `session.ts` 与 `session-removal.ts`、渲染端的 `runtime/session-list.ts`、`lib/session-list.ts`、`lib/session-menu.ts`、`lib/error-focus.ts`、`App.tsx`、zh-CN 文案；只动文档，没有测试要跑；`spec-check --base 43cce7b` 拦 0 条
+突变：只动文档，不出突变；核了验收矩阵的突变列与 log.md 的登记逐号一致（52 个，没有撤销的）
+发现：
+- [major] overview 数据流「会话列表与删除」第 6 条把消息区错误边界的 key 写成「会话 id」 · 证据：`apps/desktop/src/renderer/src/App.tsx` → `App` 的 key 是「会话 id:重新载入次数」，`openById(..., true)` 靠计数加一换掉出错的边界；components.md 同一处写对了，两份说法不一 · 已修 1bd162b
+- [major] 总参考「以后再说」里并进去的 rename、mark 多读几页那一条，改写后意思错了 · 证据：`apps/desktop/src/main/session.ts` → `rowsOf` 从所问会话里最新的 head 往回走，一步 `ROWS_STEP` 50 行，与离列表顶部多远无关；「一页的行数」会被读成 `session.list` 的一页（已是 200）；原文的「一次批量只走一趟」与最坏情况也丢了 · 已修 1bd162b（照原文恢复）
+- [建议] overview「作废它的文件夹授权」会被读成撤销「以后都允许」 · 证据：`folder-grants.ts` → `invalidate` 只丢还没答的 token · 已修 1bd162b
+- [建议] 清扫的豁免只对 `snapshots/` 成立，原句没分 · 证据：`sweepOrphanFolders` 给 `tool-output/` 传的 `inUse` 是 false · 已修 1bd162b
+- [建议] 整窗边界不在 `main.tsx` 最外面，在语言与主题的 provider 里面 · 证据：`main.tsx` · 已修 1bd162b
+- [建议] components「会话菜单与单键」归档后的焦点去处少了前提（焦点在行上或菜单开着） · 证据：`App.tsx` → `act` 只在 `held` 时调 `landFocus` · 已修 1bd162b
+- [建议] 「回到正看着的会话清任何未读」不该挪进总参考：spec 还是 ready，正文该直接补齐 · 证据：修订记录 2026-12-05 评审第 2 轮那一行的 ② 已记「手动标未读的会话经页回去也会读」，正文只写了一种 · 已修 1bd162b（spec §全部会话页 出口一条补齐，修订记录另加一行；总参考那一项删掉）
+- [建议] 验收矩阵 28 行「其余 8 例」数错（那一组是 6 例）、20 行的层漏了单元 · 证据：`session-basics-earlier.test.ts`、`session-basics-page.test.ts` · 已修 1bd162b
+- [建议] Open：`snapshots.test.ts` 的偶发失败是 05 的测试，挪进总参考；「修订记录旧行原地改写过」已没有待办，删掉；「拼出来的路径动态导入会让 `--mutants` 退回全量」值得留 · 无证据 · 已修 1bd162b
+- [建议] 信任边界那句「会话路由只收会话 id」不严（rename 还收标题、list 收游标），和删连接器「同一级」可以补后果更重 · 证据：`packages/contracts` 的五条路由 · 已修 1bd162b
+- 需要 owner 点名：没有（spec 那一句是把正文补到修订记录已记的范围，不放宽）
+- 其余判过的：五条路由、列表合并、删除顺序、`secure_delete` 与 WAL、上翻、`takesFocus`、菜单与单键、文案、未读规则都对得上代码；新增文字没有别家产品名与行号；log.md 只追加；00、01、02 的 `Changed by` 与 `Changes` 成对；没有漏同步的现状文档
