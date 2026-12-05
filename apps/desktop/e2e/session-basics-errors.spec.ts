@@ -11,6 +11,7 @@ import {
 } from './helpers/history.js'
 import { endCodes, routeCalls } from './helpers/navigation.js'
 import {
+  chooseFromRow,
   currentKeys,
   expectNoDialog,
   freshProfile,
@@ -20,6 +21,7 @@ import {
   listLoaded,
   pageOf,
   rowOf,
+  sidebarKeys,
 } from './helpers/sessions.js'
 import { expect, test } from './helpers/test.js'
 import { recordPushes, send } from './helpers/tools.js'
@@ -134,6 +136,87 @@ test('session-basics 验收 29: a message-area error during a held run keeps the
     hold.resolve()
     await app.close()
   }
+})
+
+/**
+ * 「重新载入」 of the message area is the way back into the session by its id (spec §对 02 的增补, 02
+ * §离开会话 第 4 条): after the leave question, the session that failed is opened again, tail read and
+ * all, and the window is not loaded again. The session is CUR, archived first: it stays on screen, but
+ * it is no longer what `session.latest` answers (the newest session that is not archived, UNR), so a
+ * reload that fell back on a fresh window would show another session. `running` is whether the run
+ * that made the area fail is still going when the button is pressed.
+ */
+async function reloadReopensTheSession(running: boolean): Promise<void> {
+  const hold = deferred()
+  fake = await startFakeAnthropic({ replies: [heldReply('还在写', hold.promise, '，写完了。')] })
+  const userData = freshProfile(running ? 'error-reload-running' : 'error-reload-ended')
+  const { app, page } = await launchSessions(userData, {
+    baseURL: fake.baseURL,
+    env: renderThrowEnv('message'),
+  })
+  const navigations = countNavigations(page)
+  const leave = page.getByTestId('leave-run')
+  const view = page.getByTestId('error-message')
+  try {
+    await listLoaded(page)
+    await recordPushes(app)
+    await chooseFromRow(page, 'CUR', 'archive')
+    await expect(rowOf(page, 'CUR')).toHaveCount(0)
+    await expect(page.getByTestId('user-text').first()).toHaveText(FIXTURE.CUR.firstText)
+    await flushRendererErrors(page, userData)
+    const before = rendererErrorLines(userData).length
+
+    await send(page, '继续写。')
+    await expect(view).toBeVisible()
+    if (!running) {
+      hold.resolve()
+      await expect.poll(() => endCodes(app)).toEqual(['completed'])
+    }
+
+    await view.getByTestId('error-message-reload').click()
+    if (running) {
+      // A task is going: the question comes first, and 「停止任务」 stops it, once.
+      await expect(leave).toBeVisible()
+      await leave.getByTestId('leave-stop').click()
+      await expect(leave).toBeHidden()
+      await expect.poll(() => routeCalls(app, 'chat.stop')).toBe(1)
+    } else {
+      await expect(leave).toHaveCount(0)
+      expect(await routeCalls(app, 'chat.stop')).toBe(0)
+    }
+
+    // Back in the session that failed, not in the newest one that is not archived, and the window was
+    // not loaded again.
+    await expect(view).toHaveCount(0)
+    await expect(page.getByTestId('user-text').first()).toHaveText(FIXTURE.CUR.firstText)
+    await expect(page.getByTestId('user-text').last()).toHaveText('继续写。')
+    if (!running) {
+      const reply = page.getByTestId('assistant-message').last()
+      await expect(reply).toContainText('还在写')
+      await expect(reply).toContainText('，写完了。')
+    }
+    await expect(page.getByTestId('composer-input')).toBeVisible()
+    expect(navigations()).toBe(0)
+    expect(await sidebarKeys(page)).not.toContain('CUR')
+
+    // It does not fail again: the switch threw once and is spent.
+    await page.waitForTimeout(500)
+    await expect(view).toHaveCount(0)
+    await flushRendererErrors(page, userData)
+    expect(rendererErrorLines(userData)).toHaveLength(before + 1)
+    expect(navigations()).toBe(0)
+  } finally {
+    hold.resolve()
+    await app.close()
+  }
+}
+
+test('session-basics 验收 29: 「重新载入」 while the task runs asks, stops it and opens the same session again', async () => {
+  await reloadReopensTheSession(true)
+})
+
+test('session-basics 验收 29: 「重新载入」 after the task ended asks nothing and opens the same session again', async () => {
+  await reloadReopensTheSession(false)
 })
 
 test('session-basics 验收 30: a window-wide error warns that reload stops the task, reloads once and does not throw again', async () => {
