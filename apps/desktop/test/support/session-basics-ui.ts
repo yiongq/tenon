@@ -9,11 +9,15 @@
  * adapts that one function if the code lands on other names or shapes. The behaviour the tests ask
  * of them is the spec's, not the adapter's.
  *
- * The modules are reached by a dynamic import through a variable specifier, so a module that does not
- * exist yet fails the one case that loads it ("Failed to load url …") instead of failing the type
- * check or the whole file.
+ * The modules are imported statically now that they exist, so that `vitest related <module>` reaches
+ * the cases that use them (`--mutants` runs only those first); an export that is missing fails the one
+ * case that asks for it.
  */
 import type { SessionListItem } from '@tenon-app/contracts'
+import * as libList from '../../src/renderer/src/lib/session-list.js'
+import * as libMenu from '../../src/renderer/src/lib/session-menu.js'
+import * as libUnread from '../../src/renderer/src/lib/unread.js'
+import * as runtimeList from '../../src/renderer/src/runtime/session-list.js'
 
 // -------------------------------------------------------------------------------------------------
 // Rows
@@ -54,11 +58,20 @@ const LIB_MENU = '../../src/renderer/src/lib/session-menu.ts'
 const LIB_UNREAD = '../../src/renderer/src/lib/unread.ts'
 const RUNTIME_LIST = '../../src/renderer/src/runtime/session-list.ts'
 
-async function exported<T>(path: string, name: string): Promise<T> {
-  const loaded = (await import(path)) as Record<string, unknown>
-  const found = loaded[name]
-  if (typeof found !== 'function') throw new Error(`${path} does not export ${name}`)
-  return found as T
+const MODULES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  [LIB_LIST]: libList,
+  [LIB_MENU]: libMenu,
+  [LIB_UNREAD]: libUnread,
+  [RUNTIME_LIST]: runtimeList,
+}
+
+/** The module behind each path above: imported statically (see the head of this file). */
+function exported<T>(path: string, name: string): Promise<T> {
+  const found = MODULES[path]?.[name]
+  if (typeof found !== 'function') {
+    return Promise.reject(new Error(`${path} does not export ${name}`))
+  }
+  return Promise.resolve(found as T)
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -111,14 +124,15 @@ export async function bodyOf(
   status: 'loading' | 'failed' | 'ready',
   rows: readonly ListRow[],
 ): Promise<SidebarBody> {
-  const loaded = (await import(LIB_LIST)) as Record<string, unknown>
-  const sidebarGroups = loaded['sidebarGroups'] as (rows: readonly ListRow[]) => unknown
-  const sidebarBody = loaded['sidebarBody']
-  if (typeof sidebarBody !== 'function') throw new Error(`${LIB_LIST} does not export sidebarBody`)
-  return (sidebarBody as (status: string, groups: unknown) => SidebarBody)(
-    status,
-    sidebarGroups(rows),
+  const sidebarGroups = await exported<(rows: readonly ListRow[]) => unknown>(
+    LIB_LIST,
+    'sidebarGroups',
   )
+  const sidebarBody = await exported<(status: string, groups: unknown) => SidebarBody>(
+    LIB_LIST,
+    'sidebarBody',
+  )
+  return sidebarBody(status, sidebarGroups(rows))
 }
 
 /**
