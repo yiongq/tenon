@@ -61,6 +61,8 @@ const SENTENCES = [
   '选择',
   '新对话',
   '查看全部',
+  // The way out of the page (review round 1)
+  '返回',
   // What stands where the rows would be
   '还没有对话',
   '还没有归档的会话',
