@@ -4,6 +4,9 @@
     "install": "pnpm install --frozen-lockfile --ignore-scripts",
     "test": "TENON_SANDBOX_TESTS=skip pnpm vitest run --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=reports/vitest.json"
   },
+  "related_gates": {
+    "test": "TENON_SANDBOX_TESTS=skip pnpm vitest related {file} --run --maxWorkers=2"
+  },
   "commit_gates": ["format:check", "lint", "typecheck"],
   "commit_time_limit_s": 30,
   "measured": {
