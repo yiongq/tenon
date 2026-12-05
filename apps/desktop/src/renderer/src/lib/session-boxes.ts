@@ -14,6 +14,11 @@ export interface DeleteFlow {
   readonly working: boolean
   /** How many of the last try main did not delete; the box writes it while it is open. */
   readonly left: number
+  /**
+   * Whoever asked hears each answer: the ids main did not delete. A box that asks again about the
+   * ones left keeps it, so the asker is told about every try, and only the answers.
+   */
+  readonly onAnswer?: (failed: readonly string[]) => void
 }
 
 /**
@@ -32,7 +37,13 @@ export function afterDelete(
   if (failed.length === 0) return { flow: same ? null : now, notice: null }
   if (same && now.open) {
     return {
-      flow: { ids: failed, open: true, working: false, left: failed.length },
+      flow: {
+        ids: failed,
+        open: true,
+        working: false,
+        left: failed.length,
+        ...(flow.onAnswer === undefined ? {} : { onAnswer: flow.onAnswer }),
+      },
       notice: null,
     }
   }
