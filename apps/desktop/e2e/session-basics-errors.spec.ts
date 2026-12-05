@@ -57,6 +57,9 @@ test('session-basics 验收 29: a message-area error during a held run keeps the
     await recordPushes(app)
     expect(await rendererThrowOf(page)).toBe('message')
     await expect(view).toHaveCount(0)
+    // A run of the same error from the start-up that has not been written is ended first, so that what
+    // is counted from here is only what the throw adds.
+    await flushRendererErrors(page, userData)
     const before = rendererErrorLines(userData).length
 
     // A run starts and its first words arrive: the message area, and only it, becomes the error view.
@@ -116,7 +119,11 @@ test('session-basics 验收 29: a message-area error during a held run keeps the
     // And the session that failed draws too, now: what the run said is in it.
     await rowOf(page, 'CUR').click()
     await expect(rowOf(page, 'CUR')).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByTestId('assistant-text').last()).toContainText('还在写')
+    // The reply is two text blocks (the fake endpoint opens one for each step), so the message is
+    // looked at as a whole, not its last block.
+    const reply = page.getByTestId('assistant-message').last()
+    await expect(reply).toContainText('还在写')
+    await expect(reply).toContainText('，写完了。')
     await expect(view).toHaveCount(0)
     await page.waitForTimeout(500)
     await expect(view).toHaveCount(0)
