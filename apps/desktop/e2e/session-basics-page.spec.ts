@@ -18,6 +18,8 @@ import {
   groupKeys,
   groupOf,
   heldReply,
+  heldRouteArrived,
+  holdRoute,
   isShown,
   launchSessions,
   listLoaded,
@@ -860,5 +862,69 @@ test('session-basics 验收 25: batch delete confirms N sessions, deletes them i
     expect(await listedIds(page)).toHaveLength(7)
   } finally {
     await launched.app.close()
+  }
+})
+
+test('session-basics 验收 25: a batch delete answered after the user closed its box leaves the focus where the user is', async () => {
+  const userData = freshProfile('page-delete-late')
+  const { app, page } = await launchSessions(userData)
+  try {
+    await listLoaded(page)
+    await openAllSessions(page)
+    const toggle = page.getByTestId('sessions-select-toggle')
+    const bar = page.getByTestId('sessions-select-bar')
+    const search = page.getByTestId('sessions-search')
+    const confirm = page.getByTestId('delete-dialog')
+    // The rAF that puts the focus on 「选择」 runs a frame or two after the answer; looking sooner
+    // would see the focus where the user left it even if the page was about to take it.
+    const afterFrames = (): Promise<void> =>
+      page.evaluate(
+        () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
+      )
+    const startDelete = async (keys: FixtureKey[]): Promise<() => Promise<void>> => {
+      // main answers the delete only when the test lets it, so that the user can go on meanwhile.
+      const release = await holdRoute(app, 'session.delete')
+      await toggle.click()
+      for (const key of keys) {
+        // oxlint-disable-next-line no-await-in-loop -- one row after another
+        await pageRow(page, key).click()
+      }
+      await batchButton(page, 'delete').click()
+      await page.getByTestId('delete-confirm').click()
+      await expect(page.getByTestId('delete-cancel')).toHaveText('关闭')
+      // 「关闭」 puts the box away; the delete goes on in the background.
+      await page.getByTestId('delete-cancel').click()
+      await expect(confirm).toBeHidden()
+      await expect.poll(() => heldRouteArrived(app)).toBe(true)
+      return release
+    }
+
+    // The focus fell with the box and the bar's button: 「选择」 takes it when the answer comes.
+    const first = await startDelete(['BIG', 'LONG'])
+    await first()
+    await expect(bar).toBeHidden()
+    await expect(pageRow(page, 'BIG')).toHaveCount(0)
+    await afterFrames()
+    await expect(toggle).toBeFocused()
+
+    // The user is typing in the search box when the answer comes: the focus stays there, and the
+    // keys go on landing in it.
+    const second = await startDelete(['MIDX', 'UNR'])
+    await page.getByTestId('sessions-search-toggle').click()
+    await expect(search).toBeFocused()
+    await search.fill('周报')
+    await second()
+    await expect(bar).toBeHidden()
+    await expect.poll(async () => (await listedIds(page)).includes(FIXTURE.MIDX.id)).toBe(false)
+    await afterFrames()
+    await expect(search).toBeFocused()
+    await page.keyboard.type('x')
+    await expect(search).toHaveValue('周报x')
+    expect(await routeCalls(app, 'session.delete')).toBe(2)
+  } finally {
+    await app.close()
   }
 })
