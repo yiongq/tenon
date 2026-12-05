@@ -24,6 +24,7 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppShell } from './components/shell/AppShell'
 import { DeleteSessionsDialog } from './components/shell/DeleteSessionsDialog'
+import { ErrorBoundary, MessageAreaError } from './components/shell/ErrorBoundary'
 import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
 import { RenameDialog } from './components/shell/RenameDialog'
 import { SessionsPage } from './components/shell/SessionsPage'
@@ -40,6 +41,7 @@ import type { UnreadEvent } from './lib/unread'
 import { ChatProvider } from './runtime/ChatProvider'
 import { NavigationContext } from './runtime/conversation'
 import { RESTORE_LIMIT } from './runtime/restore'
+import { RenderThrow, renderThrowCaught } from './runtime/render-throw'
 import { runStateOf } from './runtime/run-state'
 import { createSessionList } from './runtime/session-list'
 import type { DeletePreview } from './runtime/session-list'
@@ -157,9 +159,17 @@ export function App(): JSX.Element {
     (sessionId: string) => leave(() => show(freshConversation(sessionId))),
     [leave, show],
   )
-  /** By id (the banner's 「回去」): its tail first, then the provider remounts on it. */
-  const switchTo = useCallback(
-    (sessionId: string) =>
+  /**
+   * Bumped when the message area is drawn afresh for the session it already shows (its error view's
+   * 「重新载入」): the boundary is keyed with it, so the one that failed is thrown away.
+   */
+  const [reloads, setReloads] = useState(0)
+  /**
+   * By id (the banner's 「回去」): its tail first, then the provider remounts on it. `again` is the
+   * session that is on screen, opened anew.
+   */
+  const openById = useCallback(
+    (sessionId: string, again: boolean) =>
       leave(() => {
         // Taken now, while its tail is read: a New Chat or another 「回去」 in the meantime wins,
         // and this one neither shows nor resumes (§离开会话 第 1、4 条).
@@ -167,14 +177,23 @@ export function App(): JSX.Element {
         void invokeRoute(window.tenon, sessionMessages, { sessionId, limit: RESTORE_LIMIT }).then(
           (result) => {
             if (move !== moves.current) return
+            if (again) setReloads((count) => count + 1)
             show({ sessionId, rows: result.ok ? result.data : [], resumeOnOpen: true })
           },
         )
       }),
     [leave, show],
   )
+  const switchTo = useCallback((sessionId: string) => openById(sessionId, false), [openById])
 
   const navigation = useMemo(() => ({ switchTo }), [switchTo])
+  /**
+   * 「重新载入」 of the message area's error view: the session that failed is opened again by its id
+   * after the leave question (a task that is running is stopped by it), as a switch to it is
+   * (§对 02 的增补, 02 §离开会话 第 4 条). The window is not loaded again: that would open on the
+   * newest session, which is not always this one.
+   */
+  const reloadMessageArea = useCallback(() => openById(current.current, true), [openById])
 
   useEffect(() => {
     void invokeRoute(window.tenon, configGet, {}).then((result) => {
@@ -491,19 +510,28 @@ export function App(): JSX.Element {
           title={named.sessionId === conversation.sessionId ? named.title : ''}
           overlay={pageOpen ? <SessionsPage /> : undefined}
         >
-          <NavigationContext.Provider value={navigation}>
-            <ChatProvider
-              key={conversation.sessionId}
-              sessionId={conversation.sessionId}
-              initialRows={conversation.rows}
-              resumeOnOpen={conversation.resumeOnOpen}
-              onStartSession={startSession}
-              onTitle={noteTitle}
-              canSend={!restoring}
-            >
-              <Thread />
-            </ChatProvider>
-          </NavigationContext.Provider>
+          {/* The message area's own error view (§错误边界): keyed by the session, so another one is drawn
+              afresh; the sidebar, the top bar and the boxes around it are not inside it. */}
+          <ErrorBoundary
+            key={`${conversation.sessionId}:${String(reloads)}`}
+            fallback={<MessageAreaError onReload={reloadMessageArea} onList={openPage} />}
+            onCatch={() => renderThrowCaught('message')}
+          >
+            <RenderThrow at="message" />
+            <NavigationContext.Provider value={navigation}>
+              <ChatProvider
+                key={conversation.sessionId}
+                sessionId={conversation.sessionId}
+                initialRows={conversation.rows}
+                resumeOnOpen={conversation.resumeOnOpen}
+                onStartSession={startSession}
+                onTitle={noteTitle}
+                canSend={!restoring}
+              >
+                <Thread />
+              </ChatProvider>
+            </NavigationContext.Provider>
+          </ErrorBoundary>
           <LeaveRunDialog
             open={leaving !== null}
             onStay={() => {

@@ -792,3 +792,344 @@ M65 已在工作树上实跑：`apps/desktop/test/session-basics*` 里 `deleteFo
 - [建议] 「返回」和 Esc 关页不标已读，点正看着的行却标 · 证据：第 2 轮 · 已修 3117eb4，已复审（三条路共用 closePage，只在窗口有焦点且当前会话未读时标；换会话、新对话、删当前会话走 show()，不经 closePage；e2e 验收 26 两段）
 - [建议] 页的 Esc 不让开着的提示，收提示的 Esc 也退出多选 · 证据：第 2 轮 · 已修 c60a692，已复审（页里能带 data-popup-open 的只有批量钮的提示和行菜单的触发钮，菜单开着时焦点在菜单里；提示收了下一次 Esc 照常，没找到该关页却关不了的情形；e2e 一例）
 - [建议] spec 正文点正看着的那一行一句，删掉了泛指的「它的未读标记随之清掉」，新句子只说 Run 在页后面结束而未读的；实现与修订记录②是任何未读（含手动标的）都清，正文比实现窄 · 证据：git show 79cee78 -- docs/features/session-basics/spec.md；lib/unread.ts → unreadAction 的 opened 分支 · 不修：复审新看到的文字出入，不算进结论，进以后再说
+
+## 实现 · 2026-12-05 · 段 4
+
+提交（按先后，都没推送）：031f226（上翻：`lib/earlier.ts`、`SessionStore.loadEarlier` 与快照的 `earlier`、`EarlierTop`）、69f0df3（错误边界两层、出错文案、`onCaughtError`、测试接缝）、729ff59（测试：假桥补字段）、之后的文档提交（spec 澄清、本记录、plan）。测试作者的 70185ee（单测）、01f64f8（e2e）、11ff552（说明）在这些之前，没动。
+
+澄清（只收紧）：测试作者在 spec 留白处选了六种读法，都写进了 spec 正文（§未读、上翻、错误边界两条与验收 30 各加一句）和修订记录最后一条：游标是显示着的存储最旧一行的 `orderSeq`；`loading` 时再调不开第二次读、`start` 时不读、`failed` 时再读同一页；失败后滚动不自动重试、只有「重试」再读；「最上面那条消息」是底边落在视口顶边之下的第一条；消息区「重新载入」选「留在这里」时出错界面留着、不跳转、不 `chat.stop`；验收 30 重载之后 `renderer.error` 的行数不再增加。逐条核过：没有放宽要求、没有新机制、没有改已合入的接口（preload 多的 `e2eRenderThrow` 与 `--tenon-render-throw` 是 spec 测试接缝一段原文写的），不需要 owner 点名。
+
+测试改动：apps/desktop/test/session-store.test.ts · `fakeBridge` · 预加载桥新增必填字段 `e2eRenderThrow`，假桥补 `e2eRenderThrow: null`，没改任何断言（729ff59，单独一个提交）。其余测试文件没动。
+
+实现验证：没启动 Electron，没在本地跑 e2e。无头 Chromium 加 `window.tenon` 桩（桩在草稿目录，不入仓库；服务已关）里，对构建出的渲染端按两个新 e2e 的步骤走了一遍：450 条的会话先显示最后 200 条，没滚动前不读、不写提示；滚到顶部附近读到 400 条，原来最上面那条的位置差 ≤ 2px（页读回来时视口在近顶部、在最顶部、读的时候用户还在滚动，三种都量了）；再翻一次到 450 条后不再请求，第一条在最前；失败时写「更早的消息没读出来」与「重试」，滚动不自动重试，点「重试」读同一页；快速滑动再滚只读两次。消息区出错：只剩消息区换成出错界面、侧栏还能点，`renderer.error` 一行；有任务在跑时点「重新载入」弹离开确认，「留在这里」出错界面还在、`chat.stop` 0 次、没重载；「回到列表」打开全部会话页；`sessionStorage` 的键已写。整窗出错：「界面出错了」、停任务那一句与「重新载入」，`renderer.error` 一行；点「重新载入」后是正常界面。桩里看到的与 CI 上的 Electron 可能不同的地方见 plan.md 交接。
+
+检查：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 无报错；全量 `pnpm vitest run --maxWorkers=2`：3 个文件败、370 过、4 跳过（377 个文件），6 例败 6886 例过 150 跳过，败的是沙箱里 `spawn EPERM` 的 `stop-tree`（4 例）、`file-bridge-fs`（1 例）、`snapshot-git`（1 例），单跑这三个文件也是这 6 例；`python3 .sdd/spec-check.py` 在写文档之前拦 0、警 3（plan 没动、overview 没动、session-store.test.ts 那一行）。`--mutants` 整个门禁没在本机跑。
+
+突变：登记 M66–M74 共 9 个，都在工作树上实跑过：每个打上之后，`apps/desktop/test/session-basics-earlier.test.ts`、`session-basics-render-throw.test.ts`、`session-store.test.ts` 里有例变红，恢复后原样（`git status` 干净）。M66 红在三个「不到一屏就读」的例（599/600、700/900、0），M67 与 M68 红在验收 27 的两个读页用例，M69 红在「同一时刻只有一次读」，M70 红在拼接顺序与失败重试几例，M71 红在失败后的 `failed` 状态，M72 红在顶部写「更早的消息没读出来」那一例，M73 红在十个「别的值不开」的例，M74 红在「安装版根本不读环境变量」那一例。注意：M66、M72、M73、M74 改的文件（`lib/earlier.ts`、`main/render-throw-seam.ts`）测试支持文件是用拼出来的路径动态导入的，`vitest related` 找不到测试（实测「No test files found」），`--mutants` 对这四个会退回全量 `test` 门禁，耗时比其他的长（见 plan.md Open）。不登记：滚动触发与视口钉位（验收 27 的 2px）、两层边界的接线、重载与 `sessionStorage` 只抛一轮、「回到列表」与「留在这里」的去向（验收 29、30）只有 e2e 能杀。
+
+### 突变 M66 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/earlier.ts
+原文：
+```
+  return top.earlier === 'idle' && top.scrollTop < top.clientHeight
+```
+改成：
+```
+  return top.earlier === 'idle' && top.scrollTop < top.clientHeight / 2
+```
+
+### 突变 M67 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+page.length < RESTORE_LIMIT ? 'start' : 'idle'
+```
+改成：
+```
+page.length <= RESTORE_LIMIT ? 'start' : 'idle'
+```
+
+### 突变 M68 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+this.#oldest = first.orderSeq
+```
+改成：
+```
+this.#oldest = first.entryId
+```
+
+### 突变 M69 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+if (earlier === 'loading' || earlier === 'start') return
+```
+改成：
+```
+if (earlier === 'start') return
+```
+
+### 突变 M70 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+turns: [...threadFromRows(page).turns, ...model.turns]
+```
+改成：
+```
+turns: [...model.turns, ...threadFromRows(page).turns]
+```
+
+### 突变 M71 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+this.#set({ earlier: 'failed' })
+```
+改成：
+```
+this.#set({ earlier: 'idle' })
+```
+
+### 突变 M72 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/earlier.ts
+原文：
+```
+earlier === 'loading' || earlier === 'failed' ? earlier : null
+```
+改成：
+```
+earlier === 'loading' ? earlier : null
+```
+
+### 突变 M73 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/main/render-throw-seam.ts
+原文：
+```
+return value === 'message' || value === 'window' ?
+```
+改成：
+```
+return value !== undefined && value !== '' ?
+```
+
+### 突变 M74 · session-basics 验收 30 · 门禁 test
+
+文件：apps/desktop/src/main/render-throw-seam.ts
+原文：
+```
+  if (isPackaged) return []
+```
+改成：
+```
+  if (isPackaged && env[RENDER_THROW_ENV] === undefined) return []
+```
+
+## 实现 · 2026-12-05 · 段 4 评审第 1 轮之后
+
+提交（按先后，都在 1003a81 之上，没推送；评审记录由 lead 写，这里不动）：938dba9（e2e 验收 29 的断言）、c74b3c6（单测补空档，当前代码上绿、对应突变下红）、d54d204（e2e：重新载入落回同一个会话，先红）、95d80fd（修：按 id 重新打开）、61e3f3e（测试：出错界面的焦点与拖动带，先红）、06ff1c3（修）、6e86e52（测试：改成静态导入）、8f4dab7（测试：拖动带的断言收紧）、93e1884（测试：ui 支持文件也改静态导入），之后是文档提交。
+
+处置：
+- major 1（消息区「重新载入」整窗重载，落到 `session.latest`）：d54d204 在 `session-basics-errors.spec.ts` 加两例（有 Run 时点「停止任务」、没有 Run 时无提问）：先把 CUR 归档，让 `session.latest` 不是 CUR，抛错后点「重新载入」，断言回来的还是 CUR（首条用户文字是夹具里 CUR 的首句、末条是「继续写。」）、`navigations()` 为 0、`chat.stop` 为 1（没有 Run 时 0）、第二轮不再抛、`renderer.error` 只多一行。先红的原因：旧代码 `window.location.reload()` 整窗重载，回到 `session.latest`（跳过已归档），断言的会话不对；e2e 没在本地跑，同样的步骤在无头 Chromium 桩里旧代码红、新代码绿。95d80fd：`App.tsx` 的 `switchTo` 与 `reloadWindow` 合成 `openById(sessionId, again)`，过 `leave(...)` 之后按 id 读尾部再 `show`；`again` 时重载计数加一，消息区边界的 key 是「会话 id 加计数」，同一个 id 重新画。接缝一轮用完不再抛（`sessionStorage` 的键），修复没有重抛接缝。
+- major 2（验收 29 第一例 `.last()` 只看第二段文字）：938dba9 改看整条 `assistant-message`，两段都断言（「还在写」与「，写完了。」）；`before` 取在 `flushRendererErrors` 之后，与整窗那一例一致；第 119 行之后的步骤（出错界面不再出现、过 500 ms 仍没有）对照实现重读过，没有再发现别的问题。
+- N1、N2、N7、N12（c74b3c6，都是 `session-basics-earlier.test.ts` 新加的用例）：N1 失败后滚动（0、300、599 px）不再读；N12 的表里加「恰好一屏（scrollTop 600、clientHeight 600）不读」一行；N2 开窗不满 200 行（0、2、120、198 行）是 `start`、恰好 200 行是 `idle`；N7 见下。这几条在当前代码上本来就绿（是没人守的行为，不是 bug 复现），所以不存在「先在现有代码上红」；它们各自对应的突变下红，见下面 M75–M78。
+- N7（上翻回来的页上有 Agent 调用，要不要读它的子任务）：先查 spec。presentation-r1（已 implemented）§结算行与不变量 5 要求子会话的调用并进结算行、读 `session.messages` 的 `handoff.childSessionId`；一页新接上来的消息里有 Agent 调用，不读就画不出这一行，所以 `loadEarlier` 末尾的 `#refreshChildren()` 是 spec 要求的，现状合规；只补测试，没有加行为，plan 的 Open 里不用记。
+- spec 正文与修订记录：读在途时用户又滚动过的，钉在页接上之前最后一次滚动时最上面的那条（只收紧）；另外按评审的「重新载入按 id 重新打开」「出错界面的焦点落点与拖动带」写进正文，修订记录最后一条写全。
+- 焦点（61e3f3e 测试、06ff1c3 修）：两种出错界面出现后焦点落在标题（`tabIndex=-1`，`useEffect` 里 `focus()`），一次 Tab 到「重新载入」；与仓库里对话框的做法一致（`GrantDialog` 的 `initialFocus` 落在安全的一端、`ApprovalCard` 的 `tabIndex={-1}`）。e2e 在验收 29、30 各加标题 `toBeFocused` 与 Tab 后按钮 `toBeFocused`。
+- 拖动带（同上两个提交）：`WindowError` 顶上放一条 `app-drag` 带（高 `ctl-h-lg`），按钮在带外；单测 61e3f3e 渲染 `WindowError`，要求有 `app-drag` 元素且其中没有 `<button`，8f4dab7 改成按嵌套深度逐个 `app-drag` 元素查。真正的拖动只有 macOS 上才有，e2e 看不到，这一条只有单测守。
+- 「失败后再滚动不自动重试」（评审第 9 条）：行为不变；owner 2026-12-05 点名同意，spec 修订记录把它从「澄清（只收紧）」挪出来单列为「改动」，问题与选项原文记在 decisions.md「owner 原话」。
+- 相关测试（第 10 条）：6e86e52、93e1884，查到的与结果见下面「related」一段。
+
+测试改动：apps/desktop/e2e/session-basics-errors.spec.ts · 验收 29 第一例（消息区出错、Run 在途） · 断言从 `assistant-text` 的 `.last()` 改成整条 `assistant-message` 并多断言第一段，`before` 前加刷日志；原来的断言只看第二段、近乎没断言，改后更严，不是改弱（938dba9）。
+测试改动：apps/desktop/test/session-basics-earlier.test.ts · 只新加，既有用例不动（c74b3c6）。
+测试改动：apps/desktop/e2e/session-basics-errors.spec.ts · 验收 29、30 · 只新加（重新载入两例、焦点断言），不动原有断言（d54d204、61e3f3e）。
+测试改动：apps/desktop/test/session-basics-error-views.test.ts · 新文件，拖动带一例（61e3f3e），8f4dab7 收紧，没有旧断言可改。
+测试改动：apps/desktop/test/support/session-basics-page.ts、session-basics-page-flow.ts、session-basics-ui.ts 与 session-basics-boxes.test.ts · 把拼出来的路径动态导入改成静态导入（6e86e52、93e1884）；适配器的形状不变，没有改任何用例的断言，只是让 `vitest related` 找得到；缺导出时仍是那一例报错，不是整个文件。
+
+实现验证：没启动 Electron，没在本地跑 e2e。无头 Chromium 加 `window.tenon` 桩（草稿目录，不入仓库）里：旧代码点「重新载入」后窗口导航、回到别的会话，新代码按 id 回到出错的那个会话，没有导航，`chat.stop` 次数对；两种出错界面出现后焦点在标题上、Tab 到按钮。
+
+检查（9 个提交加文档提交之上）：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 无报错；全量 `pnpm vitest run --maxWorkers=2`：3 个文件败、371 过、4 跳过（378 个文件），6 例败 6897 例过 150 跳过，败的还是沙箱里 `spawn EPERM` 的 `stop-tree`（4 例）、`file-bridge-fs`（1 例）、`snapshot-git`（1 例）。`--mutants` 整个门禁没在本机跑。
+
+related：`vitest related <文件>` 跟静态导入和字面量的动态导入，不跟变量路径的动态导入。6e86e52 之前，测试支持文件（`support/session-basics-page.ts`、`session-basics-page-flow.ts`）与 `session-basics-boxes.test.ts` 用变量路径导入，下面几个文件 `related` 找不到任何测试（实测 No test files found），`--mutants` 对它们的突变退回全量门禁：`lib/session-boxes.ts`（M46、M47、M56）、`lib/session-select.ts`（M51–M53、M61、M64）、`lib/session-page.ts`（M58–M60、M62、M63、M65）、`lib/earlier.ts`（M66、M72）、`main/render-throw-seam.ts`（M73、M74）。6e86e52 改成静态导入。93e1884 补 `lib/session-list.ts` 的 M45（`sidebarBody`）：它有别的测试静态导入，`related` 找得到测试但找不到杀它的那一例（只经 `support/session-basics-ui.ts` 的变量路径），所以 `related` 全绿、退回全量才被杀；`support/session-basics-ui.ts` 一并改成静态导入。6e86e52 之后把登记在这份 log 里的突变逐个打上、只跑 `vitest related`，只有 M45 全绿；93e1884 之后 M1、M2、M3、M20、M28–M80（含 packages/kernel 的 M1、M3）全部变红，每个文件恢复后 `git status` 干净。session-basics 的测试里还剩一处变量路径导入：`session-basics-sidebar.test.ts` 里读 `INITIAL_FOLDED`（`runtime/session-ui.ts`）的一例；`runtime/session-ui.ts` 没有登记突变，没动。
+
+### 突变 M75 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/earlier.ts
+原文：
+```
+  return top.earlier === 'idle' && top.scrollTop < top.clientHeight
+```
+改成：
+```
+  return (top.earlier === 'idle' || top.earlier === 'failed') && top.scrollTop < top.clientHeight
+```
+
+### 突变 M76 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+earlier: rows.length < RESTORE_LIMIT ? 'start' : 'idle',
+```
+改成：
+```
+earlier: 'idle',
+```
+
+### 突变 M77 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+    // An Agent call on the page has child rows to read, as one of the tail does.
+    void this.#refreshChildren()
+```
+改成：
+```
+    // An Agent call on the page has child rows to read, as one of the tail does.
+```
+
+### 突变 M78 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/earlier.ts
+原文：
+```
+  return top.earlier === 'idle' && top.scrollTop < top.clientHeight
+```
+改成：
+```
+  return top.earlier === 'idle' && top.scrollTop <= top.clientHeight
+```
+
+### 突变 M79 · session-basics 验收 30 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/components/shell/ErrorBoundary.tsx
+原文：
+```
+      <div className="app-drag ctl-h-lg shrink-0" />
+```
+改成：
+```
+      <div className="ctl-h-lg shrink-0" />
+```
+
+### 突变 M80 · session-basics 验收 30 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/components/shell/ErrorBoundary.tsx
+原文：
+```
+      className="flex h-screen w-screen flex-col bg-surface-0 text-center"
+```
+改成：
+```
+      className="app-drag flex h-screen w-screen flex-col bg-surface-0 text-center"
+```
+
+突变（本轮）：登记 M75–M80，都在工作树上实跑过，`vitest related` 就变红，恢复后原样：M75 红在「失败后滚动不再读」的三例（0、300、599 px，验收 28），M76 红在开窗不满 200 行的四例（0、2、120、198 行，验收 27），M77 红在「上翻回来的页上有 Agent 调用，读它的子任务」一例（验收 28），M78 红在「只在离顶部不到一屏时读」一例（恰好一屏那一行，验收 27），M79、M80 都红在 `session-basics-error-views.test.ts` 的「拖动带」一例（验收 30；M79 去掉带，M80 把 `app-drag` 放到整窗根上，按钮落进带里）。不登记：重新载入按 id 重开、焦点落点（只有 e2e 杀得了）。
+
+## 更正 · 2026-12-05 · 段 4 的实现记录
+
+上面「实现 · 2026-12-05 · 段 4」几处写得不对，原文不动，在这里更正：
+- M66（`lib/earlier.ts`，`< top.clientHeight` 改成 `< top.clientHeight / 2`）红的例是 300/600、599/600、700/900（scrollTop/clientHeight），不是「599/600、700/900、0」：scrollTop 为 0 时两个式子都成立，这一例杀不了它。评审第 1 轮指出，已按实测重看：三个红例是上面这三个。
+- 那一段把「失败后滚动不自动重试」算进六处只收紧的澄清，说「不需要 owner 点名」，不对：这是改了 spec 原文的触发句（字面上失败后再滚也会读），是改动不是澄清。owner 2026-12-05 点名同意，spec 修订记录已拆成「五处澄清」与单列的一条「改动」；那一段的「六种读法」应读作五处澄清加这一处改动。
+- 那一段说 M66、M72、M73、M74 的 `vitest related` 找不到测试、`--mutants` 退回全量：6e86e52 起已经找得到，plan 的 Open 对应一条已更新。
+
+## 评审 · 2026-12-05 · 审过 1003a81
+
+结论：不通过（实现评审第 1 轮，全量，heavy：阻断 0、主要 2、建议 8；另有 1 处澄清要 owner 点名）    评审：新上下文子 agent（Opus），只读；读了 spec §未读、上翻、错误边界 §一直要成立的规矩 §防谁和怎么定级 §对 02 的增补 验收 27–31 与修订记录最后一条、02 §离开会话、decisions、本文件「实现 · 2026-12-05 · 段 4」、plan、4460a40..1003a81 的全部代码与测试；e2e 没在本地跑，看的是 CI（#127，1003a81）：330 过、1 败（验收 29）、6 跳过，27、28、30 绿
+突变：实跑登记的 M66–M74 共 9 个，在 5 个文件（139 例）上各红在本意那一例；M66 红的是 300/600、599/600、700/900（上一条记录写的「0」不对）。另出 5 个：N15（读回来后用读之前取的 model）被「流式中读更早一页」那例杀死；N1（`wantsEarlier` 在 failed 也读）、N2（打开时一律 idle）、N7（读页后不读子任务记录）、N12（正好一屏也读）在 `--project desktop` 全量（227 个文件）上存活，失败的只有沙箱已知的 6 例；运行后 `git status` 干净
+原文：私有笔记（另记）。
+发现：
+- [major] 消息区「重新载入」是整窗重载：回来的是 `session.latest`（最新、没归档的），New Chat 开的窗口回到空白新对话，也不续跑；spec §对 02 的增补 写的是过离开确认「之后按第 4 条切换」（02 §离开会话 第 4 条：按 id 读尾部、换 key 重挂、`approval.current`、`approval.resume`） · 证据：`App.tsx` → `reloadWindow` 是 `leave(() => window.location.reload())`，恢复 effect 取 `sessionLatest`、`resumeOnOpen: false`，`startsNewChat` 时跳过恢复；照做：侧栏点开一个不是最新的（或已归档的）会话 → 消息区出错 → 「重新载入」→ 显示的是最新的那个会话；验收 29 只走「留在这里」，「停止任务」之后落在哪里没有用例；定级表没有对应行，按段三第 1 轮同类（正文与实现不符）定 major · 已修 95d80fd
+- [major] 验收 29 的 e2e 在 CI 上红，错在测试的断言：`heldReply` 的两段文字是两个 text 块，`assistant-text` 每块一个，`.last()` 只拿到「，写完了。」 · 证据：CI e2e（run 47486774277）`session-basics-errors.spec.ts:119` 期望含「还在写」实得「，写完了。」，之前的断言都过了；`test/support/fake-anthropic.ts` 每个 text 步骤开一个 content block；`StreamdownText` 每块一个 `data-testid="assistant-text"`；通过的标准要每条验收的用例全绿 · 已修 938dba9
+- [建议] ③「失败后滚动不自动重试」没有测试，`wantsEarlier` 表也缺「正好一屏」 · 证据：突变 N1、N12 全量存活；单测表没有 failed 行和 600/600，e2e 28 失败后没有再滚动 · 已修 c74b3c6
+- [建议] 打开时不满 200 行就是 `start` 没有测试：改坏后短会话滚到顶会多读一次、闪一下「正在加载」 · 证据：突变 N2 全量存活 · 已修 c74b3c6
+- [建议] 更早一页里的 Agent 调用不读子任务记录没有测试（夹具只有 Read） · 证据：突变 N7 全量存活；尾部那页在 `open()` 里读子任务 · 已修 c74b3c6
+- [建议] 读在途时又滚动，钉的是页接上之前最后一次滚动时最上面那条，正文写「读之前」；实现更合理（不把正往上滑的用户拉回去），应补进正文与修订记录（澄清） · 证据：`EarlierTop` → `onScroll` 的 loading 分支重取 `pin` · 已修 7219864
+- [建议] 出错界面出现后焦点落到 body（输入框随消息区卸掉；spec 没写焦点去处） · 证据：`MessageAreaError`、`WindowError` 没有焦点处理 · 已修 06ff1c3
+- [建议] 整窗出错界面在 macOS 上拖不动窗口 · 证据：`hiddenInset` 标题栏，拖动区只在 `.app-drag`（theme.css），`WindowError` 整窗替换后没有它 · 已修 06ff1c3
+- [建议] 上一条记录 M66 红的三例写错一处（「0」应为 300/600） · 证据：实跑 M66 的失败用例名 · 已修 7219864
+- [建议] e2e 29 取 `before` 之前没 flush，启动后若已有一串未写计数的相同 `renderer.error`，会多冲出一行而误红 · 证据：`AppLog` → `merged`/`flushRun`；验收 30 那段是先 flush 再取的 · 已修 938dba9
+- 需要 owner 点名：③（失败后滚动不自动重试）不是单纯收紧：原文「离顶部不到一屏时……读」字面上在 failed 也读，这句去掉了这条读；建议同意。major 1 若选保留整窗重载，要改 §对 02 的增补「之后按第 4 条切换」，也要点名。 · 交 owner：2026-12-05 点名同意③（只靠重试钮），原话在 decisions.md「owner 原话」；major 1 照 spec 改了，不用点名
+- 其余判过的：澄清 ①②④⑤⑥ 只收紧；接缝在安装版够不着（主进程不读变量、preload 再校验、渲染端没有别的入口），够得着也不在定级表里；`onCaughtError` 记一行、经已有脱敏与截断、没有新增外泄；整窗重载经 `watchOwner` 停 Run；729ff59 没改弱；overview.md 不用改（preload 那行没列 `startsNewChat`，`e2eRenderThrow` 是接缝）；450 条渲染开销没量（spec 已接受）。
+
+## 实现 · 2026-12-05 · 段 4 评审第 2 轮之后
+
+提交（按先后，都在 1b45153 之上，没推送；第 2 轮评审记录由 lead 写，这里不动）：7e42025（只含测试，先红）、2ec95e5（修）、a65ccbc（测试：单测改静态导入），之后是文档提交。
+
+处置：[major] 出错界面无条件抢焦点（06ff1c3 带出的退化）。
+- 先红（7e42025）：e2e 一例，`session-basics-errors.spec.ts` 的验收 29「an error that comes while the top bar title is being edited leaves the focus, the typed words and the name alone」：回复在第一段文字之前就扣住（`wait` 步骤放在 `text` 之前，Run 在跑、文字没到），点开顶栏标题、填「改到一半」，放行；断言消息区出错之后焦点还在标题输入框、值还是「改到一半」、错误界面的标题没拿到焦点、过 500 ms 仍如此、`session.rename` 0 次；按 Esc 标题复原、仍 0 次。单测 `session-basics-error-focus.test.ts` 四例（`takesFocus` 当时不存在，用例在运行时报「Cannot find module」，不是类型检查）。e2e 没在本地跑；同样的步骤在无头 Chromium 加 `window.tenon` 桩（草稿目录，不入仓库）里：旧代码，标题输入框丢焦点并被卸掉，`session.rename` 1 次；侧栏行丢焦点；输入框在消息区里、或焦点在页面上时标题拿焦点（原有行为）。
+- 修（2ec95e5）：新增 `lib/error-focus.ts` 的 `takesFocus(active, page)`，`active` 为 null、`body`、`documentElement` 才为真；`ErrorBoundary.tsx` 的 `Heading` 在 effect 里问 `takesFocus(document.activeElement, document)`，整窗那一层传 `always`、照旧无条件拿。判法取「effect 里看 `document.activeElement`」，没有在 `componentDidCatch` 里记：React 提交时先取下旧的消息区节点、再跑 effect，消息区里原有的焦点此时已落到 `body`，与「已落到页面上」是同一条判；`componentDidCatch` 也在提交之后跑，拿不到出错前的焦点，`getDerivedStateFromError` 是静态方法、拿不到实例，要记就得在渲染阶段另写，更绕。新代码在同一个桩里：标题输入框焦点还在、值「改到一半」、`session.rename` 0 次；侧栏行焦点还在；输入框在消息区里、焦点在页面上时标题仍拿到焦点；整窗那一层标题拿焦点、Tab 到按钮、拖动带都在。
+- spec：§未读、上翻、错误边界 的那一句加条件，修订记录另加一行（旧行不动）；是收紧，不用 owner 点名。
+
+测试改动：没有改弱任何已有测试，都是新加：apps/desktop/e2e/session-basics-errors.spec.ts（一例）、apps/desktop/test/session-basics-error-focus.test.ts（新文件，四例）。a65ccbc 把单测的变量路径导入改成静态导入，用例与断言没动，只为让 `vitest related` 找得到杀突变的用例。
+
+检查：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 无报错；`apps/desktop/test/session-basics*` 33 个文件 408 例全过（`TENON_SANDBOX_TESTS=skip`）；全量 Vitest 这一轮没重跑（上一轮 6897 过、6 败，都是沙箱里已知的 `stop-tree`、`file-bridge-fs`、`snapshot-git`）；`python3 .sdd/spec-check.py` 只拦评审类（结论「不通过」与「审过之后又改了」），等第 2 轮评审记录与复审。`--mutants` 整个门禁没在本机跑。e2e 没在本地跑，没启动 Electron。
+
+### 突变 M81 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/error-focus.ts
+原文：
+```
+  return active === null || active === page.body || active === page.documentElement
+```
+改成：
+```
+  return active === null || active === page.documentElement
+```
+
+### 突变 M82 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/error-focus.ts
+原文：
+```
+  return active === null || active === page.body || active === page.documentElement
+```
+改成：
+```
+  return true
+```
+
+### 突变 M83 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/error-focus.ts
+原文：
+```
+  return active === null || active === page.body || active === page.documentElement
+```
+改成：
+```
+  return active === null || active === page.body
+```
+
+### 突变 M84 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/error-focus.ts
+原文：
+```
+  return active === null || active === page.body || active === page.documentElement
+```
+改成：
+```
+  return active === page.body || active === page.documentElement
+```
+
+突变（本轮）：登记 M81–M84，都在工作树上实跑过，只跑 `vitest related apps/desktop/src/renderer/src/lib/error-focus.ts` 就变红，恢复后原样：M81 红在「焦点落到页面上，出错界面拿」一例，M82 红在「顶栏标题、侧栏行或框里有焦点，出错界面不拿」与「没有 body」两例，M83 红在「焦点落到页面上」一例，M84 红在「没有焦点，出错界面拿」一例。不登记：`Heading` 问不问 `takesFocus`、整窗那一层传 `always`（要真页面的 effect，只有 e2e 杀得了，e2e 的验收 29 新例与验收 30 守着）。
+
+## 评审 · 2026-12-05 · 审过 1b45153
+
+结论：不通过（实现复审第 2 轮，增量：只看 1003a81..1b45153；阻断 0、主要 1（本轮修复带出的退化）；第 1 轮 2 条主要、8 条建议都已修好）    评审：新上下文子 agent（Opus），只读；读了第 1 轮的发现与处置、修复的 diff、spec §未读、上翻、错误边界 §对 02 的增补 与修订记录最后三行、02 §离开会话、decisions「owner 原话」、log「实现 · 2026-12-05 · 段 4 评审第 1 轮之后」与「更正」；e2e 没在本地跑，看的是 CI（#127，1b45153）：ci、e2e、sandbox-macos 全绿（e2e 19 分 19 秒，含改过的验收 29 与新加的几例）
+突变：复审不出新突变；实跑登记的 M75–M80 全部 6 个与 M69、M73，在 3 个文件（50 例）上 8/8 变红，都红在本意那一例；M75、M77、M79 用 `vitest related <被改文件>` 就红；运行后 `git status` 干净
+发现：
+- [major] 消息区「重新载入」是整窗重载，落到 `session.latest` · 证据：第 1 轮 · 已修 95d80fd，已复审（`openById` 过离开确认后按 id 读尾部、边界 key 带重载计数；「留在这里」原样、「停止任务」先 `chat.stop` 再重开；接缝接住即撤；d54d204 归档 CUR 后两条路都回到 CUR、导航 0 次）
+- [major] 验收 29 的 e2e `.last()` 只看第二段文字 · 证据：第 1 轮 · 已修 938dba9，已复审（改看整条 `assistant-message`；CI 见评审行）
+- [建议] ③ 失败后滚动不重读没测、表缺「正好一屏」 · 证据：第 1 轮 · 已修 c74b3c6，已复审（M75、M78 红）
+- [建议] 打开不满 200 行就是 `start` 没测 · 证据：第 1 轮 · 已修 c74b3c6，已复审（M76 红）
+- [建议] 更早一页里的 Agent 调用不读子任务没测 · 证据：第 1 轮 · 已修 c74b3c6，已复审（M77 红）
+- [建议] 读在途时又滚动钉哪一条，正文没写 · 证据：第 1 轮 · 已修 7219864，已复审
+- [建议] 出错界面出现后焦点落到 body · 证据：第 1 轮 · 已修 06ff1c3，已复审（带出下面那条退化）
+- [建议] 整窗出错界面拖不动窗口 · 证据：第 1 轮 · 已修 06ff1c3，已复审（M79、M80 红）
+- [建议] 上一条记录 M66 红的三例写错 · 证据：第 1 轮 · 已修 7219864，已复审
+- [建议] e2e 29 取 `before` 前没 flush · 证据：第 1 轮 · 已修 938dba9，已复审
+- [major] 出错界面一出现就无条件抢焦点（本轮修复带出的退化）：消息区出错由数据触发，用户正在顶栏改标题时，标题拿走焦点，`TitleInput` 失焦即存，打了一半的标题被存下；侧栏行的焦点也被拿走；改名框开着时焦点被陷阱弹回并全选（按 Radix FocusScope 源码推断） · 证据：`ErrorBoundary.tsx` → `Heading` 的 `useEffect(() => heading.current?.focus(), [])` 不看焦点原在哪；顶栏、侧栏在消息区边界外，`AppShell` 只在页开着时给消息区 `inert`；`TopBar.tsx` → `TitleInput` 的 `onBlur={() => finish(true, false)}`；1003a81 上不动焦点，06ff1c3 才加；spec 新句「两种出错界面一出现，键盘焦点落在它们的标题上」没有条件，理由只在焦点原在消息区时成立；定级表没有焦点这一行，按段三第 2 轮同类退化（晚到的删除答复抢焦点）定 · 已修 2ec95e5
+- 需要 owner 点名：本轮没有新的（上面那条按收紧改 spec 那句即可；若保留无条件抢焦点才要点名）
+- 其余判过的：静态导入没改任何断言、缺导出仍是那一例报错、没有 mock 或模块级状态，隔离不变；7219864 的「读在途时又滚动」「按 id 重开」是澄清，「焦点与拖动带」是收紧（焦点半句要加条件）；③ 单列为改动，owner 原话在问题与选项说明里点了 session-basics（lead 转交，逐字与否无从核对）；旧修订行原地改写、重开后焦点落 body，记以后再说
+
+## 评审 · 2026-12-05 · 审过 b4023a0
+
+结论：通过（实现复审第 3 轮，增量：只看 1b45153..b4023a0；阻断 0、主要 0；第 2 轮的 1 条主要已修好；e2e 以 CI 为准）    评审：新上下文子 agent（Opus），只读；读了第 2 轮的发现与处置、修复的 diff、spec §未读、上翻、错误边界 与修订记录最后一行、log「实现 · 2026-12-05 · 段 4 评审第 2 轮之后」、TopBar 的 `SessionTitle` 与 `TitleInput`、`runtime/session-list.ts` 的行更新、React DOM 提交时的焦点还原；e2e 没在本地跑，看的是 CI（#127）：b4023a0（run 47500464433）评审时待 CI，之后 ci、e2e（19 分 52 秒，含 7e42025 新加的一例）、sandbox-macos 全绿；1b45153（run 47491672246）也全绿
+突变：复审不出新突变；实跑登记的 M81–M84 全部 4 个，只跑 `vitest related lib/error-focus.ts` 就 4/4 变红，都红在本意那一例；`Heading` 问不问 `takesFocus`、整窗传 `always` 只有 e2e 杀得了，不登记；运行后 `git status` 干净
+发现：
+- [major] 出错界面一出现就无条件抢焦点（第 2 轮，06ff1c3 带出的退化） · 证据：第 2 轮 · 已修 2ec95e5，已复审（`Heading` 在 effect 里问 `takesFocus(document.activeElement, document)`，只在 null、body、documentElement 时拿，整窗传 `always`；React 先在 mutation 阶段删掉消息区子树再跑 passive effect，被删元素不在 `restoreSelection` 还原之列，所以原在消息区里的焦点此时已在 body，顶栏、侧栏、模态框、页（inert）里的不动；7e42025 的 e2e 在顶栏改标题时放行文字，断言焦点、值不变、`session.rename` 0 次；`TitleInput` 只在行消失或 `editing` 变化时卸掉，session-list 只合并不清空，不会重挂；验收 29、30 的「标题获得焦点」仍成立）
+- 需要 owner 点名：没有（spec 那句加条件，相对 owner 认过的原文是收紧；修订记录另加一行，旧行不动）
+- 其余判过的：a65ccbc 只改导入方式，四例断言逐字不变；log.md 本增量只追加（+82/−0）；plan「当前」写「没推送」已过时，记以后再说
