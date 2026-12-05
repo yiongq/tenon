@@ -19,26 +19,41 @@ beforeAll(async () => {
   i18n = await createI18n('zh-CN', () => {})
 })
 
-const VIEWS = '../src/renderer/src/components/shell/ErrorBoundary.tsx'
-
 async function windowErrorHtml(): Promise<string> {
-  const { WindowError } = (await import(VIEWS)) as { WindowError: FunctionComponent }
-  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(WindowError)))
+  // A literal specifier, so that `vitest related <ErrorBoundary.tsx>` reaches this case; the test
+  // project sets no `--jsx`, so the type check does not resolve a .tsx module.
+  // @ts-expect-error TS6142: the module is only rendered, never type-checked from here
+  const loaded = (await import('../src/renderer/src/components/shell/ErrorBoundary.tsx')) as {
+    WindowError: FunctionComponent
+  }
+  return renderToStaticMarkup(
+    createElement(I18nextProvider, { i18n }, createElement(loaded.WindowError)),
+  )
+}
+
+/** The element that opens at `start` of `html`, through its own closing tag (same-name tags nest). */
+function elementAt(html: string, start: number, tag: string): string {
+  const tags = new RegExp(`<${tag}[\\s>/]|</${tag}>`, 'g')
+  tags.lastIndex = start
+  let depth = 0
+  for (let found = tags.exec(html); found !== null; found = tags.exec(html)) {
+    depth += found[0].startsWith('</') ? -1 : 1
+    if (depth === 0) return html.slice(start, found.index + found[0].length)
+  }
+  return html.slice(start)
 }
 
 describe('session-basics 验收 30: the window error view can drag the window', () => {
-  it('session-basics 验收 30: it has a drag region, and its button is not inside it', async () => {
+  it('session-basics 验收 30: it has a drag region, and its button is not inside any', async () => {
     const html = await windowErrorHtml()
     expect(html).toContain('data-testid="error-window"')
-    // An element with the `app-drag` class: the band the title bar's drag region is.
-    const band = /<(\w+)[^>]*class="[^"]*\bapp-drag\b[^"]*"[^>]*>/.exec(html)
-    expect(band, 'no element of the view has app-drag').not.toBeNull()
-    // Whatever it holds, the button is not among it: it is drawn after the band, outside it.
-    const start = band?.index ?? 0
-    const tag = band?.[1] ?? 'div'
-    const close = html.indexOf(`</${tag}>`, start)
-    const inside = html.slice(start, close)
-    expect(inside).not.toContain('<button')
     expect(html).toContain('data-testid="error-window-reload"')
+    // Every element with the `app-drag` class: the band the title bar's drag region is.
+    const regions = [...html.matchAll(/<(\w+)[^>]*class="[^"]*\bapp-drag\b[^"]*"[^>]*>/g)]
+    expect(regions.length, 'no element of the view has app-drag').toBeGreaterThan(0)
+    for (const region of regions) {
+      // Whatever it holds, the button is not among it: it is drawn after the band, outside it.
+      expect(elementAt(html, region.index, region[1] ?? 'div')).not.toContain('<button')
+    }
   })
 })
