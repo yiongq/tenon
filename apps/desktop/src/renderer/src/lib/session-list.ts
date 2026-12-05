@@ -122,6 +122,65 @@ export function applyMark(row: ListRow, patch: MarkPatch, now: number): ListRow 
   return next
 }
 
+/** The two tabs of the all-sessions page: 「进行中」 (not archived) and 「已归档」. */
+export type PageTab = 'active' | 'archived'
+
+/**
+ * The rows of one tab of the all-sessions page (spec session-basics §全部会话页), newest activity first,
+ * equal times by id. 「进行中」 is every row that is not archived, a pinned one among the others and not
+ * grouped: the page is for finding, and the pinned rows have their group in the sidebar. Nothing handed
+ * in is changed.
+ */
+export function tabRows(rows: readonly ListRow[], tab: PageTab): ListRow[] {
+  return rows.filter((row) => row.archived === (tab === 'archived')).toSorted(compareRows)
+}
+
+/**
+ * Whether the title a row SHOWS (`rowTitle`: the name the user gave it, else the first sentence of its
+ * first text, else `untitled`) contains `query`, whatever the case. An empty query matches every row;
+ * nothing but the shown title is looked at.
+ */
+export function matchTitle(
+  row: Pick<SessionListItem, 'title' | 'firstText'>,
+  query: string,
+  locale: string,
+  untitled: string,
+): boolean {
+  if (query === '') return true
+  return rowTitle(row, locale, untitled)
+    .toLocaleLowerCase(locale)
+    .includes(query.toLocaleLowerCase(locale))
+}
+
+/** What the all-sessions page draws for a tab and a search word (spec session-basics §全部会话页). */
+export interface PageView {
+  /** The rows drawn: the tab's rows whose shown title matches, newest first. */
+  readonly rows: readonly ListRow[]
+  /**
+   * What stands where the rows would be: `tab` when the tab has no row at all (its own sentence,
+   * whatever the word), `search` when it has rows and none matches, null when there are rows to draw.
+   */
+  readonly empty: 'tab' | 'search' | null
+  /** 「选择」 is drawn: the tab has any row, looking at no search word. */
+  readonly canSelect: boolean
+}
+
+export function pageView(
+  rows: readonly ListRow[],
+  tab: PageTab,
+  query: string,
+  locale: string,
+  untitled: string,
+): PageView {
+  const inTab = tabRows(rows, tab)
+  const shown = inTab.filter((row) => matchTitle(row, query, locale, untitled))
+  return {
+    rows: shown,
+    empty: inTab.length === 0 ? 'tab' : shown.length === 0 ? 'search' : null,
+    canSelect: inTab.length > 0,
+  }
+}
+
 export interface SidebarGroups {
   /** 「置顶」: pinned and not archived, the latest pin first. */
   readonly pinned: readonly ListRow[]

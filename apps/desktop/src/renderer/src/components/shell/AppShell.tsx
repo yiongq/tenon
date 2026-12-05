@@ -11,6 +11,11 @@ export interface AppShellProps {
   onLocaleChange: (next: LocaleSetting) => void
   /** The session on screen, by its first message (lib/session-title.ts); empty while it has none. */
   title: string
+  /**
+   * What covers the message area, if anything (the all-sessions page). The area stays mounted under
+   * it, task and scroll position as they were, and cannot be reached while it is covered.
+   */
+  overlay?: ReactNode
   children: ReactNode
 }
 
@@ -22,7 +27,16 @@ export interface AppShellProps {
  * positioned descendant can extend the document past `overflow-hidden` and scroll the shell.
  */
 export function AppShell(props: AppShellProps): JSX.Element {
-  const { collapsed, onCollapsedChange, onNewChat, locale, onLocaleChange, title, children } = props
+  const {
+    collapsed,
+    onCollapsedChange,
+    onNewChat,
+    locale,
+    onLocaleChange,
+    title,
+    overlay,
+    children,
+  } = props
   return (
     <div
       data-testid="app-root"
@@ -38,9 +52,15 @@ export function AppShell(props: AppShellProps): JSX.Element {
       )}
       <div className="flex min-w-0 flex-1 flex-col bg-surface-0">
         <TopBar collapsed={collapsed} onExpand={() => onCollapsedChange(false)} title={title} />
-        <main data-testid="content" className="flex min-h-0 flex-1">
-          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        <main data-testid="content" className="relative flex min-h-0 flex-1">
+          <div
+            inert={overlay !== undefined && overlay !== null}
+            className="flex min-w-0 flex-1 flex-col"
+          >
+            {children}
+          </div>
           <aside data-testid="side-panel" hidden className="w-[400px] shrink-0 bg-surface-panel" />
+          {overlay}
         </main>
       </div>
     </div>

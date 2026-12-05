@@ -69,16 +69,16 @@ function Group(props: {
  * 264px, the shell's own background layer, from the top of the window down. On macOS the title bar
  * is hidden, so the traffic lights sit over the brand row's left end (`mac:pl-18` keeps them clear)
  * and the row is the window's drag handle. Order follows master-reference §8.5: brand row ·
- * new chat · sessions (「置顶」 and 「最近」; 「查看全部」 comes with the all-sessions page, segment 3: an
- * entry that does nothing is not drawn) · account row. The navigation rows for
+ * new chat · sessions (「置顶」 and 「最近」, then 「查看全部」, which opens the all-sessions page) ·
+ * account row. The navigation rows for
  * projects, artifacts, scheduled tasks and skills and connectors (`sidebar.projects` ...
  * `sidebar.customize` in the catalogues) are not drawn: each was an inert button, and a row that does
  * nothing reads as a bug. They come back, one by one, with the page each opens.
  *
  * While the list is loading, did not load, or is empty, the section's heading stands over the one
  * thing there is to say; once there are sessions the two groups name themselves. With archived
- * sessions only there is nothing to say under the heading: 「还没有对话」 would be false, and the page
- * that lists them is segment 3's.
+ * sessions only there is nothing to say under the heading (「还没有对话」 would be false) but
+ * 「查看全部」, which leads to them.
  */
 export function Sidebar({
   onCollapse,
@@ -182,6 +182,19 @@ export function Sidebar({
             ) : null}
           </div>
         )}
+        {/* The page that lists every session, archived ones too: drawn once there is a row to list
+            (with archived rows alone it is the only way to them). */}
+        {groups.viewAll && (body === 'groups' || body === 'archived') ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="sidebar-view-all"
+            onClick={ui.openPage}
+            className="w-full justify-start px-2 font-sans text-ui text-text-secondary hover:bg-shell-row-hover hover:text-text-primary"
+          >
+            <span className="truncate">{t('session.viewAll')}</span>
+          </Button>
+        ) : null}
       </div>
 
       {/* A delete whose box was closed did not delete them all: a line that takes no focus. The live

@@ -11,8 +11,8 @@ import { menuItems, shortcutAction } from '@/lib/session-menu'
 import { useSessionUi } from '@/runtime/session-ui'
 import type { MenuAction, MenuRow, MenuWhere } from '@/lib/session-menu'
 
-/** What an item says; the all-sessions page's 「选择」 is segment 3's and has none yet. */
-function labelOf(t: TFunction, action: MenuAction): string | null {
+/** What an item says. */
+function labelOf(t: TFunction, action: MenuAction): string {
   switch (action) {
     case 'mark-unread':
       return t('session.menu.markUnread')
@@ -31,7 +31,7 @@ function labelOf(t: TFunction, action: MenuAction): string | null {
     case 'delete':
       return t('session.menu.delete')
     case 'select':
-      return null
+      return t('session.menu.select')
   }
 }
 
@@ -52,7 +52,6 @@ function SessionMenuItems(props: {
           {index > 0 ? <DropdownMenuSeparator /> : null}
           {section.map((item) => {
             const label = labelOf(t, item.action)
-            if (label === null) return null
             return (
               <DropdownMenuItem
                 key={item.action}
@@ -99,11 +98,13 @@ export interface SessionMenuHandle {
  * that opens a box or an input waits until the menu has closed completely and does not hand the focus
  * back to the trigger, so the box or the input gets it without a fight (and without the blur that
  * would save a rename on the spot). `onAct` is told whether the menu was open for the action.
+ * `selecting`: the all-sessions page is in select mode, where the single keys do nothing.
  */
 export function useSessionMenu(
   where: MenuWhere,
   row: MenuRow,
   onAct: (action: MenuAction, fromMenu: boolean) => void,
+  selecting = false,
 ): SessionMenuHandle {
   const { boxOpen } = useSessionUi()
   const [open, setOpen] = useState(false)
@@ -147,7 +148,7 @@ export function useSessionMenu(
     content: {
       'data-testid': 'session-menu',
       onKeyDown: (event) => {
-        const action = shortcutAction(event, where, row, { typing: false, selecting: false })
+        const action = shortcutAction(event, where, row, { typing: false, selecting })
         if (action === null) return
         event.preventDefault()
         choose(action)
