@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：段四的实现（5.2、5.3）做完，没推送：031f226 上翻、69f0df3 错误边界与测试接缝、729ff59 假桥补字段，之后是文档提交（spec 六处只收紧的澄清、log.md「实现 · 2026-12-05 · 段 4」、本 plan）；测试作者的 70185ee、01f64f8、11ff552 在先。接着是 5.4：新上下文评审、CI 上的 e2e（`session-basics-history.spec.ts`、`session-basics-errors.spec.ts`，本地没跑）、`--mutants`（登记到 M74）、段末走查。段三第 3 轮复审已通过（审过 e447aab）。单测、format、lint、typecheck 全绿，全量 Vitest 只有沙箱里已知的 6 例败。
-需要你：段末走查要在你的 Mac 上起应用，要你当次同意；整份走查（验收 32）在段四之后。段四的六处澄清都是只收紧，不用点名，写在 spec 修订记录最后一条；段三评审 1、2 轮的澄清与页面出口（「返回」和 Esc，你 2026-12-05 点名）也都在修订记录里。spec 全文超 heavy 档 25000 字符的警告还在，要不要拆子阶段由你定，见 Open。
+当前：段四评审第 1 轮（不通过：2 major、8 条建议）的处置做完，没推送，在 PR #127 的头 1003a81 之上：938dba9、c74b3c6、d54d204、95d80fd、61e3f3e、06ff1c3、6e86e52、8f4dab7、93e1884 加文档提交（先测试后修复，逐条与测试改动在 log.md「实现 · 2026-12-05 · 段 4 评审第 1 轮之后」，更正在其后一节）。接着是 5.4：评审第 2 轮、CI 上的 e2e（`session-basics-history.spec.ts`、`session-basics-errors.spec.ts`，本地没跑）、`--mutants`（登记到 M80，共 48 个）、段末走查。单测、format、lint、typecheck 全绿，全量 Vitest 只有沙箱里已知的 6 例败；`python3 .sdd/spec-check.py` 只剩「评审记录」一类的拦，等 lead 写。
+需要你：段末走查要在你的 Mac 上起应用，要你当次同意；整份走查（验收 32）在段四之后。「读更早一页失败后再滚动不自动重试」你 2026-12-05 点名同意，已按「改动」记在 spec 修订记录与 decisions.md；其余段四的澄清只收紧，不用点名。spec 全文超 heavy 档 25000 字符的警告还在，要不要拆子阶段由你定，见 Open。
 
 ## 分段
 
@@ -12,7 +12,7 @@
 | 一 · 底层 | 代码做完，待 2.5 收尾 | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
 | 二 · 侧栏与三种操作 | 完成，已合并（#122） | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 段末走查 |
 | 三 · 全部会话页 | 复审第 3 轮通过（审过 e447aab），待 CI 与段末走查 | 两个页签、相对时间、空状态、搜标题、多选批量，有「返回」和 Esc 两个出口 | 20–25、31 | 段末走查 |
-| 四 · 上翻与不白屏 | 实现做完，待评审、CI 与段末走查 | 长会话翻到第一句；消息区或整窗出错都有出路 | 27–30、31 | 段末走查；最后整份走查（32） |
+| 四 · 上翻与不白屏 | 实现做完，评审第 1 轮已处置，待复审、CI 与段末走查 | 长会话翻到第一句；消息区或整窗出错都有出路 | 27–30、31 | 段末走查；最后整份走查（32） |
 
 ## 步骤
 
@@ -54,8 +54,9 @@
   - [x] 5.1 测试作者先写用例并单独提交（450 条消息的会话用夹具；29、30 用 `TENON_E2E_RENDER_THROW` 接缝，29 配扣住不放的假回复）：70185ee（单测）、01f64f8（e2e）、11ff552（说明），2026-12-05。
   - [x] 5.2 `SessionStore.loadEarlier` 与快照的 `earlier`；`Thread` 顶部的触发与视口钉住。做完（2026-12-05，031f226）。
   - [x] 5.3 `ErrorBoundary` 两层、出错文案、`createRoot` 的 `onCaughtError`、测试接缝。做完（2026-12-05，69f0df3；729ff59 是假桥补字段）。
-  - [ ] 5.4 段收尾（同 3.5）：新上下文评审、CI 上的 e2e、`--mutants`（M66–M74 登记在 log.md）、段末走查。
-    - 实现 agent 已跑（2026-12-05，729ff59 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6886 过、6 败（还是沙箱里的 `stop-tree`、`file-bridge-fs`、`snapshot-git`）；九个突变实跑都变红，恢复后原样；e2e 没在本地跑。
+  - [ ] 5.4 段收尾（同 3.5）：新上下文评审、CI 上的 e2e、`--mutants`（M66–M80 登记在 log.md）、段末走查。
+    - 评审第 1 轮（审过 1003a81）不通过；处置做完（2026-12-05，938dba9…93e1884 加文档提交），等复审。
+    - 实现 agent 已跑（2026-12-05，93e1884 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6897 过、6 败（还是沙箱里的 `stop-tree`、`file-bridge-fs`、`snapshot-git`）；已登记的 48 个突变（M1–M3、M20、M28–M80）逐个打上，只跑 `vitest related` 就都变红，恢复后原样；e2e 没在本地跑。
 - [ ] 6. 文档同步（同一个 PR）：overview 的模块与数据流加 `session_meta`、五条路由、孤儿目录清扫；`docs/ux/components.md` 加侧栏两组、行菜单、改名与删除对话框、全部会话页、出错界面，文末「## 修订」记一行；00、01、02 页头的 `Changed by` 已在起草的提交里加，核对与本 spec 的 `Changes` 成对。
 - [ ] 7. 对照验收逐条核对；spec 开放问题与本 plan 的 Open 要么写明已定，要么挪进总参考「以后再说」；总参考阶段表这一行的状态跟着改。
 - [ ] 8. 清理：临时文件、探针与调试输出不留在仓库里（夹具和生成它的脚本留着）。
@@ -64,30 +65,31 @@
 
 ## 交接
 
+2026-12-05（段四评审第 1 轮之后，agent）：2 major、8 条建议都处置了，没推送；每处先提交只含测试的提交、再提交修复。逐条、测试改动与 N7 的判断在 log.md「实现 · 2026-12-05 · 段 4 评审第 1 轮之后」，更正（M66 的红例、「澄清」的数目、related 的说法）在其后「更正」一节。
+- 重新载入（d54d204 e2e、95d80fd 修）：`App.tsx` 的 `openById(sessionId, again)` 合并了 `switchTo` 与整窗重载，过 `leave(...)` 之后按 id 读尾部再 `show`；`again` 时 `reloads` 加一，消息区边界的 key 是「会话 id:计数」。不再 `window.location.reload()`，所以出错的不是最新的、是已归档的、或窗口是为新对话开的，都回到同一个会话；`sessionStorage` 的键让接缝一轮用完，不重抛。e2e 两例：先归档 CUR，再让它出错、点「重新载入」。
+- 验收 29 第一例（938dba9）：断言看整条 `assistant-message`，`before` 取在刷日志之后。
+- 上翻的空档（c74b3c6）：失败后滚动不读、恰好一屏不读、开窗不满 200 行是 `start`、上翻回来的页上有 Agent 调用就读子任务（N7：presentation-r1 §结算行与不变量 5 要求，不是新行为）。
+- 出错界面的焦点与拖动带（61e3f3e 测试、06ff1c3 修、8f4dab7 收紧）：标题 `tabIndex=-1`、出现时聚焦，一次 Tab 到按钮；`WindowError` 顶上一条 `app-drag` 带，按钮在带外。拖动只有 macOS 上才有效，只有单测守（找 `app-drag` 且其中没有 `<button`）。
+- 测试的静态导入（6e86e52、93e1884）：支持文件与 `session-basics-boxes.test.ts` 的变量路径动态导入改成静态，`vitest related` 现在找得到每个已登记突变的测试；`--mutants` 的 `related_gates` 因此先跑相关测试、变红就杀死，不必为这些文件退回全量。
+- 文档：spec 正文（读在途时的钉位、重新载入按 id、焦点与拖动带）与修订记录（五处澄清、一条「改动」、评审第 1 轮的澄清）；decisions.md 三条自定加 owner 原话；突变 M75–M80 登记在 log.md。
+- 可能在 CI 上红的 e2e，先看这几处：①归档 CUR 之后 `session.latest` 跳过已归档的会话（`leave-stop`、`chat.stop` 的次数要在 Run 真在跑时才是 1）；②「停止任务」之后 `endCodes` 应只含 `completed` 一类，若多出别的，查 `reloadReopensTheSession` 里的断言；③焦点的时机：标题在 `useEffect` 里聚焦，真 Electron 里 React 提交与 `toBeFocused` 的重试窗口若错开，才会红；④拖动带只有 macOS 上才有（`.app-drag` 在别的平台没有规则），e2e 看不到。
+- 没做：段末走查、整份走查（验收 32）；`docs/ux/components.md` 与 overview 的同步在步骤 6。
+
 2026-12-05（段四实现，agent）：5.2、5.3 做完，没推送。测试作者的 70185ee、01f64f8、11ff552 在先；我的提交：031f226（上翻）、69f0df3（错误边界与测试接缝）、729ff59（测试：假桥补字段，单独一个提交），之后是文档提交。逐条与测试改动在 log.md「实现 · 2026-12-05 · 段 4」。
 - 上翻：`lib/earlier.ts`（`wantsEarlier`、`earlierNote`）；`SessionStore.loadEarlier` 与快照的 `earlier`（游标 `#oldest` 是显示着的存储最旧一行的 `orderSeq`；`loading`、`start` 时不读；开窗或一页满 200 行是 `idle`，不满是 `start`；读到的一页整块接在 `turns` 前面）；组件 `thread/EarlierTop.tsx`（读之前记下视口里最上面那条消息的位置，页接上后补 `scrollTop`；触发延到下一帧，让 assistant-ui 的自动滚动先处理这次滚动；`joining` 挡住「`earlier` 已回 `idle`、DOM 还没换」那一刻的第三次读）。
 - 错误边界：`components/shell/ErrorBoundary.tsx`（`ErrorBoundary`、`MessageAreaError`、`WindowError`）；`App` 里消息区一层以会话 id 为 key，「重新载入」走 `leave(...)`，「回到列表」走 `openPage`；`main.tsx` 整窗一层，`createRoot` 的 `onCaughtError` 是 `console.error(error)`，两层边界自己不打日志。接缝：`main/render-throw-seam.ts` 的 `renderThrowArguments`、preload 的 `e2eRenderThrow`、`runtime/render-throw.ts`（`startRenderThrow`、`RenderThrow`、`renderThrowCaught`）。
-- 文档：spec 上翻、错误边界两条与验收 30 各加一句，修订记录一行（六处澄清，只收紧）；突变 M66–M74 登记在 log.md，实跑变红后恢复。
+- 文档：spec 上翻、错误边界两条与验收 30 各加一句，修订记录（当时记成六处只收紧的澄清，评审第 1 轮后改成五处澄清加一条经 owner 点名的「改动」，见上一条）；突变 M66–M74 登记在 log.md，实跑变红后恢复。
 - 检查：`pnpm format:check`、`pnpm lint`、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6886 过、6 败（沙箱里的 `stop-tree`、`file-bridge-fs`、`snapshot-git`）；`python3 .sdd/spec-check.py` 见本次文档提交之后的输出。`--mutants` 整个门禁没在本机跑；Electron 与 e2e 没在本地跑，桩里（无头 Chromium、`window.tenon` 桩）按两个新 e2e 的步骤走通。
-- 可能在 CI 上红的 e2e，先看这几处：①触发延到下一帧（`requestAnimationFrame`）：若 e2e 滚完立刻数请求，真 Electron 里帧的节奏与桩不同；②2px 钉位：桩里量到 ≤ 2px，真 Electron 的滚动锚定与 assistant-ui 的跟底逻辑若多挪一次，会超；③`joining`：e2e 数「读了几次」，桩里快滑再滚只读两次，真机若多一次，查 `EarlierTop` 里 `joining` 与 `pending` 的清法；④`window.location.reload()` 与 `sessionStorage`：重载后不再抛，靠 `tenon.e2e.renderThrown` 这个键在 Electron 里活过重载；⑤`renderer.error` 刚好一行：靠 `onCaughtError` 接管了 React 的默认日志，若 Electron 的控制台多出一行（例如开发构建的警告），验收 29、30 数行数会红；⑥「回到列表」：出错界面里打开全部会话页后消息区还是错的，页的 `inert` 与焦点在真应用里的表现没验。
+- 可能在 CI 上红的 e2e，先看这几处：①触发延到下一帧（`requestAnimationFrame`）：若 e2e 滚完立刻数请求，真 Electron 里帧的节奏与桩不同；②2px 钉位：桩里量到 ≤ 2px，真 Electron 的滚动锚定与 assistant-ui 的跟底逻辑若多挪一次，会超；③`joining`：e2e 数「读了几次」，桩里快滑再滚只读两次，真机若多一次，查 `EarlierTop` 里 `joining` 与 `pending` 的清法；④`sessionStorage`：消息区「重新载入」已不再整窗重载（评审第 1 轮改成按 id 重开），整窗那一层的重载后不再抛，靠 `tenon.e2e.renderThrown` 这个键在 Electron 里活过重载；⑤`renderer.error` 刚好一行：靠 `onCaughtError` 接管了 React 的默认日志，若 Electron 的控制台多出一行（例如开发构建的警告），验收 29、30 数行数会红；⑥「回到列表」：出错界面里打开全部会话页后消息区还是错的，页的 `inert` 与焦点在真应用里的表现没验。
 - 没做：段末走查、整份走查（验收 32）；`docs/ux/components.md` 与 overview 的同步在步骤 6（spec-check 的 docs-sync 警：preload 改了，overview 没动）。
-
-2026-12-05（段三评审第 2 轮之后，agent）：一条 major 退化和一条一致性小修处置了，另判了「以后再说」两条；每处先提交只含测试的提交（单测与 e2e），再提交修复，都没推送。逐条与测试改动在 log.md「实现 · 2026-12-05 · 段 3 评审第 2 轮之后」。
-- 晚到的批量删除成功答复抢焦点（8ce47b3 测试、45100e6 修）：`DeleteFlow.onAnswer` 多一个 `boxOpen`，`App` 的 `confirmDelete` 在改框之前按 `boxStillOpen` 算；页按 `lib/session-page.ts` 的 `deleteFocus` 决定（没删全不动；框开着，或焦点在选择条的钮上、已在 body，才落「选择」；否则不动）。`runtime/session-ui.ts` 加 `focusAtRisk`。
-- 「返回」与 Esc 不标已读（6f0b4d7 e2e、3117eb4 修）：判为澄清，不改要求；`App` 的 `closePage` 关页并按「打开」标已读，行、「返回」、Esc 共用。边角：手动标未读的正看着的会话经页回去也会读，同点行。
-- 「以后再说」（8c7628c 测试、c60a692 修）：`defaultPrevented` 没用（弹层的处理在 document 上、晚于页根，且不看它）；真能触发的是提示开着时键盘在批量钮上按 Esc 会连多选一起退，页的 Esc 现在先看 `[data-popup-open]`，有就让给弹层。菜单开着而焦点在触发钮上走不到（桩里焦点都进了菜单），同一个守卫兜着，没另写用例。
-- 文档：spec §全部会话页、验收 20、25、26 与修订记录最后一条、decisions 三条自定、components.md 的页那一行与修订；突变 M65 登记在 log.md，实跑变红后恢复。
-- 检查：`pnpm format:check`、`pnpm lint`、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6835 过、6 败（还是沙箱里的 `stop-tree`、`file-bridge-fs`、`snapshot-git`）；`python3 .sdd/spec-check.py` 的拦只剩评审结论与「审过之后又改了」，要等复审。`--mutants` 整个门禁没在本机跑。
-- 可能在 CI 上红的 e2e：新加三例（晚到答复不抢搜索框焦点、「返回」与 Esc 各标一次已读、提示开着按 Esc 只收提示）。三例都靠 `holdRoute` 扣住 `session.delete` 或 `session.mark` 再放行；若红，先看 `afterFrames` 等的两帧够不够（焦点靠 `requestAnimationFrame` 落）、`[data-popup-open]` 在真 Electron 里 Base UI 的版本是否照标。
-- 没做：spec 字数没压下来（又加了几句，见 Open）；页的 Esc 让给弹层没有对「行菜单」另写用例。
 
 ## Open
 
 - 在删除进行中关掉确认框（点「关闭」）后焦点落到 body，不在批量「删除」钮上：框被整个卸掉，旧行为；评审 2 轮的 `focusAtRisk` 把它算作答复到时要落「选择」的情形，spec 没写这一刻的焦点去处。要不要给框关闭时一个去处（回到触发它的钮），走查时看，没看出问题就不改。
 - 评审第 2 轮没为「页的 Esc 让给提示」单独登记突变（试过去掉 `popupOpen` 判断，单测与 e2e 都红，没登记以免 `--mutants` 再涨）；若复审要登记，原文是 `lib/session-page.ts` `escStep` 里 `if (on.popupOpen === true) return 'popup'`，改成删掉这一行。
-- spec 全文 31324 字符（段四的六处澄清加了约一千三百字），超 heavy 档上限 25000（spec-check 的警告，评审前 28535）。多出的部分在 §接口 的合约与主进程，压掉要丢信息；按警告的意思是拆子阶段，段四开工时没有定，仍由 owner 定拆不拆。
+- spec 全文 32304 字符（评审第 1 轮前 31324，这一轮加了约一千字），超 heavy 档上限 25000（spec-check 的警告）。多出的部分在 §接口 的合约与主进程，压掉要丢信息；按警告的意思是拆子阶段，段四开工时没有定，仍由 owner 定拆不拆。
 - `apps/desktop/test/snapshots.test.ts` 的「05 验收 14、45: a later published capture…」2026-12-05 在 CI 上败过一次（ENOENT），重跑就过，原因没查；再红再查。
-- 段四登记的 M66–M74 里，M66、M72（`lib/earlier.ts`）与 M73、M74（`main/render-throw-seam.ts`）的测试支持文件用拼出来的路径动态导入它们，`vitest related` 找不到测试（实测 No test files found），`--mutants` 对这四个退回全量门禁，一个要多花一轮全量测试的时间；登记的突变共 42 个（含这 9 个），CI 的 120 分钟上限够不够要看实跑。
+- 登记的突变共 48 个，CI 的 120 分钟上限够不够要看实跑。`--mutants` 先跑 `vitest related`，变红就杀死；6e86e52、93e1884 之后，每个已登记突变的文件都找得到杀它的测试（逐个打上、只跑 related 都变红），不再因为变量路径的动态导入退回全量。新加的测试若又用拼出来的路径导入被改的模块，会再退回去。
 - 页的首次渲染没量：勾选改 `Set`、行 `memo` 之后，用 P3 夹具（5000 行）在 CI 或虚拟机量一次页的首次渲染与全勾一次，走查前做；虚拟化 spec 没要求，量出慢再议。
 - 全部会话页的行没有虚拟化：行数到几千时每行一个菜单根，渲染会慢；spec 的资源预算只管读与删，不管画。要不要加窗口化，段三评审或走查后再议。
 - 删除失败的侧栏提示没有 e2e：要主进程回「没删掉」，现在没有注入口；只在无头 Chromium 桩里验过，行为由 `session-basics-boxes.test.ts` 的 `afterDelete` 用例守。

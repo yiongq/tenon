@@ -914,3 +914,112 @@ return value !== undefined && value !== '' ?
 ```
   if (isPackaged && env[RENDER_THROW_ENV] === undefined) return []
 ```
+
+## 实现 · 2026-12-05 · 段 4 评审第 1 轮之后
+
+提交（按先后，都在 1003a81 之上，没推送；评审记录由 lead 写，这里不动）：938dba9（e2e 验收 29 的断言）、c74b3c6（单测补空档，当前代码上绿、对应突变下红）、d54d204（e2e：重新载入落回同一个会话，先红）、95d80fd（修：按 id 重新打开）、61e3f3e（测试：出错界面的焦点与拖动带，先红）、06ff1c3（修）、6e86e52（测试：改成静态导入）、8f4dab7（测试：拖动带的断言收紧）、93e1884（测试：ui 支持文件也改静态导入），之后是文档提交。
+
+处置：
+- major 1（消息区「重新载入」整窗重载，落到 `session.latest`）：d54d204 在 `session-basics-errors.spec.ts` 加两例（有 Run 时点「停止任务」、没有 Run 时无提问）：先把 CUR 归档，让 `session.latest` 不是 CUR，抛错后点「重新载入」，断言回来的还是 CUR（首条用户文字是夹具里 CUR 的首句、末条是「继续写。」）、`navigations()` 为 0、`chat.stop` 为 1（没有 Run 时 0）、第二轮不再抛、`renderer.error` 只多一行。先红的原因：旧代码 `window.location.reload()` 整窗重载，回到 `session.latest`（跳过已归档），断言的会话不对；e2e 没在本地跑，同样的步骤在无头 Chromium 桩里旧代码红、新代码绿。95d80fd：`App.tsx` 的 `switchTo` 与 `reloadWindow` 合成 `openById(sessionId, again)`，过 `leave(...)` 之后按 id 读尾部再 `show`；`again` 时重载计数加一，消息区边界的 key 是「会话 id 加计数」，同一个 id 重新画。接缝一轮用完不再抛（`sessionStorage` 的键），修复没有重抛接缝。
+- major 2（验收 29 第一例 `.last()` 只看第二段文字）：938dba9 改看整条 `assistant-message`，两段都断言（「还在写」与「，写完了。」）；`before` 取在 `flushRendererErrors` 之后，与整窗那一例一致；第 119 行之后的步骤（出错界面不再出现、过 500 ms 仍没有）对照实现重读过，没有再发现别的问题。
+- N1、N2、N7、N12（c74b3c6，都是 `session-basics-earlier.test.ts` 新加的用例）：N1 失败后滚动（0、300、599 px）不再读；N12 的表里加「恰好一屏（scrollTop 600、clientHeight 600）不读」一行；N2 开窗不满 200 行（0、2、120、198 行）是 `start`、恰好 200 行是 `idle`；N7 见下。这几条在当前代码上本来就绿（是没人守的行为，不是 bug 复现），所以不存在「先在现有代码上红」；它们各自对应的突变下红，见下面 M75–M78。
+- N7（上翻回来的页上有 Agent 调用，要不要读它的子任务）：先查 spec。presentation-r1（已 implemented）§结算行与不变量 5 要求子会话的调用并进结算行、读 `session.messages` 的 `handoff.childSessionId`；一页新接上来的消息里有 Agent 调用，不读就画不出这一行，所以 `loadEarlier` 末尾的 `#refreshChildren()` 是 spec 要求的，现状合规；只补测试，没有加行为，plan 的 Open 里不用记。
+- spec 正文与修订记录：读在途时用户又滚动过的，钉在页接上之前最后一次滚动时最上面的那条（只收紧）；另外按评审的「重新载入按 id 重新打开」「出错界面的焦点落点与拖动带」写进正文，修订记录最后一条写全。
+- 焦点（61e3f3e 测试、06ff1c3 修）：两种出错界面出现后焦点落在标题（`tabIndex=-1`，`useEffect` 里 `focus()`），一次 Tab 到「重新载入」；与仓库里对话框的做法一致（`GrantDialog` 的 `initialFocus` 落在安全的一端、`ApprovalCard` 的 `tabIndex={-1}`）。e2e 在验收 29、30 各加标题 `toBeFocused` 与 Tab 后按钮 `toBeFocused`。
+- 拖动带（同上两个提交）：`WindowError` 顶上放一条 `app-drag` 带（高 `ctl-h-lg`），按钮在带外；单测 61e3f3e 渲染 `WindowError`，要求有 `app-drag` 元素且其中没有 `<button`，8f4dab7 改成按嵌套深度逐个 `app-drag` 元素查。真正的拖动只有 macOS 上才有，e2e 看不到，这一条只有单测守。
+- 「失败后再滚动不自动重试」（评审第 9 条）：行为不变；owner 2026-12-05 点名同意，spec 修订记录把它从「澄清（只收紧）」挪出来单列为「改动」，问题与选项原文记在 decisions.md「owner 原话」。
+- 相关测试（第 10 条）：6e86e52、93e1884，查到的与结果见下面「related」一段。
+
+测试改动：apps/desktop/e2e/session-basics-errors.spec.ts · 验收 29 第一例（消息区出错、Run 在途） · 断言从 `assistant-text` 的 `.last()` 改成整条 `assistant-message` 并多断言第一段，`before` 前加刷日志；原来的断言只看第二段、近乎没断言，改后更严，不是改弱（938dba9）。
+测试改动：apps/desktop/test/session-basics-earlier.test.ts · 只新加，既有用例不动（c74b3c6）。
+测试改动：apps/desktop/e2e/session-basics-errors.spec.ts · 验收 29、30 · 只新加（重新载入两例、焦点断言），不动原有断言（d54d204、61e3f3e）。
+测试改动：apps/desktop/test/session-basics-error-views.test.ts · 新文件，拖动带一例（61e3f3e），8f4dab7 收紧，没有旧断言可改。
+测试改动：apps/desktop/test/support/session-basics-page.ts、session-basics-page-flow.ts、session-basics-ui.ts 与 session-basics-boxes.test.ts · 把拼出来的路径动态导入改成静态导入（6e86e52、93e1884）；适配器的形状不变，没有改任何用例的断言，只是让 `vitest related` 找得到；缺导出时仍是那一例报错，不是整个文件。
+
+实现验证：没启动 Electron，没在本地跑 e2e。无头 Chromium 加 `window.tenon` 桩（草稿目录，不入仓库）里：旧代码点「重新载入」后窗口导航、回到别的会话，新代码按 id 回到出错的那个会话，没有导航，`chat.stop` 次数对；两种出错界面出现后焦点在标题上、Tab 到按钮。
+
+检查（9 个提交加文档提交之上）：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 无报错；全量 `pnpm vitest run --maxWorkers=2`：3 个文件败、371 过、4 跳过（378 个文件），6 例败 6897 例过 150 跳过，败的还是沙箱里 `spawn EPERM` 的 `stop-tree`（4 例）、`file-bridge-fs`（1 例）、`snapshot-git`（1 例）。`--mutants` 整个门禁没在本机跑。
+
+related：`vitest related <文件>` 跟静态导入和字面量的动态导入，不跟变量路径的动态导入。6e86e52 之前，测试支持文件（`support/session-basics-page.ts`、`session-basics-page-flow.ts`）与 `session-basics-boxes.test.ts` 用变量路径导入，下面几个文件 `related` 找不到任何测试（实测 No test files found），`--mutants` 对它们的突变退回全量门禁：`lib/session-boxes.ts`（M46、M47、M56）、`lib/session-select.ts`（M51–M53、M61、M64）、`lib/session-page.ts`（M58–M60、M62、M63、M65）、`lib/earlier.ts`（M66、M72）、`main/render-throw-seam.ts`（M73、M74）。6e86e52 改成静态导入。93e1884 补 `lib/session-list.ts` 的 M45（`sidebarBody`）：它有别的测试静态导入，`related` 找得到测试但找不到杀它的那一例（只经 `support/session-basics-ui.ts` 的变量路径），所以 `related` 全绿、退回全量才被杀；`support/session-basics-ui.ts` 一并改成静态导入。6e86e52 之后把登记在这份 log 里的突变逐个打上、只跑 `vitest related`，只有 M45 全绿；93e1884 之后 M1、M2、M3、M20、M28–M80（含 packages/kernel 的 M1、M3）全部变红，每个文件恢复后 `git status` 干净。session-basics 的测试里还剩一处变量路径导入：`session-basics-sidebar.test.ts` 里读 `INITIAL_FOLDED`（`runtime/session-ui.ts`）的一例；`runtime/session-ui.ts` 没有登记突变，没动。
+
+### 突变 M75 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/earlier.ts
+原文：
+```
+  return top.earlier === 'idle' && top.scrollTop < top.clientHeight
+```
+改成：
+```
+  return (top.earlier === 'idle' || top.earlier === 'failed') && top.scrollTop < top.clientHeight
+```
+
+### 突变 M76 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+earlier: rows.length < RESTORE_LIMIT ? 'start' : 'idle',
+```
+改成：
+```
+earlier: 'idle',
+```
+
+### 突变 M77 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+    // An Agent call on the page has child rows to read, as one of the tail does.
+    void this.#refreshChildren()
+```
+改成：
+```
+    // An Agent call on the page has child rows to read, as one of the tail does.
+```
+
+### 突变 M78 · session-basics 验收 27 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/earlier.ts
+原文：
+```
+  return top.earlier === 'idle' && top.scrollTop < top.clientHeight
+```
+改成：
+```
+  return top.earlier === 'idle' && top.scrollTop <= top.clientHeight
+```
+
+### 突变 M79 · session-basics 验收 30 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/components/shell/ErrorBoundary.tsx
+原文：
+```
+      <div className="app-drag ctl-h-lg shrink-0" />
+```
+改成：
+```
+      <div className="ctl-h-lg shrink-0" />
+```
+
+### 突变 M80 · session-basics 验收 30 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/components/shell/ErrorBoundary.tsx
+原文：
+```
+      className="flex h-screen w-screen flex-col bg-surface-0 text-center"
+```
+改成：
+```
+      className="app-drag flex h-screen w-screen flex-col bg-surface-0 text-center"
+```
+
+突变（本轮）：登记 M75–M80，都在工作树上实跑过，`vitest related` 就变红，恢复后原样：M75 红在「失败后滚动不再读」的三例（0、300、599 px，验收 28），M76 红在开窗不满 200 行的四例（0、2、120、198 行，验收 27），M77 红在「上翻回来的页上有 Agent 调用，读它的子任务」一例（验收 28），M78 红在「只在离顶部不到一屏时读」一例（恰好一屏那一行，验收 27），M79、M80 都红在 `session-basics-error-views.test.ts` 的「拖动带」一例（验收 30；M79 去掉带，M80 把 `app-drag` 放到整窗根上，按钮落进带里）。不登记：重新载入按 id 重开、焦点落点（只有 e2e 杀得了）。
+
+## 更正 · 2026-12-05 · 段 4 的实现记录
+
+上面「实现 · 2026-12-05 · 段 4」几处写得不对，原文不动，在这里更正：
+- M66（`lib/earlier.ts`，`< top.clientHeight` 改成 `< top.clientHeight / 2`）红的例是 300/600、599/600、700/900（scrollTop/clientHeight），不是「599/600、700/900、0」：scrollTop 为 0 时两个式子都成立，这一例杀不了它。评审第 1 轮指出，已按实测重看：三个红例是上面这三个。
+- 那一段把「失败后滚动不自动重试」算进六处只收紧的澄清，说「不需要 owner 点名」，不对：这是改了 spec 原文的触发句（字面上失败后再滚也会读），是改动不是澄清。owner 2026-12-05 点名同意，spec 修订记录已拆成「五处澄清」与单列的一条「改动」；那一段的「六种读法」应读作五处澄清加这一处改动。
+- 那一段说 M66、M72、M73、M74 的 `vitest related` 找不到测试、`--mutants` 退回全量：6e86e52 起已经找得到，plan 的 Open 对应一条已更新。
