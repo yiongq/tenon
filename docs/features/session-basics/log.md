@@ -1023,3 +1023,22 @@ earlier: 'idle',
 - M66（`lib/earlier.ts`，`< top.clientHeight` 改成 `< top.clientHeight / 2`）红的例是 300/600、599/600、700/900（scrollTop/clientHeight），不是「599/600、700/900、0」：scrollTop 为 0 时两个式子都成立，这一例杀不了它。评审第 1 轮指出，已按实测重看：三个红例是上面这三个。
 - 那一段把「失败后滚动不自动重试」算进六处只收紧的澄清，说「不需要 owner 点名」，不对：这是改了 spec 原文的触发句（字面上失败后再滚也会读），是改动不是澄清。owner 2026-12-05 点名同意，spec 修订记录已拆成「五处澄清」与单列的一条「改动」；那一段的「六种读法」应读作五处澄清加这一处改动。
 - 那一段说 M66、M72、M73、M74 的 `vitest related` 找不到测试、`--mutants` 退回全量：6e86e52 起已经找得到，plan 的 Open 对应一条已更新。
+
+## 评审 · 2026-12-05 · 审过 1003a81
+
+结论：不通过（实现评审第 1 轮，全量，heavy：阻断 0、主要 2、建议 8；另有 1 处澄清要 owner 点名）    评审：新上下文子 agent（Opus），只读；读了 spec §未读、上翻、错误边界 §一直要成立的规矩 §防谁和怎么定级 §对 02 的增补 验收 27–31 与修订记录最后一条、02 §离开会话、decisions、本文件「实现 · 2026-12-05 · 段 4」、plan、4460a40..1003a81 的全部代码与测试；e2e 没在本地跑，看的是 CI（#127，1003a81）：330 过、1 败（验收 29）、6 跳过，27、28、30 绿
+突变：实跑登记的 M66–M74 共 9 个，在 5 个文件（139 例）上各红在本意那一例；M66 红的是 300/600、599/600、700/900（上一条记录写的「0」不对）。另出 5 个：N15（读回来后用读之前取的 model）被「流式中读更早一页」那例杀死；N1（`wantsEarlier` 在 failed 也读）、N2（打开时一律 idle）、N7（读页后不读子任务记录）、N12（正好一屏也读）在 `--project desktop` 全量（227 个文件）上存活，失败的只有沙箱已知的 6 例；运行后 `git status` 干净
+原文：私有笔记（另记）。
+发现：
+- [major] 消息区「重新载入」是整窗重载：回来的是 `session.latest`（最新、没归档的），New Chat 开的窗口回到空白新对话，也不续跑；spec §对 02 的增补 写的是过离开确认「之后按第 4 条切换」（02 §离开会话 第 4 条：按 id 读尾部、换 key 重挂、`approval.current`、`approval.resume`） · 证据：`App.tsx` → `reloadWindow` 是 `leave(() => window.location.reload())`，恢复 effect 取 `sessionLatest`、`resumeOnOpen: false`，`startsNewChat` 时跳过恢复；照做：侧栏点开一个不是最新的（或已归档的）会话 → 消息区出错 → 「重新载入」→ 显示的是最新的那个会话；验收 29 只走「留在这里」，「停止任务」之后落在哪里没有用例；定级表没有对应行，按段三第 1 轮同类（正文与实现不符）定 major · 已修 95d80fd
+- [major] 验收 29 的 e2e 在 CI 上红，错在测试的断言：`heldReply` 的两段文字是两个 text 块，`assistant-text` 每块一个，`.last()` 只拿到「，写完了。」 · 证据：CI e2e（run 47486774277）`session-basics-errors.spec.ts:119` 期望含「还在写」实得「，写完了。」，之前的断言都过了；`test/support/fake-anthropic.ts` 每个 text 步骤开一个 content block；`StreamdownText` 每块一个 `data-testid="assistant-text"`；通过的标准要每条验收的用例全绿 · 已修 938dba9
+- [建议] ③「失败后滚动不自动重试」没有测试，`wantsEarlier` 表也缺「正好一屏」 · 证据：突变 N1、N12 全量存活；单测表没有 failed 行和 600/600，e2e 28 失败后没有再滚动 · 已修 c74b3c6
+- [建议] 打开时不满 200 行就是 `start` 没有测试：改坏后短会话滚到顶会多读一次、闪一下「正在加载」 · 证据：突变 N2 全量存活 · 已修 c74b3c6
+- [建议] 更早一页里的 Agent 调用不读子任务记录没有测试（夹具只有 Read） · 证据：突变 N7 全量存活；尾部那页在 `open()` 里读子任务 · 已修 c74b3c6
+- [建议] 读在途时又滚动，钉的是页接上之前最后一次滚动时最上面那条，正文写「读之前」；实现更合理（不把正往上滑的用户拉回去），应补进正文与修订记录（澄清） · 证据：`EarlierTop` → `onScroll` 的 loading 分支重取 `pin` · 已修 7219864
+- [建议] 出错界面出现后焦点落到 body（输入框随消息区卸掉；spec 没写焦点去处） · 证据：`MessageAreaError`、`WindowError` 没有焦点处理 · 已修 06ff1c3
+- [建议] 整窗出错界面在 macOS 上拖不动窗口 · 证据：`hiddenInset` 标题栏，拖动区只在 `.app-drag`（theme.css），`WindowError` 整窗替换后没有它 · 已修 06ff1c3
+- [建议] 上一条记录 M66 红的三例写错一处（「0」应为 300/600） · 证据：实跑 M66 的失败用例名 · 已修 7219864
+- [建议] e2e 29 取 `before` 之前没 flush，启动后若已有一串未写计数的相同 `renderer.error`，会多冲出一行而误红 · 证据：`AppLog` → `merged`/`flushRun`；验收 30 那段是先 flush 再取的 · 已修 938dba9
+- 需要 owner 点名：③（失败后滚动不自动重试）不是单纯收紧：原文「离顶部不到一屏时……读」字面上在 failed 也读，这句去掉了这条读；建议同意。major 1 若选保留整窗重载，要改 §对 02 的增补「之后按第 4 条切换」，也要点名。 · 交 owner：2026-12-05 点名同意③（只靠重试钮），原话在 decisions.md「owner 原话」；major 1 照 spec 改了，不用点名
+- 其余判过的：澄清 ①②④⑤⑥ 只收紧；接缝在安装版够不着（主进程不读变量、preload 再校验、渲染端没有别的入口），够得着也不在定级表里；`onCaughtError` 记一行、经已有脱敏与截断、没有新增外泄；整窗重载经 `watchOwner` 停 Run；729ff59 没改弱；overview.md 不用改（preload 那行没列 `startsNewChat`，`e2eRenderThrow` 是接缝）；450 条渲染开销没量（spec 已接受）。
