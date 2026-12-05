@@ -34,21 +34,21 @@
 | 模块 | 管什么 | 不管什么 | 代码在哪 |
 |---|---|---|---|
 | kernel · host | `HostAdapter` 十个成员的接口（identity、fs、secrets、process、sandbox、confirm、clock、network、policy、snapshots）、`keyFor` 存储键、路径工具、测试用的内存宿主 | 任何真实实现 | `packages/kernel/src/host` |
-| kernel · session/loop | 会话服务（建、清空、删、读投影）；每个根会话一个 mailbox，判定发送、停止、继续、答复、恢复；Run 的每一轮、一批工具的执行、上限与守卫、上下文压缩、子 agent、启动恢复；一键还原的轮次、还原请求与 `fs/restore_started`、`fs/restored` 两段事实；任务的审批档（`session/approval_mode_set`：默认、你切的、策略折回、熔断降档）与切档，关机时拒切（`LoopPorts.leases` 的 `isShuttingDown()`）；机器拦截的连续与一轮累计计数 | 窗口、IPC、正在跑的 Run 登记（宿主经端口给）；id 和时间由宿主给，自己不取 | `packages/kernel/src/session`、`packages/kernel/src/loop` |
+| kernel · session/loop | 会话服务（建、清空、删、读投影；按页列出有消息的根会话，删根会话时连同 `subagentOf` 指向它的子会话一起删）；每个根会话一个 mailbox，判定发送、停止、继续、答复、恢复；Run 的每一轮、一批工具的执行、上限与守卫、上下文压缩、子 agent、启动恢复；一键还原的轮次、还原请求与 `fs/restore_started`、`fs/restored` 两段事实；任务的审批档（`session/approval_mode_set`：默认、你切的、策略折回、熔断降档）与切档，关机时拒切（`LoopPorts.leases` 的 `isShuttingDown()`）；机器拦截的连续与一轮累计计数 | 窗口、IPC、正在跑的 Run 登记（宿主经端口给）；id 和时间由宿主给，自己不取 | `packages/kernel/src/session`、`packages/kernel/src/loop` |
 | kernel · provider | 厂商定义（Anthropic、智谱、Ollama、自定义厂商）、两条线协议（anthropic-messages、openai-chat）、归一化流事件、错误分类、思考档位 | 密钥在哪、选哪家（宿主的 RunConnector 定）；出网只经 `HostAdapter.network` | `packages/kernel/src/provider` |
 | kernel · tools | 十一个内置工具（Read、Write、Edit、Delete、Glob、Grep、Bash、WebFetch、WebSearch、AskUserQuestion、Agent）、工具表（候选、命名、冻结）、参数校验、执行器、MCP 工具作候选 | 能不能执行（permission 判）；Bash 的 shell 与基础环境（宿主算好给） | `packages/kernel/src/tools` |
 | kernel · permission | 纯函数 `decide()` 的八层决策表（第 7 层按根会话的审批档：自动档只放宽快照可用时工作区里的文件工具和沙箱里的命令）、判决记录与摘要、会话授权、Inspector 接口与外带检查（含能联网的命令）、inspector 回执的一次性放行、WebFetch 地址黑名单、工作区内外判定 | 卡片投递（经 `HostAdapter.confirm`）；租户策略从哪来（经 `HostAdapter.policy` 只读） | `packages/kernel/src/permission` |
 | kernel · mcp | 连接池与状态机、stdio 与 Streamable HTTP 两种传输、OAuth 登录、令牌经 `HostAdapter.secrets` 存取 | 连接器配置读写与启动确认（main · MCP 管） | `packages/kernel/src/mcp` |
-| kernel · tape | Tape 条目模型、规范 JSON 与哈希链、命名空间与写入授权、`TapeStore` 端口、内存实现、投影与重放 | 落盘与 SQL（main · Tape 存储管）；`apps/*` 不直接调 `TapeStore.append`，只经 kernel 门面 | `packages/kernel/src/tape` |
+| kernel · tape | Tape 条目模型、规范 JSON 与哈希链、命名空间与写入授权、`TapeStore` 端口（含会话元数据的 `readSessionMeta`、`writeSessionMeta`）、内存实现、投影与重放 | 落盘与 SQL（main · Tape 存储管）；`apps/*` 不直接调 `TapeStore.append`，只经 kernel 门面 | `packages/kernel/src/tape` |
 | kernel · prompts | 系统提示、语言提示、模型备注等发给模型的固定文本，和它们的版本哈希（哈希另覆盖各内置工具的描述，描述本身在 tools） | 界面文案（走 i18n） | `packages/kernel/src/prompts` |
 | contracts | IPC 全部通道：zod 定义的请求、响应、事件，`registerRoute` / `invokeRoute` 两端校验，通道登记表；桌面与服务端之间的桥帧骨架（纯函数，还没有使用方） | 业务逻辑；不 import electron | `packages/contracts/src` |
-| main · 装配与路由 | 启动、单实例、窗口与导航加固、注册全部 IPC 路由、RunConnector（选 provider 与模型、读密钥、构造 provider）、RunRegistry、发送队列、工作区文件夹与文件夹授权（token 与 `folderAccess`）、railguard 输入卫生适配器、自定义厂商、启动恢复、退出 | 判定与循环（都在 kernel） | `apps/desktop/src/main` 顶层文件与 `custom-vendors/` |
+| main · 装配与路由 | 启动、单实例、窗口与导航加固、注册全部 IPC 路由、RunConnector（选 provider 与模型、读密钥、构造 provider）、RunRegistry、发送队列、工作区文件夹与文件夹授权（token 与 `folderAccess`）、railguard 输入卫生适配器、自定义厂商、启动恢复、会话列表与删除的五条路由（`session.ts`）、删会话的停 Run 与删目录、孤儿目录清扫（`session-removal.ts`）、退出 | 判定与循环（都在 kernel） | `apps/desktop/src/main` 顶层文件与 `custom-vendors/` |
 | main · 宿主实现 | `HostAdapter` 的桌面实现：文件、钥匙串、进程树、srt 沙箱与姿态自检、出网与不可信抓取、审批投递、命令 shell 的环境、改动前的快照（profile 里的影子 git 仓库与单文件副本）与一键还原 | 判定（只执行 kernel 判过的调用） | `apps/desktop/src/main/host` |
-| main · Tape 存储 | SQLite 版 `TapeStore` 与 DDL，和内存实现跑同一套一致性测试 | 写入规则（来自 kernel） | `apps/desktop/src/main/tape` |
+| main · Tape 存储 | SQLite 版 `TapeStore` 与 DDL（含会话元数据表 `session_meta`），和内存实现跑同一套一致性测试；连接一直开 `secure_delete`，删会话提交后截断 WAL，迁移 3 之前的老库升级那次 `VACUUM` 一遍 | 写入规则（来自 kernel） | `apps/desktop/src/main/tape` |
 | main · MCP | 连接器配置读写、server 的启动确认、工具 schema 在 worker 线程里校验、日志、OAuth 回调与打开浏览器、MCP 路由 | 连接与调用（kernel · mcp） | `apps/desktop/src/main/mcp` |
 | main · 错误日志 | 主进程自己的警告与错误写进 `logs/main.jsonl`：脱敏（登记值、通用格式）、每来源限量、轮转、文件只有本人能读、运行标记；进程退出与没接住的错各记一行；启动失败的提示框；「打开日志文件夹」 | 只有 `log/` 写终端与日志文件（lint 与静态扫描守） | `apps/desktop/src/main/log/` |
 | preload | 给窗口一个 `window.tenon`：`invoke` / `on` 只放行 contracts 登记的通道，外加启动语言与平台 | 载荷校验（main、renderer 两端做） | `apps/desktop/src/preload` |
-| renderer | React 界面：对话流、工具行与拦截回执、审批卡、结算行与还原清单、输入框与文件夹、档位菜单与自动档横幅、文件夹授权框、设置（模型、连接器、权限与网络）；中英两种语言 | Node、electron 与钥匙串（由 lint 禁）；任何特权操作 | `apps/desktop/src/renderer` |
+| renderer | React 界面：对话流（长会话往上翻读更早的消息）、工具行与拦截回执、审批卡、结算行与还原清单、输入框与文件夹、档位菜单与自动档横幅、文件夹授权框、侧栏会话列表与全部会话页（改名、置顶、标未读、归档、删除确认）、消息区与整窗两层错误边界、设置（模型、连接器、权限与网络）；中英两种语言 | Node、electron 与钥匙串（由 lint 禁）；任何特权操作 | `apps/desktop/src/renderer` |
 | server（占位） | 只放 Tape 的 Postgres 版表结构，供 `tape:check` 与 SQLite 版逐项对照，从不执行 | 任何运行代码 | `apps/server/sql` |
 
 ## 数据流
@@ -70,12 +70,21 @@
 3. `tools/list` 拿到的输入 schema 先在 worker 线程里校验，通过的按命名规则映射成工具表候选。注解只读 `_meta["anthropic/requiresUserInteraction"]` 一个，且只会让判定更严。每个工具的「总是允许 / 询问 / 从不」存在 `config.json`，工具定义一变，「总是允许」就失效。
 4. 调用照「一次 Run」第 4–7 步走；结果当不可信内容写进 Tape、发给模型。
 
+### 会话列表与删除
+
+1. 列表：renderer 开窗把 `session.list` 的全部页读进内存（`runtime/session-list.ts`，一页 200 行，第一页先显示，其余在后台读）；收到 user-message、done、error 事件和窗口回到前台时重读第一页，按 `lib/session-list.ts` → `mergePage` 并回去：本窗口删过和正在删的不再并回，重读开始后在本地改过的行保留本地的标题与标记。main 用 kernel 的 `listRootSessions` 取一页有消息的根会话（子 agent 起的会话不出），并上 `TapeStore.readSessionMeta` 读出的改名、置顶、归档、未读。全部会话页的搜索只在 renderer 内存里比标题，不发 IPC。`session.list` 与 `session.delete` 等启动恢复的闸；`session.latest` 碰到 kernel 选中的会话已归档时，改取最近一个没归档的。
+2. 改名与标记：`session.rename`、`session.mark` 先用 `rootSessionIds` 筛出已有的根会话，再 `writeSessionMeta`（改名先经 `normalizeTitle` 规整，规整后为空就是回到默认标题）。只写 `session_meta`、不往 Tape 写事实；归档同时清掉置顶，已归档的不能置顶。
+3. 删除：确认框打开时 renderer 发 `session.deletePreview`（专用文件夹已建出几个、有没有还没收尾的 Run），点「删除」才发 `session.delete`。main 先把这批 id 记成「删除中」（发送类请求与新 Run 都拒），用一次 `childSessionsOf` 找出整批的子会话，再逐个根走 `SessionRemoval.delete`：作废它的文件夹授权，停 Run（`user-stop`）并等租约收尾，kernel 的 `deleteSession` 在根的 `removalTurn` 里逐个删子会话、最后删根（每个一个事务，同一事务删它的 `session_meta` 行，提交后截断 WAL），之后经快照宿主删 `snapshots/<id>/`、删根与各子会话的 `tool-output/` 目录。删完清掉它在发送队列里的排队与 held（`DesktopQueue.dropRoot`），id 记进本次运行的「已删除」集合，此后发往它的发送类请求由 `refuseWhileRemoving` 拒收。专用文件夹和用户选的文件夹都不碰。
+4. 孤儿目录清扫（`session-removal.ts` → `sweepOrphanFolders`）：每次 `session.delete` 之后跑一次，每次启动在快照宿主 `ready` 之后跑一次（不挡启动恢复的闸）。`snapshots/` 与 `tool-output/` 下名字是 canonical UUID、本租户没有 head 的目录算孤儿，前者交 `DesktopSnapshots.removeSession` 删，后者直接删；本次运行里快照宿主配过工作区的（选了文件夹、还没发第一句的新对话）不算。删不掉记一行，下次再扫。
+5. 长会话往上翻：开窗只读尾部 200 条；离顶部不到一屏时 `SessionStore.loadEarlier` 用 `session.messages` 的 `beforeOrderSeq`（眼下显示的最旧一行的 `orderSeq`）读前 200 条接上，不满一页就是到头了。
+6. 出错：renderer 有两层 `ErrorBoundary`。消息区一层以会话 id 为 key，出错只换掉消息区，「重新载入」过离开确认后按 id 重新打开这个会话；整窗一层在 `main.tsx` 最外面，「重新载入」重载整个窗口，main 随之停下这个窗口里正在跑的 Run。接住的错误由 `createRoot` 的 `onCaughtError` 记一行，经已有的界面报错日志记成 `renderer.error`。
+
 ### 配置与密钥
 
 - 非机密配置在 `<userData>/profiles/local/personal/config.json`（本机只有一个 profile，用户 `local`、租户 `personal`）：界面语言、选中的 provider 及其非机密设置、每种会话形态的默认模型、自定义厂商、连接器、沙箱档位与网络白名单、上次的工作区文件夹。只有 main 读写（持锁写入）；renderer 经 `config.*`、`provider.*`、`mcp.*`、`sandbox.*` 等路由读写，两端过 zod。
 - 机密在 OS 钥匙串：服务名 `com.yiongspace.tenon`，账户名由 `keyFor` 生成、以 `<tenantId>:` 开头。只有 main 经 `HostAdapter.secrets` 读；provider 路由对每个键只回 `configured: boolean`，值从不回到 renderer。
 - 开发构建可读 `.env.local` 与几个环境变量作回落，e2e 可让开发构建把机密放在进程内存；打包后的应用两者都拒绝。
-- 会话数据在 `<profileDir>/sessions.db`（SQLite，WAL），文件里记着 tenantId，每次打开都核对；任务会话没选文件夹时，用专用文件夹 `<home>/Tenon/workspaces/<userId>/<tenantId>/<sessionId>/`。
+- 会话数据在 `<profileDir>/sessions.db`（SQLite，WAL），文件里记着 tenantId，每次打开都核对；同一个库里另有会话元数据表 `session_meta`（改过的标题、置顶、归档、未读），不由 Tape 推出，删掉 `sessions.db` 它也一起没了。任务会话没选文件夹时，用专用文件夹 `<home>/Tenon/workspaces/<userId>/<tenantId>/<sessionId>/`。
 
 ## 结构图
 
@@ -137,7 +146,7 @@
 
 主进程（main 和跑在里面的 kernel）可信、持有全部特权；下面这些都不可信，检查都放在主进程一侧。
 
-- **渲染进程**：按「可能被攻破」设计。每个窗口 `contextIsolation` 开、`nodeIntegration` 关、`sandbox` 开，导航钉在应用自己的页面，网页权限只放剪贴板写；preload 只放行登记的通道，`registerRoute` 两端 zod 校验；渲染端传不进路径，工作区文件夹只能经主进程自己的对话框或它读出的预填加入；没「以后都允许」过的文件夹还要经授权框，渲染端只带回主进程发的一次性 token，文件夹取主进程记下的那份（06 D42）。
+- **渲染进程**：按「可能被攻破」设计。每个窗口 `contextIsolation` 开、`nodeIntegration` 关、`sandbox` 开，导航钉在应用自己的页面，网页权限只放剪贴板写；preload 只放行登记的通道，`registerRoute` 两端 zod 校验；渲染端传不进路径，工作区文件夹只能经主进程自己的对话框或它读出的预填加入；没「以后都允许」过的文件夹还要经授权框，渲染端只带回主进程发的一次性 token，文件夹取主进程记下的那份（06 D42）。会话路由只收会话 id：是不是根会话、属不属于本租户、清扫哪个目录，都由主进程按自己的数据定；删除确认框在渲染端，被攻破的渲染端能不经它直接调 `session.delete`，和它能直接删连接器、自定义厂商同一级（session-basics §防谁和怎么定级）。
 - **模型输出**（含工具调用的参数）：每次调用都过 kernel 的 `decide()`，deny > 必须问 > 允许；策略和用户可以放宽，Inspector 只能收紧；工作区内外按解过链接的真实路径判；会改动的调用先出审批卡。自动档只在第 7 层放宽两类：快照可用时工作区里的 Write、Edit、有快照的 Delete，和沙箱生效时 macOS 上的命令；撤不回的、工作区外的、联网与连接器、被策略或检查要求问的照旧问，免问的命令拿不到令牌类环境变量（06）。
 - **MCP 工具的描述、注解与结果**：`readOnlyHint`、`destructiveHint` 永不放宽判定，只读 `requiresUserInteraction`（只会更严）；结果当不可信内容；输入 schema 在 worker 线程里校验。
 - **抓回来的网页和搜索结果**：WebFetch 经 `fetchUntrusted` 在主进程查 DNS 结果，拒回环、私网、链路本地与 CGNAT，并钉住查过的地址；会话碰过私有数据又读过不可信内容后，模型自己写出的网址要先问（外带检查）。
@@ -152,6 +161,7 @@
 |---|---|
 | Tape | 一个会话的全部事实，按顺序只往后写（SQLite 里一行一条，带哈希链）；更正、压缩、交接都写成新条目 |
 | 事实 / 投影 | Tape 里的一条记录叫事实；窗口看到的消息列表这类，是从事实算出来的投影 |
+| 会话元数据 | `session_meta` 里一个根会话的一行：改过的标题、置顶、归档、未读。不是 Tape 也不是投影：不进哈希链、不由事实推出，可以就地改，删会话时同一事务删掉 |
 | Run | 一次触发（发送、继续、恢复、子 agent）引起的一串模型请求和工具执行，到结束原因写进 Tape 为止 |
 | mailbox | 每个根会话一个的串行点：发送、停止、答复等命令按到达顺序在这里判定，Run 的事实也经它写入 |
 | 批 | 模型一次回复里的全部工具调用，按顺序判定和执行；工作区内连续的只读调用可以并行 |
@@ -177,3 +187,4 @@
 - 2026-10-29 · 05 实现时同步：模块表（`HostAdapter` 十个成员、Delete、快照与还原、结算行与还原清单）、信任边界「工作区里的文件与链接」、术语「快照」「一键还原」、结构图的 snapshots · 05 §文档同步
 - 2026-11-27 · 06 实现时同步：模块表（审批档与切档、关机闸、第 7 层的自动档、外带检查含命令、inspector 回执放行、文件夹授权、档位界面）、信任边界「渲染进程」「模型输出」 · 06 §文档同步
 - 2026-11-09 · auto-tier-hardening implemented 时同步：沙箱与文件工具另把 git 的转向文件与钩子位置算作受保护位置，外带检查把连接器算作来源与出口；细节见 [auto-tier-hardening](../features/auto-tier-hardening/spec.md)
+- 2026-12-06 · session-basics 实现时同步：模块表（列根会话与级联删除、会话元数据端口与 `session_meta` 表、`secure_delete` 与删后截断 WAL、五条会话路由与孤儿目录清扫、侧栏会话列表与全部会话页、上翻、两层错误边界）、数据流「会话列表与删除」、配置与密钥里的 `sessions.db`、信任边界「渲染进程」、术语「会话元数据」 · [session-basics](../features/session-basics/spec.md) plan 第 6 步
