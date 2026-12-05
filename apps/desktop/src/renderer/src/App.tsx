@@ -26,12 +26,15 @@ import { AppShell } from './components/shell/AppShell'
 import { DeleteSessionsDialog } from './components/shell/DeleteSessionsDialog'
 import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
 import { RenameDialog } from './components/shell/RenameDialog'
+import { SessionsPage } from './components/shell/SessionsPage'
 import { Thread } from './components/thread/Thread'
-import { boxOpen as layerOpen, afterDelete } from './lib/session-boxes'
-import type { DeleteFlow } from './lib/session-boxes'
+import { boxOpen as layerOpen, afterDelete, boxStillOpen } from './lib/session-boxes'
+import type { DeleteFlow, RowScope } from './lib/session-boxes'
 import { neighborOf, visibleOrder } from './lib/session-focus'
 import { rowTitle, sidebarGroups, titleEdit } from './lib/session-list'
+import type { MarkPatch } from './lib/session-list'
 import type { MenuAction } from './lib/session-menu'
+import { pageCloseFocus, rowPress } from './lib/session-page'
 import { unreadAction } from './lib/unread'
 import type { UnreadEvent } from './lib/unread'
 import { ChatProvider } from './runtime/ChatProvider'
@@ -43,9 +46,12 @@ import type { DeletePreview } from './runtime/session-list'
 import {
   INITIAL_FOLDED,
   SessionUiContext,
+  composerInput,
+  currentRowElement,
   firstGroupToggle,
   newChatButton,
   rowElementOf,
+  viewAllButton,
 } from './runtime/session-ui'
 import type { GroupName, SessionUi } from './runtime/session-ui'
 
@@ -86,6 +92,13 @@ export function App(): JSX.Element {
   const [restoring, setRestoring] = useState(() => !window.tenon.startsNewChat)
   /** A move that waits on the leave dialog: taken on 「停止任务」, dropped on 「留在这里」. */
   const [leaving, setLeaving] = useState<(() => void) | null>(null)
+  /** The all-sessions page covers the message area (§全部会话页); the session under it carries on. */
+  const [pageOpen, setPageOpen] = useState(false)
+  /** The page as the listeners below see it (they are set up once). */
+  const pageUp = useRef(false)
+  useLayoutEffect(() => {
+    pageUp.current = pageOpen
+  }, [pageOpen])
   /**
    * The session on screen names itself (lib/session-title.ts); another session's title is not shown.
    * The top bar uses it until the session list has a row for the session.
@@ -123,6 +136,9 @@ export function App(): JSX.Element {
     superseded.current = true
     moves.current += 1
     setRestoring(false)
+    // Whatever moved the window (a row of the page, 「新对话」, a delete of the session on screen)
+    // leaves the page behind: the message area shows the session it moved to.
+    setPageOpen(false)
     setConversation(next)
   }, [])
 
@@ -215,11 +231,15 @@ export function App(): JSX.Element {
     (group: GroupName) => setFolded((before) => ({ ...before, [group]: !before[group] })),
     [],
   )
-  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<{ id: string; from: RowScope } | null>(null)
   const [deleteFlow, setDeleteFlow] = useState<DeleteFlow | null>(null)
   /** How many a delete whose box was closed did not delete: a line in the sidebar, no box, no focus. */
   const [notice, setNotice] = useState<number | null>(null)
-  const boxUpNow = layerOpen({ renaming, deleteFlow, leaving: leaving !== null })
+  const boxUpNow = layerOpen({
+    renaming: renaming?.id ?? null,
+    deleteFlow,
+    leaving: leaving !== null,
+  })
   useLayoutEffect(() => {
     boxUp.current = boxUpNow
   }, [boxUpNow])
@@ -237,8 +257,7 @@ export function App(): JSX.Element {
       const action = unreadAction(event, {
         focused: document.hasFocus(),
         shown: current.current,
-        // The all-sessions page (segment 3) is not there yet to cover the message area.
-        listOpen: false,
+        listOpen: pageUp.current,
         unread,
       })
       if (action !== null) void list.mark([action.sessionId], { unread: action.unread })
@@ -277,13 +296,25 @@ export function App(): JSX.Element {
     if (listReady) applyUnread({ type: 'opened', sessionId: conversation.sessionId })
   }, [listReady, conversation.sessionId, applyUnread])
 
+  /**
+   * Back from the page to the session on screen (its row, 「返回」, Esc): nothing asked, the task goes
+   * on. The user is looking at it again, so an unread mark on it (a Run ended behind the page) is read.
+   */
+  const closePage = useCallback(() => {
+    setPageOpen(false)
+    applyUnread({ type: 'opened', sessionId: current.current })
+  }, [applyUnread])
   const openSession = useCallback(
     (sessionId: string) => {
-      if (sessionId === current.current) return
-      arriving.current = sessionId
-      switchTo(sessionId)
+      const step = rowPress(sessionId, current.current, pageUp.current)
+      if (step === 'return') {
+        closePage()
+      } else if (step === 'switch') {
+        arriving.current = sessionId
+        switchTo(sessionId)
+      }
     },
-    [switchTo],
+    [switchTo, closePage],
   )
   const arrived = useCallback((sessionId: string): boolean => {
     if (arriving.current !== sessionId) return false
@@ -296,12 +327,29 @@ export function App(): JSX.Element {
    */
   const landFocus = useCallback((sessionId: string | null) => {
     requestAnimationFrame(() => {
-      const row = sessionId === null ? null : rowElementOf(sessionId)
+      const row = sessionId === null ? null : rowElementOf(sessionId, 'sidebar')
       ;(row ?? firstGroupToggle() ?? newChatButton())?.focus()
     })
   }, [])
+  /**
+   * The page was put away (Back, Esc, a row, 「新对话」): the element the focus was on is gone, so it goes
+   * to the sidebar's row of the session now on screen, else 「查看全部」, else the message box
+   * (`pageCloseFocus`). Taken once the shell is drawn again, which a move to another session remounts.
+   */
+  const pageWasOpen = useRef(false)
+  useEffect(() => {
+    const closed = pageWasOpen.current && !pageOpen
+    pageWasOpen.current = pageOpen
+    if (!closed) return
+    requestAnimationFrame(() => {
+      const row = currentRowElement()
+      const viewAll = viewAllButton()
+      const target = pageCloseFocus({ row: row !== null, viewAll: viewAll !== null })
+      ;(target === 'row' ? row : target === 'view-all' ? viewAll : composerInput())?.focus()
+    })
+  }, [pageOpen])
   const act = useCallback(
-    (action: MenuAction, sessionId: string, held = false) => {
+    (action: MenuAction, sessionId: string, held = false, from: RowScope = 'sidebar') => {
       switch (action) {
         case 'mark-unread':
         case 'mark-read':
@@ -323,10 +371,10 @@ export function App(): JSX.Element {
           void list.mark([sessionId], { archived: action === 'archive' })
           return
         case 'rename':
-          setRenaming(sessionId)
+          setRenaming({ id: sessionId, from })
           return
         case 'delete':
-          setDeleteFlow({ ids: [sessionId], open: true, working: false, left: 0 })
+          setDeleteFlow({ ids: [sessionId], open: true, working: false, left: 0, from })
           return
         case 'select':
           return
@@ -334,6 +382,28 @@ export function App(): JSX.Element {
     },
     [list, folded, landFocus],
   )
+  const markMany = useCallback(
+    (sessionIds: readonly string[], marks: MarkPatch): Promise<boolean> =>
+      list.mark(sessionIds, marks),
+    [list],
+  )
+  const askDelete = useCallback(
+    (
+      sessionIds: readonly string[],
+      onAnswer?: (failed: readonly string[], boxOpen: boolean) => void,
+      from: RowScope = 'sidebar',
+    ) =>
+      setDeleteFlow({
+        ids: sessionIds,
+        open: true,
+        working: false,
+        left: 0,
+        from,
+        ...(onAnswer === undefined ? {} : { onAnswer }),
+      }),
+    [],
+  )
+  const openPage = useCallback(() => setPageOpen(true), [])
   const sessionUi = useMemo<SessionUi>(
     () => ({
       list: listState,
@@ -353,6 +423,12 @@ export function App(): JSX.Element {
       retry: () => {
         void list.retry()
       },
+      pageOpen,
+      openPage,
+      closePage,
+      newChat: startFresh,
+      mark: markMany,
+      askDelete,
     }),
     [
       listState,
@@ -365,6 +441,12 @@ export function App(): JSX.Element {
       arrived,
       act,
       list,
+      pageOpen,
+      openPage,
+      closePage,
+      startFresh,
+      markMany,
+      askDelete,
     ],
   )
 
@@ -385,14 +467,17 @@ export function App(): JSX.Element {
     void list.remove(flow.ids).then(({ deleted, failed }) => {
       if (deleted.includes(current.current)) show(freshConversation())
       // The answer is taken against the box as it is now: a reducer cannot also set the notice.
+      const open = boxStillOpen(deleteFlowNow.current, flow)
       const next = afterDelete(deleteFlowNow.current, flow, failed)
       setDeleteFlow(next.flow)
       if (next.notice !== null) setNotice(next.notice)
+      // Whoever asked (the page's batch) hears it, the box open or not, and is told which.
+      flow.onAnswer?.(failed, open)
     })
   }
   const closeDelete = (): void =>
     setDeleteFlow((now) => (now === null ? null : now.working ? { ...now, open: false } : null))
-  const renamingRow = renaming === null ? undefined : list.rowOf(renaming)
+  const renamingRow = renaming === null ? undefined : list.rowOf(renaming.id)
 
   return (
     <SessionUiContext.Provider value={sessionUi}>
@@ -404,6 +489,7 @@ export function App(): JSX.Element {
           locale={config.locale}
           onLocaleChange={(locale: LocaleSetting) => patch({ locale })}
           title={named.sessionId === conversation.sessionId ? named.title : ''}
+          overlay={pageOpen ? <SessionsPage /> : undefined}
         >
           <NavigationContext.Provider value={navigation}>
             <ChatProvider
@@ -436,12 +522,13 @@ export function App(): JSX.Element {
       </SnapshotProvider>
       {renaming !== null && renamingRow !== undefined ? (
         <RenameDialog
-          sessionId={renaming}
+          sessionId={renaming.id}
+          from={renaming.from}
           title={rowTitle(renamingRow, i18n.language, t('session.untitled'))}
           onSave={(typed) => {
             setRenaming(null)
             const edit = titleEdit(renamingRow, typed, i18n.language, t('session.untitled'))
-            if (edit.send) void list.rename(renaming, edit.title)
+            if (edit.send) void list.rename(renaming.id, edit.title)
           }}
           onClose={() => setRenaming(null)}
         />
@@ -449,6 +536,7 @@ export function App(): JSX.Element {
       {deleteFlow?.open === true ? (
         <DeleteSessionsDialog
           sessionIds={deleteFlow.ids}
+          {...(deleteFlow.from === undefined ? {} : { from: deleteFlow.from })}
           left={deleteFlow.left}
           working={deleteFlow.working}
           preview={previewDelete}

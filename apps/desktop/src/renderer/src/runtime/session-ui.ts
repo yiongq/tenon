@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
-import type { ListRow } from '../lib/session-list'
+import type { RowScope } from '../lib/session-boxes'
+import type { ListRow, MarkPatch } from '../lib/session-list'
 import type { MenuAction } from '../lib/session-menu'
 import type { SessionListSnapshot } from './session-list'
 
@@ -39,12 +40,32 @@ export interface SessionUi {
   /**
    * A menu item or a shortcut: marks at once, or opens the rename box or the delete confirmation.
    * `held`: the keyboard focus was on the row (or its menu open), so it goes to where the row was.
+   * `from`: the surface whose row it was, where a box it opens gives the focus back (the sidebar's by default).
    */
-  act(action: MenuAction, sessionId: string, held?: boolean): void
+  act(action: MenuAction, sessionId: string, held?: boolean, from?: RowScope): void
   /** Renames, after the caller decided the new name changes something (`titleEdit`). */
   rename(sessionId: string, title: string): void
   /** 「重试」 of the list that did not load. */
   retry(): void
+  /** The all-sessions page covers the message area (§全部会话页). */
+  readonly pageOpen: boolean
+  openPage(): void
+  closePage(): void
+  /** 「新对话」 of the page: through the leave question when a task is running. */
+  newChat(): void
+  /** Pin, unread, archive for several sessions at once; true when main took all of it. */
+  mark(sessionIds: readonly string[], patch: MarkPatch): Promise<boolean>
+  /**
+   * Opens the delete confirmation for these sessions. `onAnswer` hears each answer to it: the ids
+   * main did not delete (none when all went), and whether the box was still open when it came.
+   * Closing the box without deleting is no answer. `from` says whose focus the box gives back to (the
+   * sidebar's by default).
+   */
+  askDelete(
+    sessionIds: readonly string[],
+    onAnswer?: (failed: readonly string[], boxOpen: boolean) => void,
+    from?: RowScope,
+  ): void
 }
 
 const NOT_LOADED: SessionListSnapshot = { status: 'loading', more: 'loading', rows: [] }
@@ -64,6 +85,12 @@ const NO_UI: SessionUi = {
   act: () => {},
   rename: () => {},
   retry: () => {},
+  pageOpen: false,
+  openPage: () => {},
+  closePage: () => {},
+  newChat: () => {},
+  mark: () => Promise.resolve(true),
+  askDelete: () => {},
 }
 
 export const SessionUiContext = createContext<SessionUi>(NO_UI)
@@ -72,9 +99,16 @@ export function useSessionUi(): SessionUi {
   return useContext(SessionUiContext)
 }
 
-/** The `data-session-id` of a row: where focus goes back to once a dialog opened from it closes. */
-export function rowElementOf(sessionId: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-session-id="${CSS.escape(sessionId)}"]`)
+/**
+ * The row of a session on one surface: where focus goes back to once a box opened from it closes, or
+ * lands when the row it was on has gone. The page's rows are not the sidebar's, and the sidebar stays
+ * usable with the page open, so a box opened from one surface does not take the focus to the other.
+ */
+export function rowElementOf(sessionId: string, scope: RowScope = 'sidebar'): HTMLElement | null {
+  const row = scope === 'page' ? 'sessions-row' : 'session-row'
+  return document.querySelector<HTMLElement>(
+    `[data-testid="${row}"][data-session-id="${CSS.escape(sessionId)}"]`,
+  )
 }
 
 /** The first group's name in the sidebar: where the focus goes when no row is left to take it. */
@@ -85,4 +119,43 @@ export function firstGroupToggle(): HTMLElement | null {
 /** The sidebar's 「新对话」: where the focus goes when not even a group name is left to take it. */
 export function newChatButton(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-testid="sidebar"] [data-testid="nav-item"]')
+}
+
+/** The sidebar's row of the session on screen. */
+export function currentRowElement(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-testid="session-row"][aria-current="page"]')
+}
+
+/** The sidebar's 「查看全部」, which opens the all-sessions page. */
+export function viewAllButton(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-testid="sidebar-view-all"]')
+}
+
+/** The message box of the session on screen. */
+export function composerInput(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-testid="composer-input"]')
+}
+
+/** The page's 「选择」 button, else the page itself: where its focus lands when the button it was on is gone. */
+export function pageFocusTarget(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>('[data-testid="sessions-select-toggle"]') ??
+    document.querySelector<HTMLElement>('[data-testid="sessions-page"]')
+  )
+}
+
+/**
+ * Whether the focus is on something the end of select mode takes away (a button of the page's select
+ * bar), or on nothing: where it would otherwise fall to the page body.
+ */
+export function focusAtRisk(): boolean {
+  const on = document.activeElement
+  if (on === null || on === document.body) return true
+  const bar = document.querySelector('[data-testid="sessions-select-bar"]')
+  return bar !== null && bar.contains(on)
+}
+
+/** The page's batch 「删除」 button, while the select bar is there. */
+export function batchDeleteButton(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-testid="sessions-batch-delete"]')
 }

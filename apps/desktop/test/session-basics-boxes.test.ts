@@ -14,6 +14,10 @@ interface DeleteFlow {
   open: boolean
   working: boolean
   left: number
+  /** Whoever asked (the all-sessions page's batch) hears each answer. */
+  onAnswer?: (failed: readonly string[]) => void
+  /** Where the box was opened from: the page's rows have their own focus to go back to. */
+  from?: 'sidebar' | 'page'
 }
 
 interface Boxes {
@@ -23,6 +27,8 @@ interface Boxes {
     failed: readonly string[],
   ): { flow: DeleteFlow | null; notice: number | null }
   boxOpen(on: { renaming: string | null; deleteFlow: DeleteFlow | null; leaving: boolean }): boolean
+  /** Whether the box that asked about `flow` is still the one on screen and open when its answer comes. */
+  boxStillOpen(now: DeleteFlow | null, flow: DeleteFlow): boolean
 }
 
 // A variable specifier, so a module that is not there yet fails the cases and not the type check.
@@ -55,6 +61,33 @@ describe('session-basics 验收 25: what main did not delete comes back to the l
     const { afterDelete } = await boxes()
     const now = flow(false)
     expect(afterDelete(now, now, [sid(3)])).toEqual({ flow: null, notice: 1 })
+  })
+
+  it('session-basics 验收 25: the box that asks again about the ones left still reports to whoever asked, and still knows where it was opened from', async () => {
+    const { afterDelete } = await boxes()
+    const heard: (readonly string[])[] = []
+    const asked: DeleteFlow = {
+      ...flow(true),
+      onAnswer: (failed) => heard.push(failed),
+      from: 'page',
+    }
+    const again = afterDelete(asked, asked, [sid(2)]).flow
+    expect(again?.ids).toEqual([sid(2)])
+    expect(again?.onAnswer).toBe(asked.onAnswer)
+    expect(again?.from).toBe('page')
+    again?.onAnswer?.([])
+    expect(heard).toEqual([[]])
+  })
+
+  it('session-basics 验收 25: an answer finds its box open only while it is the same box and not closed', async () => {
+    const { boxStillOpen } = await boxes()
+    const mine = flow(true)
+    expect(boxStillOpen(mine, mine)).toBe(true)
+    // Closed while the delete went on.
+    expect(boxStillOpen(flow(false), mine)).toBe(false)
+    // Gone, or another box stands in its place.
+    expect(boxStillOpen(null, mine)).toBe(false)
+    expect(boxStillOpen({ ids: [sid(9)], open: true, working: false, left: 0 }, mine)).toBe(false)
   })
 
   it('session-basics 验收 25: another box opened meanwhile is left as it is, the notice speaks', async () => {
