@@ -26,6 +26,15 @@ export function startSelect(firstId?: string): Selection {
   return { on: true, ids: firstId === undefined ? [] : [firstId] }
 }
 
+/**
+ * 「选择」 of a row's menu on the page: select mode on with that row ticked. In select mode already, the
+ * row is added to the ticks made (a row ticked stays ticked); nothing ticked before is dropped.
+ */
+export function tickRow(selection: Selection, id: string): Selection {
+  if (!selection.on) return startSelect(id)
+  return selection.ids.includes(id) ? selection : { on: true, ids: [...selection.ids, id] }
+}
+
 /** ×, Esc, or a batch that went through: off, nothing ticked. */
 export function stopSelect(): Selection {
   return { on: false, ids: [] }
@@ -47,7 +56,8 @@ export function toggleRow(selection: Selection, id: string): Selection {
  * and hidden by the search is neither here nor there.
  */
 export function headerCheck(selection: Selection, visibleIds: readonly string[]): HeaderCheck {
-  const ticked = visibleIds.filter((id) => selection.ids.includes(id)).length
+  const picked = new Set(selection.ids)
+  const ticked = visibleIds.filter((id) => picked.has(id)).length
   if (ticked === 0) return 'none'
   return ticked === visibleIds.length ? 'all' : 'some'
 }

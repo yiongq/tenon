@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import type { RowScope } from '@/lib/session-boxes'
 import { rowElementOf } from '@/runtime/session-ui'
 
 /**
@@ -14,6 +15,8 @@ import { rowElementOf } from '@/runtime/session-ui'
  */
 export function RenameDialog(props: {
   readonly sessionId: string
+  /** Where the box was opened from: the focus goes back to that surface's row of the session. */
+  readonly from?: RowScope
   /** The title shown now (the default one included). */
   readonly title: string
   readonly onSave: (typed: string) => void
@@ -36,7 +39,7 @@ export function RenameDialog(props: {
         data-testid="rename-dialog"
         showCloseButton={false}
         initialFocus={input}
-        finalFocus={() => rowElementOf(props.sessionId) ?? true}
+        finalFocus={() => rowElementOf(props.sessionId, props.from ?? 'sidebar') ?? true}
         className="font-sans"
       >
         <form onSubmit={submit} className="contents">

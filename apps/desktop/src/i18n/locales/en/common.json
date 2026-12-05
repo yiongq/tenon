@@ -39,6 +39,7 @@
     },
     "page": {
       "title": "All chats",
+      "back": "Back",
       "tabActive": "Active",
       "tabArchived": "Archived",
       "search": "Search",

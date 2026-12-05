@@ -29,11 +29,12 @@ import { RenameDialog } from './components/shell/RenameDialog'
 import { SessionsPage } from './components/shell/SessionsPage'
 import { Thread } from './components/thread/Thread'
 import { boxOpen as layerOpen, afterDelete } from './lib/session-boxes'
-import type { DeleteFlow } from './lib/session-boxes'
+import type { DeleteFlow, RowScope } from './lib/session-boxes'
 import { neighborOf, visibleOrder } from './lib/session-focus'
 import { rowTitle, sidebarGroups, titleEdit } from './lib/session-list'
 import type { MarkPatch } from './lib/session-list'
 import type { MenuAction } from './lib/session-menu'
+import { pageCloseFocus, rowPress } from './lib/session-page'
 import { unreadAction } from './lib/unread'
 import type { UnreadEvent } from './lib/unread'
 import { ChatProvider } from './runtime/ChatProvider'
@@ -45,9 +46,12 @@ import type { DeletePreview } from './runtime/session-list'
 import {
   INITIAL_FOLDED,
   SessionUiContext,
+  composerInput,
+  currentRowElement,
   firstGroupToggle,
   newChatButton,
   rowElementOf,
+  viewAllButton,
 } from './runtime/session-ui'
 import type { GroupName, SessionUi } from './runtime/session-ui'
 
@@ -227,11 +231,15 @@ export function App(): JSX.Element {
     (group: GroupName) => setFolded((before) => ({ ...before, [group]: !before[group] })),
     [],
   )
-  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<{ id: string; from: RowScope } | null>(null)
   const [deleteFlow, setDeleteFlow] = useState<DeleteFlow | null>(null)
   /** How many a delete whose box was closed did not delete: a line in the sidebar, no box, no focus. */
   const [notice, setNotice] = useState<number | null>(null)
-  const boxUpNow = layerOpen({ renaming, deleteFlow, leaving: leaving !== null })
+  const boxUpNow = layerOpen({
+    renaming: renaming?.id ?? null,
+    deleteFlow,
+    leaving: leaving !== null,
+  })
   useLayoutEffect(() => {
     boxUp.current = boxUpNow
   }, [boxUpNow])
@@ -290,17 +298,16 @@ export function App(): JSX.Element {
 
   const openSession = useCallback(
     (sessionId: string) => {
-      if (sessionId === current.current) {
+      const step = rowPress(sessionId, current.current, pageUp.current)
+      if (step === 'return') {
         // The row of the session on screen, on the page: back to it, nothing asked, the task goes on.
         // The user opened it, so an unread mark on it (a Run ended behind the page) is read.
-        if (pageUp.current) {
-          setPageOpen(false)
-          applyUnread({ type: 'opened', sessionId })
-        }
-        return
+        setPageOpen(false)
+        applyUnread({ type: 'opened', sessionId })
+      } else if (step === 'switch') {
+        arriving.current = sessionId
+        switchTo(sessionId)
       }
-      arriving.current = sessionId
-      switchTo(sessionId)
     },
     [switchTo, applyUnread],
   )
@@ -315,12 +322,29 @@ export function App(): JSX.Element {
    */
   const landFocus = useCallback((sessionId: string | null) => {
     requestAnimationFrame(() => {
-      const row = sessionId === null ? null : rowElementOf(sessionId)
+      const row = sessionId === null ? null : rowElementOf(sessionId, 'sidebar')
       ;(row ?? firstGroupToggle() ?? newChatButton())?.focus()
     })
   }, [])
+  /**
+   * The page was put away (Back, Esc, a row, 「新对话」): the element the focus was on is gone, so it goes
+   * to the sidebar's row of the session now on screen, else 「查看全部」, else the message box
+   * (`pageCloseFocus`). Taken once the shell is drawn again, which a move to another session remounts.
+   */
+  const pageWasOpen = useRef(false)
+  useEffect(() => {
+    const closed = pageWasOpen.current && !pageOpen
+    pageWasOpen.current = pageOpen
+    if (!closed) return
+    requestAnimationFrame(() => {
+      const row = currentRowElement()
+      const viewAll = viewAllButton()
+      const target = pageCloseFocus({ row: row !== null, viewAll: viewAll !== null })
+      ;(target === 'row' ? row : target === 'view-all' ? viewAll : composerInput())?.focus()
+    })
+  }, [pageOpen])
   const act = useCallback(
-    (action: MenuAction, sessionId: string, held = false) => {
+    (action: MenuAction, sessionId: string, held = false, from: RowScope = 'sidebar') => {
       switch (action) {
         case 'mark-unread':
         case 'mark-read':
@@ -342,10 +366,10 @@ export function App(): JSX.Element {
           void list.mark([sessionId], { archived: action === 'archive' })
           return
         case 'rename':
-          setRenaming(sessionId)
+          setRenaming({ id: sessionId, from })
           return
         case 'delete':
-          setDeleteFlow({ ids: [sessionId], open: true, working: false, left: 0 })
+          setDeleteFlow({ ids: [sessionId], open: true, working: false, left: 0, from })
           return
         case 'select':
           return
@@ -359,12 +383,17 @@ export function App(): JSX.Element {
     [list],
   )
   const askDelete = useCallback(
-    (sessionIds: readonly string[], onAnswer?: (failed: readonly string[]) => void) =>
+    (
+      sessionIds: readonly string[],
+      onAnswer?: (failed: readonly string[]) => void,
+      from: RowScope = 'sidebar',
+    ) =>
       setDeleteFlow({
         ids: sessionIds,
         open: true,
         working: false,
         left: 0,
+        from,
         ...(onAnswer === undefined ? {} : { onAnswer }),
       }),
     [],
@@ -443,7 +472,7 @@ export function App(): JSX.Element {
   }
   const closeDelete = (): void =>
     setDeleteFlow((now) => (now === null ? null : now.working ? { ...now, open: false } : null))
-  const renamingRow = renaming === null ? undefined : list.rowOf(renaming)
+  const renamingRow = renaming === null ? undefined : list.rowOf(renaming.id)
 
   return (
     <SessionUiContext.Provider value={sessionUi}>
@@ -488,12 +517,13 @@ export function App(): JSX.Element {
       </SnapshotProvider>
       {renaming !== null && renamingRow !== undefined ? (
         <RenameDialog
-          sessionId={renaming}
+          sessionId={renaming.id}
+          from={renaming.from}
           title={rowTitle(renamingRow, i18n.language, t('session.untitled'))}
           onSave={(typed) => {
             setRenaming(null)
             const edit = titleEdit(renamingRow, typed, i18n.language, t('session.untitled'))
-            if (edit.send) void list.rename(renaming, edit.title)
+            if (edit.send) void list.rename(renaming.id, edit.title)
           }}
           onClose={() => setRenaming(null)}
         />
@@ -501,6 +531,7 @@ export function App(): JSX.Element {
       {deleteFlow?.open === true ? (
         <DeleteSessionsDialog
           sessionIds={deleteFlow.ids}
+          {...(deleteFlow.from === undefined ? {} : { from: deleteFlow.from })}
           left={deleteFlow.left}
           working={deleteFlow.working}
           preview={previewDelete}
