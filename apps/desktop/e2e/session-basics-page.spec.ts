@@ -306,6 +306,31 @@ test('session-basics 验收 20: a session the sidebar does not list, switched to
   }
 })
 
+test('session-basics 验收 20: with the page open, what is done on a row of the sidebar keeps its focus in the sidebar', async () => {
+  const userData = freshProfile('page-sidebar-focus')
+  const { app, page } = await launchSessions(userData)
+  try {
+    await listLoaded(page)
+    await openAllSessions(page)
+
+    // 「改名」 opened from the sidebar's row and put away: the focus goes back to that row, not to
+    // the page's row of the same session.
+    await chooseFromRow(page, 'MIDX', 'rename')
+    await page.getByTestId('rename-cancel').click()
+    await expect(page.getByTestId('rename-dialog')).toBeHidden()
+    await expect(rowOf(page, 'MIDX')).toBeFocused()
+
+    // A on a sidebar row archives it; the focus goes to the sidebar row below, and the page stays.
+    await rowOf(page, 'LONG').focus()
+    await page.keyboard.press('a')
+    await expect(rowOf(page, 'LONG')).toHaveCount(0)
+    await expect(rowOf(page, 'BIG')).toBeFocused()
+    await expect(pageOf(page)).toBeVisible()
+  } finally {
+    await app.close()
+  }
+})
+
 test('session-basics 验收 20: the page has a way out: 「返回」 and Esc go back to the open session, its draft kept, Esc taking search and select mode first', async () => {
   const userData = freshProfile('page-exit')
   const { app, page } = await launchSessions(userData)
