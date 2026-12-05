@@ -31,6 +31,15 @@
  *           What stands at the top of the thread: `loading` is 「正在加载更早的消息…」, `failed` is
  *           「更早的消息没读出来」 with 「重试」; `idle` and `start` say nothing.
  *
+ * What the implementer builds in the main process (apps/desktop/src/main):
+ *
+ *   render-throw-seam.ts   (new, pure, in the style of compaction-test-seam.ts)
+ *       renderThrowArguments(isPackaged, env): string[]
+ *           `['--tenon-render-throw=message']` or `['--tenon-render-throw=window']` when the
+ *           installed build is off and `env.TENON_E2E_RENDER_THROW` is exactly that word; `[]` for
+ *           anything else, and an installed build does not read the variable at all. The preload,
+ *           the boundaries and the throwing component are e2e's (e2e/helpers/history.ts).
+ *
  * Both are also in the thread (e2e/helpers/history.ts names the elements); the viewport pin (the
  * message that was topmost stays where it was, ≤ 2px) is a layout matter and is only checked there.
  *
