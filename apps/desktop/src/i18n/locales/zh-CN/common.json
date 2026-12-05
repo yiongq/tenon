@@ -203,7 +203,10 @@
     "assistant": "Tenon",
     "generating": "生成中…",
     "unknownBlock": "不支持的内容：{kind}",
-    "scrollToBottom": "回到最新"
+    "scrollToBottom": "回到最新",
+    "earlierLoading": "正在加载更早的消息…",
+    "earlierFailed": "更早的消息没读出来",
+    "earlierRetry": "重试"
   },
   "error": {
     "network": "连不上模型服务，请检查网络。",

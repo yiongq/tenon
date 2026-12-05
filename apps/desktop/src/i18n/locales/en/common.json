@@ -203,7 +203,10 @@
     "assistant": "Tenon",
     "generating": "Generating…",
     "unknownBlock": "Unsupported content: {kind}",
-    "scrollToBottom": "Jump to latest"
+    "scrollToBottom": "Jump to latest",
+    "earlierLoading": "Loading earlier messages…",
+    "earlierFailed": "Earlier messages could not be loaded",
+    "earlierRetry": "Retry"
   },
   "error": {
     "network": "Could not reach the model service. Check your connection.",
