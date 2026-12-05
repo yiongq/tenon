@@ -2,14 +2,14 @@
 
 ## 当前 / 需要你
 
-当前：四段代码都已合并（#121、#122、#125、#127）。收尾的第 6、7、8 步做完（文档同步、对验收、清理，记在 log.md「实现 · 2026-12-06 · 收尾」）。还没做的：2.5 剩下的两件实测（P3 夹具上的冷热复测、P2 的 `secure_delete` 在 Electron 里复跑，都在 CI 或虚拟机里做）、全部会话页首次渲染的测量、第 9 步走查。
-需要你：走查（验收 32）要在你的 Mac 上起应用，要你当次同意。spec 全文 32957 字符，超 heavy 档上限 25000，四段已合并，拆不拆由你定，见 Open。
+当前：四段代码都已合并（#121、#122、#125、#127）。收尾的第 6、7、8 步做完（文档同步、对验收、清理，记在 log.md「实现 · 2026-12-06 · 收尾」）。2.5 留下的两件实测做完（2026-12-06）：P3 冷热复测都在预算内，P2 在 Electron 里复跑 0 处残留，记在 evidence.md「实测 · 2026-12-06」。全部会话页的渲染也量了：1000 行以内半秒上下，5000 行很慢。owner 定了不拦 implemented、以后再修（2026-12-06）。还没做的：第 9 步走查。
+需要你：走查（验收 32）要在你的 Mac 上起应用，要你当次同意。探针分支 `probe/session-basics-measure` 删不删等你说。spec 全文 32957 字符，超 heavy 档上限 25000，四段已合并，拆不拆由你定，见 Open。
 
 ## 分段
 
 | 段 | 状态 | 这一段做完你能看到什么 | 守哪些验收 | 等 owner 做什么 |
 |---|---|---|---|---|
-| 一 · 底层 | 已合并（#121）；2.5 还差冷热复测与 Electron 里复跑 P2 | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
+| 一 · 底层 | 完成，已合并（#121）；冷热复测与 Electron 里复跑 P2 在 2026-12-06 做完 | 看不到界面；元数据表、列表与删除路由、删干净与清扫都有测试守着 | 1–5、13、17 | 点名 9 处改动和增补与 D5、D6；批 ready |
 | 二 · 侧栏与三种操作 | 完成，已合并（#122） | 侧栏两组、行菜单与快捷键、两种改名、归档、删除确认、未读圆点 | 6–12、14–16、18、19、26、31、33 | 段末走查 |
 | 三 · 全部会话页 | 完成，已合并（#125） | 两个页签、相对时间、空状态、搜标题、多选批量，有「返回」和 Esc 两个出口 | 20–25、31 | 段末走查 |
 | 四 · 上翻与不白屏 | 完成，已合并（#127） | 长会话翻到第一句；消息区或整窗出错都有出路 | 27–30、31 | 段末走查；最后整份走查（32） |
@@ -24,16 +24,17 @@
   - [x] 1.5 第 3 轮复审（终轮，2026-12-04，审过 6539ecb）：要判的 9 条全部已修；次要 8 条全部收紧或改正，记在 log.md。之后不再评审。
   - [x] 1.6 owner 选 D5=C、D6=A（原话「都按推荐」）、D7=A、D8=A、D9=A（重选为「平时就一直开着」），都在 2026-12-04。
   - [x] 1.7 owner 点名同意 9 处改动和增补，逐张点名 D5、D6；跑 `python3 .sdd/spec-check.py` 与 `--index`；请 owner 读一页、批 ready。做完（2026-12-04，cc19e4c，原话在 spec 页头 `Approved:`）。
-- [ ] 2. 段一 · 底层（守验收 1–5、13、17）
+- [x] 2. 段一 · 底层（守验收 1–5、13、17）
   - [x] 2.1 测试作者（新上下文，只读 spec 与本 plan，不看实现）先写用例并单独提交，名字照验收矩阵；单测在现有代码上要红；log.md 记一行「测试作者提交：<提交号>」。
   - [x] 2.2 kernel：`TapeStore` 的 `readSessionMeta`、`writeSessionMeta`（内存与 SQLite）；迁移 3 与 Postgres 那份，`scripts/check-tape-schema.mjs` 登记；`listRootSessions`、`rootSessionIds`、`childSessionsOf`，`rootSessionOf` 改读 2 行；`deleteSession` 级联；SQLite 打开连接设 `secure_delete = ON`、老库升 3 时跑一次 `VACUUM`、删会话提交后 `busy_timeout` 设 0 截断 WAL、打开时也截一次。
     - 测试改动：`packages/kernel/test/loop/subagent-run.test.ts` · `closes the child card its tree waits on when the root is cleared or deleted (%s)` 的 delete 一例 · 级联之后子会话的 Tape 跟根一起删，原断言「删根后还能从子会话 Tape 读到 `tool/approval_resolved`、之后对子卡片 `answer` 回 `already-resolved`」不再成立，改为断言子会话 Tape 为空、`answer` 回会话不存在的那一种；reset 一例不变。做时在 log.md 照记一行。
   - [x] 2.3 contracts：五条路由与常量，登记进 `ipcRoutes`。
   - [x] 2.4 主进程：`registerSessionRoutes` 接五条路由与 `normalizeTitle`；`session.latest` 跳过已归档的；`DesktopQueue.dropRoot`；本次运行删过的 id 并进 `refuseWhileRemoving`；`sweepOrphanFolders` 接在删除后与启动时（启动那次等快照宿主 `ready`，快照目录经 `host.snapshots.removeSession`）；`index.ts` 接线。
-  - [ ] 2.5 段收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm tape:check`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`；在 P3 的夹具上复测 spec 资源预算里的冷热判据（超了停下，按 evidence P3 的退路改 spec、请 owner 点名）；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑一次（CI 或虚拟机）；多视角评审（对照 spec、安全、突变），汇总评审把突变块追加进 log.md，作者补矩阵的突变列。
+  - [x] 2.5 段收尾：`pnpm format:check && pnpm lint && pnpm typecheck`、`pnpm tape:check`、`pnpm vitest run --maxWorkers=2`、`python3 .sdd/spec-check.py`；在 P3 的夹具上复测 spec 资源预算里的冷热判据（超了停下，按 evidence P3 的退路改 spec、请 owner 点名）；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑一次（CI 或虚拟机）；多视角评审（对照 spec、安全、突变），汇总评审把突变块追加进 log.md，作者补矩阵的突变列。
     - 实现 agent 已跑（2026-12-04，3c2a560 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck`、`pnpm tape:check` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6592 过、6 败（`stop-tree`、`file-bridge-fs`、`snapshot-git` 三个文件，都是沙箱里 `ps` 与子进程被拒，同三个文件在沙箱外 48 过 6 跳过）；`python3 .sdd/spec-check.py` 拦 1 条真的（没有新增评审记录，等评审）、1 条误报（见 log.md 末行）。
     - 留给 lead：P3 夹具上的冷热复测；P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑；多视角评审与突变。
     - 2026-12-06 核对：评审与突变做完了（段一实现评审三轮，审过 72e2b0c 通过，M1–M3 登记，记在 log.md；做法是新上下文的全量对抗评审，没有按视角分开记）；冷热复测与 Electron 里的复跑还没做，所以这一步不勾。
+    - 2026-12-06 实测：冷热复测都在预算内，P2 在 Electron 里复跑 0 处残留，记在 evidence.md「实测 · 2026-12-06」与 log.md 同日一节，这一步勾上。
 - [x] 3. 段二 · 侧栏与三种操作（守验收 6–12、14–16、18、19、26、31、33）
   - [x] 3.1 测试作者先写用例并单独提交（同 2.1；多会话数据用事先写好的 `sessions.db` 夹具，不靠真发消息）。
   - [x] 3.2 渲染端数据与纯函数：`runtime/session-list.ts`；`lib/` 的 `session-list.ts`（含 `mergePage`）、`session-menu.ts`、`unread.ts`。
@@ -66,10 +67,13 @@
 
 ## 交接
 
-2026-12-06（收尾，lead）：第 6、7、8 步做完，只动文档。
-- `docs/architecture/overview.md` 加会话元数据表、五条会话路由、级联删除、孤儿目录清扫、上翻、两层错误边界，数据流多一节「会话列表与删除」；`docs/ux/components.md` 加侧栏分组、会话行、菜单与单键、改名框、删除确认框、上翻提示、两种出错界面，旧的规划行各补一句指过去。都按代码写。
-- 核对时看到的两处文字出入，没改 spec：侧栏区头在代码里是「对话与任务」（`sidebar.chats`，这份 spec 之前就有），spec 修订记录里简写成「对话」；删除确认框在 `session.deletePreview` 答回之前「删除」不可点，spec 没写，不矛盾。
-- 下一步：2.5 剩下的两件实测与页的首次渲染测量（CI 或虚拟机），然后第 9 步走查。
+2026-12-06（实测，lead）：只动文档。
+- 2.5 留下的两件实测与页的渲染测量做完，记在 evidence.md「实测 · 2026-12-06」与 log.md 同日一节。探针是临时的 e2e 用例，在草稿 PR #129（分支 `probe/session-basics-measure`，不合并），源码与原始输出另存私有笔记；记录的 PR 合并之后 #129 关掉，分支删不删等 owner 说。
+- 12-04 那次 P3 的「冷」做法（只写 5 GB 文件）不可靠：这次照做 3 次都没挤掉页缓存，改用 `msync(MS_INVALIDATE)` 并逐次核对。
+- spec「开放问题」里「段一收尾时复测」那件就是这次做的，结果是不走退路。
+- 收尾时看到的两处文字出入仍没改 spec：侧栏区头代码里是「对话与任务」，spec 修订记录简写成「对话」；删除确认框在 `session.deletePreview` 答回之前「删除」不可点，spec 没写，不矛盾。
+- 页的渲染：owner 定了不拦、以后再修（2026-12-06，原话「不拦，以后再修」）。
+- 下一步：第 9 步走查。
 
 2026-12-05（段四复审第 2 轮之后，agent）：1 条 major 处置了，没推送；先提交只含测试的提交、再提交修复。逐条在 log.md「实现 · 2026-12-05 · 段 4 评审第 2 轮之后」。
 - 出错界面抢焦点（7e42025 测试、2ec95e5 修）：消息区的 `Heading` 只在 `document.activeElement` 是 null、`body`、`documentElement` 时才聚焦（`lib/error-focus.ts` 的 `takesFocus`），整窗那一层传 `always`、照旧无条件拿。消息区里原有的焦点在 React 提交取下旧节点之后落到 `body`，所以与「已落到页面上」是同一条判。顶栏标题改到一半（失焦即存）、侧栏行、开着的框里的焦点不动。e2e 一例（回复在第一段文字前扣住、点开标题填字、放行；断言焦点与值还在、`session.rename` 0 次）。
@@ -91,8 +95,7 @@
 
 2026-12-06 收尾时逐条过了一遍：已定或过时的删掉，不归这份 spec 的挪进总参考「以后再说」，剩下的是做完之前要办或要 owner 定的。
 
-- P3 夹具上的冷热复测、P2 的 `secure_delete` 读回与字节扫描在 Electron 里复跑（CI 或虚拟机），见 2.5，还没做；spec「开放问题」写的「段一收尾时复测」指的就是这件。改 implemented 之前做。
-- 页的首次渲染没量：用 P3 夹具（5000 行）在 CI 或虚拟机量一次全部会话页的首次渲染与全勾一次，走查前做；量出慢再议窗口化（已记总参考「以后再说」）。
+- 全部会话页在行很多时慢（CI 的 Linux 机器上量的，evidence.md「实测 · 2026-12-06」）：读完之后打开约每行 0.5 毫秒，1000 行 0.55 秒、2000 行 1.1 秒；5000 行边读边开约 22 秒（原因没定位，量级与每到一页整表重画相符），进选择、全勾各约 2 秒。spec 没有渲染预算，不算违反验收。owner 定了不拦 implemented、以后再修（2026-12-06，原话「不拦，以后再修」）；窗口化在总参考「以后再说」，修之前先定位边读边开那一段。
 - 在删除进行中关掉确认框（点「关闭」）后焦点落到 body，不在批量「删除」钮上：框被整个卸掉，旧行为，spec 没写这一刻的焦点去处。走查时看，没看出问题就不改。
 - spec 全文 32957 字符，超 heavy 档上限 25000（spec-check 的警告）。多出的部分在 §接口 的合约与主进程，压掉要丢信息；四段都已合并，拆不拆由 owner 定。
 - `spec-check` 的 tamper 把二进制夹具 `sessions-v2.db` 当成「被删」误报，现在靠 log.md 里那一行理由过；要根治得改检查脚本（门禁文件，owner 才能动）。
