@@ -1,4 +1,4 @@
-import { Component } from 'react'
+import { Component, useEffect, useRef } from 'react'
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -33,8 +33,30 @@ export class ErrorBoundary extends Component<
 }
 
 /**
+ * The heading of an error view. The view usually replaces what had the keyboard (the input the user
+ * had just sent from), so the heading takes it when the view is drawn: the keyboard and a screen
+ * reader are where the error is, and the buttons are one Tab away. The heading rather than a button,
+ * because a stray key must not press the one that reloads.
+ */
+function Heading(props: { readonly testId: string; readonly children: ReactNode }): JSX.Element {
+  const heading = useRef<HTMLParagraphElement>(null)
+  useEffect(() => heading.current?.focus(), [])
+  return (
+    <p
+      ref={heading}
+      tabIndex={-1}
+      data-testid={props.testId}
+      className="font-sans text-h2 font-semibold text-text-primary outline-none"
+    >
+      {props.children}
+    </p>
+  )
+}
+
+/**
  * The message area's view: the sidebar is still there. 「重新载入」 goes through the leave question
- * (a task may be running), 「回到列表」 opens the all-sessions page and stops nothing.
+ * (a task may be running) and opens this session again by its id; 「回到列表」 opens the all-sessions
+ * page and stops nothing.
  */
 export function MessageAreaError(props: {
   readonly onReload: () => void
@@ -47,9 +69,7 @@ export function MessageAreaError(props: {
       role="alert"
       className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center"
     >
-      <p className="font-sans text-h2 font-semibold text-text-primary">
-        {t('boundary.message.title')}
-      </p>
+      <Heading testId="error-message-title">{t('boundary.message.title')}</Heading>
       <div className="flex items-center gap-2">
         <Button
           size="sm"
@@ -75,7 +95,10 @@ export function MessageAreaError(props: {
 
 /**
  * The window's view, in place of everything. Reloading stops the running task (main aborts a Run whose
- * window loaded a new document), so the sentence says so; no box asks again.
+ * window loaded a new document), so the sentence says so; no box asks again. The title bar of the
+ * window is hidden-inset on macOS, where only an `app-drag` element moves it (the sidebar and the top
+ * bar carry it, and are not drawn now), so the view has a band of it above its content; the button is
+ * not in the band.
  */
 export function WindowError(): JSX.Element {
   const { t } = useTranslation()
@@ -83,20 +106,21 @@ export function WindowError(): JSX.Element {
     <div
       data-testid="error-window"
       role="alert"
-      className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-surface-0 px-6 text-center"
+      className="flex h-screen w-screen flex-col bg-surface-0 text-center"
     >
-      <p className="font-sans text-h2 font-semibold text-text-primary">
-        {t('boundary.window.title')}
-      </p>
-      <p className="font-sans text-ui text-text-muted">{t('boundary.window.note')}</p>
-      <Button
-        size="sm"
-        data-testid="error-window-reload"
-        onClick={() => window.location.reload()}
-        className="font-sans text-ui"
-      >
-        {t('boundary.window.reload')}
-      </Button>
+      <div className="app-drag ctl-h-lg shrink-0" />
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
+        <Heading testId="error-window-title">{t('boundary.window.title')}</Heading>
+        <p className="font-sans text-ui text-text-muted">{t('boundary.window.note')}</p>
+        <Button
+          size="sm"
+          data-testid="error-window-reload"
+          onClick={() => window.location.reload()}
+          className="font-sans text-ui"
+        >
+          {t('boundary.window.reload')}
+        </Button>
+      </div>
     </div>
   )
 }
