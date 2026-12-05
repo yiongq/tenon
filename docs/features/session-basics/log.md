@@ -477,3 +477,246 @@ on.deleteFlow?.open === true
 实现验证：没启动 Electron，没在本地跑 e2e。单测（`session-basics-{page,select,time,copy-page}.test.ts`）全绿。界面在草稿目录（不入仓库）的无头 Chromium + `window.tenon` 桩里按 e2e 的步骤走了一遍，控制台无报错：页的行、时间、未读点、省略与悬停、页签与换会话；有任务在跑时点别的行与「新对话」弹离开确认、「留在这里」页不动、「停止并离开」后页关；两个空页签与归档光了的「进行中」、「选择」随之隐去、侧栏只剩标题；搜索（不发请求、改名后按新名、切页签保留词、× 与 Esc）；选择（三态表头、行菜单「选择」、Esc 与 × 退出、搜索框里 Esc 先收搜索、改词清空勾选）；批量置顶、标未读、归档、取消归档，`session.mark` 失败时行回滚且回到选择模式勾选原样；单键在选择模式里不动；批量删除（确认框数目与文案、取消与 Esc 不动勾选、部分没删掉时框里重问只剩那一个、全删后退出）；后面几页被扣住时「进行中」不写空、读完才出行。e2e 的真机结果以 CI 为准。
 
 没把握、可能在 CI 上红的：见 plan.md 交接。
+
+## 评审 · 2026-12-05 · 审过 248829f
+
+结论：不通过（实现评审第 1 轮，全量，heavy：阻断 0、主要 3、建议 10；另有 1 条要 owner 点名的新增，已点名）。逐条处置如下；每处先提交只含测试的提交（单测在现有代码上红，本来就对的代码则在改坏它的突变上红），再提交修复，提交号写在各条里；e2e 只能在 CI 上跑，改动都另在无头 Chromium 桩里重放过。CI 在 248829f 上 ci、e2e、sandbox-macos 全绿（草稿 PR #125，ci-ok 红是草稿的预期）。
+范围：段三的实现（验收 20–25、31、10 的页上单键），全量；新上下文子 agent 只读评审，读了 spec、decisions、plan、components.md、diff 与全部测试；e2e 不在本地跑，按代码预判。
+突变：评审出 37 个，22 个被单测杀死，15 个存活；其中 6 个只有 e2e 能杀（P2、P4、P6、A2、A4、W2），不登记；单测与 e2e 都没守的 9 个（A1、A3；P1、P3、P5；B1；P7；S3；W1）在本轮补了用例。评审给的 M48–M55 八块原样登记；补了用例后另登 M56（B1）、M57（P1）、M58（P3）、M59（P5）、M60（P7）、M61（S3），再加三个本轮新抽出的判断 M62（`rowPress`）、M63（`pageCloseFocus`）、M64（`tickRow`）。登记前逐个实跑：用 `Log.mutants()` 解析出原文，原文在文件里正好一次，打上后跑 `apps/desktop/test/session-basics*` 的 27 个文件（`--maxWorkers=2`），M48–M64 共 17 个全部变红，每个跑完还原，`git status` 干净。登记块是在 faf582b 的代码上跑的。`--mutants` 整个门禁（每个突变跑一遍全量 Vitest，要在沙箱外的临时 worktree 里）这一轮没有跑，留给 CI 的 `spec-check` 作业。A1、A3、W1 只有 e2e 能杀，本仓库 gates 里没有 e2e 门禁，所以不登记；A1、A3 在桩里实打过（把 `document.hasFocus` 钉成 true，按 e2e 新加的断言走一遍）：不动时全过，A1 打上后「Run 在页后面结束标未读」「页上出点」「点回后已读」三项都红，A3 打上后「点回后已读」红，打完还原。
+原文：私有笔记（另记）。
+
+- [major] 页开着时的未读接线没有测试守（验收 26 的「全部会话页开着 → 标未读」，段三才接上） · 证据：突变 A1（`App.tsx` → `applyUnread` 里 `listOpen: pageUp.current` 改成 `false`）、A3（`openSession` 里点页上正看着的那一行时删掉 `applyUnread({ type: 'opened', sessionId })`）全量单测全绿，e2e 也没有断言 · 已修 faf582b（2008b7b 先在 e2e 验收 20「a task keeps running while the page is open」补断言：Run 在页后面结束后，那一行在页上与侧栏出未读点、`session.list` 里 `unread` 为 true，点回那一行后变已读；点行的判断提成纯函数 `rowPress`，单测一例，登记 M62；A1、A3 的桩里重放见上）
+- [major] 页关闭、批量操作之后键盘焦点掉到 body · 证据：`openSession` 点正看着的那一行只 `setPageOpen(false)`；点页上不在侧栏两组里的会话，整个 `AppShell` 重挂、`arrived()` 只在侧栏有这一行时取焦点；批量标记后多选条卸掉；批量删除全成功时 `DeleteSessionsDialog` 的 `finalFocus` 退回触发钮，而那个钮随多选条卸掉了 · 已修 faf582b（2008b7b 先加 e2e 断言：页关闭后焦点在侧栏当前行，两组折叠时在「查看全部」，批量标记与批量删除全成功后在「选择」钮；单测 `pageCloseFocus` 的三种落点，登记 M63；改名框、删除框的 `finalFocus` 改成到收起时才求值的函数，不指向已卸掉的钮；页上的批量删除先找「删除」钮，没有（已卸掉）就找「选择」钮；桩里按 e2e 的步骤走过，焦点都不在 body 上）
+- [major] 修订记录说改了 §全部会话页，正文没改 · 证据：`git diff origin/dev...248829f -- spec.md` 只在修订记录加了一行；正文仍只写「× 或 Esc 退出」「批量操作成功后退出多选」等 · 已修 c00ec3d（九处澄清写进 §全部会话页正文与验收 20、22、23、24、25，批量标记那一条按实际时序写：一发出就退出多选，主进程没接再回来；另写明页关闭、批量做完、框收起后的焦点去处与行菜单「选择」在多选里的做法，修订记录补一行）。spec 全文字符数的警告还在：评审前 28535，现在 30038，超 heavy 档上限 25000；这一轮多写的约 1500 字符是出口、焦点和九处澄清，已合并段落里能压的重复话只有「时间」一条与验收 21 的重叠（几十字符），其余超出的部分是 §接口 的合约与主进程内容，压掉要丢信息，没压；按警告说该拆子阶段，要不要拆由 owner 定（plan Open）
+- [新增，已点名] 页没有出口（评审建议 12）：在没发过第一句的新对话里打开页，没有一行能点回去，打了一半的草稿会丢 · 证据：没发过消息的会话不在 `session.list` 里，页上没有它的行；`startFresh` 换新 id，草稿与选的文件夹都丢 · 已修 faf582b（owner 2026-12-05 对话里经提问点名同意，选项原文「同意 session-basics 加返回：Esc 和返回按钮（推荐）」；2e5418b 先加单测 `escStep`（Esc 次序，登记 M58）、2008b7b 先加 e2e「the page has a way out」：新对话里打草稿 → 开页 → 返回，草稿还在、焦点在「查看全部」；Esc 先收菜单或框、搜索、多选，最后才关页；spec 正文、修订记录标「新增，owner 2026-12-05 点名同意」，decisions「owner 原话」，components.md 同步；桩里走通：按钮名「返回」、各层 Esc、草稿保留）
+- [建议] 三处澄清行为没有任何测试：标记失败不回选择模式（P1）、搜索框里的 Esc 同时退出选择模式（P3）、没读完就写空（P5） · 证据：三个突变单测全量全绿，e2e 也没有对应断言 · 已修 faf582b（2e5418b 先加用例，提成纯函数：`afterBatchMark` 与 `runBatch`（M57）、`escStep`（M58）、`pageNotes`（M59）；各在突变上实跑变红；`session.mark` 的失败用晚到的答复注入，其中一例是我自己写错的，见「测试改动」）
+- [建议] 重问后的删除框丢 `onAnswer` 没被守（B1） · 证据：`session-boxes.ts` → `afterDelete` 删掉那一行，全量全绿 · 已修 2e5418b（`session-basics-boxes.test.ts` 加一例，断言重问的 flow 带着同一个 `onAnswer`；原代码上红的是同例里 `from`（框从哪里开）那一半，`onAnswer` 那一半靠 M56 在突变上变红；登记 M56）
+- [建议] 「选 450 个分 3 次发」只测到 store，没经过页（P7） · 证据：`batch` 里 `ui.mark(ticked.ids.slice(0, 200), patch)` 全量全绿 · 已修 faf582b（2e5418b 先加用例：页的批量提成 `runBatch`，用 450 个 id 经 `createSessionList` 测，三次请求 200、200、50；登记 M60）
+- [建议] 表头「全勾 → 全不勾」只测了没有隐藏勾选的情形（S3），评审判为近似等价 · 已修 2e5418b（判断改了：不是等价，代码上可达：开着搜索时给一个勾着的行改名（从侧栏的菜单），它不再合搜索词、从页上隐去，勾选还在；桩里走过，「1 项已选」而可见 0 行；用例 `{ ids: [A, B, D] }`、可见 `[B, D]`，期望只剩 `[A]`；登记 M61）
+- [建议] 多选模式里行的读屏状态没测（W1），e2e 的 `pickedKeys` 读的是 `aria-hidden` 的内层 input · 已修 2008b7b（`pickedKeys` 改读行的 `aria-checked`；W1 只有 e2e 能杀，不登记；这一处改了测试作者的辅助，记在「测试改动」）
+- [建议] 选择模式里行菜单的「选择」会清掉已有勾选 · 证据：`act` 里 `select` 一律 `startSelect(sessionId)` · 已修 faf582b（选了「只把这一行加进已勾的」，与 spec 原文「点了进多选并勾上这一行」不冲突；2e5418b 先加 `tickRow` 的单测，登记 M64；e2e 在 2008b7b：多选里点另一行菜单的「选择」，两行都勾着；spec 正文与修订记录写明；decisions 那条改写）
+- [建议] 页上的行没有 memo，勾选用数组 `includes`（性能，不阻断） · 已修 faf582b（勾选用 `Set`，`SessionsPageRow` 用 `memo`；回调稳定）；没量：本机不跑 Electron，量不了页的首次渲染，留到走查前在 CI 或虚拟机量一次（plan Open）；虚拟化 spec 没要求，不做
+- [建议] `rowElementOf` 页优先，会把侧栏的焦点拉进页 · 证据：页开着，在侧栏行按 A，邻行落到页上那一行；侧栏行开的改名框关闭后焦点回到页上 · 已修 faf582b（`rowElementOf(id, scope)`，`RowScope`：框、键从哪里开就回哪里，调用方都分清了）；160271a 的 e2e 补在修复之后：e2e 本地不能跑，没法先红，改在桩里把旧的页优先写法打回去，两条断言（侧栏改名框取消后焦点在侧栏行、侧栏行按 A 后焦点在侧栏下一行）都红，还原后都绿
+- [建议] 表头半选在 `useEffect` 里设，e2e 的 `checkState(all)` 不轮询（风险低） · 已修 faf582b（`SessionsSelectBar` 的 `indeterminate` 改 `useLayoutEffect`，提交时同步设好）
+- 需要 owner 点名：没有新的。出口已由 owner 点名；lead 的澄清（i）「搜索藏起勾着的行时勾选保留」作废，plan 里已去掉。
+
+### 突变 M48 · session-basics 验收 20 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+return rows.filter((row) => row.archived === (tab === 'archived')).toSorted(compareRows)
+```
+改成：
+```
+return rows.filter((row) => !row.archived || tab === 'archived').toSorted(compareRows)
+```
+
+### 突变 M49 · session-basics 验收 22 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+canSelect: inTab.length > 0,
+```
+改成：
+```
+canSelect: shown.length > 0,
+```
+
+### 突变 M50 · session-basics 验收 23 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-list.ts
+原文：
+```
+return rowTitle(row, locale, untitled)
+```
+改成：
+```
+return (row.title ?? row.firstText ?? untitled)
+```
+
+### 突变 M51 · session-basics 验收 24 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-select.ts
+原文：
+```
+return ticked === visibleIds.length ? 'all' : 'some'
+```
+改成：
+```
+return ticked === selection.ids.length ? 'all' : 'some'
+```
+
+### 突变 M52 · session-basics 验收 24 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-select.ts
+原文：
+```
+return { on: selection.on, ids: [] }
+```
+改成：
+```
+return { on: false, ids: [] }
+```
+
+### 突变 M53 · session-basics 验收 25 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-select.ts
+原文：
+```
+return { on: true, ids: selection.ids.filter((id) => left.has(id)) }
+```
+改成：
+```
+return { on: true, ids: [...failed] }
+```
+
+### 突变 M54 · session-basics 验收 24 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-list.ts
+原文：
+```
+for (const batch of chunks(ids, SESSION_BATCH_MAX)) {
+      let items
+```
+改成：
+```
+for (const batch of chunks(ids, SESSION_BATCH_MAX + 1)) {
+      let items
+```
+
+### 突变 M55 · session-basics 验收 25 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/session-list.ts
+原文：
+```
+for (const batch of chunks(ids, SESSION_BATCH_MAX)) {
+      let answer
+```
+改成：
+```
+for (const batch of chunks(ids, 250)) {
+      let answer
+```
+
+### 突变 M56 · session-basics 验收 25 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-boxes.ts
+原文：
+```
+        ...(flow.onAnswer === undefined ? {} : { onAnswer: flow.onAnswer }),
+```
+改成：
+```
+```
+
+### 突变 M57 · session-basics 验收 24 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-page.ts
+原文：
+```
+  return ok || current.on ? current : ticked
+```
+改成：
+```
+  return current
+```
+
+### 突变 M58 · session-basics 验收 20 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-page.ts
+原文：
+```
+  if (on.searchFocused) return 'close-search'
+```
+改成：
+```
+  if (on.searchFocused && !on.selecting) return 'close-search'
+```
+
+### 突变 M59 · session-basics 验收 22 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-page.ts
+原文：
+```
+    empty: empty === 'tab' && settled,
+```
+改成：
+```
+    empty: empty === 'tab',
+```
+
+### 突变 M60 · session-basics 验收 24 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-page.ts
+原文：
+```
+  void sink.mark(picks.ids, patch).then((ok) => {
+```
+改成：
+```
+  void sink.mark(picks.ids.slice(0, 200), patch).then((ok) => {
+```
+
+### 突变 M61 · session-basics 验收 24 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-select.ts
+原文：
+```
+    return { on: true, ids: selection.ids.filter((id) => !drawn.has(id)) }
+```
+改成：
+```
+    return { on: true, ids: [] }
+```
+
+### 突变 M62 · session-basics 验收 20 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-page.ts
+原文：
+```
+  return pageOpen ? 'return' : 'nothing'
+```
+改成：
+```
+  return 'nothing'
+```
+
+### 突变 M63 · session-basics 验收 20 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-page.ts
+原文：
+```
+  if (has.row) return 'row'
+```
+改成：
+```
+  if (has.viewAll) return 'view-all'
+```
+
+### 突变 M64 · session-basics 验收 24 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/session-select.ts
+原文：
+```
+  return selection.ids.includes(id) ? selection : { on: true, ids: [...selection.ids, id] }
+```
+改成：
+```
+  return startSelect(id)
+```
+
+## 实现 · 2026-12-05 · 段 3 评审第 1 轮之后
+
+提交（按先后）：2e5418b（单测，先在现有代码上红）、2008b7b（e2e 断言）、19e3a06（更正我自己写错的一例）、faf582b（修复）、160271a（e2e，补在修复之后）、c00ec3d（spec、decisions、components.md）。登记的突变块在上一条评审记录里。
+
+测试改动：apps/desktop/test/session-basics-page-flow.test.ts · 验收 24「a batch that main did not take puts select mode back with the same rows ticked」 · 本轮 2e5418b 新加的用例，把 `session.mark` 的答复写成已结算的 Promise，恢复在「一发出就退出多选」那句断言之前就发生了，用例自己打架；19e3a06 改成晚到的答复（像主进程那样），两种状态都断言，不是改弱。
+测试改动：apps/desktop/e2e/helpers/sessions.ts · `pickedKeys` · 改读行的 `aria-checked`（读屏看得见的），不再读 `aria-hidden` 的内层 input（评审建议）；断言更严，不是改弱；这是测试作者 b866980 写的辅助，实现方改了，记在这里。
+测试改动：apps/desktop/test/session-basics-boxes.test.ts · 测试用的 `DeleteFlow` 接口 · 加可选的 `onAnswer`、`from`，另加一例，既有用例不动。
+测试改动：apps/desktop/test/session-basics-copy-page.test.ts · `SENTENCES` · 加「返回」一句，既有项不动。
+测试改动：apps/desktop/e2e/session-basics-page.spec.ts · 验收 20「a task keeps running while the page is open」等几例 · 只加断言与注释，原有断言不动；新加三例（页的出口与草稿、侧栏行的焦点、折叠两组后落在「查看全部」）。
+
+实现验证：没启动 Electron，没在本地跑 e2e。无头 Chromium 加 `window.tenon` 桩（草稿目录，不入仓库）里按新加 e2e 的步骤走了一遍，控制台无报错：「返回」钮与它的名字、各层 Esc（菜单、搜索框、多选、关页）、关页后焦点（侧栏当前行、没有行时在「查看全部」）、新对话里草稿保留、Run 在页后面结束的未读与点回后已读、批量标记与批量删除全成功后焦点在「选择」钮、部分没删掉时框重问不丢答复、从页上与侧栏上开的改名框和删除框收起后焦点各回各的行、多选里行菜单「选择」保留已勾的、隐藏勾选可达。A1、A3 在桩里打上会变红，旧的页优先 `rowElementOf` 打回去会红，都已还原。
+检查：`pnpm format:check` 全部通过，`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）与 `pnpm typecheck` 无报错；全量 `pnpm vitest run --maxWorkers=2`：3 个文件败、366 过、4 跳过，6 例败 6830 例过 150 跳过，败的都是沙箱里已知的 `stop-tree`、`file-bridge-fs`、`snapshot-git`；`apps/desktop/test/session-basics*` 27 个文件 337 例全过；`python3 .sdd/spec-check.py` 拦 0 条是评审记录提交之前的状态，加了评审结论「不通过」之后会拦到复审为止，其余是警。`--mutants` 整个门禁没在本机跑。master-reference 还是 1200 行。
+没把握、可能在 CI 上红的：见 plan.md 交接。
