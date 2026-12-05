@@ -1,6 +1,6 @@
 import { SESSION_TITLE_MAX } from '@tenon-app/contracts'
-import { SearchIcon, XIcon } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ArrowLeftIcon, SearchIcon, XIcon } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -9,14 +9,14 @@ import { neighborOf } from '@/lib/session-focus'
 import { pageView, tabRows } from '@/lib/session-list'
 import type { PageTab } from '@/lib/session-list'
 import type { MenuAction } from '@/lib/session-menu'
+import { escStep, pageNotes, runBatch } from '@/lib/session-page'
 import {
-  afterBatchDelete,
   batchButtons,
-  batchPatch,
   clearPicks,
   headerCheck,
   startSelect,
   stopSelect,
+  tickRow,
   toggleHeader,
   toggleRow,
 } from '@/lib/session-select'
@@ -31,14 +31,15 @@ const TABS: readonly PageTab[] = ['active', 'archived']
 
 /**
  * The all-sessions page (spec session-basics §全部会话页): it covers the message area, which stays
- * mounted under it with its task running. A heading row (title, search, 「选择」, 「新对话」), the two
- * tabs or, in select mode, the bar that replaces them, the search box when it is open, and the rows of
- * the tab that match the search. All of it is the window's own state: the search filters the rows the
- * window has read, and asks main for nothing.
+ * mounted under it with its task running. A heading row (back, title, search, 「选择」, 「新对话」), the
+ * two tabs or, in select mode, the bar that replaces them, the search box when it is open, and the rows
+ * of the tab that match the search. All of it is the window's own state: the search filters the rows the
+ * window has read, and asks main for nothing. What the page decides is in lib/session-page.ts.
  */
 export function SessionsPage(): JSX.Element {
   const { t, i18n } = useTranslation()
   const ui = useSessionUi()
+  const { open, act: actOn, mark, askDelete, closePage } = ui
   const now = useCoarseNow()
   const untitled = t('session.untitled')
   const headingId = useId()
@@ -51,7 +52,7 @@ export function SessionsPage(): JSX.Element {
   const [searching, setSearching] = useState(false)
   const [selection, setSelection] = useState<Selection>(stopSelect)
 
-  const { rows, status, more } = ui.list
+  const { rows } = ui.list
   const view = useMemo(
     () => pageView(rows, tab, query, i18n.language, untitled),
     [rows, tab, query, i18n.language, untitled],
@@ -64,6 +65,7 @@ export function SessionsPage(): JSX.Element {
     () => ({ on: selection.on, ids: selection.ids.filter((id) => tabIds.has(id)) }),
     [selection, tabIds],
   )
+  const pickedIds = useMemo(() => new Set(picks.ids), [picks])
 
   useEffect(() => {
     root.current?.focus()
@@ -87,74 +89,93 @@ export function SessionsPage(): JSX.Element {
     changeQuery('')
     searchToggle.current?.focus()
   }
+  /** The button the keyboard was on is gone (a bar button, the ×): 「选择」 takes the focus, else the page. */
+  const landOnToggle = useCallback(() => {
+    requestAnimationFrame(() => (selectToggle.current ?? root.current)?.focus())
+  }, [])
   const leaveSelect = (): void => {
     setSelection(stopSelect())
-    // The × the keyboard was on is gone: the page's own start of select mode takes the focus.
-    requestAnimationFrame(() => (selectToggle.current ?? root.current)?.focus())
+    landOnToggle()
   }
 
   /** Once the row the focus was on has left the tab: the row below it, else the one above, else the page. */
-  const landFocus = (sessionId: string | null): void => {
+  const landFocus = useCallback((sessionId: string | null): void => {
     requestAnimationFrame(() => {
-      const row = sessionId === null ? null : rowElementOf(sessionId)
+      const row = sessionId === null ? null : rowElementOf(sessionId, 'page')
       ;(row ?? root.current)?.focus()
     })
-  }
-  const act = (action: MenuAction, sessionId: string, held: boolean): void => {
-    if (action === 'select') {
-      setSelection(startSelect(sessionId))
-      landFocus(sessionId)
-      return
-    }
-    if (held && (action === 'archive' || action === 'unarchive')) {
-      landFocus(neighborOf(visibleIds, sessionId))
-    }
-    ui.act(action, sessionId)
-  }
-  const press = (sessionId: string): void => {
-    if (selection.on) setSelection((current) => toggleRow(current, sessionId))
-    else ui.open(sessionId)
-  }
+  }, [])
+  const act = useCallback(
+    (action: MenuAction, sessionId: string, held: boolean): void => {
+      if (action === 'select') {
+        setSelection((current) => tickRow(current, sessionId))
+        landFocus(sessionId)
+        return
+      }
+      if (held && (action === 'archive' || action === 'unarchive')) {
+        landFocus(neighborOf(visibleIds, sessionId))
+      }
+      actOn(action, sessionId, false, 'page')
+    },
+    [actOn, landFocus, visibleIds],
+  )
+  const selecting = selection.on
+  const press = useCallback(
+    (sessionId: string): void => {
+      if (selecting) setSelection((current) => toggleRow(current, sessionId))
+      else open(sessionId)
+    },
+    [selecting, open],
+  )
 
   const batch = (action: BatchAction): void => {
-    if (picks.ids.length === 0) return
-    const patch = batchPatch(action)
-    if (patch === null) {
-      // Deleting asks first; select mode stays as it is until main has answered, whatever the box does.
-      ui.askDelete([...picks.ids], (failed) =>
-        setSelection((current) => afterBatchDelete(current, failed)),
-      )
-      return
-    }
-    // The rows change at once and the mode ends; if main did not take it all they come back, and so
-    // does select mode, with the same rows ticked.
-    const ticked = picks
-    setSelection(stopSelect())
-    void ui.mark(ticked.ids, patch).then((ok) => {
-      if (!ok) setSelection((current) => (current.on ? current : ticked))
-    })
+    runBatch(
+      action,
+      picks,
+      {
+        mark,
+        // Deleting asks first; select mode stays as it is until main has answered, whatever the box does.
+        askDelete: (ids, onAnswer) =>
+          askDelete(
+            ids,
+            (failed) => {
+              onAnswer(failed)
+              if (failed.length === 0) landOnToggle()
+            },
+            'page',
+          ),
+      },
+      setSelection,
+    )
+    if (action !== 'delete') landOnToggle()
   }
 
   /**
-   * Esc leaves select mode, unless the search box has it (that closes the search, §全部会话页). Taken
-   * on the page's own element: a menu or a box drawn over it is not inside it, and keeps its Esc.
+   * Esc goes one layer at a time (`escStep`): the search box, then select mode, then the page. Taken on
+   * the page's own element: a menu or a box drawn over it is not inside it, and keeps its Esc.
    */
-  const selecting = selection.on
-  const leave = useRef(leaveSelect)
+  const latest = useRef({ selecting, closeSearch, leaveSelect, closePage })
   useEffect(() => {
-    leave.current = leaveSelect
+    latest.current = { selecting, closeSearch, leaveSelect, closePage }
   })
   useEffect(() => {
     const page = root.current
-    if (page === null || !selecting) return
+    if (page === null) return
     const onEsc = (event: globalThis.KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.target === searchBox.current) return
+      // An Esc that ends an input method's composition is not meant for the page.
+      if (event.key !== 'Escape' || event.isComposing) return
       event.preventDefault()
-      leave.current()
+      const step = escStep({
+        searchFocused: event.target === searchBox.current,
+        selecting: latest.current.selecting,
+      })
+      if (step === 'close-search') latest.current.closeSearch()
+      else if (step === 'leave-select') latest.current.leaveSelect()
+      else latest.current.closePage()
     }
     page.addEventListener('keydown', onEsc)
     return () => page.removeEventListener('keydown', onEsc)
-  }, [selecting])
+  }, [])
   const onTabKeys = (event: KeyboardEvent): void => {
     const at = TABS.indexOf(tab)
     const next =
@@ -171,10 +192,8 @@ export function SessionsPage(): JSX.Element {
     root.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus()
   }
 
-  const loading = status === 'loading' || (status === 'ready' && more === 'loading')
-  const failed = status === 'failed' || (status === 'ready' && more === 'failed')
   // A page that is still being read may hold the first row: nothing is said to be empty before then.
-  const settled = status === 'ready' && more === 'done'
+  const notes = pageNotes(view.empty, ui.list)
 
   return (
     <section
@@ -186,6 +205,15 @@ export function SessionsPage(): JSX.Element {
     >
       <div className="mx-auto flex min-h-0 w-full max-w-[720px] flex-1 flex-col px-6">
         <header className="flex items-center gap-2 pt-6 pb-3">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            data-testid="sessions-back"
+            aria-label={t('session.page.back')}
+            onClick={closePage}
+          >
+            <ArrowLeftIcon />
+          </Button>
           <h2
             id={headingId}
             data-testid="sessions-page-title"
@@ -282,12 +310,6 @@ export function SessionsPage(): JSX.Element {
                 maxLength={SESSION_TITLE_MAX}
                 autoComplete="off"
                 onChange={(event) => changeQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Escape') return
-                  event.preventDefault()
-                  event.stopPropagation()
-                  closeSearch()
-                }}
                 className="pl-8 font-sans"
               />
             </div>
@@ -311,12 +333,12 @@ export function SessionsPage(): JSX.Element {
               now={now}
               current={row.sessionId === ui.currentId}
               selecting={selection.on}
-              picked={picks.ids.includes(row.sessionId)}
+              picked={pickedIds.has(row.sessionId)}
               onPress={press}
               onAct={act}
             />
           ))}
-          {view.empty === 'tab' && settled ? (
+          {notes.empty ? (
             <p
               data-testid="sessions-empty"
               className="m-auto px-2 py-8 font-sans text-ui text-text-muted"
@@ -324,7 +346,7 @@ export function SessionsPage(): JSX.Element {
               {tab === 'active' ? t('session.page.emptyActive') : t('session.page.emptyArchived')}
             </p>
           ) : null}
-          {view.empty === 'search' ? (
+          {notes.noMatch ? (
             <p
               data-testid="sessions-no-match"
               className="px-3 py-8 text-center font-sans text-ui text-text-muted"
@@ -332,7 +354,7 @@ export function SessionsPage(): JSX.Element {
               {t('session.page.noMatch', { query })}
             </p>
           ) : null}
-          {loading ? (
+          {notes.loading ? (
             <p
               data-testid="sessions-loading"
               className="px-3 py-2 font-sans text-micro text-text-muted"
@@ -340,7 +362,7 @@ export function SessionsPage(): JSX.Element {
               {t('session.loading')}
             </p>
           ) : null}
-          {failed ? (
+          {notes.failed ? (
             <div
               data-testid="sessions-list-error"
               role="alert"

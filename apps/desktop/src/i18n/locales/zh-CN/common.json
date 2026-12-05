@@ -39,6 +39,7 @@
     },
     "page": {
       "title": "全部会话",
+      "back": "返回",
       "tabActive": "进行中",
       "tabArchived": "已归档",
       "search": "搜索",

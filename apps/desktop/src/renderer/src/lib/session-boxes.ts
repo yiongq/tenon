@@ -5,6 +5,12 @@
  * only opened by the user's own press, never by an answer arriving later.
  */
 
+/**
+ * Where a row's menu was opened: the sidebar's row, or the all-sessions page's. A box opened from a row
+ * gives the focus back to that row, and each surface has its own.
+ */
+export type RowScope = 'sidebar' | 'page'
+
 /** The delete confirmation (and the delete under way behind it, which closing the box leaves running). */
 export interface DeleteFlow {
   /** The ids this box asks about; the same array stands for the box until it is done. */
@@ -19,6 +25,8 @@ export interface DeleteFlow {
    * ones left keeps it, so the asker is told about every try, and only the answers.
    */
   readonly onAnswer?: (failed: readonly string[]) => void
+  /** Where the box was opened from; the sidebar's when absent. */
+  readonly from?: RowScope
 }
 
 /**
@@ -43,6 +51,7 @@ export function afterDelete(
         working: false,
         left: failed.length,
         ...(flow.onAnswer === undefined ? {} : { onAnswer: flow.onAnswer }),
+        ...(flow.from === undefined ? {} : { from: flow.from }),
       },
       notice: null,
     }

@@ -11,8 +11,23 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import type { RowScope } from '@/lib/session-boxes'
 import type { DeletePreview } from '@/runtime/session-list'
-import { rowElementOf } from '@/runtime/session-ui'
+import { batchDeleteButton, pageFocusTarget, rowElementOf } from '@/runtime/session-ui'
+
+/**
+ * Where the focus goes once the box has closed (asked when it does, so that what the delete left is
+ * what is looked at). From the sidebar: the row of the one session, else the button that opened it.
+ * From the page: that row on the page, else its batch 「删除」 button; with the select bar gone (all
+ * of them went) the page's 「选择」 button, else the page, never a button that is no longer there.
+ */
+function focusAfter(ids: readonly string[], from: RowScope): HTMLElement | boolean {
+  const only = ids.length === 1 ? rowElementOf(ids[0] ?? '', from) : null
+  if (only !== null) return only
+  if (from === 'page')
+    return (ids.length > 1 ? batchDeleteButton() : null) ?? pageFocusTarget() ?? true
+  return true
+}
 
 /**
  * The delete confirmation (spec session-basics §改名、归档、删除): centred over a dimmed window, the
@@ -24,6 +39,8 @@ import { rowElementOf } from '@/runtime/session-ui'
  */
 export function DeleteSessionsDialog(props: {
   readonly sessionIds: readonly string[]
+  /** Where the box was opened from: the focus goes back to that surface. */
+  readonly from?: RowScope
   /** How many of the last try were not deleted; 0 on the first. */
   readonly left: number
   /** 「删除」 was pressed and main has not answered. */
@@ -60,7 +77,7 @@ export function DeleteSessionsDialog(props: {
     >
       <AlertDialogContent
         data-testid="delete-dialog"
-        finalFocus={() => (count === 1 ? rowElementOf(sessionIds[0] ?? '') : null) ?? true}
+        finalFocus={() => focusAfter(sessionIds, props.from ?? 'sidebar')}
         className="font-sans"
       >
         <AlertDialogHeader>

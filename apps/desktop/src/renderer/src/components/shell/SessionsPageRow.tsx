@@ -1,5 +1,5 @@
 import { EllipsisIcon } from 'lucide-react'
-import { useId, useRef } from 'react'
+import { memo, useId, useRef } from 'react'
 import type { JSX, KeyboardEvent, MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -44,9 +44,13 @@ function mine(event: MouseEvent | KeyboardEvent): boolean {
  * the time at the right, a dot before the time when the session is unread; the pointer or the keyboard
  * focus on the row puts 「…」 in the time's place. A press opens the session; in select mode a box at
  * the row's left shows whether it is ticked and a press ticks it. The row is the one tab stop and
- * carries the single keys of its menu (§行菜单与快捷键), which select mode switches off.
+ * carries the single keys of its menu (§行菜单与快捷键), which select mode switches off. It is drawn
+ * again only when its own row, time, ticks or callbacks change, so that a tick on one row of thousands
+ * is not a render of all of them.
  */
-export function SessionsPageRow(props: SessionsPageRowProps): JSX.Element {
+export const SessionsPageRow = memo(function SessionsPageRow(
+  props: SessionsPageRowProps,
+): JSX.Element {
   const { row, now, current, selecting, picked, onPress, onAct } = props
   const { t, i18n } = useTranslation()
   const name = rowTitle(row, i18n.language, t('session.untitled'))
@@ -182,4 +186,4 @@ export function SessionsPageRow(props: SessionsPageRowProps): JSX.Element {
       </span>
     </div>
   )
-}
+})

@@ -1,5 +1,5 @@
 import { ArchiveIcon, ArchiveRestoreIcon, MailIcon, PinIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -38,8 +38,9 @@ export function SessionsSelectBar(props: {
 }): JSX.Element {
   const { t } = useTranslation()
   const box = useRef<HTMLInputElement>(null)
-  // `indeterminate` is a property of the element, not an attribute; a press on the box resets it.
-  useEffect(() => {
+  // `indeterminate` is a property of the element, not an attribute; a press on the box resets it. Set
+  // before the browser paints, so that what is read right after the press is the new state.
+  useLayoutEffect(() => {
     if (box.current !== null) box.current.indeterminate = props.check === 'some'
   })
   return (
