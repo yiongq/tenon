@@ -37,6 +37,39 @@ function openOn(rows: readonly MessageRowContract[]) {
   return { history, store }
 }
 
+/** A sub-agent the assistant asks for: its own rows are another session's, read when the call is on screen. */
+const CHILD = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+
+/** `row` (an assistant row) as one that asks for the Agent tool, with the call's outcome and hand-off. */
+function agentRow(row: MessageRowContract): MessageRowContract {
+  return {
+    ...row,
+    role: 'assistant',
+    content: [
+      { type: 'text', text: 'handing this to a sub-agent' },
+      { type: 'tool-request', id: 'tool-agent', name: 'Agent', input: { prompt: 'look' } },
+    ],
+    calls: [
+      {
+        callKey: '8d2c4b6a-1e3f-4a5b-9c7d-0e1f2a3b4c5d:agent:0',
+        outcome: {
+          state: 'completed',
+          effect: 'read',
+          isError: false,
+          source: null,
+          output: 'done',
+          handoff: {
+            outcome: 'completed',
+            childEndReason: 'completed',
+            childSessionId: CHILD,
+            finalReply: 'done',
+          },
+        },
+      },
+    ],
+  }
+}
+
 const idsOf = (store: SessionStore): string[] =>
   store.getSnapshot().model.turns.map((turn) => turn.id)
 const messageIds = (rows: readonly MessageRowContract[]): string[] =>
@@ -108,6 +141,32 @@ describe('session-basics 验收 28: the pages of a long conversation stitch toge
     const call = turns[asking]?.parts.find((part) => part.kind === 'tool')
     expect(call).toMatchObject({ kind: 'tool', name: 'Read', outcome: { state: 'completed' } })
     expect(turns.filter((turn) => turn.parts.some((part) => part.kind === 'tool'))).toHaveLength(2)
+  })
+
+  it('session-basics 验收 28: an Agent call on a page that comes in has its subtask read, as one in the tail does', async () => {
+    const rows = [...ROWS]
+    // Row 101 sits on the second page (rows 50 to 249): the assistant asks for a sub-agent there.
+    rows[101] = agentRow(rows[101]!)
+    const { history, store } = openOn(rows)
+    expect(store.getSnapshot().model.childSessions?.has(CHILD) ?? false).toBe(false)
+
+    await loadEarlierOf(store)
+    await vi.waitFor(() =>
+      expect(history.requests().filter((request) => request.sessionId === CHILD)).toHaveLength(1),
+    )
+    await vi.waitFor(() =>
+      expect(store.getSnapshot().model.childSessions?.has(CHILD) ?? false).toBe(true),
+    )
+    // The subtask is read the way the tail's are: its own rows, up to 1000.
+    expect(history.requests().filter((request) => request.sessionId === CHILD)).toEqual([
+      { sessionId: CHILD, limit: 1000 },
+    ])
+    // The call is on the page, with the hand-off the stored row carried.
+    const call = store
+      .getSnapshot()
+      .model.turns.flatMap((turn) => turn.parts)
+      .find((part) => part.kind === 'tool' && part.name === 'Agent')
+    expect(call).toMatchObject({ outcome: { handoff: { childSessionId: CHILD } } })
   })
 
   it.each(['error', 'reject'] as const)(
@@ -261,11 +320,33 @@ describe('session-basics 验收 27: a window reads the 200 rows before the oldes
     expect(history.earlierRequests()).toHaveLength(2)
   })
 
+  it.each([0, 2, 120, 198])(
+    'session-basics 验收 27: a window opened on %i rows (fewer than 200) already shows the start and reads nothing upward',
+    async (total) => {
+      const rows = historyRows(total)
+      const history = fakeHistory(rows)
+      const store = new SessionStore(SESSION, history.bridge, rows)
+      expect(earlierOf(store)).toBe('start')
+      await loadEarlierOf(store)
+      await loadEarlierOf(store)
+      expect(history.requests()).toEqual([])
+      expect(earlierOf(store)).toBe('start')
+      expect(idsOf(store)).toEqual(messageIds(rows))
+    },
+  )
+
+  it('session-basics 验收 27: a window opened on exactly one full page of 200 rows may have more before it', () => {
+    const full = historyRows(PAGE)
+    expect(earlierOf(new SessionStore(SESSION, fakeHistory(full).bridge, full))).toBe('idle')
+  })
+
   it.each([
     // Less than one screen from the top: ask.
     { earlier: 'idle', scrollTop: 0, clientHeight: 600, asks: true },
     { earlier: 'idle', scrollTop: 300, clientHeight: 600, asks: true },
     { earlier: 'idle', scrollTop: 599, clientHeight: 600, asks: true },
+    // Exactly one screen is not less than one screen.
+    { earlier: 'idle', scrollTop: 600, clientHeight: 600, asks: false },
     // The screen is the unit, not a number of pixels.
     { earlier: 'idle', scrollTop: 700, clientHeight: 900, asks: true },
     { earlier: 'idle', scrollTop: 700, clientHeight: 500, asks: false },
@@ -280,6 +361,18 @@ describe('session-basics 验收 27: a window reads the 200 rows before the oldes
     async (state) => {
       const { asks, ...top } = state
       expect(await wantsEarlier(top)).toBe(asks)
+    },
+  )
+
+  it.each([
+    { earlier: 'failed', scrollTop: 0, clientHeight: 600 },
+    { earlier: 'failed', scrollTop: 300, clientHeight: 600 },
+    { earlier: 'failed', scrollTop: 599, clientHeight: 600 },
+  ] as const)(
+    'session-basics 验收 28: after a read failed the thread does not read again by scrolling: $earlier at $scrollTop of a $clientHeight screen',
+    async (top) => {
+      // Only 「重试」 reads the page again; the viewport at the very top asks for nothing.
+      expect(await wantsEarlier(top)).toBe(false)
     },
   )
 
