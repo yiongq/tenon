@@ -296,20 +296,25 @@ export function App(): JSX.Element {
     if (listReady) applyUnread({ type: 'opened', sessionId: conversation.sessionId })
   }, [listReady, conversation.sessionId, applyUnread])
 
+  /**
+   * Back from the page to the session on screen (its row, 「返回」, Esc): nothing asked, the task goes
+   * on. The user is looking at it again, so an unread mark on it (a Run ended behind the page) is read.
+   */
+  const closePage = useCallback(() => {
+    setPageOpen(false)
+    applyUnread({ type: 'opened', sessionId: current.current })
+  }, [applyUnread])
   const openSession = useCallback(
     (sessionId: string) => {
       const step = rowPress(sessionId, current.current, pageUp.current)
       if (step === 'return') {
-        // The row of the session on screen, on the page: back to it, nothing asked, the task goes on.
-        // The user opened it, so an unread mark on it (a Run ended behind the page) is read.
-        setPageOpen(false)
-        applyUnread({ type: 'opened', sessionId })
+        closePage()
       } else if (step === 'switch') {
         arriving.current = sessionId
         switchTo(sessionId)
       }
     },
-    [switchTo, applyUnread],
+    [switchTo, closePage],
   )
   const arrived = useCallback((sessionId: string): boolean => {
     if (arriving.current !== sessionId) return false
@@ -399,7 +404,6 @@ export function App(): JSX.Element {
     [],
   )
   const openPage = useCallback(() => setPageOpen(true), [])
-  const closePage = useCallback(() => setPageOpen(false), [])
   const sessionUi = useMemo<SessionUi>(
     () => ({
       list: listState,
