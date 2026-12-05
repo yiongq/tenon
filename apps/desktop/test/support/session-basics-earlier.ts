@@ -43,10 +43,9 @@
  * Both are also in the thread (e2e/helpers/history.ts names the elements); the viewport pin (the
  * message that was topmost stays where it was, ≤ 2px) is a layout matter and is only checked there.
  *
- * The modules are reached by a dynamic import through a variable specifier, so a module or an export
- * that does not exist yet fails the one case that loads it ("Failed to load url …") instead of failing
- * the type check; `loadEarlier` and `earlier` of the store are read through `unknown` for the same
- * reason.
+ * The modules are imported statically now that they exist, so that `vitest related <module>` reaches the
+ * cases that use them (`--mutants` runs only those first); an export that is missing fails the one case
+ * that asks for it. `loadEarlier` and `earlier` of the store are still read through `unknown`.
  */
 import {
   chatEvent,
@@ -61,6 +60,8 @@ import type {
   RouteRequest,
   ToolOutcomeViewContract,
 } from '@tenon-app/contracts'
+import * as mainSeam from '../../src/main/render-throw-seam.js'
+import * as libEarlier from '../../src/renderer/src/lib/earlier.js'
 import type { SessionStore } from '../../src/renderer/src/runtime/session-store.js'
 import type { TenonBridge } from '../../src/preload/index.js'
 
@@ -315,12 +316,20 @@ export function earlierOf(store: SessionStore): string | undefined {
 }
 
 const LIB_EARLIER: string = '../../src/renderer/src/lib/earlier.ts'
+const MAIN_SEAM: string = '../../src/main/render-throw-seam.ts'
 
-async function exported<T>(path: string, name: string): Promise<T> {
-  const loaded = (await import(path)) as Record<string, unknown>
-  const found = loaded[name]
-  if (typeof found !== 'function') throw new Error(`${path} does not export ${name}`)
-  return found as T
+const MODULES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  [LIB_EARLIER]: libEarlier,
+  [MAIN_SEAM]: mainSeam,
+}
+
+/** The module behind each path above: imported statically (see the head of this file). */
+function exported<T>(path: string, name: string): Promise<T> {
+  const found = MODULES[path]?.[name]
+  if (typeof found !== 'function') {
+    return Promise.reject(new Error(`${path} does not export ${name}`))
+  }
+  return Promise.resolve(found as T)
 }
 
 export interface TopOfThread {
@@ -342,8 +351,6 @@ export async function earlierNote(earlier: TopOfThread['earlier']): Promise<stri
     await exported<(earlier: TopOfThread['earlier']) => string | null>(LIB_EARLIER, 'earlierNote')
   )(earlier)
 }
-
-const MAIN_SEAM: string = '../../src/main/render-throw-seam.ts'
 
 /**
  * `renderThrowArguments(isPackaged, env)`: the `additionalArguments` main adds to a window for the
