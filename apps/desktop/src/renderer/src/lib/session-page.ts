@@ -9,17 +9,24 @@ import type { BatchAction, Selection } from './session-select'
  * where the rows would be while the list is still being read.
  */
 
-/** What Esc does on the page, once no menu and no box is open (those are not inside it, and take their own). */
-export type EscStep = 'close-search' | 'leave-select' | 'close-page'
+/**
+ * What Esc does on the page, once no menu and no box is open (those are not inside it, and take their
+ * own). `popup`: nothing, the Esc is a popup's.
+ */
+export type EscStep = 'popup' | 'close-search' | 'leave-select' | 'close-page'
 
 /**
- * Esc goes one layer at a time: in the search box it puts the search away; else, in select mode, it
- * leaves select mode; else it closes the page and returns to the session on screen.
+ * Esc goes one layer at a time. A tooltip or a menu that one of the page's own buttons opened
+ * (`popupOpen`) takes it first: its handler closes it, and the page must not also act on the same key.
+ * Then, in the search box it puts the search away; else, in select mode, it leaves select mode; else it
+ * closes the page and returns to the session on screen.
  */
 export function escStep(on: {
   readonly searchFocused: boolean
   readonly selecting: boolean
+  readonly popupOpen?: boolean
 }): EscStep {
+  if (on.popupOpen === true) return 'popup'
   if (on.searchFocused) return 'close-search'
   if (on.selecting) return 'leave-select'
   return 'close-page'

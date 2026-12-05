@@ -172,11 +172,15 @@ export function SessionsPage(): JSX.Element {
     const onEsc = (event: globalThis.KeyboardEvent): void => {
       // An Esc that ends an input method's composition is not meant for the page.
       if (event.key !== 'Escape' || event.isComposing) return
-      event.preventDefault()
       const step = escStep({
         searchFocused: event.target === searchBox.current,
         selecting: latest.current.selecting,
+        // Base UI marks the trigger of an open tooltip or menu; its own handler (on the document, so
+        // after this one) closes it with this Esc.
+        popupOpen: page.querySelector('[data-popup-open]') !== null,
       })
+      if (step === 'popup') return
+      event.preventDefault()
       if (step === 'close-search') latest.current.closeSearch()
       else if (step === 'leave-select') latest.current.leaveSelect()
       else latest.current.closePage()
