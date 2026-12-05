@@ -1133,3 +1133,43 @@ earlier: 'idle',
 - [major] 出错界面一出现就无条件抢焦点（第 2 轮，06ff1c3 带出的退化） · 证据：第 2 轮 · 已修 2ec95e5，已复审（`Heading` 在 effect 里问 `takesFocus(document.activeElement, document)`，只在 null、body、documentElement 时拿，整窗传 `always`；React 先在 mutation 阶段删掉消息区子树再跑 passive effect，被删元素不在 `restoreSelection` 还原之列，所以原在消息区里的焦点此时已在 body，顶栏、侧栏、模态框、页（inert）里的不动；7e42025 的 e2e 在顶栏改标题时放行文字，断言焦点、值不变、`session.rename` 0 次；`TitleInput` 只在行消失或 `editing` 变化时卸掉，session-list 只合并不清空，不会重挂；验收 29、30 的「标题获得焦点」仍成立）
 - 需要 owner 点名：没有（spec 那句加条件，相对 owner 认过的原文是收紧；修订记录另加一行，旧行不动）
 - 其余判过的：a65ccbc 只改导入方式，四例断言逐字不变；log.md 本增量只追加（+82/−0）；plan「当前」写「没推送」已过时，记以后再说
+
+## 实现 · 2026-12-06 · 收尾（plan 第 6、7、8 步）
+
+只动文档，没有代码与测试改动。
+- 第 6 步 文档同步：`docs/architecture/overview.md`（模块表、数据流「会话列表与删除」、配置与密钥、信任边界「渲染进程」、术语「会话元数据」）与 `docs/ux/components.md`（§1 五行新条目与七处补记、§3 两行、§4 一处补充、§5–7 一行），逐句对过代码；00、01、02 页头的 `Changed by` 共 9 条，与本 spec `Changes` 的 9 项成对。
+- 第 7 步 对验收：33 条验收都有测试或标（人工）。验收矩阵改了：13、17、18 的用例名照实际的写（18 原先把两个 e2e 并成了一个名字）；22–25 的层改成「单元、e2e」；27–30 补上段四的用例与突变 M66–M84。登记的突变 52 个（M1–M3、M20、M28、M29、M31、M39、M40、M42–M84），没有撤销的。
+- 第 7 步 Open：已定或过时的删掉（页的 Esc 不另登记突变、`--mutants` 的时限、「最近」满 8 行时的焦点）；四条挪进总参考「以后再说」（页的行没有窗口化、点正看着的一行清未读的正文比实现窄、重新载入后焦点落到页面上、改名与标记答的行多读几页）；侧栏行嵌按钮那一条的时机改成待定。
+- 第 8 步 清理：#121、#122、#125、#127 四个合并的新增行里没有 `console.log`、`debugger`、`.only`、探针；`test.skip` 3 处与 `it.skipIf` 1 处都有理由；新增的夹具与生成脚本都有测试引用。
+- 没做完的：2.5 的 P3 冷热复测与 P2 在 Electron 里复跑，没有记录，仍在 plan Open；全部会话页首次渲染没量；段末走查与验收 32。
+- 看到的文字出入，没改 spec：侧栏区头代码里是「对话与任务」，spec 修订记录简写成「对话」；删除确认框在预览答回前「删除」不可点，spec 没写。
+
+## 评审 · 2026-12-06 · 审过 e83f90a
+
+结论：不通过（收尾的文档提交，第 1 轮，全量：e83f90a 相对 dev 43cce7b；阻断 0、主要 2、建议 8）    评审：新上下文子 agent（Opus），只读；读了提交的 diff、spec、plan 与 log，逐句对了 `packages/contracts`、`apps/desktop/src/main` 的 `session.ts` 与 `session-removal.ts`、渲染端的 `runtime/session-list.ts`、`lib/session-list.ts`、`lib/session-menu.ts`、`lib/error-focus.ts`、`App.tsx`、zh-CN 文案；只动文档，没有测试要跑；`spec-check --base 43cce7b` 拦 0 条
+突变：只动文档，不出突变；核了验收矩阵的突变列与 log.md 的登记逐号一致（52 个，没有撤销的）
+发现：
+- [major] overview 数据流「会话列表与删除」第 6 条把消息区错误边界的 key 写成「会话 id」 · 证据：`apps/desktop/src/renderer/src/App.tsx` → `App` 的 key 是「会话 id:重新载入次数」，`openById(..., true)` 靠计数加一换掉出错的边界；components.md 同一处写对了，两份说法不一 · 已修 1bd162b
+- [major] 总参考「以后再说」里并进去的 rename、mark 多读几页那一条，改写后意思错了 · 证据：`apps/desktop/src/main/session.ts` → `rowsOf` 从所问会话里最新的 head 往回走，一步 `ROWS_STEP` 50 行，与离列表顶部多远无关；「一页的行数」会被读成 `session.list` 的一页（已是 200）；原文的「一次批量只走一趟」与最坏情况也丢了 · 已修 1bd162b（照原文恢复）
+- [建议] overview「作废它的文件夹授权」会被读成撤销「以后都允许」 · 证据：`folder-grants.ts` → `invalidate` 只丢还没答的 token · 已修 1bd162b
+- [建议] 清扫的豁免只对 `snapshots/` 成立，原句没分 · 证据：`sweepOrphanFolders` 给 `tool-output/` 传的 `inUse` 是 false · 已修 1bd162b
+- [建议] 整窗边界不在 `main.tsx` 最外面，在语言与主题的 provider 里面 · 证据：`main.tsx` · 已修 1bd162b
+- [建议] components「会话菜单与单键」归档后的焦点去处少了前提（焦点在行上或菜单开着） · 证据：`App.tsx` → `act` 只在 `held` 时调 `landFocus` · 已修 1bd162b
+- [建议] 「回到正看着的会话清任何未读」不该挪进总参考：spec 还是 ready，正文该直接补齐 · 证据：修订记录 2026-12-05 评审第 2 轮那一行的 ② 已记「手动标未读的会话经页回去也会读」，正文只写了一种 · 已修 1bd162b（spec §全部会话页 出口一条补齐，修订记录另加一行；总参考那一项删掉）
+- [建议] 验收矩阵 28 行「其余 8 例」数错（那一组是 6 例）、20 行的层漏了单元 · 证据：`session-basics-earlier.test.ts`、`session-basics-page.test.ts` · 已修 1bd162b
+- [建议] Open：`snapshots.test.ts` 的偶发失败是 05 的测试，挪进总参考；「修订记录旧行原地改写过」已没有待办，删掉；「拼出来的路径动态导入会让 `--mutants` 退回全量」值得留 · 无证据 · 已修 1bd162b
+- [建议] 信任边界那句「会话路由只收会话 id」不严（rename 还收标题、list 收游标），和删连接器「同一级」可以补后果更重 · 证据：`packages/contracts` 的五条路由 · 已修 1bd162b
+- 需要 owner 点名：没有（spec 那一句是把正文补到修订记录已记的范围，不放宽）
+- 其余判过的：五条路由、列表合并、删除顺序、`secure_delete` 与 WAL、上翻、`takesFocus`、菜单与单键、文案、未读规则都对得上代码；新增文字没有别家产品名与行号；log.md 只追加；00、01、02 的 `Changed by` 与 `Changes` 成对；没有漏同步的现状文档
+
+## 评审 · 2026-12-06 · 审过 0938ce2
+
+结论：通过（收尾的文档提交，第 2 轮，增量：只看 e83f90a..0938ce2；阻断 0、主要 0；第 1 轮 2 条主要、8 条建议都已修好，没有修歪的）    评审：新上下文子 agent（Opus，与第 1 轮同一个），只读；读了修正的 diff，对了 `App.tsx`、`session.ts` → `rowsOf`、`folder-grants.ts` → `invalidate`、`sweepOrphanFolders`、`lib/unread.ts` → `unreadAction`、`session-basics-unread.test.ts`；只动文档，没有测试要跑；`spec-check --base 43cce7b` 拦 0 条
+突变：只动文档，不出突变
+发现：
+- [major] overview 把消息区错误边界的 key 写成「会话 id」 · 证据：第 1 轮 · 已修 1bd162b，已复审
+- [major] 总参考里 rename、mark 多读几页那一条改写后意思错了 · 证据：第 1 轮 · 已修 1bd162b，已复审
+- [建议] 第 1 轮的 8 条建议 · 证据：第 1 轮 · 已修 1bd162b，已复审（逐条都对上代码）
+- [建议] spec 改了一句后全文是 32957 字符，plan 两处还写 32702 · 证据：spec-check 的警告 · 已修（本提交，plan.md）
+- 需要 owner 点名：没有。spec §全部会话页 出口一条的补齐判为澄清：批 ready 时页还没有出口；c00ec3d 的正文本来写的是泛指的「它的未读标记随之清掉」，2026-12-05 评审第 2 轮那一行的 ② 也记了手动标的同样会清，79cee78 把正文收窄成一种而没单记；这次只是恢复到已记的范围，实现没动。与 §未读「到下次打开或回到前台才变已读」不冲突：从页回去就是那次「打开」
+- 其余判过的：components「会话菜单与单键」里置顶后焦点跟着换组那半句同样只在焦点在行上时发生，没带前提，不是这次改出来的，记以后再说；在页上给正看着的会话标未读，离开页就会清掉，是规则本身的结果，走查时看
