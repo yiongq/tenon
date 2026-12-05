@@ -94,6 +94,7 @@ function fakeBridge(): FakeBridge {
     initialLocale: 'en',
     startsNewChat: false,
     platform: 'linux',
+    e2eRenderThrow: null,
     invoke: (channel, ...args) => {
       if (!isRouteChannel(channel)) return Promise.reject(new Error(`not a route: ${channel}`))
       log.push(channel)

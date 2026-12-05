@@ -33,11 +33,13 @@ import type { TenonBridge } from '../../../preload/index'
 import { downgradeOf } from '../lib/approval-mode'
 import type { Downgrade } from '../lib/approval-mode'
 import { customVendorGone, holdsTools } from '../lib/custom-vendor'
+import type { EarlierState } from '../lib/earlier'
 import { modelBlock } from '../lib/send-block'
 import type { SendBlock } from '../lib/send-block'
 import type { AskAnswers } from '../lib/ask'
 import { queueOf, queuedTextOf } from './queue-state'
 import type { QueuedItem } from './queue-state'
+import { RESTORE_LIMIT } from './restore'
 import { runSinceOf, runStateOf, subscribeRunState } from './run-state'
 import {
   EMPTY_THREAD,
@@ -113,6 +115,12 @@ export interface SessionSnapshot {
   readonly autoNotice: boolean
   /** Spec 06 §界面「降档提示」: this window saw the task leave auto on blocks; closable. */
   readonly downgrade: Downgrade | null
+  /**
+   * The page before the first stored message shown (session-basics §上翻): `idle` while a full page is
+   * shown and there may be more before it, `loading` and `failed` for the read of it, `start` once the
+   * first message of the conversation is shown (also for a conversation that opened on a short page).
+   */
+  readonly earlier: EarlierState
 }
 
 function readCurrent(bridge: TenonBridge, sessionId: string) {
@@ -182,6 +190,12 @@ export class SessionStore {
   /** Final child rows are immutable for this handoff; overlapping reads share a promise. */
   readonly #childReads = new Map<string, Promise<void>>()
   readonly #settledChildren = new Set<string>()
+  /**
+   * The `orderSeq` of the oldest stored row shown: the cursor of the page before it. It is the
+   * `orderSeq`, not the `entryId` — a revision moves the entry and never the order — and only a row
+   * read from the store counts, never a turn this window made live.
+   */
+  #oldest: number | null
 
   constructor(
     sessionId: string,
@@ -191,6 +205,7 @@ export class SessionStore {
   ) {
     this.sessionId = sessionId
     this.#bridge = bridge
+    this.#oldest = rows[0]?.orderSeq ?? null
     const run = runStateOf(sessionId)
     const queued = queueOf(sessionId)
     for (const item of queued.items) this.#queuedTexts.set(item.queuedId, item.text)
@@ -215,6 +230,8 @@ export class SessionStore {
       textOnlyTask: false,
       autoNotice: false,
       downgrade: null,
+      // A window opens on the last `RESTORE_LIMIT` rows: a shorter page is the whole conversation.
+      earlier: rows.length < RESTORE_LIMIT ? 'start' : 'idle',
     }
   }
 
@@ -425,6 +442,53 @@ export class SessionStore {
     // Switched to by id: the kernel resumes what startup recovery listed (§离开会话 第 4 条). The
     // session a window restored on its own is not "opened": it offers 「继续」 instead.
     if (o.resume) await this.resume()
+  }
+
+  /**
+   * Reads the `RESTORE_LIMIT` rows before the oldest stored row shown and puts them in front of the
+   * thread (§上翻); a page of fewer rows is the start. Called with a read on its way it starts no second
+   * one, at the start it reads nothing, after a failure it reads the same page again (「重试」). It
+   * always resolves: a read that failed is the `failed` state, not an error for the caller.
+   */
+  async loadEarlier(): Promise<void> {
+    const { earlier } = this.#snapshot
+    if (earlier === 'loading' || earlier === 'start') return
+    const before = this.#oldest
+    if (before === null) {
+      this.#set({ earlier: 'start' })
+      return
+    }
+    this.#set({ earlier: 'loading' })
+    let page: readonly MessageRowContract[] | null
+    try {
+      const response = await invokeRoute(this.#bridge, sessionMessages, {
+        sessionId: this.sessionId,
+        limit: RESTORE_LIMIT,
+        beforeOrderSeq: before,
+      })
+      page = response.ok ? response.data : null
+    } catch {
+      page = null
+    }
+    if (page === null) {
+      this.#set({ earlier: 'failed' })
+      return
+    }
+    const first = page[0]
+    if (first === undefined) {
+      this.#set({ earlier: 'start' })
+      return
+    }
+    this.#oldest = first.orderSeq
+    // Each row is its own turn, so the page joins on without touching what is there: the turns of
+    // this window's live Runs stay after it.
+    const model = this.#snapshot.model
+    this.#set({
+      model: { ...model, turns: [...threadFromRows(page).turns, ...model.turns] },
+      earlier: page.length < RESTORE_LIMIT ? 'start' : 'idle',
+    })
+    // An Agent call on the page has child rows to read, as one of the tail does.
+    void this.#refreshChildren()
   }
 
   async #refreshChildren(): Promise<void> {

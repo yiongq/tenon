@@ -7,6 +7,7 @@
  * closes and a second New Chat does not stack another one.
  */
 import { describe, expect, it } from 'vitest'
+import * as sessionBoxes from '../src/renderer/src/lib/session-boxes.js'
 import { sid } from './support/session-basics-ui.js'
 
 interface DeleteFlow {
@@ -31,9 +32,8 @@ interface Boxes {
   boxStillOpen(now: DeleteFlow | null, flow: DeleteFlow): boolean
 }
 
-// A variable specifier, so a module that is not there yet fails the cases and not the type check.
-const MODULE = '../src/renderer/src/lib/session-boxes.ts'
-const boxes = (): Promise<Boxes> => import(MODULE) as Promise<Boxes>
+// Imported statically, so that `vitest related <session-boxes.ts>` reaches these cases.
+const boxes = (): Promise<Boxes> => Promise.resolve(sessionBoxes as unknown as Boxes)
 
 const IDS = [sid(1), sid(2), sid(3)]
 const flow = (open: boolean): DeleteFlow => ({ ids: IDS, open, working: true, left: 0 })

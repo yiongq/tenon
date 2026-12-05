@@ -203,7 +203,22 @@
     "assistant": "Tenon",
     "generating": "Generating…",
     "unknownBlock": "Unsupported content: {kind}",
-    "scrollToBottom": "Jump to latest"
+    "scrollToBottom": "Jump to latest",
+    "earlierLoading": "Loading earlier messages…",
+    "earlierFailed": "Earlier messages could not be loaded",
+    "earlierRetry": "Retry"
+  },
+  "boundary": {
+    "message": {
+      "title": "This conversation failed to display",
+      "reload": "Reload",
+      "list": "Back to the list"
+    },
+    "window": {
+      "title": "The interface hit an error",
+      "note": "Reloading stops any task that is running.",
+      "reload": "Reload"
+    }
   },
   "error": {
     "network": "Could not reach the model service. Check your connection.",

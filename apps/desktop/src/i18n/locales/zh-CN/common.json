@@ -203,7 +203,22 @@
     "assistant": "Tenon",
     "generating": "生成中…",
     "unknownBlock": "不支持的内容：{kind}",
-    "scrollToBottom": "回到最新"
+    "scrollToBottom": "回到最新",
+    "earlierLoading": "正在加载更早的消息…",
+    "earlierFailed": "更早的消息没读出来",
+    "earlierRetry": "重试"
+  },
+  "boundary": {
+    "message": {
+      "title": "这个会话显示出错了",
+      "reload": "重新载入",
+      "list": "回到列表"
+    },
+    "window": {
+      "title": "界面出错了",
+      "note": "重新载入会停下正在跑的任务。",
+      "reload": "重新载入"
+    }
   },
   "error": {
     "network": "连不上模型服务，请检查网络。",

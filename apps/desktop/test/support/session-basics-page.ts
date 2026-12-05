@@ -10,9 +10,9 @@
  * nowhere else, so that if the code lands on other names the one adapter is changed. What the tests ask
  * of them is the spec's, not the adapters'.
  *
- * Like support/session-basics-ui.ts, the modules are reached by a dynamic import through a variable
- * specifier, so a module or an export that does not exist yet fails the one case that loads it
- * ("Failed to load url …") instead of failing the type check or the whole file.
+ * The modules are imported statically now that they exist, so that `vitest related <module>` reaches the
+ * cases that use them (`--mutants` runs only those first); an export that is missing fails the one case
+ * that asks for it.
  *
  *   lib/session-list.ts (new exports)
  *     type PageTab = 'active' | 'archived'                  「进行中」 | 「已归档」
@@ -25,16 +25,25 @@
  *     toggleHeader(sel, visibleIds), clearPicks(sel), batchButtons(tab, sel), batchPatch(action),
  *     afterBatchDelete(sel, failed)
  */
+import * as libList from '../../src/renderer/src/lib/session-list.js'
+import * as libSelect from '../../src/renderer/src/lib/session-select.js'
 import type { ListRow } from './session-basics-ui.js'
 
 const LIB_LIST = '../../src/renderer/src/lib/session-list.ts'
 const LIB_SELECT = '../../src/renderer/src/lib/session-select.ts'
 
-async function exported<T>(path: string, name: string): Promise<T> {
-  const loaded = (await import(path)) as Record<string, unknown>
-  const found = loaded[name]
-  if (typeof found !== 'function') throw new Error(`${path} does not export ${name}`)
-  return found as T
+const MODULES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  [LIB_LIST]: libList,
+  [LIB_SELECT]: libSelect,
+}
+
+/** The module behind each path above: imported statically (see the head of this file). */
+function exported<T>(path: string, name: string): Promise<T> {
+  const found = MODULES[path]?.[name]
+  if (typeof found !== 'function') {
+    return Promise.reject(new Error(`${path} does not export ${name}`))
+  }
+  return Promise.resolve(found as T)
 }
 
 // -------------------------------------------------------------------------------------------------

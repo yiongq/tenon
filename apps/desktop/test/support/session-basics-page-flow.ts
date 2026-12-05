@@ -4,9 +4,9 @@
  * Esc takes, what a press on a row of the open session does, where the focus goes when the page closes,
  * what a batch does to select mode and to `session.mark`, and what stands where the rows would be.
  *
- * Like support/session-basics-page.ts, the module is reached by a dynamic import through a variable
- * specifier, so a module or an export that does not exist yet fails the one case that loads it
- * instead of failing the type check. The shapes below are the contract the cases hold the code to:
+ * Like support/session-basics-page.ts, the modules are imported statically (so that `vitest related
+ * <module>` reaches the cases that use them); an export that is missing fails the one case that asks
+ * for it. The shapes below are the contract the cases hold the code to:
  *
  *   lib/session-page.ts (new module)
  *     escStep({ searchFocused, selecting, popupOpen? }):
@@ -20,16 +20,25 @@
  *   lib/session-select.ts (new export)
  *     tickRow(selection, id): Selection
  */
+import * as libPage from '../../src/renderer/src/lib/session-page.js'
+import * as libSelect from '../../src/renderer/src/lib/session-select.js'
 import type { BatchAction, Selection } from './session-basics-page.js'
 
 const LIB_PAGE = '../../src/renderer/src/lib/session-page.ts'
 const LIB_SELECT = '../../src/renderer/src/lib/session-select.ts'
 
-async function exported<T>(path: string, name: string): Promise<T> {
-  const loaded = (await import(path)) as Record<string, unknown>
-  const found = loaded[name]
-  if (typeof found !== 'function') throw new Error(`${path} does not export ${name}`)
-  return found as T
+const MODULES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  [LIB_PAGE]: libPage,
+  [LIB_SELECT]: libSelect,
+}
+
+/** The module behind each path above: imported statically (see the head of this file). */
+function exported<T>(path: string, name: string): Promise<T> {
+  const found = MODULES[path]?.[name]
+  if (typeof found !== 'function') {
+    return Promise.reject(new Error(`${path} does not export ${name}`))
+  }
+  return Promise.resolve(found as T)
 }
 
 export type EscStep = 'popup' | 'close-search' | 'leave-select' | 'close-page'
