@@ -2,6 +2,7 @@ import { Component, useEffect, useRef } from 'react'
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { takesFocus } from '@/lib/error-focus'
 
 /**
  * The two layers of the error view (session-basics §渲染端 「错误边界」): the message area's, keyed by
@@ -33,14 +34,26 @@ export class ErrorBoundary extends Component<
 }
 
 /**
- * The heading of an error view. The view usually replaces what had the keyboard (the input the user
- * had just sent from), so the heading takes it when the view is drawn: the keyboard and a screen
- * reader are where the error is, and the buttons are one Tab away. The heading rather than a button,
- * because a stray key must not press the one that reloads.
+ * The heading of an error view. The window's view replaces everything, so its heading takes the
+ * keyboard (`always`): the keyboard and a screen reader are where the error is, and the buttons are
+ * one Tab away. The message area's view comes from data, not from the user, so its heading takes the
+ * keyboard only from what it replaced (the input the user had just sent from went with the area, and
+ * the focus fell to the page) and leaves the top bar's title being edited, a sidebar row or a box
+ * alone (`takesFocus`). The heading rather than a button, because a stray key must not press the one
+ * that reloads.
  */
-function Heading(props: { readonly testId: string; readonly children: ReactNode }): JSX.Element {
+function Heading(props: {
+  readonly testId: string
+  readonly always?: boolean
+  readonly children: ReactNode
+}): JSX.Element {
   const heading = useRef<HTMLParagraphElement>(null)
-  useEffect(() => heading.current?.focus(), [])
+  const always = props.always === true
+  // The effect runs once the view is in the page, after what it replaced was taken out: a focus that
+  // was inside the area is on `body` by now.
+  useEffect(() => {
+    if (always || takesFocus(document.activeElement, document)) heading.current?.focus()
+  }, [always])
   return (
     <p
       ref={heading}
@@ -110,7 +123,9 @@ export function WindowError(): JSX.Element {
     >
       <div className="app-drag ctl-h-lg shrink-0" />
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
-        <Heading testId="error-window-title">{t('boundary.window.title')}</Heading>
+        <Heading testId="error-window-title" always>
+          {t('boundary.window.title')}
+        </Heading>
         <p className="font-sans text-ui text-text-muted">{t('boundary.window.note')}</p>
         <Button
           size="sm"
