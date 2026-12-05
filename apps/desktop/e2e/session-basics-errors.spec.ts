@@ -70,6 +70,11 @@ test('session-basics 验收 29: a message-area error during a held run keeps the
     await expect(view).toContainText('这个会话显示出错了')
     await expect(view.getByTestId('error-message-reload')).toHaveText('重新载入')
     await expect(view.getByTestId('error-message-list')).toHaveText('回到列表')
+    // The input that had the keyboard went with the area: the heading takes it, so the keyboard and a
+    // screen reader are where the error is, and the buttons are one Tab away.
+    await expect(view.getByTestId('error-message-title')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(view.getByTestId('error-message-reload')).toBeFocused()
     await expect(page.getByTestId('user-text')).toHaveCount(0)
     await expect(page.getByTestId('assistant-text')).toHaveCount(0)
 
@@ -239,6 +244,10 @@ test('session-basics 验收 30: a window-wide error warns that reload stops the 
     await expect(view).toContainText('界面出错了')
     await expect(view).toContainText('重新载入会停下正在跑的任务。')
     await expect(view.getByTestId('error-window-reload')).toHaveText('重新载入')
+    // The heading has the keyboard; 「重新载入」, which stops the task, is not what a stray key presses.
+    await expect(view.getByTestId('error-window-title')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(view.getByTestId('error-window-reload')).toBeFocused()
     await expect(page.getByTestId('session-row')).toHaveCount(0)
     await expect(page.getByTestId('thread')).toHaveCount(0)
     await expect(page.getByTestId('error-message')).toHaveCount(0)
