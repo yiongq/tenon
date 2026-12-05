@@ -10,53 +10,39 @@
  * `document.activeElement` when the view has been drawn, `page` the document. That the view really
  * asks it, and that the heading lands where it should, needs a page and is in
  * e2e/session-basics-errors.spec.ts.
- *
- * A variable specifier, so a module that does not exist yet fails the cases that load it and not the
- * type check.
  */
 import { describe, expect, it } from 'vitest'
+import { takesFocus } from '../src/renderer/src/lib/error-focus.js'
 
-const LIB_FOCUS = '../src/renderer/src/lib/error-focus.ts'
-
-interface Page {
-  readonly body: object | null
-  readonly documentElement: object
-}
-type TakesFocus = (active: object | null, page: Page) => boolean
-
-async function takesFocus(active: object | null, page: Page): Promise<boolean> {
-  const loaded = (await import(LIB_FOCUS)) as { takesFocus?: unknown }
-  if (typeof loaded.takesFocus !== 'function')
-    throw new Error(`${LIB_FOCUS} does not export takesFocus`)
-  return (loaded.takesFocus as TakesFocus)(active, page)
-}
+/** A stand-in for a DOM element: the decision only compares them. */
+const element = (name: string): Element => ({ name }) as unknown as Element
 
 describe('session-basics 验收 29: the message area error view takes the keyboard only from what it replaced', () => {
-  const body = { name: 'body' }
-  const root = { name: 'html' }
-  const page: Page = { body, documentElement: root }
+  const body = element('body')
+  const root = element('html')
+  const page = { body, documentElement: root }
 
-  it('session-basics 验收 29: nothing has the focus: the view takes it', async () => {
-    expect(await takesFocus(null, page)).toBe(true)
+  it('session-basics 验收 29: nothing has the focus: the view takes it', () => {
+    expect(takesFocus(null, page)).toBe(true)
   })
 
-  it('session-basics 验收 29: the focus fell to the page (the input that had it went with the area): the view takes it', async () => {
-    expect(await takesFocus(body, page)).toBe(true)
-    expect(await takesFocus(root, page)).toBe(true)
+  it('session-basics 验收 29: the focus fell to the page (the input that had it went with the area): the view takes it', () => {
+    expect(takesFocus(body, page)).toBe(true)
+    expect(takesFocus(root, page)).toBe(true)
   })
 
-  it('session-basics 验收 29: the top bar title being edited, a sidebar row or a box has it: the view leaves it', async () => {
-    const titleInput = { name: 'app-title-input' }
-    const sidebarRow = { name: 'session-row' }
-    const boxButton = { name: 'dialog button' }
-    expect(await takesFocus(titleInput, page)).toBe(false)
-    expect(await takesFocus(sidebarRow, page)).toBe(false)
-    expect(await takesFocus(boxButton, page)).toBe(false)
+  it('session-basics 验收 29: the top bar title being edited, a sidebar row or a box has it: the view leaves it', () => {
+    const titleInput = element('app-title-input')
+    const sidebarRow = element('session-row')
+    const boxButton = element('dialog button')
+    expect(takesFocus(titleInput, page)).toBe(false)
+    expect(takesFocus(sidebarRow, page)).toBe(false)
+    expect(takesFocus(boxButton, page)).toBe(false)
   })
 
-  it('session-basics 验收 29: a page without a body (none yet) takes it from nothing only', async () => {
-    const headless: Page = { body: null, documentElement: root }
-    expect(await takesFocus(null, headless)).toBe(true)
-    expect(await takesFocus({ name: 'anything' }, headless)).toBe(false)
+  it('session-basics 验收 29: a page without a body (none yet) takes it from nothing only', () => {
+    const headless = { body: null, documentElement: root }
+    expect(takesFocus(null, headless)).toBe(true)
+    expect(takesFocus(element('anything'), headless)).toBe(false)
   })
 })
