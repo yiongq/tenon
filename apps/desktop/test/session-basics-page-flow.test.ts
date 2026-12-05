@@ -15,6 +15,7 @@ import { createSessionList } from '../src/renderer/src/runtime/session-list.js'
 import type { BatchSink } from './support/session-basics-page-flow.js'
 import {
   afterBatchMarkOf,
+  deleteFocusOf,
   escStepOf,
   pageCloseFocusOf,
   pageNotesOf,
@@ -209,6 +210,37 @@ describe('session-basics 验收 25: a batch delete asks first and hears every an
 // -------------------------------------------------------------------------------------------------
 // What stands where the rows would be
 // -------------------------------------------------------------------------------------------------
+
+describe('session-basics 验收 25: where the focus goes when main answers a batch delete', () => {
+  it('session-basics 验收 25: an answer that finds the box open puts the focus on 「选择」, wherever the focus was', async () => {
+    expect(await deleteFocusOf({ someLeft: false, boxOpen: true, focusAtRisk: false })).toBe(
+      'toggle',
+    )
+    expect(await deleteFocusOf({ someLeft: false, boxOpen: true, focusAtRisk: true })).toBe(
+      'toggle',
+    )
+  })
+
+  it('session-basics 验收 25: an answer after the user closed the box does not take the focus from where they are, unless it was lost with the bar', async () => {
+    // Typing in the search box, or on a row, or in the sidebar: it stays there.
+    expect(await deleteFocusOf({ someLeft: false, boxOpen: false, focusAtRisk: false })).toBe(
+      'stay',
+    )
+    // On the button the end of select mode takes away, or on nothing: 「选择」 takes it.
+    expect(await deleteFocusOf({ someLeft: false, boxOpen: false, focusAtRisk: true })).toBe(
+      'toggle',
+    )
+  })
+
+  it('session-basics 验收 25: when some were not deleted select mode stays and the focus is not moved', async () => {
+    for (const boxOpen of [true, false]) {
+      for (const focusAtRisk of [true, false]) {
+        // oxlint-disable-next-line no-await-in-loop -- four small cases
+        expect(await deleteFocusOf({ someLeft: true, boxOpen, focusAtRisk })).toBe('stay')
+      }
+    }
+  })
+})
 
 describe('session-basics 验收 22: an empty tab is only said to be empty once the whole list has been read', () => {
   it('session-basics 验收 22: with every page read, a tab without a row says its own sentence', async () => {

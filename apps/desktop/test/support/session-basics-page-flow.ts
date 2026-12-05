@@ -15,6 +15,7 @@
  *     afterBatchMark(current, ticked, ok): Selection
  *     runBatch(action, picks, sink, update): void
  *     pageNotes(empty, list): { empty, noMatch, loading, failed }
+ *     deleteFocus({ someLeft, boxOpen, focusAtRisk }): 'toggle' | 'stay'   (review round 2)
  *   lib/session-select.ts (new export)
  *     tickRow(selection, id): Selection
  */
@@ -158,4 +159,25 @@ export async function tickRowOf(selection: Selection, id: string): Promise<Selec
     selection,
     id,
   )
+}
+
+export type DeleteFocusStep = 'toggle' | 'stay'
+
+/**
+ * Where the focus goes once main answered a batch delete the page asked for. `someLeft`: main did not
+ * delete all of them (select mode stays, the focus is not moved). `boxOpen`: the confirmation was still
+ * open when the answer came (its end hands the focus back, so 「选择」 takes it). `focusAtRisk`: the
+ * focus is on a button the end of select mode takes away, or on nothing. A box the user closed has
+ * made the answer late news: the focus is wherever the user is now and stays there unless it is lost.
+ */
+export async function deleteFocusOf(on: {
+  someLeft: boolean
+  boxOpen: boolean
+  focusAtRisk: boolean
+}): Promise<DeleteFocusStep> {
+  return (
+    await exported<
+      (on: { someLeft: boolean; boxOpen: boolean; focusAtRisk: boolean }) => DeleteFocusStep
+    >(LIB_PAGE, 'deleteFocus')
+  )(on)
 }
