@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { ListRow } from '../lib/session-list'
+import type { ListRow, MarkPatch } from '../lib/session-list'
 import type { MenuAction } from '../lib/session-menu'
 import type { SessionListSnapshot } from './session-list'
 
@@ -45,6 +45,19 @@ export interface SessionUi {
   rename(sessionId: string, title: string): void
   /** 「重试」 of the list that did not load. */
   retry(): void
+  /** The all-sessions page covers the message area (§全部会话页). */
+  readonly pageOpen: boolean
+  openPage(): void
+  closePage(): void
+  /** 「新对话」 of the page: through the leave question when a task is running. */
+  newChat(): void
+  /** Pin, unread, archive for several sessions at once; true when main took all of it. */
+  mark(sessionIds: readonly string[], patch: MarkPatch): Promise<boolean>
+  /**
+   * Opens the delete confirmation for these sessions. `onAnswer` hears each answer to it: the ids
+   * main did not delete (none when all went). Closing the box without deleting is no answer.
+   */
+  askDelete(sessionIds: readonly string[], onAnswer?: (failed: readonly string[]) => void): void
 }
 
 const NOT_LOADED: SessionListSnapshot = { status: 'loading', more: 'loading', rows: [] }
@@ -64,6 +77,12 @@ const NO_UI: SessionUi = {
   act: () => {},
   rename: () => {},
   retry: () => {},
+  pageOpen: false,
+  openPage: () => {},
+  closePage: () => {},
+  newChat: () => {},
+  mark: () => Promise.resolve(true),
+  askDelete: () => {},
 }
 
 export const SessionUiContext = createContext<SessionUi>(NO_UI)
@@ -72,9 +91,17 @@ export function useSessionUi(): SessionUi {
   return useContext(SessionUiContext)
 }
 
-/** The `data-session-id` of a row: where focus goes back to once a dialog opened from it closes. */
+/**
+ * The `data-session-id` of a row: where focus goes back to once a dialog opened from it closes. With
+ * the all-sessions page open, its row is the one the user was at (the page covers the message area,
+ * and its rows are drawn after the sidebar's).
+ */
 export function rowElementOf(sessionId: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-session-id="${CSS.escape(sessionId)}"]`)
+  const mark = `[data-session-id="${CSS.escape(sessionId)}"]`
+  return (
+    document.querySelector<HTMLElement>(`[data-testid="sessions-row"]${mark}`) ??
+    document.querySelector<HTMLElement>(mark)
+  )
 }
 
 /** The first group's name in the sidebar: where the focus goes when no row is left to take it. */

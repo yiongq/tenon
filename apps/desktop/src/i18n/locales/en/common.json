@@ -34,7 +34,23 @@
       "rename": "Rename",
       "archive": "Archive",
       "unarchive": "Unarchive",
-      "delete": "Delete"
+      "delete": "Delete",
+      "select": "Select"
+    },
+    "page": {
+      "title": "All chats",
+      "tabActive": "Active",
+      "tabArchived": "Archived",
+      "search": "Search",
+      "searchPlaceholder": "Search titles…",
+      "searchClear": "Clear search",
+      "select": "Select",
+      "selected": "{count} selected",
+      "selectAll": "Select all",
+      "selectExit": "Exit selection",
+      "emptyActive": "No chats yet",
+      "emptyArchived": "No archived chats",
+      "noMatch": "No chats with “{query}” in the title"
     },
     "rename": {
       "title": "Rename",

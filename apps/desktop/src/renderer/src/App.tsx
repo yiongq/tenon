@@ -26,11 +26,13 @@ import { AppShell } from './components/shell/AppShell'
 import { DeleteSessionsDialog } from './components/shell/DeleteSessionsDialog'
 import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
 import { RenameDialog } from './components/shell/RenameDialog'
+import { SessionsPage } from './components/shell/SessionsPage'
 import { Thread } from './components/thread/Thread'
 import { boxOpen as layerOpen, afterDelete } from './lib/session-boxes'
 import type { DeleteFlow } from './lib/session-boxes'
 import { neighborOf, visibleOrder } from './lib/session-focus'
 import { rowTitle, sidebarGroups, titleEdit } from './lib/session-list'
+import type { MarkPatch } from './lib/session-list'
 import type { MenuAction } from './lib/session-menu'
 import { unreadAction } from './lib/unread'
 import type { UnreadEvent } from './lib/unread'
@@ -86,6 +88,13 @@ export function App(): JSX.Element {
   const [restoring, setRestoring] = useState(() => !window.tenon.startsNewChat)
   /** A move that waits on the leave dialog: taken on 「停止任务」, dropped on 「留在这里」. */
   const [leaving, setLeaving] = useState<(() => void) | null>(null)
+  /** The all-sessions page covers the message area (§全部会话页); the session under it carries on. */
+  const [pageOpen, setPageOpen] = useState(false)
+  /** The page as the listeners below see it (they are set up once). */
+  const pageUp = useRef(false)
+  useLayoutEffect(() => {
+    pageUp.current = pageOpen
+  }, [pageOpen])
   /**
    * The session on screen names itself (lib/session-title.ts); another session's title is not shown.
    * The top bar uses it until the session list has a row for the session.
@@ -123,6 +132,9 @@ export function App(): JSX.Element {
     superseded.current = true
     moves.current += 1
     setRestoring(false)
+    // Whatever moved the window (a row of the page, 「新对话」, a delete of the session on screen)
+    // leaves the page behind: the message area shows the session it moved to.
+    setPageOpen(false)
     setConversation(next)
   }, [])
 
@@ -237,8 +249,7 @@ export function App(): JSX.Element {
       const action = unreadAction(event, {
         focused: document.hasFocus(),
         shown: current.current,
-        // The all-sessions page (segment 3) is not there yet to cover the message area.
-        listOpen: false,
+        listOpen: pageUp.current,
         unread,
       })
       if (action !== null) void list.mark([action.sessionId], { unread: action.unread })
@@ -279,11 +290,19 @@ export function App(): JSX.Element {
 
   const openSession = useCallback(
     (sessionId: string) => {
-      if (sessionId === current.current) return
+      if (sessionId === current.current) {
+        // The row of the session on screen, on the page: back to it, nothing asked, the task goes on.
+        // The user opened it, so an unread mark on it (a Run ended behind the page) is read.
+        if (pageUp.current) {
+          setPageOpen(false)
+          applyUnread({ type: 'opened', sessionId })
+        }
+        return
+      }
       arriving.current = sessionId
       switchTo(sessionId)
     },
-    [switchTo],
+    [switchTo, applyUnread],
   )
   const arrived = useCallback((sessionId: string): boolean => {
     if (arriving.current !== sessionId) return false
@@ -334,6 +353,24 @@ export function App(): JSX.Element {
     },
     [list, folded, landFocus],
   )
+  const markMany = useCallback(
+    (sessionIds: readonly string[], marks: MarkPatch): Promise<boolean> =>
+      list.mark(sessionIds, marks),
+    [list],
+  )
+  const askDelete = useCallback(
+    (sessionIds: readonly string[], onAnswer?: (failed: readonly string[]) => void) =>
+      setDeleteFlow({
+        ids: sessionIds,
+        open: true,
+        working: false,
+        left: 0,
+        ...(onAnswer === undefined ? {} : { onAnswer }),
+      }),
+    [],
+  )
+  const openPage = useCallback(() => setPageOpen(true), [])
+  const closePage = useCallback(() => setPageOpen(false), [])
   const sessionUi = useMemo<SessionUi>(
     () => ({
       list: listState,
@@ -353,6 +390,12 @@ export function App(): JSX.Element {
       retry: () => {
         void list.retry()
       },
+      pageOpen,
+      openPage,
+      closePage,
+      newChat: startFresh,
+      mark: markMany,
+      askDelete,
     }),
     [
       listState,
@@ -365,6 +408,12 @@ export function App(): JSX.Element {
       arrived,
       act,
       list,
+      pageOpen,
+      openPage,
+      closePage,
+      startFresh,
+      markMany,
+      askDelete,
     ],
   )
 
@@ -388,6 +437,8 @@ export function App(): JSX.Element {
       const next = afterDelete(deleteFlowNow.current, flow, failed)
       setDeleteFlow(next.flow)
       if (next.notice !== null) setNotice(next.notice)
+      // Whoever asked (the page's batch) hears it, the box open or not.
+      flow.onAnswer?.(failed)
     })
   }
   const closeDelete = (): void =>
@@ -404,6 +455,7 @@ export function App(): JSX.Element {
           locale={config.locale}
           onLocaleChange={(locale: LocaleSetting) => patch({ locale })}
           title={named.sessionId === conversation.sessionId ? named.title : ''}
+          overlay={pageOpen ? <SessionsPage /> : undefined}
         >
           <NavigationContext.Provider value={navigation}>
             <ChatProvider
