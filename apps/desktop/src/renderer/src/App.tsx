@@ -24,6 +24,7 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppShell } from './components/shell/AppShell'
 import { DeleteSessionsDialog } from './components/shell/DeleteSessionsDialog'
+import { ErrorBoundary, MessageAreaError } from './components/shell/ErrorBoundary'
 import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
 import { RenameDialog } from './components/shell/RenameDialog'
 import { SessionsPage } from './components/shell/SessionsPage'
@@ -40,6 +41,7 @@ import type { UnreadEvent } from './lib/unread'
 import { ChatProvider } from './runtime/ChatProvider'
 import { NavigationContext } from './runtime/conversation'
 import { RESTORE_LIMIT } from './runtime/restore'
+import { RenderThrow, renderThrowCaught } from './runtime/render-throw'
 import { runStateOf } from './runtime/run-state'
 import { createSessionList } from './runtime/session-list'
 import type { DeletePreview } from './runtime/session-list'
@@ -175,6 +177,11 @@ export function App(): JSX.Element {
   )
 
   const navigation = useMemo(() => ({ switchTo }), [switchTo])
+  /**
+   * 「重新载入」 of the message area's error view: the window loads its page again, which stops a task
+   * that is running, so it goes through the leave question like any other way out of the session.
+   */
+  const reloadWindow = useCallback(() => leave(() => window.location.reload()), [leave])
 
   useEffect(() => {
     void invokeRoute(window.tenon, configGet, {}).then((result) => {
@@ -491,19 +498,28 @@ export function App(): JSX.Element {
           title={named.sessionId === conversation.sessionId ? named.title : ''}
           overlay={pageOpen ? <SessionsPage /> : undefined}
         >
-          <NavigationContext.Provider value={navigation}>
-            <ChatProvider
-              key={conversation.sessionId}
-              sessionId={conversation.sessionId}
-              initialRows={conversation.rows}
-              resumeOnOpen={conversation.resumeOnOpen}
-              onStartSession={startSession}
-              onTitle={noteTitle}
-              canSend={!restoring}
-            >
-              <Thread />
-            </ChatProvider>
-          </NavigationContext.Provider>
+          {/* The message area's own error view (§错误边界): keyed by the session, so another one is drawn
+              afresh; the sidebar, the top bar and the boxes around it are not inside it. */}
+          <ErrorBoundary
+            key={conversation.sessionId}
+            fallback={<MessageAreaError onReload={reloadWindow} onList={openPage} />}
+            onCatch={() => renderThrowCaught('message')}
+          >
+            <RenderThrow at="message" />
+            <NavigationContext.Provider value={navigation}>
+              <ChatProvider
+                key={conversation.sessionId}
+                sessionId={conversation.sessionId}
+                initialRows={conversation.rows}
+                resumeOnOpen={conversation.resumeOnOpen}
+                onStartSession={startSession}
+                onTitle={noteTitle}
+                canSend={!restoring}
+              >
+                <Thread />
+              </ChatProvider>
+            </NavigationContext.Provider>
+          </ErrorBoundary>
           <LeaveRunDialog
             open={leaving !== null}
             onStay={() => {
