@@ -749,3 +749,24 @@ for (const batch of chunks(ids, 250)) {
 ```
 
 M65 已在工作树上实跑：`apps/desktop/test/session-basics*` 里 `deleteFocus` 的「框关了答复晚到，不动焦点」那一例变红，恢复后绿。另试了一个没登记的突变（`escStep` 去掉对 `popupOpen` 的判断），「提示开着」一例同样变红；没登记，因为这条还有 e2e 一并守着，登记只会拉长 `--mutants` 的耗时（见 plan.md Open）。
+
+## 评审 · 2026-12-05 · 审过 648ec5e
+
+结论：不通过    评审：复审第 2 轮，增量：只看 248829f..648ec5e；新上下文子 agent（Opus），只读；读了上一轮的发现与处置、修复的 diff、spec §全部会话页 §改名、归档、删除 §未读 与「防谁和怎么定级」、decisions、log 的测试改动
+突变：复审不出新突变；抽跑登记的 M48–M64 共 17 个（含 M56、M61、M62、M63），在 27 个 test/session-basics*.test.ts 上全部变红，四个指定的都红在本意那一例；A1、A3、W1 单测仍存活，e2e 已补对应断言，只有 e2e 能杀，不登记
+发现：
+- [major] 页开着时的未读接线没有测试守 · 证据：突变 A1、A3（第 1 轮） · 已修 faf582b，已复审（e2e 验收 20 断言未读点与 unread、点回后已读；M62 红）
+- [major] 页关闭、批量操作之后键盘焦点掉到 body · 证据：第 1 轮 · 已修 faf582b，已复审（pageCloseFocus、landOnToggle、focusAfter、RowScope；M63 红；带出下面那条退化）
+- [major] 修订记录说改了 §全部会话页，正文没改 · 证据：第 1 轮 · 已修 c00ec3d，已复审
+- [建议] 三处澄清行为没有测试（P1、P3、P5） · 证据：第 1 轮 · 已修 faf582b，已复审（M57、M58、M59 红）
+- [建议] 重问后的删除框丢 onAnswer（B1） · 证据：第 1 轮 · 已修 2e5418b，已复审（M56 红）
+- [建议] 450 个分批没经过页（P7） · 证据：第 1 轮 · 已修 faf582b，已复审（M60 红）
+- [建议] 表头带隐藏勾选（S3） · 证据：第 1 轮 · 已修 2e5418b，已复审（判为可达，理由成立；M61 红）
+- [建议] 多选里行的读屏状态没测（W1） · 证据：第 1 轮 · 已修 2008b7b，已复审（只有 e2e 能杀）
+- [建议] 多选里行菜单「选择」清掉已有勾选 · 证据：第 1 轮 · 已修 faf582b，已复审（M64 红）
+- [建议] 页上的行没 memo、勾选用数组 · 证据：第 1 轮 · 已修 faf582b，已复审（没量，plan Open）
+- [建议] rowElementOf 页优先 · 证据：第 1 轮 · 已修 faf582b，已复审（160271a 的 e2e）
+- [建议] 表头半选在 useEffect 里设 · 证据：第 1 轮 · 已修 faf582b，已复审
+- [major] 后台删除晚到的成功答复抢焦点（本轮修复带出的退化）：页上批量删除后点「关闭」，用户在搜索框里打字或在别处操作，删完时焦点被拉到「选择」钮 · 证据：SessionsPage.tsx → batch 传给 askDelete 的回调 `if (failed.length === 0) landOnToggle()` 不看框开没开，App.tsx → confirmDelete 框关了也调 flow.onAnswer；248829f 上这个回调只 setSelection、不动焦点（git blame 出自 faf582b）；spec §改名、归档、删除 对框已关的晚到答复写明「不抢焦点」，理由是会拿走正在打字的焦点；定级表没有焦点这一行，按同类的第 1 轮 major 2 定 · 已修 45100e6
+- [建议] 「返回」和 Esc 关页不标已读，点正看着的行却标，两条路不一致 · 证据：App.tsx → closePage 只 setPageOpen(false)，openSession 的 return 分支调 applyUnread opened · 已修 3117eb4
+- [建议] 页的 Esc 监听不看 defaultPrevented，收 tooltip 的 Esc 可能同时退出多选 · 证据：实现方在无头桩里复现（批量钮提示开着按 Esc，多选被退出） · 已修 c60a692
