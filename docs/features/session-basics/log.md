@@ -1042,3 +1042,66 @@ earlier: 'idle',
 - [建议] e2e 29 取 `before` 之前没 flush，启动后若已有一串未写计数的相同 `renderer.error`，会多冲出一行而误红 · 证据：`AppLog` → `merged`/`flushRun`；验收 30 那段是先 flush 再取的 · 已修 938dba9
 - 需要 owner 点名：③（失败后滚动不自动重试）不是单纯收紧：原文「离顶部不到一屏时……读」字面上在 failed 也读，这句去掉了这条读；建议同意。major 1 若选保留整窗重载，要改 §对 02 的增补「之后按第 4 条切换」，也要点名。 · 交 owner：2026-12-05 点名同意③（只靠重试钮），原话在 decisions.md「owner 原话」；major 1 照 spec 改了，不用点名
 - 其余判过的：澄清 ①②④⑤⑥ 只收紧；接缝在安装版够不着（主进程不读变量、preload 再校验、渲染端没有别的入口），够得着也不在定级表里；`onCaughtError` 记一行、经已有脱敏与截断、没有新增外泄；整窗重载经 `watchOwner` 停 Run；729ff59 没改弱；overview.md 不用改（preload 那行没列 `startsNewChat`，`e2eRenderThrow` 是接缝）；450 条渲染开销没量（spec 已接受）。
+
+## 实现 · 2026-12-05 · 段 4 评审第 2 轮之后
+
+提交（按先后，都在 1b45153 之上，没推送；第 2 轮评审记录由 lead 写，这里不动）：7e42025（只含测试，先红）、2ec95e5（修）、a65ccbc（测试：单测改静态导入），之后是文档提交。
+
+处置：[major] 出错界面无条件抢焦点（06ff1c3 带出的退化）。
+- 先红（7e42025）：e2e 一例，`session-basics-errors.spec.ts` 的验收 29「an error that comes while the top bar title is being edited leaves the focus, the typed words and the name alone」：回复在第一段文字之前就扣住（`wait` 步骤放在 `text` 之前，Run 在跑、文字没到），点开顶栏标题、填「改到一半」，放行；断言消息区出错之后焦点还在标题输入框、值还是「改到一半」、错误界面的标题没拿到焦点、过 500 ms 仍如此、`session.rename` 0 次；按 Esc 标题复原、仍 0 次。单测 `session-basics-error-focus.test.ts` 四例（`takesFocus` 当时不存在，用例在运行时报「Cannot find module」，不是类型检查）。e2e 没在本地跑；同样的步骤在无头 Chromium 加 `window.tenon` 桩（草稿目录，不入仓库）里：旧代码，标题输入框丢焦点并被卸掉，`session.rename` 1 次；侧栏行丢焦点；输入框在消息区里、或焦点在页面上时标题拿焦点（原有行为）。
+- 修（2ec95e5）：新增 `lib/error-focus.ts` 的 `takesFocus(active, page)`，`active` 为 null、`body`、`documentElement` 才为真；`ErrorBoundary.tsx` 的 `Heading` 在 effect 里问 `takesFocus(document.activeElement, document)`，整窗那一层传 `always`、照旧无条件拿。判法取「effect 里看 `document.activeElement`」，没有在 `componentDidCatch` 里记：React 提交时先取下旧的消息区节点、再跑 effect，消息区里原有的焦点此时已落到 `body`，与「已落到页面上」是同一条判；`componentDidCatch` 也在提交之后跑，拿不到出错前的焦点，`getDerivedStateFromError` 是静态方法、拿不到实例，要记就得在渲染阶段另写，更绕。新代码在同一个桩里：标题输入框焦点还在、值「改到一半」、`session.rename` 0 次；侧栏行焦点还在；输入框在消息区里、焦点在页面上时标题仍拿到焦点；整窗那一层标题拿焦点、Tab 到按钮、拖动带都在。
+- spec：§未读、上翻、错误边界 的那一句加条件，修订记录另加一行（旧行不动）；是收紧，不用 owner 点名。
+
+测试改动：没有改弱任何已有测试，都是新加：apps/desktop/e2e/session-basics-errors.spec.ts（一例）、apps/desktop/test/session-basics-error-focus.test.ts（新文件，四例）。a65ccbc 把单测的变量路径导入改成静态导入，用例与断言没动，只为让 `vitest related` 找得到杀突变的用例。
+
+检查：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 无报错；`apps/desktop/test/session-basics*` 33 个文件 408 例全过（`TENON_SANDBOX_TESTS=skip`）；全量 Vitest 这一轮没重跑（上一轮 6897 过、6 败，都是沙箱里已知的 `stop-tree`、`file-bridge-fs`、`snapshot-git`）；`python3 .sdd/spec-check.py` 只拦评审类（结论「不通过」与「审过之后又改了」），等第 2 轮评审记录与复审。`--mutants` 整个门禁没在本机跑。e2e 没在本地跑，没启动 Electron。
+
+### 突变 M81 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/error-focus.ts
+原文：
+```
+  return active === null || active === page.body || active === page.documentElement
+```
+改成：
+```
+  return active === null || active === page.documentElement
+```
+
+### 突变 M82 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/error-focus.ts
+原文：
+```
+  return active === null || active === page.body || active === page.documentElement
+```
+改成：
+```
+  return true
+```
+
+### 突变 M83 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/error-focus.ts
+原文：
+```
+  return active === null || active === page.body || active === page.documentElement
+```
+改成：
+```
+  return active === null || active === page.body
+```
+
+### 突变 M84 · session-basics 验收 29 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/lib/error-focus.ts
+原文：
+```
+  return active === null || active === page.body || active === page.documentElement
+```
+改成：
+```
+  return active === page.body || active === page.documentElement
+```
+
+突变（本轮）：登记 M81–M84，都在工作树上实跑过，只跑 `vitest related apps/desktop/src/renderer/src/lib/error-focus.ts` 就变红，恢复后原样：M81 红在「焦点落到页面上，出错界面拿」一例，M82 红在「顶栏标题、侧栏行或框里有焦点，出错界面不拿」与「没有 body」两例，M83 红在「焦点落到页面上」一例，M84 红在「没有焦点，出错界面拿」一例。不登记：`Heading` 问不问 `takesFocus`、整窗那一层传 `always`（要真页面的 effect，只有 e2e 杀得了，e2e 的验收 29 新例与验收 30 守着）。
