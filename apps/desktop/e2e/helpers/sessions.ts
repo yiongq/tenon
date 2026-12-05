@@ -14,7 +14,7 @@
  *     session-row-title    the one-line title (it ends in an ellipsis when it is too long)
  *     session-row-unread   the accent dot of an unread row
  *     session-row-menu     the 「…」 button that opens the row's menu
- *   sidebar-view-all       「查看全部」 (segment 3; not drawn before the all-sessions page);
+ *   sidebar-view-all       「查看全部」, last in the sidebar's list; it opens the all-sessions page (segment 3)
  *   sidebar-chats-empty    「还没有对话」 (the id it already has)
  *   sidebar-loading        「正在加载…」;  sidebar-list-error  「会话列表没读出来」;  sidebar-list-retry
  *   session-menu           the open row or top-bar menu; its items are `session-menu-<action>`, with
@@ -26,6 +26,32 @@
  *   delete-dialog          the delete confirmation (its title, text and buttons are read as text)
  *     delete-cancel        the left button: 「取消」, and 「关闭」 once the delete is under way
  *     delete-confirm       the right button: 「删除」, and 「正在删除…」 once pressed
+ *
+ * The all-sessions page (segment 3). It covers the message area, the sidebar stays beside it, and
+ * the page's rows are not the sidebar's, so the two have test ids of their own:
+ *
+ *   sessions-page          the page;  sessions-page-title  its heading 「全部会话」
+ *   sessions-tab           one of the two tabs; `data-tab` is `active` (「进行中」) or `archived`
+ *                          (「已归档」), and `aria-selected` is true on the one that is open
+ *   sessions-search-toggle the search icon;  sessions-search  the box (placeholder 「搜索标题…」), there
+ *                          only once the icon was pressed;  sessions-search-clear  the × inside its row
+ *   sessions-select-toggle 「选择」 (not drawn when the tab has no row);  sessions-new-chat  「新对话」
+ *   sessions-row           a row; `data-session-id`; it can take the keyboard focus
+ *     sessions-row-title   the one-line title, ending in an ellipsis when it is too long
+ *     sessions-row-time    the time at the right;  sessions-row-unread  the dot before it
+ *     sessions-row-menu    the 「…」 that takes the time's place when the pointer is on the row; the
+ *                          menu it opens is the sidebar's `session-menu`, with `session-menu-select`
+ *     sessions-row-check   the box at the row's left while select mode is on
+ *   sessions-select-bar    what select mode puts where the tabs were
+ *     sessions-select-count 「N 项已选」;  sessions-select-all  the header box;  sessions-select-exit  the ×
+ *     sessions-batch-<action>  the icon buttons: pin, mark-unread, archive, unarchive, delete; each is
+ *                          disabled while nothing is ticked
+ *   sessions-empty         the centred sentence of a tab with no row;  sessions-no-match  「没有标题含
+ *                          “…”的会话」;  sessions-loading, sessions-list-error, sessions-list-retry  the
+ *                          end of the list while a page is being read or one failed
+ * A box (the row's, the header's) says whether it is ticked with `aria-checked` (`true`, `false`, and
+ * for the header `mixed`), or with `checked` and `indeterminate` when it is a native input: `checkState`
+ * reads either.
  *
  * Everything on screen is read in zh-CN: the profile is seeded with that locale, and the sentences are
  * the spec's.
@@ -200,6 +226,7 @@ export type SessionAction =
   | 'archive'
   | 'unarchive'
   | 'delete'
+  | 'select'
 
 export function menuItem(page: Page, action: SessionAction): Locator {
   return page.getByTestId('session-menu').getByTestId(`session-menu-${action}`)
@@ -401,4 +428,108 @@ export async function quietRouteCalls(app: ElectronApplication, channel: string)
     )
     .toBe(true)
   return before
+}
+
+// -------------------------------------------------------------------------------------------------
+// The all-sessions page (segment 3)
+// -------------------------------------------------------------------------------------------------
+
+export type PageTabName = 'active' | 'archived'
+
+export type BatchActionName = 'pin' | 'mark-unread' | 'archive' | 'unarchive' | 'delete'
+
+/** The page over the message area. */
+export function pageOf(page: Page): Locator {
+  return page.getByTestId('sessions-page')
+}
+
+/**
+ * Opens the page from the sidebar's 「查看全部」, and waits for its heading; does nothing when it is
+ * open already (what a switch that was not made leaves behind is not told here).
+ */
+export async function openAllSessions(page: Page): Promise<void> {
+  if ((await pageOf(page).count()) === 0) await page.getByTestId('sidebar-view-all').click()
+  await expect(page.getByTestId('sessions-page-title')).toBeVisible()
+}
+
+/** The row of a fixture session on the page. */
+export function pageRow(page: Page, key: FixtureKey): Locator {
+  return page.locator(`[data-testid="sessions-row"][data-session-id="${FIXTURE[key].id}"]`)
+}
+
+/** The rows the page draws, top to bottom, as fixture keys. */
+export async function pageKeys(page: Page): Promise<string[]> {
+  const ids = await page
+    .getByTestId('sessions-row')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-session-id') ?? ''))
+  return ids.map(keyOfId)
+}
+
+export function pageTab(page: Page, tab: PageTabName): Locator {
+  return page.locator(`[data-testid="sessions-tab"][data-tab="${tab}"]`)
+}
+
+/** Presses a tab and waits until it is the open one. */
+export async function openTab(page: Page, tab: PageTabName): Promise<void> {
+  await pageTab(page, tab).click()
+  await expect(pageTab(page, tab)).toHaveAttribute('aria-selected', 'true')
+}
+
+/** Opens a row's menu on the page through its 「…」, which the pointer on the row brings up. */
+export async function openPageRowMenu(page: Page, key: FixtureKey): Promise<void> {
+  await expect(page.getByTestId('session-menu')).toHaveCount(0)
+  const row = pageRow(page, key)
+  await row.hover()
+  await row.getByTestId('sessions-row-menu').click()
+  await expect(page.getByTestId('session-menu')).toBeVisible()
+}
+
+export type CheckState = 'true' | 'false' | 'mixed'
+
+/** How a box is ticked: `aria-checked`, else the native input's `checked` and `indeterminate`. */
+export async function checkState(box: Locator): Promise<CheckState> {
+  return await box.evaluate((element) => {
+    const aria = element.getAttribute('aria-checked')
+    if (aria === 'true' || aria === 'false' || aria === 'mixed') return aria
+    const input = element as HTMLInputElement
+    if (input.indeterminate) return 'mixed'
+    return input.checked ? 'true' : 'false'
+  })
+}
+
+/** The rows whose box is ticked, top to bottom, as fixture keys. */
+export async function pickedKeys(page: Page): Promise<string[]> {
+  const ticked = await page.getByTestId('sessions-row-check').evaluateAll((boxes) =>
+    boxes.flatMap((box) => {
+      const aria = box.getAttribute('aria-checked')
+      const on = aria === null ? (box as HTMLInputElement).checked : aria === 'true'
+      const id = box.closest('[data-testid="sessions-row"]')?.getAttribute('data-session-id')
+      return on && id !== null && id !== undefined ? [id] : []
+    }),
+  )
+  return ticked.map(keyOfId)
+}
+
+export function batchButton(page: Page, action: BatchActionName): Locator {
+  return page.getByTestId(`sessions-batch-${action}`)
+}
+
+/** The batch buttons of the select bar, left to right, and whether each can be pressed. */
+export async function batchActions(page: Page): Promise<{ action: string; enabled: boolean }[]> {
+  return await page.locator('[data-testid^="sessions-batch-"]').evaluateAll((buttons) =>
+    buttons.map((button) => ({
+      action: (button.getAttribute('data-testid') ?? '').replace(/^sessions-batch-/, ''),
+      enabled:
+        !(button as HTMLButtonElement).disabled && button.getAttribute('aria-disabled') !== 'true',
+    })),
+  )
+}
+
+/** How many times main received each route since launch (`COUNT_ROUTES` must be on). */
+export async function allRouteCalls(app: ElectronApplication): Promise<Record<string, number>> {
+  const table = await app.evaluate(
+    () => (globalThis as { tenonRouteCalls?: Record<string, number> }).tenonRouteCalls ?? null,
+  )
+  if (table === null) throw new Error('the route counter is off: launch with COUNT_ROUTES')
+  return { ...table }
 }
