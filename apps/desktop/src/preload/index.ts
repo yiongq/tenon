@@ -7,6 +7,8 @@ import { contextBridge, ipcRenderer } from 'electron'
  * and by the renderer (invokeRoute).
  */
 const localeArg = process.argv.find((a) => a.startsWith('--tenon-locale='))
+const renderThrowArg = process.argv.find((a) => a.startsWith('--tenon-render-throw='))
+const renderThrow = renderThrowArg?.slice('--tenon-render-throw='.length)
 
 const api = {
   /** Interface language resolved by main before this window was created. */
@@ -18,6 +20,14 @@ const api = {
   startsNewChat: process.argv.includes('--tenon-new-chat'),
   /** The OS this window runs on: the renderer keeps the macOS title bar's corner clear on `darwin`. */
   platform: process.platform,
+  /**
+   * The e2e switch that makes the interface throw (session-basics §测试接缝): main sets the argument
+   * only in a build that is not installed, and only for these two words; otherwise null.
+   */
+  e2eRenderThrow: (renderThrow === 'message' || renderThrow === 'window' ? renderThrow : null) as
+    | 'message'
+    | 'window'
+    | null,
   invoke: (channel: string, ...args: unknown[]): Promise<unknown> => {
     if (!isRouteChannel(channel)) {
       return Promise.reject(new Error(`ipc: "${channel}" is not a declared route`))

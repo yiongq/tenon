@@ -45,6 +45,7 @@ import { startSandboxAfterWindow } from './host/sandbox-runtime.js'
 import { pickShell, snapshotEnv, startCommandShell } from './host/shell-env.js'
 import { readConfig } from './host/profile.js'
 import { compactionTestOptions } from './compaction-test-seam.js'
+import { renderThrowArguments } from './render-throw-seam.js'
 import { desktopInspectors } from './inspectors.js'
 import { createLocaleController } from './locale.js'
 import { buildApplicationMenu } from './menu.js'
@@ -145,7 +146,12 @@ function createWindow(locale: string, title: string, fresh: boolean): BrowserWin
       nodeIntegration: false,
       sandbox: true,
       // The resolved locale reaches the renderer before its first paint.
-      additionalArguments: [`--tenon-locale=${locale}`, ...(fresh ? [NEW_CHAT_ARG] : [])],
+      additionalArguments: [
+        `--tenon-locale=${locale}`,
+        ...(fresh ? [NEW_CHAT_ARG] : []),
+        // The e2e switch for the two error views; nothing in an installed build.
+        ...renderThrowArguments(app.isPackaged, process.env),
+      ],
     },
   })
 
