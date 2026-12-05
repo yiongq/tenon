@@ -57,12 +57,13 @@ export interface SessionUi {
   mark(sessionIds: readonly string[], patch: MarkPatch): Promise<boolean>
   /**
    * Opens the delete confirmation for these sessions. `onAnswer` hears each answer to it: the ids
-   * main did not delete (none when all went). Closing the box without deleting is no answer. `from`
-   * says whose focus the box gives back to (the sidebar's by default).
+   * main did not delete (none when all went), and whether the box was still open when it came.
+   * Closing the box without deleting is no answer. `from` says whose focus the box gives back to (the
+   * sidebar's by default).
    */
   askDelete(
     sessionIds: readonly string[],
-    onAnswer?: (failed: readonly string[]) => void,
+    onAnswer?: (failed: readonly string[], boxOpen: boolean) => void,
     from?: RowScope,
   ): void
 }
@@ -141,6 +142,17 @@ export function pageFocusTarget(): HTMLElement | null {
     document.querySelector<HTMLElement>('[data-testid="sessions-select-toggle"]') ??
     document.querySelector<HTMLElement>('[data-testid="sessions-page"]')
   )
+}
+
+/**
+ * Whether the focus is on something the end of select mode takes away (a button of the page's select
+ * bar), or on nothing: where it would otherwise fall to the page body.
+ */
+export function focusAtRisk(): boolean {
+  const on = document.activeElement
+  if (on === null || on === document.body) return true
+  const bar = document.querySelector('[data-testid="sessions-select-bar"]')
+  return bar !== null && bar.contains(on)
 }
 
 /** The page's batch 「删除」 button, while the select bar is there. */

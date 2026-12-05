@@ -28,7 +28,7 @@ import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
 import { RenameDialog } from './components/shell/RenameDialog'
 import { SessionsPage } from './components/shell/SessionsPage'
 import { Thread } from './components/thread/Thread'
-import { boxOpen as layerOpen, afterDelete } from './lib/session-boxes'
+import { boxOpen as layerOpen, afterDelete, boxStillOpen } from './lib/session-boxes'
 import type { DeleteFlow, RowScope } from './lib/session-boxes'
 import { neighborOf, visibleOrder } from './lib/session-focus'
 import { rowTitle, sidebarGroups, titleEdit } from './lib/session-list'
@@ -385,7 +385,7 @@ export function App(): JSX.Element {
   const askDelete = useCallback(
     (
       sessionIds: readonly string[],
-      onAnswer?: (failed: readonly string[]) => void,
+      onAnswer?: (failed: readonly string[], boxOpen: boolean) => void,
       from: RowScope = 'sidebar',
     ) =>
       setDeleteFlow({
@@ -463,11 +463,12 @@ export function App(): JSX.Element {
     void list.remove(flow.ids).then(({ deleted, failed }) => {
       if (deleted.includes(current.current)) show(freshConversation())
       // The answer is taken against the box as it is now: a reducer cannot also set the notice.
+      const open = boxStillOpen(deleteFlowNow.current, flow)
       const next = afterDelete(deleteFlowNow.current, flow, failed)
       setDeleteFlow(next.flow)
       if (next.notice !== null) setNotice(next.notice)
-      // Whoever asked (the page's batch) hears it, the box open or not.
-      flow.onAnswer?.(failed)
+      // Whoever asked (the page's batch) hears it, the box open or not, and is told which.
+      flow.onAnswer?.(failed, open)
     })
   }
   const closeDelete = (): void =>

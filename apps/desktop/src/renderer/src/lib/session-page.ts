@@ -94,6 +94,25 @@ export function runBatch(
   })
 }
 
+/** Where the keyboard focus goes once main answered a batch delete the page asked for. */
+export type DeleteFocusStep = 'toggle' | 'stay'
+
+/**
+ * `someLeft`: main did not delete all of them; select mode stays and the focus is not moved. `boxOpen`:
+ * the confirmation was still open when the answer came, so its end hands the focus back and 「选择」
+ * takes it. If the user had closed it, the answer is late news: the focus is wherever they are now
+ * (typing in the search box, in the sidebar) and stays there, unless it was on a button the end of
+ * select mode takes away, or on nothing (`focusAtRisk`).
+ */
+export function deleteFocus(on: {
+  readonly someLeft: boolean
+  readonly boxOpen: boolean
+  readonly focusAtRisk: boolean
+}): DeleteFocusStep {
+  if (on.someLeft) return 'stay'
+  return on.boxOpen || on.focusAtRisk ? 'toggle' : 'stay'
+}
+
 /** What the page says where the rows would be, and at the end of the list. */
 export interface PageNotes {
   /** The tab's own sentence: 「还没有对话」 or 「还没有归档的会话」. */

@@ -9,7 +9,7 @@ import { neighborOf } from '@/lib/session-focus'
 import { pageView, tabRows } from '@/lib/session-list'
 import type { PageTab } from '@/lib/session-list'
 import type { MenuAction } from '@/lib/session-menu'
-import { escStep, pageNotes, runBatch } from '@/lib/session-page'
+import { deleteFocus, escStep, pageNotes, runBatch } from '@/lib/session-page'
 import {
   batchButtons,
   clearPicks,
@@ -23,7 +23,7 @@ import {
 import type { BatchAction, Selection } from '@/lib/session-select'
 import { cn } from '@/lib/utils'
 import { useCoarseNow } from '@/runtime/clock'
-import { rowElementOf, useSessionUi } from '@/runtime/session-ui'
+import { focusAtRisk, rowElementOf, useSessionUi } from '@/runtime/session-ui'
 import { SessionsPageRow } from './SessionsPageRow'
 import { SessionsSelectBar } from './SessionsSelectBar'
 
@@ -135,12 +135,20 @@ export function SessionsPage(): JSX.Element {
       {
         mark,
         // Deleting asks first; select mode stays as it is until main has answered, whatever the box does.
+        // The focus is looked at before the answer changes the page: what it is on then is what the
+        // end of select mode may take away. An answer that finds the box closed is late news and
+        // leaves the focus where the user has gone.
         askDelete: (ids, onAnswer) =>
           askDelete(
             ids,
-            (failed) => {
+            (failed, boxOpen) => {
+              const step = deleteFocus({
+                someLeft: failed.length > 0,
+                boxOpen,
+                focusAtRisk: focusAtRisk(),
+              })
               onAnswer(failed)
-              if (failed.length === 0) landOnToggle()
+              if (step === 'toggle') landOnToggle()
             },
             'page',
           ),
