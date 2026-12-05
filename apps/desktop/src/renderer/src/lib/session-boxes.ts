@@ -21,12 +21,21 @@ export interface DeleteFlow {
   /** How many of the last try main did not delete; the box writes it while it is open. */
   readonly left: number
   /**
-   * Whoever asked hears each answer: the ids main did not delete. A box that asks again about the
-   * ones left keeps it, so the asker is told about every try, and only the answers.
+   * Whoever asked hears each answer: the ids main did not delete, and whether the box was still open
+   * when it came (`boxStillOpen`). A box that asks again about the ones left keeps it, so the asker is
+   * told about every try, and only the answers.
    */
-  readonly onAnswer?: (failed: readonly string[]) => void
+  readonly onAnswer?: (failed: readonly string[], boxOpen: boolean) => void
   /** Where the box was opened from; the sidebar's when absent. */
   readonly from?: RowScope
+}
+
+/**
+ * Whether the box that asked about `flow` is still the one on screen, and open, when its answer comes:
+ * the user has not closed it (it asks again about what is left, or ends and hands the focus back).
+ */
+export function boxStillOpen(now: DeleteFlow | null, flow: DeleteFlow): boolean {
+  return now !== null && now.ids === flow.ids && now.open
 }
 
 /**
