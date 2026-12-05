@@ -40,6 +40,19 @@ describe('session-basics 验收 20: the way out of the page', () => {
     expect(await escStepOf({ searchFocused: false, selecting: false })).toBe('close-page')
   })
 
+  it('session-basics 验收 20: a tooltip or menu the page’s own button opened takes the Esc, and the page does nothing', async () => {
+    for (const searchFocused of [true, false]) {
+      for (const selecting of [true, false]) {
+        // oxlint-disable-next-line no-await-in-loop -- four small cases
+        expect(await escStepOf({ searchFocused, selecting, popupOpen: true })).toBe('popup')
+      }
+    }
+    // Nothing open: the order is unchanged.
+    expect(await escStepOf({ searchFocused: false, selecting: true, popupOpen: false })).toBe(
+      'leave-select',
+    )
+  })
+
   it('session-basics 验收 20: a press on the row of the session on screen returns to it and reads it; another row moves the window', async () => {
     expect(await rowPressOf(A, A, true)).toBe('return')
     expect(await rowPressOf(B, A, true)).toBe('switch')

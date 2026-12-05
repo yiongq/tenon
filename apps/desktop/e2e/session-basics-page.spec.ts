@@ -462,6 +462,40 @@ test('session-basics 验收 20: the page has a way out: 「返回」 and Esc go 
   }
 })
 
+test('session-basics 验收 20: a tooltip on a batch button takes the Esc: it closes, select mode and the page stay', async () => {
+  const userData = freshProfile('page-tooltip-esc')
+  const { app, page } = await launchSessions(userData)
+  try {
+    await listLoaded(page)
+    await openAllSessions(page)
+    const bar = page.getByTestId('sessions-select-bar')
+    const open = page.locator('[data-popup-open]')
+    await page.getByTestId('sessions-select-toggle').click()
+    await pageRow(page, 'UNR').click()
+
+    // The keyboard reaches a batch button and its tooltip opens; the focus is inside the page, so
+    // its Esc would also reach the page's own handler.
+    await batchButton(page, 'pin').focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(batchButton(page, 'pin')).toBeFocused()
+    await expect(open).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(open).toHaveCount(0)
+    await expect(bar).toBeVisible()
+    await expect(pageOf(page)).toBeVisible()
+
+    // With nothing open the next Esc is the page's: select mode first, then the page.
+    await page.keyboard.press('Escape')
+    await expect(bar).toBeHidden()
+    await expect(pageOf(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(pageOf(page)).toBeHidden()
+  } finally {
+    await app.close()
+  }
+})
+
 test('session-basics 验收 22: both empty tabs say so on screen and hide Select', async () => {
   const userData = freshProfile('page-empty')
   const { app, page } = await launchSessions(userData)
