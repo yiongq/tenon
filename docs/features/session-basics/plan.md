@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：段二做完：实现评审第 3 轮（终轮，审过 c897d33）结论通过，CI 在 e9d7629 上 ci、e2e、sandbox-macos 全绿。等 owner 点名合并 #122，然后段三。
+当前：段二已合并（#122）。段三测试已由测试作者提交（b866980，步骤 4.1），下一步 4.2 实现：先让 `session-basics-{page,select,time,copy-page}.test.ts` 变绿，再做页面。
 需要你：点名合并 #122；段末走查要在你的 Mac 上起应用，要你当次同意。请知情的自定见 decisions.md 段 2 那几行：改名框、删除确认、离开确认任一开着时菜单不开、Cmd+N 不接；悬停全名用 `title` 属性；顶栏标题只在改过名时取列表那一行；焦点去处（含最后一行归档后落在「新对话」）；按住不放的单键只做一次；「查看全部」段三之前不画，只剩已归档的会话时侧栏只留标题。验收 26 的放宽与删除失败的侧栏提示，你都已在 2026-12-05 点名同意（原话在 decisions.md 末尾）。
 
 ## 分段
@@ -45,7 +45,7 @@
     - 评审第 1 轮之后（2026-12-04，845363a 之上）：`pnpm format:check`、`pnpm lint`、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6738 过、6 败（还是沙箱里 `ps` 被拒的 `stop-tree`、`file-bridge-fs`、`snapshot-git` 那 3 个文件）；`python3 .sdd/spec-check.py` 拦 0；`--mutants`（沙箱外，2844326 上）共 9 个（段一 3 个、本轮 6 个）全部变红、存活 0。
     - 评审第 2 轮之后（2026-12-05，ccc457b 之上）：`pnpm format:check`、`pnpm lint`（含 `i18n:check`、`colors:check`、`copy:check`、`tape:check`）、`pnpm typecheck` 全绿；全量 `pnpm vitest run --maxWorkers=2` 6751 过、6 败（还是沙箱里 `ps` 被拒的 `stop-tree`、`file-bridge-fs`、`snapshot-git` 那 3 个文件）；`--mutants`（沙箱外）共 15 个（先前 9 个、本轮 6 个）全部变红、存活 0；`python3 .sdd/spec-check.py` 只剩「审过 8e8a000 之后又改了…」的拦与「评审结论是不通过」，等第 3 轮记录绑到新 head 才会消。
 - [ ] 4. 段三 · 全部会话页（守验收 20–25、31）
-  - [ ] 4.1 测试作者先写用例并单独提交（同 3.1）。
+  - [x] 4.1 测试作者先写用例并单独提交（同 3.1）：b866980（2026-12-05）。纯函数接口是测试作者定的，写在 `apps/desktop/test/support/session-basics-page.ts` 文件头：`lib/session-list.ts` 加 `tabRows`、`matchTitle`、`pageView`、`PageTab`；新模块 `lib/session-select.ts` 有 `startSelect`、`stopSelect`、`toggleRow`、`headerCheck`、`toggleHeader`、`clearPicks`、`batchButtons`、`batchPatch`、`afterBatchDelete`。e2e 的元素名在 `e2e/helpers/sessions.ts` 文件头（`sessions-*`、`sidebar-view-all`）。
   - [ ] 4.2 页面、页签、时间（复用 `relativeTime`）、空状态、搜索、多选（`lib/session-select.ts`）与批量分批。
   - [ ] 4.3 段收尾（同 3.5）。
 - [ ] 5. 段四 · 上翻与不白屏（守验收 27–30、31）
@@ -60,6 +60,13 @@
 - [ ] 10. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-05（段三测试作者，agent）：4.1 做完，提交 b866980，只改测试、夹具和辅助，没动实现。
+- 单测 4 个新文件：`session-basics-page.test.ts`（验收 20 的页签行、22、23）、`session-basics-select.test.ts`（24、25）、`session-basics-time.test.ts`（21）、`session-basics-copy-page.test.ts`（31）；e2e 一个新文件 `session-basics-page.spec.ts`。在现有代码上：page、select、copy-page 红（导入失败或文案没有），time 一开始就绿（`relativeTime` 早有，写它是为了钉住边界）。用一份临时参考实现验过 page、select 38 例都能变绿，又各打了 8 个突变都变红，临时实现已撤。
+- 纯函数接口：`lib/session-list.ts` 加 `PageTab`、`tabRows(rows, tab)`、`matchTitle(row, query, locale, untitled)`、`pageView(rows, tab, query, locale, untitled)` → `{ rows, empty: 'tab' | 'search' | null, canSelect }`；新模块 `lib/session-select.ts`：`Selection = { on, ids }`，`startSelect(firstId?)`、`stopSelect()`、`toggleRow`、`headerCheck`（`'none' | 'some' | 'all'`）、`toggleHeader`、`clearPicks`、`batchButtons(tab, sel)`、`batchPatch(action)`、`afterBatchDelete(sel, failed)`。详细写在 `test/support/session-basics-page.ts` 文件头；实现落在别的名字或形状时，只改那一个文件里的适配函数。
+- e2e 的元素名（`sessions-*`、`sidebar-view-all`）在 `e2e/helpers/sessions.ts` 文件头，实现若用别的名字就改那里。
+- 测试改动：`e2e/session-basics-sidebar.spec.ts` 验收 7 那一例：`sidebar-view-all` 由「0 个」改为文字是「查看全部」，因为它随全部会话页画出来了；log.md 要记一行。
+- e2e 没在本地跑（不启动 Electron）；批量删除「有 N 个没删掉」没有 e2e（没有注入口，同 Open 第一条），只有单测。
 
 2026-12-05（段二终轮收尾，agent）：段二做完。第 3 轮评审（终轮，审过 c897d33，代码看到 ccc457b）通过，CI 在 e9d7629 上 ci、e2e、sandbox-macos 全绿，验收 8 那一例也绿了；log.md 有记录和两处更正（第 2 轮记录的日期，与第 2 轮没提侧栏提示要 owner 点名）。
 - owner 2026-12-05 点名同意两处：验收 26 的放宽、删除失败的侧栏提示（问题与选项原文在 decisions.md「owner 原话」，spec 修订记录已改写成「新增，owner 点名」）。
@@ -124,7 +131,7 @@
 | 7 | e2e | session-basics 验收 7: sidebar rows truncate, mark the current and unread rows, reveal the menu button and collapse | test:e2e | — | Linux |
 | 8 | e2e | session-basics 验收 8: clicking another row switches, asking first while a run is live, and resumes a resumable session | test:e2e | — | Linux |
 | 9 | 单元 | session-basics 验收 9: the three menus list their items, sections and keys | test | — | 任意 |
-| 10 | e2e | session-basics 验收 10: single-key shortcuts act on the focused row and D only opens the confirmation | test:e2e | M47 | Linux |
+| 10 | e2e | session-basics 验收 10: single-key shortcuts act on the focused row and D only opens the confirmation<br>session-basics 验收 10: single keys on a row of the page act outside select mode and do nothing inside it | test:e2e | M47 | Linux |
 | 11 | e2e | session-basics 验收 11: renaming from the menu dialog saves, cancels, persists and falls back to the default title | test:e2e | — | Linux |
 | 12 | e2e | session-basics 验收 12: the top bar title renames in place and matches the sidebar row | test:e2e | M42、M43、M44 | Linux |
 | 13 | 单元 | session-basics 验收 13: normalizeTitle collapses whitespace and non-root ids are refused | test | — | 任意 |
@@ -134,12 +141,12 @@
 | 17 | 单元 | session-basics 验收 17: session.latest skips archived sessions and list and delete wait for recovery | test | — | 任意 |
 | 18 | e2e | session-basics 验收 18: the delete confirmation shows its copy, defaults to cancel, can close while deleting and deletes for good | test:e2e | — | Linux |
 | 19 | e2e | session-basics 验收 19: deleting the open session stops its run once without chat.stop and opens a blank session | test:e2e | — | Linux |
-| 20 | e2e | session-basics 验收 20: the all-sessions page lists rows with times and dots, switches and returns to the open session | test:e2e | — | Linux |
+| 20 | e2e | session-basics 验收 20: the all-sessions page lists rows with times and dots, switches and returns to the open session<br>session-basics 验收 20: with a task running the page asks before a row of another session or 「新对话」 moves the window, and the open session’s own row only returns to it<br>session-basics 验收 20: a task keeps running while the page is open<br>session-basics 验收 20: a tab of the all-sessions page holds its own rows, newest first | test、test:e2e | — | 任意、Linux |
 | 21 | 单元 | session-basics 验收 21: relativeTime covers the list bands in both locales | test | — | 任意 |
-| 22 | 单元 | session-basics 验收 22: empty tabs say so and hide Select | test | — | 任意 |
-| 23 | e2e | session-basics 验收 23: search filters the current tab by title without IPC<br>session-basics 验收 23: matchTitle ignores case and covers default titles | test、test:e2e | — | 任意、Linux |
-| 24 | e2e | session-basics 验收 24: select mode checks rows, has a tri-state header and sets batch actions<br>session-basics 验收 24: the selection state clears on tab or query change and batches split at 200 | test、test:e2e | — | 任意、Linux |
-| 25 | e2e | session-basics 验收 25: batch delete confirms N sessions and reports the ones left<br>session-basics 验收 25: batch deletes over 200 ids are split | test、test:e2e | M39、M40、M46 | 任意、Linux |
+| 22 | 单元 | session-basics 验收 22: empty tabs say so and hide Select<br>session-basics 验收 22: both empty tabs say so on screen and hide Select | test、test:e2e | — | 任意、Linux |
+| 23 | e2e | session-basics 验收 23: search filters the current tab by title without IPC<br>session-basics 验收 23: matchTitle ignores case and covers default titles<br>session-basics 验收 23: the search filters the current tab by title<br>session-basics 验收 23: while the list is still being read the search covers the rows read so far | test、test:e2e | — | 任意、Linux |
+| 24 | e2e | session-basics 验收 24: select mode checks rows, has a tri-state header and sets batch actions<br>session-basics 验收 24: the batch actions set the mark on every ticked row and leave select mode<br>session-basics 验收 24: the state machine of select mode ticks rows, has a tri-state header and sets batch actions<br>session-basics 验收 24: a batch of 450 is sent in three requests of at most 200 | test、test:e2e | — | 任意、Linux |
+| 25 | e2e | session-basics 验收 25: batch delete confirms N sessions, deletes them in one request and keeps the folder<br>session-basics 验收 25: a batch delete that left some sessions keeps only those ticked<br>session-basics 验收 25: 450 ids are asked of main in three batches of at most 200<br>session-basics 验收 25: what main did not delete comes back to the list, and the box only if it is still open | test、test:e2e | M39、M40、M46 | 任意、Linux |
 | 26 | 单元 | session-basics 验收 26: unread is set when a run ends unseen and cleared on open or focus | test | M20 | 任意 |
 | 27 | e2e | session-basics 验收 27: scrolling up loads earlier pages down to the first message without a jump | test:e2e | — | Linux |
 | 28 | 单元 | session-basics 验收 28: pages stitched in three reads match one read, and a failed page retries | test | — | 任意 |
