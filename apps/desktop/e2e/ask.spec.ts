@@ -107,7 +107,11 @@ function rowOf(page: Page, name: 'AskUserQuestion' | 'Read', nth = 0) {
     .nth(nth)
 }
 
-const ROW_WORDS = { AskUserQuestion: /Ask you a question|向你提问/u, Read: /Read |读取 /u } as const
+// The row says what the call did once it is done, and what it is doing until then.
+const ROW_WORDS = {
+  AskUserQuestion: /Ask(?:ed)? you a question|向你提(?:了)?问/u,
+  Read: /Read |读取了? /u,
+} as const
 
 /** The result the model gets for `id` in a request body, and every text block after it. */
 function resultAndAfter(

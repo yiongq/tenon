@@ -3,6 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
+// A literal specifier, so that `vitest related` reaches this file; the test project sets no `--jsx`,
+// so the type check does not resolve a .tsx module (as in session-basics-error-views.test.ts).
+// @ts-expect-error TS6142: the module is only rendered, never type-checked from here
+import { Markdown, StreamdownText } from '../src/renderer/src/components/thread/StreamdownText.tsx'
 
 let i18n: Awaited<ReturnType<typeof createI18n>>
 
@@ -10,10 +14,7 @@ beforeAll(async () => {
   i18n = await createI18n('zh-CN', () => {})
 })
 
-// Load TSX through Vite, outside the Node-only typecheck project, as in renderer-approval-card.
-const componentPath = '../src/renderer/src/components/thread/StreamdownText.tsx'
 async function render(text: string, running = false): Promise<string> {
-  const { StreamdownText } = await import(componentPath)
   return renderToStaticMarkup(
     createElement(
       I18nextProvider,
@@ -85,7 +86,61 @@ describe('assistant Markdown', () => {
   it('复现：流式半截中文加粗不露星号', async () => {
     const markup = await render('**注意：', true)
     expect(markup).toContain('data-streaming="true"')
-    expect(markup).toMatch(/<span\b[^>]*data-streamdown="strong"[^>]*>注意：<\/span>/)
+    // While it streams each character is a span of its own (it fades in), so read the bold text
+    // through the tags.
+    const strong = /<span\b[^>]*data-streamdown="strong"[^>]*>(.*)<\/span><\/p>/.exec(markup)
+    expect(strong?.[1]?.replace(/<[^>]*>/g, '')).toBe('注意：')
     expect(markup.replace(/<[^>]*>/g, '')).not.toContain('**')
+  })
+})
+
+describe('new text fades in only while the reply is being written', () => {
+  const FADE = /\bdata-sd-animate=/
+
+  it('流式中到的字逐个带淡入标记，字符不丢、不重', async () => {
+    const markup = await render('Hello 你好 **bold**', true)
+    expect(markup).toMatch(FADE)
+    expect(markup.replace(/<[^>]*>/g, '')).toBe('Hello 你好 bold')
+  })
+
+  it('写完或还原回来的消息整段直接画出，不带淡入标记', async () => {
+    const markup = await render('Hello 你好 **bold**\n\n- a\n- b')
+    expect(markup).not.toMatch(FADE)
+    expect(markup).not.toContain('data-sd-animated')
+  })
+
+  it('fade 关掉时，写着的文字也不带淡入标记（思考块打开时里面已经有字）', async () => {
+    const draw = (fade: boolean): string =>
+      renderToStaticMarkup(
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(Markdown, { text: 'Hello 你好', running: true, fade, className: '' }),
+        ),
+      )
+    expect(draw(true)).toMatch(FADE)
+    const still = draw(false)
+    expect(still).not.toMatch(FADE)
+    expect(still.replace(/<[^>]*>/g, '')).toBe('Hello 你好')
+  })
+
+  it('代码块不拆成逐字的 span（它整块进来）', async () => {
+    const markup = await render('```ts\nconst a = 1\n```', true)
+    expect(markup).toContain('data-streamdown="code-block"')
+    expect(markup).toContain('const a = 1')
+  })
+})
+
+describe('code blocks and tables have no height of their own', () => {
+  it('长代码块与长表格都不带 max-height，也不在框内竖向滚动', async () => {
+    const code = `\`\`\`ts\n${Array.from({ length: 80 }, (_, i) => `const a${String(i)} = ${String(i)}`).join('\n')}\n\`\`\``
+    const table = `| A | B |\n| - | - |\n${Array.from({ length: 40 }, (_, i) => `| ${String(i)} | x |`).join('\n')}`
+    for (const markup of [await render(code), await render(`${code}\n\n${table}`, true)]) {
+      expect(markup).not.toMatch(/max-height/i)
+      // The code body's own vertical scroll is what a height would have switched on.
+      const body = /<div\b[^>]*data-streamdown="code-block-body"/.exec(markup)?.[0] ?? ''
+      expect(body).not.toBe('')
+      expect(body).not.toContain('overflow-y-auto')
+    }
   })
 })

@@ -199,6 +199,12 @@
   },
   "thread": {
     "empty": "开始对话",
+    "greetingMorning": "上午好，想做点什么？",
+    "greetingAfternoon": "下午好，想做点什么？",
+    "greetingEvening": "晚上好，想做点什么？",
+    "starterFolder": "帮我梳理一下这个文件夹里有什么",
+    "starterRewrite": "把下面这段话改得更清楚",
+    "starterExplain": "解释一个我不懂的概念",
     "you": "你",
     "assistant": "Tenon",
     "generating": "生成中…",
@@ -534,7 +540,9 @@
   },
   "clamp": {
     "expandAll": "展开全部（{lines} 行）",
-    "collapse": "收起"
+    "collapse": "收起",
+    "showMore": "显示更多",
+    "showLess": "收起"
   },
   "tool": {
     "Read": "读取 {path}",
@@ -564,6 +572,21 @@
       "delete": "删了这个文件"
     },
     "Delete": "删除 {path}",
+    "past": {
+      "Read": "读取了 {path}",
+      "Write": "写入了 {path}",
+      "Edit": "编辑了 {path}",
+      "Bash": "运行了 {command}",
+      "Glob": "查找了匹配 {pattern} 的文件",
+      "Grep": "在文件里搜索了 {pattern}",
+      "WebSearch": "联网搜索了 {query}",
+      "WebFetch": "抓取了 {url}",
+      "AskUserQuestion": "向你提了问",
+      "Agent": "把子任务交给了 agent：{description}",
+      "generic": "使用了 {server} 的 {tool}",
+      "genericMapped": "使用了 {toolName}",
+      "Delete": "删除了 {path}"
+    },
     "whyUnasked": "为什么没问"
   },
   "closure": {
@@ -738,10 +761,11 @@
     "separator": " · ",
     "delete": "删了 {count} 个文件"
   },
+  "duration": "{minutes, plural, =0 {{seconds} 秒} other {{minutes} 分 {seconds} 秒}}",
   "thinking": {
     "label": "思考",
-    "live": "思考中 · {seconds} 秒",
-    "took": "思考了 {seconds} 秒"
+    "live": "思考中 · {duration}",
+    "took": "思考了 {duration}"
   },
   "message": {
     "copy": "复制",
@@ -762,9 +786,13 @@
   },
   "status": {
     "thinking": "思考中…",
+    "thinking2": "整理思路…",
+    "thinking3": "仔细推敲…",
+    "thinking4": "还在琢磨…",
+    "thinking5": "再想一想…",
     "writing": "撰写中…",
     "working": "正在干活",
-    "elapsed": " · {seconds} 秒"
+    "elapsed": " · {duration}"
   },
   "folder": {
     "label": "文件夹",

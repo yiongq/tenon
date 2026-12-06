@@ -5,7 +5,13 @@ import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { startFakeOpenAI } from '../test/support/fake-openai.js'
 import type { FakeOpenAI } from '../test/support/fake-openai.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
-import { COUNT_ROUTES, endCodes, routeCalls } from './helpers/navigation.js'
+import {
+  COUNT_ROUTES,
+  endCodes,
+  newChatFromMenu,
+  newChatFromSidebar,
+  routeCalls,
+} from './helpers/navigation.js'
 import { expect, test } from './helpers/test.js'
 import { providerEnv, recordPushes, send } from './helpers/tools.js'
 
@@ -14,6 +20,9 @@ import { providerEnv, recordPushes, send } from './helpers/tools.js'
  * 20): 「发送」 is disabled, with its reason, while the session is a task on a model that cannot send
  * tools — and only while it is (A15, §表外模型与不发工具); and Esc from the composer stops the Run
  * the stop button stands for, sending nothing typed (components.md:82).
+ *
+ * Also here: the box takes the keyboard when it is drawn (the window opening, a new conversation),
+ * and a held Enter sends once (docs/ux/components.md §2 「输入框」).
  */
 let anthropic: FakeAnthropic | undefined
 let ollama: FakeOpenAI | undefined
@@ -223,6 +232,112 @@ test('Esc in the composer stops a Run whose answer has not begun, and sends noth
     expect(server.requests).toHaveLength(1)
   } finally {
     hold.resolve()
+    await app.close()
+  }
+})
+
+test('the composer takes the keyboard when the window opens and when a new conversation starts: typing needs no click', async () => {
+  anthropic = await startFakeAnthropic({ chunks: ['ok'], delayMs: 5 })
+  const userData = makeUserDataDir('composer-focus')
+  seedConfig(userData, { locale: 'en' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(anthropic.baseURL) })
+  try {
+    const input = page.getByTestId('composer-input')
+    // Past the restore of the last conversation, which says so under the box and sends nothing.
+    await expect(page.getByTestId('composer-disclaimer')).toBeVisible()
+    // The window has just opened: what is typed lands in the box without a click.
+    await expect(input).toBeFocused()
+    await page.keyboard.type('first')
+    await expect(input).toHaveValue('first')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('assistant-text')).toHaveText('ok')
+
+    // 「新对话」 of the sidebar: the button that was pressed goes with the old window contents, and
+    // the new box has the keyboard.
+    await newChatFromSidebar(page)
+    await expect(page.getByTestId('thread-empty')).toBeVisible()
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue('')
+    await page.keyboard.type('second')
+    await expect(input).toHaveValue('second')
+
+    // File › New Chat, with the keyboard on nothing at all: the box is drawn anew and takes it.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    })
+    await newChatFromMenu(app)
+    await expect(page.getByTestId('thread-empty')).toBeVisible()
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue('')
+  } finally {
+    await app.close()
+  }
+})
+
+test('a held Enter sends once: its repeats send nothing and type no new line, and a held Shift+Enter keeps typing them', async () => {
+  anthropic = await startFakeAnthropic({ chunks: ['ok'], delayMs: 5 })
+  const userData = makeUserDataDir('composer-held-enter')
+  seedConfig(userData, { locale: 'en' })
+  const { app, page } = await launchTenon({
+    userData,
+    env: { ...providerEnv(anthropic.baseURL), ...COUNT_ROUTES },
+  })
+  try {
+    const input = page.getByTestId('composer-input')
+    const replies = page.getByTestId('assistant-text')
+    // A reply is over when its text is there and the Run's stop button has gone.
+    const over = async (count: number): Promise<void> => {
+      await expect(replies).toHaveCount(count)
+      await expect(page.getByTestId('composer-stop')).toHaveCount(0)
+    }
+    await expect(page.getByTestId('composer-disclaimer')).toBeVisible()
+
+    // Playwright marks every `down` of a key that is already down as a repeat. The first press sends.
+    await input.fill('one')
+    await page.keyboard.down('Enter')
+    await expect.poll(() => routeCalls(app, 'chat.send')).toBe(1)
+    await over(1)
+    await expect(input).toHaveValue('')
+    // Something typed meanwhile and the key still down: the repeat neither sends it nor types a new line.
+    await input.fill('two')
+    await page.keyboard.down('Enter')
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(300)
+    expect(await routeCalls(app, 'chat.send')).toBe(1)
+    await expect(input).toHaveValue('two')
+    // Let go and press again: a new press sends.
+    await page.keyboard.up('Enter')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => routeCalls(app, 'chat.send')).toBe(2)
+    await over(2)
+    await expect(input).toHaveValue('')
+
+    // Cmd/Ctrl+Enter is held back the same way.
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+    await input.fill('three')
+    await page.keyboard.down(modifier)
+    await page.keyboard.down('Enter')
+    await expect.poll(() => routeCalls(app, 'chat.send')).toBe(3)
+    await over(3)
+    await input.fill('four')
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(300)
+    expect(await routeCalls(app, 'chat.send')).toBe(3)
+    expect(await routeCalls(app, 'chat.sendNow')).toBe(0)
+    await expect(input).toHaveValue('four')
+    await page.keyboard.up('Enter')
+    await page.keyboard.up(modifier)
+
+    // Shift+Enter is a new line, and a held one goes on typing them.
+    await input.fill('x')
+    await page.keyboard.down('Shift')
+    await page.keyboard.down('Enter')
+    await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    await page.keyboard.up('Shift')
+    await expect(input).toHaveValue('x\n\n')
+    expect(await routeCalls(app, 'chat.send')).toBe(3)
+  } finally {
     await app.close()
   }
 })

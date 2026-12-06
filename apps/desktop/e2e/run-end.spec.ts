@@ -142,7 +142,8 @@ test('the step limit ends the Run on 「继续」, which opens a new Run countin
     // Counted from 0 again: the continued Run's call ran instead of closing on the limit.
     await expect(rows).toHaveCount(STEP_LIMIT + 2)
     await expect(rows.last().getByTestId('tool-row-closure')).toHaveCount(0)
-    await expect(rows.last().getByTestId('tool-row-line')).toHaveText(`读取 ${file}`)
+    // The continued Run's call went through, so the sentence is the past one.
+    await expect(rows.last().getByTestId('tool-row-line')).toHaveText(`读取了 ${file}`)
     // The continued Run has ended: the step-limit card stays, its 「继续」 goes, and the round keeps
     // one summary line, now under its last Run.
     await expect(card).toHaveAttribute('data-code', 'step-limit')

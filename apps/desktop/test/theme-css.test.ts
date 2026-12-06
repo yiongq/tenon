@@ -227,3 +227,54 @@ describe('theme.css craft utilities', () => {
     expect(css).toMatch(/max-width:\s*min\(744px,/)
   })
 })
+
+describe('theme.css motion follows the pairings fixed in tokens.md', () => {
+  const theme = readFileSync(join(stylesDir, 'theme.css'), 'utf8')
+  const tokens = readFileSync(join(stylesDir, 'tokens.css'), 'utf8')
+
+  it('unfolds on dur-base with ease-in-out, and the glint loops on dur-slow with ease-in-out', async () => {
+    const css = await compileTheme(['unfold', 'glint-text'])
+    const unfold = 'unfold var(--t-dur-base) var(--t-ease-in-out)'
+    expect(declarationOf(css, 'unfold', 'animation')).toBe(unfold)
+    expect(css).toContain(`animation: unfold-clip var(--t-dur-base) var(--t-ease-in-out)`)
+    expect(declarationOf(css, 'glint-text', 'animation')).toBe(
+      'glint var(--t-dur-slow) var(--t-ease-in-out) infinite',
+    )
+  })
+
+  it('fades streamed text in on dur-snap with ease-snap, not on the numbers Streamdown writes inline', () => {
+    const rule = /\n\[data-sd-animate\] \{([^}]*)\}/.exec(theme)?.[1] ?? ''
+    expect(rule).toContain('var(--t-dur-snap)')
+    expect(rule).toContain('var(--t-ease-snap)')
+    expect(rule).not.toContain('--sd-easing')
+    // The inline duration only says new (the ceiling) or already shown (0): it never sets the speed.
+    expect(rule).toMatch(/min\(var\(--sd-duration, 0ms\), var\(--t-dur-snap\)\)/)
+  })
+
+  it('leaves reduced motion to the five durations, plus what a duration cannot stop', () => {
+    // tokens.md: both switches rewrite all five durations to 1ms, once, for every component.
+    const durations = ['fast', 'snap', 'base', 'sheet', 'slow']
+    const media = /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{([^}]*)\}/.exec(tokens)
+    const attribute = /\n\[data-reduce-motion\] \{([^}]*)\}/.exec(tokens)
+    for (const block of [media?.[1], attribute?.[1]]) {
+      for (const name of durations) expect(block).toContain(`--t-dur-${name}: 1ms;`)
+    }
+    // The unfold is covered by that, and has no off switch of its own.
+    expect(theme).not.toMatch(/\.unfold\b[^{]*\{[^}]*animation:\s*none/)
+    // A loop at 1ms would strobe, and the stagger between characters is not a token: those are off,
+    // under both switches, and the glint's transparent text fill goes back to the row's colour.
+    for (const selector of ['.animate-ebb', '[data-sd-animate]', '.glint-text']) {
+      expect(theme, `${selector} under prefers-reduced-motion`).toMatch(
+        new RegExp(
+          `@media \\(prefers-reduced-motion: reduce\\) \\{[\\s\\S]*?${selector.replace(/[.[\]]/g, '\\$&')}[\\s\\S]*?animation: none`,
+        ),
+      )
+      expect(theme, `${selector} under [data-reduce-motion]`).toMatch(
+        new RegExp(
+          `\\[data-reduce-motion\\] ${selector.replace(/[.[\]]/g, '\\$&')}[^{]*\\{[^}]*animation: none`,
+        ),
+      )
+    }
+    expect(theme.match(/-webkit-text-fill-color: currentColor/g)).toHaveLength(2)
+  })
+})

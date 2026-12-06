@@ -203,8 +203,9 @@ test('session-basics 验收 20: with a task running the page asks before a row o
     await expect(leave).toHaveCount(0)
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
-    // The page the focus was on is gone: it is on the sidebar's row of the session shown.
-    await expect(rowOf(page, 'CUR')).toBeFocused()
+    // The page the focus was on is gone, and the press was a click: the message box has it
+    // (row-click-focus 验收 3). 「返回」 and Esc still go to the sidebar's row, as the case below says.
+    await expect(page.getByTestId('composer-input')).toBeFocused()
 
     // The row of another session asks; 「留在这里」 moves nothing and stops nothing.
     await openAllSessions(page)
@@ -275,13 +276,13 @@ test('session-basics 验收 20: a task keeps running while the page is open', as
     await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(true)
 
     // Back at the session, the whole reply is there, the session is read again (the user opened it),
-    // and the focus is on its row.
+    // and the focus is in the message box (the press was a click: row-click-focus 验收 3).
     await pageRow(page, 'CUR').click()
     await expect(pageOf(page)).toBeHidden()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写，写完了。')
     await expect(rowOf(page, 'CUR').getByTestId('session-row-unread')).toHaveCount(0)
     await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(false)
-    await expect(rowOf(page, 'CUR')).toBeFocused()
+    await expect(page.getByTestId('composer-input')).toBeFocused()
   } finally {
     hold.resolve()
     await app.close()
@@ -347,7 +348,10 @@ test('session-basics 验收 20: a session the sidebar does not list, switched to
     await groupOf(page, 'recent').getByTestId('sidebar-group-toggle').click()
     await expect(page.getByTestId('session-row')).toHaveCount(0)
     await openAllSessions(page)
-    await pageRow(page, 'UNR').click()
+    // Opened with the keyboard: a click would put the keyboard in the message box (row-click-focus
+    // 验收 3), and only a key leaves the focus to where `pageCloseFocus` says.
+    await pageRow(page, 'UNR').focus()
+    await page.keyboard.press('Enter')
     await expect(pageOf(page)).toBeHidden()
     await expect(page.getByTestId('user-text').first()).toHaveText(FIXTURE.UNR.firstText)
     // No row of the session to take it: not the page body, 「查看全部」 which opened the page.

@@ -5,7 +5,14 @@
  * ticking, without which every label would stay at what it said when it first drew.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TICK_MS, coarseNow, subscribeCoarseNow } from '../src/renderer/src/runtime/clock.js'
+import {
+  SECOND_MS,
+  TICK_MS,
+  coarseNow,
+  secondNow,
+  subscribeCoarseNow,
+  subscribeSecondNow,
+} from '../src/renderer/src/runtime/clock.js'
 
 describe('the coarse clock', () => {
   beforeEach(() => {
@@ -54,5 +61,43 @@ describe('the coarse clock', () => {
     expect(coarseNow()).toBe(start)
     vi.advanceTimersByTime(1)
     expect(coarseNow()).toBe(start + TICK_MS)
+  })
+})
+
+describe('the one-second clock', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-10-15T08:00:05.400Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('wakes its labels every second and is a timer of its own, apart from the 30 s one', () => {
+    const second = vi.fn<() => void>()
+    const coarse = vi.fn<() => void>()
+    const offSecond = subscribeSecondNow(second)
+    expect(vi.getTimerCount()).toBe(1)
+    const offCoarse = subscribeCoarseNow(coarse)
+    expect(vi.getTimerCount()).toBe(2)
+    vi.advanceTimersByTime(SECOND_MS * 3)
+    expect(second).toHaveBeenCalledTimes(3)
+    expect(coarse).not.toHaveBeenCalled()
+    offSecond()
+    expect(vi.getTimerCount()).toBe(1)
+    offCoarse()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('reads the same value all through a second and moves on at the next', () => {
+    const start = secondNow()
+    expect(start % SECOND_MS).toBe(0)
+    expect(start).toBeLessThanOrEqual(Date.now())
+    vi.advanceTimersByTime(SECOND_MS - 401)
+    expect(secondNow()).toBe(start)
+    vi.advanceTimersByTime(1)
+    expect(secondNow()).toBe(start + SECOND_MS)
+    // The coarse clock is untouched by all of it.
+    expect(coarseNow() % TICK_MS).toBe(0)
   })
 })

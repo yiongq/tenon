@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { OpenedBy } from '../lib/composer-focus'
 import type { RowScope } from '../lib/session-boxes'
 import type { ListRow, MarkPatch } from '../lib/session-list'
 import type { MenuAction } from '../lib/session-menu'
@@ -29,14 +30,18 @@ export interface SessionUi {
   readonly folded: Readonly<Record<GroupName, boolean>>
   toggleGroup(group: GroupName): void
   rowOf(sessionId: string): ListRow | undefined
-  /** Moves the window to that session: through the leave question when its Run is in progress. */
-  open(sessionId: string): void
   /**
-   * Asked by a row drawn for the session just moved to: whether the press that moved there is still
-   * waiting for its row to take the keyboard focus (the sidebar is drawn anew for every session).
-   * Answers yes once.
+   * Moves the window to that session: through the leave question when its Run is in progress. `by` is
+   * how the press was made (`openedBy`); it decides who takes the keyboard once the session is drawn,
+   * and, with the all-sessions page over it, where the focus goes when the page is put away.
    */
-  arrived(sessionId: string): boolean
+  open(sessionId: string, by: OpenedBy): void
+  /**
+   * Asked by what is drawn for the session just moved to (its row in the sidebar, which is drawn anew
+   * for every session, and its message box): how the press that moved there was made, null when
+   * something else moved it. Kept until the commit that drew them has run, so every one of them is told.
+   */
+  arrival(sessionId: string): OpenedBy | null
   /**
    * A menu item or a shortcut: marks at once, or opens the rename box or the delete confirmation.
    * `held`: the keyboard focus was on the row (or its menu open), so it goes to where the row was.
@@ -81,7 +86,7 @@ const NO_UI: SessionUi = {
   toggleGroup: () => {},
   rowOf: () => undefined,
   open: () => {},
-  arrived: () => false,
+  arrival: () => null,
   act: () => {},
   rename: () => {},
   retry: () => {},

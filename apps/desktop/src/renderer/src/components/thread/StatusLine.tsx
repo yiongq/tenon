@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { statusLineOf } from '@/lib/status-line'
+import { formatDuration } from '@/lib/duration'
+import { elapsedSeconds, shownSeconds, statusLineOf, thinkingPhrase } from '@/lib/status-line'
+import type { StatusLineInput } from '@/lib/status-line'
 import { useSessionSnapshot } from '@/runtime/ChatProvider'
+import { useSecondNow } from '@/runtime/clock'
 
 /**
  * The line under the latest turn while a Run is going (components.md `StatusLine`): 思考中… / 撰写中… /
@@ -10,18 +12,16 @@ import { useSessionSnapshot } from '@/runtime/ChatProvider'
  * else, and steps aside while a thinking block at the reply's tail says 「思考中」 itself; it reads only
  * what the window already knows (`run.state` and the thread; lib/status-line.ts).
  *
- * The seconds tick once a second; a screen reader hears only the words, which change when the state
- * does, not the counter (it is `aria-hidden`).
+ * Waiting for the first word it goes through a few phrases and, from a few seconds on, counts. A
+ * screen reader hears the state once and never the phrase changing or the counter ticking: the state
+ * word is an `sr-only` copy that holds still, the phrase and the seconds are `aria-hidden`.
+ *
+ * The clock ticks once a second, and only while a line is shown: whether there is one never depends on
+ * the time (only the seconds do), so it is decided first and the inner component, the one that reads
+ * the clock, is not mounted when there is none.
  */
 export function StatusLine(): JSX.Element | null {
-  const { t } = useTranslation()
   const { model, running, runSince, pending } = useSessionSnapshot()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!running) return undefined
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [running])
   // A card hangs under its anchor row (a sub-agent's call under the Agent row): neither is at work.
   const waitingOn =
     pending === null
@@ -29,14 +29,20 @@ export function StatusLine(): JSX.Element | null {
       : pending.waitKind === 'approval'
         ? [pending.callKey, pending.anchorCallKey]
         : [pending.callKey]
-  const state = statusLineOf({
-    running,
-    turns: model.turns,
-    since: runSince,
-    now,
-    waitingOn,
-  })
+  const input = { running, turns: model.turns, since: runSince, waitingOn }
+  if (statusLineOf({ ...input, now: runSince ?? 0 }) === null) return null
+  return <TickingStatusLine input={input} />
+}
+
+function TickingStatusLine(props: {
+  readonly input: Omit<StatusLineInput, 'now'>
+}): JSX.Element | null {
+  const { t } = useTranslation()
+  const now = useSecondNow()
+  const state = statusLineOf({ ...props.input, now })
   if (state === null) return null
+  const elapsed = elapsedSeconds(props.input.since, now)
+  const seconds = shownSeconds(state, elapsed)
   return (
     <output
       data-testid="status-line"
@@ -45,12 +51,21 @@ export function StatusLine(): JSX.Element | null {
     >
       <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-text-muted animate-ebb" />
       <span>
-        {t(`status.${state.kind}`)}
-        {state.kind === 'working' ? (
+        {state.kind === 'thinking' ? (
+          <>
+            <span className="sr-only">{t('status.thinking')}</span>
+            <span aria-hidden data-testid="status-phrase">
+              {t(thinkingPhrase(elapsed))}
+            </span>
+          </>
+        ) : (
+          t(`status.${state.kind}`)
+        )}
+        {seconds === null ? null : (
           <span aria-hidden data-testid="status-elapsed">
-            {t('status.elapsed', { seconds: state.seconds })}
+            {t('status.elapsed', { duration: formatDuration(t, seconds) })}
           </span>
-        ) : null}
+        )}
       </span>
     </output>
   )

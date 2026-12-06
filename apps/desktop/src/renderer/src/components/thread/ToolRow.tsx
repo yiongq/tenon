@@ -3,18 +3,19 @@ import { useSnapshotRounds } from '@/runtime/SnapshotProvider'
 import type { ToolCallMessagePartProps } from '@assistant-ui/react'
 import type { ToolOutcomeViewContract } from '@tenon-app/contracts'
 import { inspectorRelease, invokeRoute, mcpLogin, sandboxRelease } from '@tenon-app/contracts'
-import { AlertTriangle, CircleX } from 'lucide-react'
+import { AlertTriangle, ChevronRight, CircleX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ClampedPre } from '@/components/ui/clamped-pre'
 import { PathText } from '@/components/ui/path-text'
 import { mcpAction, useMcp } from '@/runtime/mcp-store'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { needsProxyWarning } from '@/lib/sandbox-settings'
-import { toolMarker, toolRowEffect } from '@/lib/tool-row-effect'
+import { toolDone, toolMarker, toolRowEffect } from '@/lib/tool-row-effect'
 import { useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoryOf } from '@/lib/approval-keys'
+import { cn } from '@/lib/utils'
 import { questionsOf, summaryOf } from '@/lib/ask'
 import { toolObject, toolSentence, toolSlotValue } from '@/lib/tool-sentence'
 import { unaskedReason } from '@/lib/decision-copy'
@@ -61,6 +62,7 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
   const saved = callSnapshot(rounds.data?.rounds ?? [], callKey)
   const effect = toolRowEffect(outcome, props.toolName, saved?.canRestore === true)
   const marker = toolMarker(outcome)
+  const done = toolDone(outcome)
   const pending =
     snapshot.pending?.waitKind === 'approval' && snapshot.pending.anchorCallKey === callKey
       ? snapshot.pending
@@ -82,6 +84,8 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
     props.toolName === 'AskUserQuestion'
       ? summaryOf(questionsOf(input), outcome, snapshot.asked.get(callKey) ?? null)
       : null
+  // At work: asked of the model's tool and not yet closed, and not waiting on a card or a question.
+  const running = outcome === null && pending === null && !asking && summary === null
   const blocked =
     outcome !== null &&
     (outcome.sandbox !== undefined || (outcome.source !== null && BLOCK_CODES.has(outcome.source)))
@@ -106,12 +110,13 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
         data-testid="tool-row-line"
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
-        className="flex w-full items-baseline gap-2 text-left text-text-secondary"
+        className="group/line flex w-full items-baseline gap-2 text-left text-text-secondary"
       >
-        {/* The sentence takes the free width, so the marker and 「运行中」 line up at the row's end
-            whether the sentence is short or wraps. */}
-        <span className="min-w-0 flex-1">
-          <PathText text={toolSentence(t, props.toolName, input, servers)} />
+        {/* The sentence takes the free width, so the marker and the chevron line up at the row's end
+            whether the sentence is short or wraps. While the call runs the sentence itself glints
+            (there is no 「进行中…」 beside it); once it went through it says what it did. */}
+        <span className={cn('min-w-0 flex-1', running && 'glint-text')}>
+          <PathText text={toolSentence(t, props.toolName, input, servers, done)} />
         </span>
         {effect?.marker ? (
           <Tooltip>
@@ -130,9 +135,15 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
             </TooltipContent>
           </Tooltip>
         ) : null}
-        {outcome === null && pending === null && !asking && summary === null ? (
-          <span className="shrink-0 text-micro text-text-muted">{t('tool.running')}</span>
-        ) : null}
+        {running ? <span className="sr-only">{t('tool.running')}</span> : null}
+        <ChevronRight
+          aria-hidden
+          data-testid="tool-row-chevron"
+          className={cn(
+            'size-3.5 shrink-0 self-center text-text-muted opacity-0 transition-[opacity,rotate] duration-[var(--t-dur-fast)] ease-snap group-hover/line:opacity-100 group-focus-visible/line:opacity-100',
+            open && 'rotate-90',
+          )}
+        />
       </button>
       {outcome !== null &&
       outcome.state !== 'completed' &&
@@ -179,67 +190,71 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
         />
       ) : null}
       {open ? (
-        <div className="flex flex-col gap-1" data-testid="tool-row-details">
-          {why === null ? null : (
-            <p data-testid="tool-row-why" className="text-micro text-text-secondary">
-              <span className="text-text-muted">{t('tool.whyUnasked')}</span>
-              {t('summary.separator')}
-              {tx(t, why.key, why.facts)}
-            </p>
-          )}
-          <p className="text-micro text-text-muted">{t('tool.input')}</p>
-          <ClampedPre
-            className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
-            paths
-            // Each argument escaped on its own, so the newline between two of them is a plain
-            // line break and only a newline inside one shows the mark (E4).
-            text={Object.entries(input)
-              .map(
-                ([key, value]) =>
-                  `${key}: ${visible(typeof value === 'string' ? value : JSON.stringify(value))}`,
-              )
-              .join('\n')}
-          />
-          {/* A call that never ran has no output: what its result holds is the kernel's note to the
+        <div className="unfold">
+          <div className="flex flex-col gap-1" data-testid="tool-row-details">
+            {why === null ? null : (
+              <p data-testid="tool-row-why" className="text-micro text-text-secondary">
+                <span className="text-text-muted">{t('tool.whyUnasked')}</span>
+                {t('summary.separator')}
+                {tx(t, why.key, why.facts)}
+              </p>
+            )}
+            <p className="text-micro text-text-muted">{t('tool.input')}</p>
+            <ClampedPre
+              className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
+              paths
+              // Each argument escaped on its own, so the newline between two of them is a plain
+              // line break and only a newline inside one shows the mark (E4).
+              text={Object.entries(input)
+                .map(
+                  ([key, value]) =>
+                    `${key}: ${visible(typeof value === 'string' ? value : JSON.stringify(value))}`,
+                )
+                .join('\n')}
+            />
+            {/* A call that never ran has no output: what its result holds is the kernel's note to the
               model, in English, which the closure line above already says in the interface's words. */}
-          {outcome === null || outcome.state === 'not-run' ? null : (
-            <>
-              <p className="text-micro text-text-muted">{t('tool.output')}</p>
-              <ClampedPre
-                className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
-                testId="tool-row-output"
-                paths="absolute"
-                // A handoff whose reply was cut (`preview`): the start of the sub-agent's reply the
-                // Tape kept, not the model's English note about the file (H9). One spilled only by
-                // its call lines kept the reply whole and shows its output like any tool's.
-                text={
-                  props.toolName === 'Agent'
-                    ? visible(
-                        outcome.handoff?.preview === undefined
-                          ? outcome.output
-                          : outcome.handoff.finalReply,
-                      )
-                    : outcome.output
-                }
-              />
-              {outcome.handoff?.preview === undefined ? null : (
-                <p data-testid="tool-row-preview" className="text-micro text-text-muted">
-                  {t(outcome.handoff.preview === 'spilled' ? 'preview.spilled' : 'preview.unsaved')}
-                </p>
-              )}
-            </>
-          )}
-          {saved === null ? null : (
-            <p data-testid="tool-snapshot" className="text-micro text-text-muted">
-              {t('snapshot.number', { id: visible(saved.snapshotId) })}
-            </p>
-          )}
-          {effect?.didKey ? (
-            <p data-testid="tool-side-effects" className="text-micro text-text-secondary">
-              {t(effect.didKey)}
-              {effect.undoKey === null ? null : ` · ${t(effect.undoKey)}`}
-            </p>
-          ) : null}
+            {outcome === null || outcome.state === 'not-run' ? null : (
+              <>
+                <p className="text-micro text-text-muted">{t('tool.output')}</p>
+                <ClampedPre
+                  className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
+                  testId="tool-row-output"
+                  paths="absolute"
+                  // A handoff whose reply was cut (`preview`): the start of the sub-agent's reply the
+                  // Tape kept, not the model's English note about the file (H9). One spilled only by
+                  // its call lines kept the reply whole and shows its output like any tool's.
+                  text={
+                    props.toolName === 'Agent'
+                      ? visible(
+                          outcome.handoff?.preview === undefined
+                            ? outcome.output
+                            : outcome.handoff.finalReply,
+                        )
+                      : outcome.output
+                  }
+                />
+                {outcome.handoff?.preview === undefined ? null : (
+                  <p data-testid="tool-row-preview" className="text-micro text-text-muted">
+                    {t(
+                      outcome.handoff.preview === 'spilled' ? 'preview.spilled' : 'preview.unsaved',
+                    )}
+                  </p>
+                )}
+              </>
+            )}
+            {saved === null ? null : (
+              <p data-testid="tool-snapshot" className="text-micro text-text-muted">
+                {t('snapshot.number', { id: visible(saved.snapshotId) })}
+              </p>
+            )}
+            {effect?.didKey ? (
+              <p data-testid="tool-side-effects" className="text-micro text-text-secondary">
+                {t(effect.didKey)}
+                {effect.undoKey === null ? null : ` · ${t(effect.undoKey)}`}
+              </p>
+            ) : null}
+          </div>
         </div>
       ) : null}
       {answered === null ? null : (

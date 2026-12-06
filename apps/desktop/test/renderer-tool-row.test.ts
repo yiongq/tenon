@@ -7,7 +7,7 @@ import type { i18n as I18n } from 'i18next'
 import type { ToolOutcomeViewContract } from '@tenon-app/contracts'
 import { createI18n } from '../src/i18n/create-instance.js'
 import type { Answered } from '../src/renderer/src/runtime/session-store.js'
-import { toolRowEffect } from '../src/renderer/src/lib/tool-row-effect.js'
+import { toolDone, toolRowEffect } from '../src/renderer/src/lib/tool-row-effect.js'
 import * as toolCopy from '../src/renderer/src/lib/tool-sentence.js'
 it('03 验收 45: the expanded sentence uses tool names, only irreversible rows carry markers, and unauthorized-only relogin uses the mapped server ID (R25)', () => {
   for (const effect of ['read', 'write', 'external', 'blocked'] as const)
@@ -897,4 +897,14 @@ it('command-undo-copy 验收 3: an expanded Bash row whose round can still be re
     context.canRestore = true
     context.otherRound = null
   }
+})
+
+it('a row counts as done only for a completed call that did not fail; failed, denied and unfinished rows keep their own wording', () => {
+  const base = { effect: 'read', source: null, output: 'x' } as const
+  expect(toolDone(null)).toBe(false)
+  expect(toolDone({ ...base, state: 'completed' })).toBe(true)
+  expect(toolDone({ ...base, state: 'completed', isError: true })).toBe(false)
+  expect(toolDone({ ...base, state: 'aborted' })).toBe(false)
+  expect(toolDone({ ...base, state: 'uncertain' })).toBe(false)
+  expect(toolDone({ ...base, effect: 'blocked', state: 'not-run' })).toBe(false)
 })

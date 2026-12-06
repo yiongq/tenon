@@ -5,6 +5,7 @@ import type { JSX, KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import type { OpenedBy } from '@/lib/composer-focus'
 import { neighborOf } from '@/lib/session-focus'
 import { pageView, tabRows } from '@/lib/session-list'
 import type { PageTab } from '@/lib/session-list'
@@ -121,9 +122,9 @@ export function SessionsPage(): JSX.Element {
   )
   const selecting = selection.on
   const press = useCallback(
-    (sessionId: string): void => {
+    (sessionId: string, by: OpenedBy): void => {
       if (selecting) setSelection((current) => toggleRow(current, sessionId))
-      else open(sessionId)
+      else open(sessionId, by)
     },
     [selecting, open],
   )

@@ -29,26 +29,32 @@ export function toolSlotValue(name: string, input: Readonly<Record<string, unkno
   return typeof value === 'string' ? visible(value) : ''
 }
 
+/**
+ * `done`: the call finished and went through, so the row says what it did (「读取了 …」, `Wrote …`)
+ * instead of what it is doing. A call that failed, was refused or never ran keeps the plain sentence.
+ */
 export function toolSentence(
   t: TFunction,
   name: string,
   input: Readonly<Record<string, unknown>>,
   servers: readonly Pick<McpServerView, 'displayName' | 'toolViews'>[] = [],
+  done = false,
 ): string {
   if (!Object.hasOwn(SLOT, name)) {
     for (const server of servers) {
       const tool = server.toolViews.find((entry) => entry.mappedName === name)
-      if (tool)
-        return t('tool.generic', {
-          server: visible(server.displayName),
-          tool: visible(tool.originalName),
-        })
+      if (tool) {
+        const named = { server: visible(server.displayName), tool: visible(tool.originalName) }
+        return done ? t('tool.past.generic', named) : t('tool.generic', named)
+      }
     }
-    return t('tool.genericMapped', { toolName: visible(name) })
+    const toolName = { toolName: visible(name) }
+    return done ? t('tool.past.genericMapped', toolName) : t('tool.genericMapped', toolName)
   }
+  const scope = done ? 'tool.past' : 'tool'
   const slot = SLOT[name]
-  if (slot === null || slot === undefined) return t(`tool.${name}` as never)
-  return String(t(`tool.${name}` as never, { [slot.key]: toolSlotValue(name, input) } as never))
+  if (slot === null || slot === undefined) return t(`${scope}.${name}` as never)
+  return String(t(`${scope}.${name}` as never, { [slot.key]: toolSlotValue(name, input) } as never))
 }
 
 /** The argument a queued row names (§最小审批卡「排队行」): the path or the command. */

@@ -403,7 +403,12 @@ test('presentation-r1 验收 6: only an irreversible row carries the marker, wit
     await expect(marker.locator('.sr-only')).toHaveText("Can't be undone")
     const line = await page.getByTestId('tool-row-line').boundingBox()
     const box = await marker.boundingBox()
-    expect(Math.abs(line!.x + line!.width - (box!.x + box!.width))).toBeLessThan(1)
+    // The row's last item is the chevron (still, until the pointer is on the row); the marker sits
+    // one gap before it.
+    const chevron = await page.getByTestId('tool-row-chevron').boundingBox()
+    expect(Math.abs(line!.x + line!.width - (chevron!.x + chevron!.width))).toBeLessThan(1)
+    expect(chevron!.x - (box!.x + box!.width)).toBeGreaterThanOrEqual(0)
+    expect(chevron!.x - (box!.x + box!.width)).toBeLessThanOrEqual(8.5)
     await marker.hover()
     await expect(page.getByRole('tooltip')).toHaveText("Can't be undone")
     await page.getByTestId('tool-row-line').click()
