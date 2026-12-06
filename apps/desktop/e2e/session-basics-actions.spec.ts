@@ -68,6 +68,8 @@ test('session-basics 验收 10: single-key shortcuts act on the focused row and 
     await rowOf(page, 'MIDX').focus()
     await page.keyboard.press('r')
     await expect(rename).toBeVisible()
+    // The box takes the keyboard a frame after it shows; keys sent before that go nowhere.
+    await expect(page.getByTestId('rename-input')).toBeFocused()
     await page.keyboard.type('upad')
     await expect(page.getByTestId('rename-input')).toHaveValue('upad')
     await page.keyboard.press('Escape')
