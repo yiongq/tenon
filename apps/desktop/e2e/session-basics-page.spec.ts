@@ -493,6 +493,8 @@ test('session-basics 验收 20: a tooltip on a batch button takes the Esc: it cl
     await page.keyboard.press('Escape')
     await expect(bar).toBeHidden()
     await expect(pageOf(page)).toBeVisible()
+    // The focus comes back to 「选择」 a frame after the bar goes; the page takes its Esc from inside.
+    await expect(page.getByTestId('sessions-select-toggle')).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(pageOf(page)).toBeHidden()
   } finally {
