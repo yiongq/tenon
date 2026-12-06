@@ -18,3 +18,7 @@
 
 - 在新上下文里（Opus）独立评审，没有拦路问题。验收 1–4 各有对应的测试：1 是 `e2e/row-click-focus.spec.ts` 的验收 1 加 `renderer-composer-focus.test.ts` 里指针的几例；2 是 e2e 的验收 2（回车打开、单键 U 接着能用）；3 是 e2e 的两例加 `renderer-row-click-focus.test.ts` 里 `pageCloseFocus` 的三种关法；4 是 e2e 的验收 4（「留在这里」）。
 - 落在本 spec 文件上的发现一条：plan 的「当前」与「交接」还写着没提交 — 已修（改成 b44ae2b、PR #137，第 5 步打勾）。
+
+## owner 验收
+
+2026-12-06：agent 用脚本驱动真实窗口演示，owner 在场看：鼠标点侧栏另一行，会话换过去，接着打的字直接落在输入框。owner 确认「对」，随后点名「row-click-focus 改 implemented」。键盘打开、全部会话页、离开确认三条靠 e2e（PR #137 的 CI 绿），没有现场演示。
