@@ -1,7 +1,6 @@
 /**
  * WebSearch (spec 02 §工具形状与后端选择). Its two domain parameters exist only when the search
- * backend supports them (H8): the Anthropic backend does, the Zhipu one does not. The executor
- * arrives in plan step 28.
+ * backend supports them (H8): the Anthropic backend does, the Zhipu one does not.
  */
 import { MODEL_NOTES, fill } from '../../prompts/index.js'
 import type { ToolExecutor } from '../executor.js'

@@ -8,7 +8,7 @@ export const COMPACT_RATIO = 0.8
 export const COMPACT_ABS_CAP = 150_000
 export const COMPACT_KEEP_TURNS = 2
 export const COMPACT_RETRY_CAP = 2
-/** Rough character estimate; calibrated by plan step 34. */
+/** Rough estimate, in characters of JSON per token (暂定，没校准). */
 export const COMPACT_CHARS_PER_TOKEN = 4
 export function compactionThreshold(model: ModelInfo): number {
   return Math.min(Math.floor(model.contextLimit * COMPACT_RATIO), COMPACT_ABS_CAP)

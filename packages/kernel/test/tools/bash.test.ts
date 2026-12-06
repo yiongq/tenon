@@ -5,8 +5,8 @@
  * it runs any of the command — a non-zero exit heads the output, an empty one is `(no output)`, and a
  * process left in the background holding the pipe does not hold the call past `STOP_EXIT_CONFIRM_MS`.
  * Against a fake ChildHandle on the memory host's clock: what is spawned, an output past the longest
- * string, and the basic stop while it runs (the basic timeout is test/loop/write-bash.test.ts's; plan
- * step 23 calibrates the constants and tests the rest of the kill sequence).
+ * string, and the basic stop while it runs (the basic timeout is test/loop/write-bash.test.ts's;
+ * the rest of the kill sequence is test/loop/stop.test.ts's and desktop's stop-tree.test.ts's).
  */
 import { existsSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'

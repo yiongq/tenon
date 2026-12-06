@@ -594,7 +594,7 @@ export { openToolTable } from './tools/table.js'
 
 export { validateClientMetadataUrl } from '@modelcontextprotocol/client'
 
-// Spec 04: additive sandbox contracts; behavior is wired in later steps.
+// Spec 04: additive sandbox contracts.
 export type {
   SandboxPlan,
   SandboxOutcome,

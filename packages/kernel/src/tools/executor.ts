@@ -4,11 +4,9 @@
  * error, and the execution state.
  *
  * Connector tools are dispatched as `connection.callTool(originalName, args)` on the Run's MCP source
- * for that server (plan step 13); the tests have a fake builtin executor; the real builtin executors
- * land with their tools in `BUILTIN_EXECUTORS` — Read, Glob and Grep with plan step 18, Write, Edit
- * and Bash with step 22. A frozen tool
- * with no executor in this build — a server gone, an implementation removed — closes as
- * `tool-unavailable`, with its definition still in the table (E2).
+ * for that server (plan step 13); the builtin ones are in `BUILTIN_EXECUTORS`, and the tests have a
+ * fake one. A frozen tool with no executor in this build — a server gone, an implementation
+ * removed — closes as `tool-unavailable`, with its definition still in the table (E2).
  */
 import type { AbsolutePath, FetchLike, FileIdentity, HostClock, HostFs } from '../host/adapter.js'
 import { McpServerUnavailableError, McpUnauthorizedError } from '../mcp/connection.js'
@@ -103,7 +101,7 @@ export interface ExecuteQuery {
 
 export type ToolExecutor = (q: ExecuteQuery) => Promise<ToolExecution>
 
-/** The builtin executors this build has: each lands with its tool (plan steps 18, 22, 26–31). */
+/** The builtin executors. Agent and AskUserQuestion have none: the loop handles those itself. */
 export const BUILTIN_EXECUTORS: Readonly<Partial<Record<BuiltinToolName, ToolExecutor>>> = {
   Read: readExecutor,
   Write: writeExecutor,

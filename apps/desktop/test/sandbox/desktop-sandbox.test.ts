@@ -1105,8 +1105,8 @@ describe('04 DesktopSandbox (spec 04 §包装契约)', () => {
     await replaced.sandbox.afterExit(TOOL_USE)
     expect(await replaced.sandbox.violations(TOOL_USE)).toEqual([changed])
 
-    // darwin passes the link itself in denyWrite instead; until step 6 says otherwise (spec「链接」)
-    // nothing is recorded or compared there.
+    // darwin passes the link itself in denyWrite instead (spec「链接」; step 6 measured that it
+    // holds), so nothing is recorded or compared there.
     const darwin = harness('darwin')
     darwin.disk.dir('/Users/u/dotfiles/aws', { mode: 0o700 })
     darwin.disk.link('/Users/u/.aws', '/Users/u/dotfiles/aws')

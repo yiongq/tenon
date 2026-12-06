@@ -870,7 +870,7 @@ test('keeps a default per profile: a new session in each starts on it (旧 37)',
     await page.getByTestId('model-menu-trigger').click()
     await page.getByTestId('model-row-anthropic-claude-opus-5-5').click()
     await expect(page.getByTestId('model-menu-current')).toHaveText('Opus 5.5 · Medium')
-    // A task session (the mode switch arrives with step 20: chosen over IPC here) chooses Y.
+    // A task session (its mode chosen over IPC here, not through the switch) chooses Y.
     const choice = await page.evaluate(async () => {
       const task = crypto.randomUUID()
       const chat = crypto.randomUUID()

@@ -164,7 +164,7 @@ export function settingsClosed(): void {
 let localIds = 0
 const nextLocalId = (): string => `local-${String((localIds += 1))}`
 
-/** How many other sessions' rows `approval.list` returns (暂定; calibrated in plan step 34). */
+/** `approval.list`'s `limit` where this session's `resume` row is looked for (暂定，没校准). */
 export const APPROVAL_LIST_LIMIT = 20
 
 /**

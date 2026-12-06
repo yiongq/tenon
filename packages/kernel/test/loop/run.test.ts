@@ -624,7 +624,7 @@ describe('the three discards and the kept endings (旧 30, 旧 129)', () => {
   it('discards a context overflow and a network_error stop, and ends each without an assistant', async () => {
     const overflow = harness()
     overflow.provider.script(callTurn([], { text: 'too long', stop: 'context-overflow' }))
-    // Plan step 30 compacts and resends; until then the Run ends here.
+    // No turn precedes this one, so there is nothing to compact; compaction.test.ts has the resend.
     expect((await send(overflow)).reason).toEqual({ code: 'context-overflow', compactions: 0 })
     expect(named(await all(overflow), 'message/assistant')).toEqual([])
 
