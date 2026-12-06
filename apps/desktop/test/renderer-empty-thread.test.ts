@@ -11,6 +11,10 @@ import { I18nextProvider } from 'react-i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
 import type { Locale } from '../src/i18n/resources.js'
+// A literal specifier, so that `vitest related` reaches this file; the test project sets no `--jsx`,
+// so the type check does not resolve a .tsx module (as in session-basics-error-views.test.ts).
+// @ts-expect-error TS6142: the module is only rendered, never type-checked from here
+import { EmptyThread } from '../src/renderer/src/components/thread/EmptyThread.tsx'
 
 const scene = vi.hoisted(() => ({ canSend: true, now: 0 }))
 
@@ -20,17 +24,12 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
 }))
 vi.mock('../src/renderer/src/runtime/clock', () => ({ useCoarseNow: () => scene.now }))
 
-// A path in a variable, as in renderer-presentation-fit.test.ts: this project has no `--jsx`, so the
-// component's own file is not one it can follow with a literal import.
-const emptyPath = '../src/renderer/src/components/thread/EmptyThread.tsx'
-
 const at = (hour: number): number => new Date(2026, 11, 6, hour, 0).getTime()
 
 async function html(locale: Locale): Promise<string> {
   const i18n = await createI18n(locale, (message) => {
     throw new Error(message)
   })
-  const { EmptyThread } = await import(emptyPath)
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(EmptyThread)))
 }
 

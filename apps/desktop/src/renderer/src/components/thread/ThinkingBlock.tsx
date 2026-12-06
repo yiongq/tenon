@@ -24,7 +24,8 @@ export { firstSentence }
  * not read) and turns into 「思考了 N 秒」 once anything follows it. From a minute on N reads as minutes
  * and seconds (lib/duration.ts). The chevron says it opens; opened, the text sits behind a rule on the
  * left, drawn as Markdown by the same renderer as a reply (muted, with the same limits on images and
- * links), and a body taller than a few lines stops at a fixed height with 「显示更多」.
+ * links, and without the reply's fade-in: the text is already there when the block opens), and a body
+ * taller than a few lines stops at a fixed height with 「显示更多」.
  */
 export function ThinkingBlock(props: ReasoningMessagePartProps): JSX.Element | null {
   const { t, i18n } = useTranslation()
@@ -97,6 +98,7 @@ export function ThinkingBlock(props: ReasoningMessagePartProps): JSX.Element | n
           <Markdown
             text={props.text}
             running={live}
+            fade={false}
             className="font-sans text-[length:var(--t-size-ui-sm)] leading-[var(--t-leading-ui-sm)] text-text-muted"
           />
         </ClampBox>

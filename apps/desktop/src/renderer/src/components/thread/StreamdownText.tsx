@@ -55,14 +55,18 @@ const CONTROLS: ControlsConfig = {
  * How text that has just arrived comes in while a reply is still being written: each character fades
  * in, a few milliseconds after the one before (Streamdown caps how far behind the stream that may
  * fall, so a fast stream never lags). Characters, not words: a Chinese sentence has no spaces to
- * split on, and Streamdown would fade it in as one piece. The keyframes and the off switch for
- * reduced motion are in styles/theme.css (`[data-sd-animate]`). It runs only while `isAnimating`
- * is on, so a finished or restored message is drawn whole and nothing fades on mount.
+ * split on, and Streamdown would fade it in as one piece. The keyframes, the speed and curve (design
+ * tokens, not numbers here) and the off switch for reduced motion are in styles/theme.css
+ * (`[data-sd-animate]`). It runs only while `isAnimating` is on, so a finished or restored message is
+ * drawn whole and nothing fades on mount.
+ *
+ * `duration` is a ceiling, not the speed: Streamdown writes it on a new character and 0 on one already
+ * on screen, and the stylesheet takes the shorter of it and the token's time. `easing` is left at
+ * Streamdown's default for the same reason; the stylesheet does not read it.
  */
 const ANIMATED: AnimateOptions = {
   animation: 'fadeIn',
-  duration: 160,
-  easing: 'ease-out',
+  duration: 1000,
   sep: 'char',
   stagger: 16,
 }
@@ -74,6 +78,9 @@ const ANIMATED: AnimateOptions = {
  *
  * - `running`: the text is still arriving. New text fades in (`ANIMATED`), and Streamdown keeps the
  *   code block's copy button off.
+ * - `fade` (default on): `false` turns the fade off and leaves `running` as it is. A body that mounts
+ *   with text already in it (a thinking block opened while it is still being written) would
+ *   otherwise fade all of that text in at once.
  * - `className`: the font, size, leading and colour of the text. Streamdown merges it with its own
  *   classes (gotcha 2 below), so a size is written as `text-[length:…]`.
  * - `mode="streaming"` splits the text into blocks, so settled blocks memoize and only the
@@ -105,6 +112,7 @@ const ANIMATED: AnimateOptions = {
 export function Markdown(props: {
   readonly text: string
   readonly running: boolean
+  readonly fade?: boolean
   readonly className: string
 }): JSX.Element {
   const { t } = useTranslation()
@@ -129,7 +137,7 @@ export function Markdown(props: {
       className={props.className}
       mode="streaming"
       parseIncompleteMarkdown
-      animated={ANIMATED}
+      animated={props.fade === false ? false : ANIMATED}
       isAnimating={props.running}
       codeBlockMaxHeight={0}
       tableMaxHeight={0}

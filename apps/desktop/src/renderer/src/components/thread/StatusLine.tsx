@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDuration } from '@/lib/duration'
 import { elapsedSeconds, shownSeconds, statusLineOf, thinkingPhrase } from '@/lib/status-line'
+import type { StatusLineInput } from '@/lib/status-line'
 import { useSessionSnapshot } from '@/runtime/ChatProvider'
 import { useSecondNow } from '@/runtime/clock'
 
@@ -15,17 +16,12 @@ import { useSecondNow } from '@/runtime/clock'
  * screen reader hears the state once and never the phrase changing or the counter ticking: the state
  * word is an `sr-only` copy that holds still, the phrase and the seconds are `aria-hidden`.
  *
- * The clock ticks once a second, and only while a Run is going (the inner component is what reads it).
+ * The clock ticks once a second, and only while a line is shown: whether there is one never depends on
+ * the time (only the seconds do), so it is decided first and the inner component, the one that reads
+ * the clock, is not mounted when there is none.
  */
 export function StatusLine(): JSX.Element | null {
-  const { running } = useSessionSnapshot()
-  return running ? <RunningStatusLine /> : null
-}
-
-function RunningStatusLine(): JSX.Element | null {
-  const { t } = useTranslation()
   const { model, running, runSince, pending } = useSessionSnapshot()
-  const now = useSecondNow()
   // A card hangs under its anchor row (a sub-agent's call under the Agent row): neither is at work.
   const waitingOn =
     pending === null
@@ -33,15 +29,19 @@ function RunningStatusLine(): JSX.Element | null {
       : pending.waitKind === 'approval'
         ? [pending.callKey, pending.anchorCallKey]
         : [pending.callKey]
-  const state = statusLineOf({
-    running,
-    turns: model.turns,
-    since: runSince,
-    now,
-    waitingOn,
-  })
+  const input = { running, turns: model.turns, since: runSince, waitingOn }
+  if (statusLineOf({ ...input, now: runSince ?? 0 }) === null) return null
+  return <TickingStatusLine input={input} />
+}
+
+function TickingStatusLine(props: {
+  readonly input: Omit<StatusLineInput, 'now'>
+}): JSX.Element | null {
+  const { t } = useTranslation()
+  const now = useSecondNow()
+  const state = statusLineOf({ ...props.input, now })
   if (state === null) return null
-  const elapsed = elapsedSeconds(runSince, now)
+  const elapsed = elapsedSeconds(props.input.since, now)
   const seconds = shownSeconds(state, elapsed)
   return (
     <output
