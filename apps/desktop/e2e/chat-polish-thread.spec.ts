@@ -370,7 +370,10 @@ test('a code block and a table take the height they need and scroll only sideway
     await send(page, 'show the code and a table')
     const text = page.getByTestId('assistant-text')
     await expect(text).toHaveAttribute('data-streaming', 'false')
-    const block = await text.locator('[data-streamdown="code-block-body"]').evaluate((el) => ({
+    // The highlighter swaps the block's element in once it has loaded; read the one that stays.
+    const body = text.locator('[data-streamdown="code-block-body"]')
+    await expect(body).toHaveCSS('max-height', 'none')
+    const block = await body.evaluate((el) => ({
       maxHeight: getComputedStyle(el).maxHeight,
       height: el.getBoundingClientRect().height,
       hidden: el.scrollHeight - el.clientHeight,
