@@ -50,12 +50,16 @@ export type PageCloseTarget = 'row' | 'view-all' | 'composer'
 
 /**
  * The page the focus was on is gone: it goes to the sidebar's row of the session on screen, else to
- * 「查看全部」 (which opened the page), else to the message box.
+ * 「查看全部」 (which opened the page), else to the message box. `pointer`: a pointer's press on a row
+ * put the page away (row-click-focus), and the user is about to write, so it goes to the message box.
+ * 「返回」, Esc and a row opened with a key leave it out.
  */
 export function pageCloseFocus(has: {
   readonly row: boolean
   readonly viewAll: boolean
+  readonly pointer?: boolean
 }): PageCloseTarget {
+  if (has.pointer === true) return 'composer'
   if (has.row) return 'row'
   if (has.viewAll) return 'view-all'
   return 'composer'

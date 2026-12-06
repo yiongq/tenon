@@ -182,8 +182,10 @@ test('session-basics 验收 8: clicking another row switches, asking first while
     expect(await currentKeys(page)).toEqual(['MIDX'])
     await expect(leave).toHaveCount(0)
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
-    // The sidebar is drawn anew for the session; the focus is on the row that was pressed.
-    await expect(rowOf(page, 'MIDX')).toBeFocused()
+    // The sidebar is drawn anew for the session; the press was a click, so the keyboard is in the
+    // message box (row-click-focus 验收 1). A key on a row leaves it on the row: row-click-focus 验收 2.
+    await expect(page.getByTestId('composer-input')).toBeFocused()
+    await expect(rowOf(page, 'MIDX')).not.toBeFocused()
 
     // A Run in progress: the click asks first.
     await send(page, '再补一段。')

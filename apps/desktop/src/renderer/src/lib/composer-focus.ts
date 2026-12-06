@@ -8,6 +8,11 @@ import { takesFocus } from './error-focus'
  * where the next thing typed belongs. Anything that already holds it keeps it (a sidebar row a press
  * moved the focus to, an approval card, the top bar's title or a rename field being typed in, any
  * other input), and so does whatever owns it by being open.
+ *
+ * How the session was opened (`OpenedBy`) is the one thing that tells two presses of a row apart.
+ * A pointer's press (a click, a tap) is a user who now wants to write: the box takes the keyboard by
+ * the rule above. A key on a focused row (Enter, Space) is a user who is working the list with single
+ * keys (U, P, R, A, D): the new current row takes the keyboard, and the box leaves it to the row.
  */
 export interface FocusScene {
   /** Nothing holds the focus: it is on the page itself, or on nothing (`takesFocus`). */
@@ -24,7 +29,23 @@ export interface FocusScene {
  */
 const OPEN_POPUP = ':is([role="dialog"], [role="alertdialog"], [role="menu"]):not([data-closed])'
 
-export function composerMayTakeFocus(scene: FocusScene): boolean {
+/** How the press that opened a session was made; see the top of this file. */
+export type OpenedBy = 'pointer' | 'keyboard'
+
+/**
+ * A click event's `detail` is its click count: 1 or more for a press of a pointer, 0 for the click that
+ * a key or an assistive technology makes. A row's own Enter and Space are keys and say so themselves.
+ */
+export function openedBy(clickDetail: number): OpenedBy {
+  return clickDetail === 0 ? 'keyboard' : 'pointer'
+}
+
+/**
+ * `opened`: how a row opened the session this box is drawn for; null for any other way in (the window
+ * opening, a new conversation, the banner's 「回去」), which follows the rule alone.
+ */
+export function composerMayTakeFocus(scene: FocusScene, opened: OpenedBy | null = null): boolean {
+  if (opened === 'keyboard') return false
   return scene.idle && !scene.popupOpen && !scene.pageOpen
 }
 

@@ -7,7 +7,11 @@
  * focus lands, needs a window and is in e2e/composer.spec.ts.
  */
 import { describe, expect, it } from 'vitest'
-import { composerMayTakeFocus, focusSceneOf } from '../src/renderer/src/lib/composer-focus.js'
+import {
+  composerMayTakeFocus,
+  focusSceneOf,
+  openedBy,
+} from '../src/renderer/src/lib/composer-focus.js'
 import type { FocusScene, PageFocus } from '../src/renderer/src/lib/composer-focus.js'
 
 const calm: FocusScene = { idle: true, popupOpen: false, pageOpen: false }
@@ -27,6 +31,38 @@ describe('composerMayTakeFocus', () => {
 
   it('leaves it to the all-sessions page, whose own rules say where the focus goes', () => {
     expect(composerMayTakeFocus({ ...calm, pageOpen: true })).toBe(false)
+  })
+})
+
+describe('row-click-focus: how a row was opened decides who takes the keyboard', () => {
+  it('row-click-focus 验收 1: a session a pointer opened gives the box the keyboard, from nothing', () => {
+    expect(composerMayTakeFocus(calm, 'pointer')).toBe(true)
+  })
+
+  it('row-click-focus 验收 1: a pointer takes nothing from what holds the keyboard already, nor from a dialog, a menu or the page', () => {
+    expect(composerMayTakeFocus({ ...calm, idle: false }, 'pointer')).toBe(false)
+    expect(composerMayTakeFocus({ ...calm, popupOpen: true }, 'pointer')).toBe(false)
+    expect(composerMayTakeFocus({ ...calm, pageOpen: true }, 'pointer')).toBe(false)
+  })
+
+  it('row-click-focus 验收 2: a session a key opened leaves the keyboard to its row, though nothing holds it yet', () => {
+    expect(composerMayTakeFocus(calm, 'keyboard')).toBe(false)
+  })
+
+  it('row-click-focus 验收 1: a way in that is no row (the window opening, a new conversation, a banner) keeps the rule it had', () => {
+    expect(composerMayTakeFocus(calm, null)).toBe(true)
+    expect(composerMayTakeFocus({ ...calm, idle: false }, null)).toBe(false)
+  })
+})
+
+describe('openedBy', () => {
+  it('row-click-focus 验收 1: a click a pointer made (one press, or the second of a double) is a pointer’s', () => {
+    expect(openedBy(1)).toBe('pointer')
+    expect(openedBy(2)).toBe('pointer')
+  })
+
+  it('row-click-focus 验收 2: the click a key or an assistive technology makes carries no count and is the keyboard’s', () => {
+    expect(openedBy(0)).toBe('keyboard')
   })
 })
 

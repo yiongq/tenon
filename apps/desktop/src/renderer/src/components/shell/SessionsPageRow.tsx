@@ -8,6 +8,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { openedBy } from '@/lib/composer-focus'
+import type { OpenedBy } from '@/lib/composer-focus'
 import { relativeTime } from '@/lib/relative-time'
 import { rowTitle } from '@/lib/session-list'
 import type { ListRow } from '@/lib/session-list'
@@ -25,8 +27,11 @@ export interface SessionsPageRowProps {
   /** Select mode is on: a press ticks the row instead of opening it, and the single keys do nothing. */
   readonly selecting: boolean
   readonly picked: boolean
-  /** A press on the row, outside its 「…」: opens the session, or ticks the row in select mode. */
-  readonly onPress: (sessionId: string) => void
+  /**
+   * A press on the row, outside its 「…」: opens the session, or ticks the row in select mode. `by`: a
+   * click is a pointer's press, Enter and Space are the keyboard's (`openedBy`).
+   */
+  readonly onPress: (sessionId: string, by: OpenedBy) => void
   /** `held`: the keyboard focus was on the row, or its menu open, when the action was taken. */
   readonly onAct: (action: MenuAction, sessionId: string, held: boolean) => void
 }
@@ -72,7 +77,7 @@ export const SessionsPageRow = memo(function SessionsPageRow(
   const onClick = (event: MouseEvent): void => {
     if (!mine(event)) return
     if ((event.target as Element).closest('[data-row-actions]') !== null) return
-    onPress(row.sessionId)
+    onPress(row.sessionId, openedBy(event.detail))
   }
 
   /** A single key on the row (or on its 「…」): the item it stands for, if any; whether it did one. */
@@ -89,7 +94,7 @@ export const SessionsPageRow = memo(function SessionsPageRow(
     if (!mine(event)) return
     if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault()
-      onPress(row.sessionId)
+      onPress(row.sessionId, 'keyboard')
       return
     }
     shortcut(event)
