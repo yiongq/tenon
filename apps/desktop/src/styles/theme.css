@@ -10,6 +10,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+/* Streamdown 的逐段淡入（助手正文流式时新到的文字）：关键帧与 `[data-sd-animate]` 规则在它自己的样式表里，
+   不是 Tailwind 工具类，@source 扫不到。减动效在文件末尾关掉。 */
+@import 'streamdown/styles.css';
 @import './tokens.css';
 @import './fonts.css';
 
@@ -323,6 +326,60 @@ html[data-lang='zh'] {
   font-weight: var(--t-weight-semibold);
 }
 
+/* 工具行进行中：句子自己流光，行尾不再写「进行中…」。渐变只用文字色令牌（次要色底、主色亮带），
+   亮带来回扫过整句；谷底就是行本来的次要色，对比度不降。文字用背景裁出（background-clip: text），
+   所以子元素（PathText 的名字盒）的字也跟着走。减动效时整条关掉，回到行本来的颜色。 */
+@keyframes glint {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+@utility glint-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--t-text-secondary) 35%,
+    var(--t-text-primary) 50%,
+    var(--t-text-secondary) 65%
+  );
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: glint calc(var(--t-dur-slow) * 4) linear infinite;
+}
+
+/* 展开的内容（工具行的详情）：一格网格从 0fr 长到 1fr，同时淡入，时长走令牌。内层只在展开期间裁切
+   （overflow 写在只活在动画期间的关键帧里），结束后恢复，不会把里面控件的焦点环裁掉。
+   只管展开；收起是直接拿掉，没有动画。 */
+@keyframes unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+@keyframes unfold-clip {
+  from,
+  to {
+    overflow: hidden;
+  }
+}
+@utility unfold {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: unfold var(--t-dur-base) var(--t-ease-out);
+  & > * {
+    min-height: 0;
+    animation: unfold-clip var(--t-dur-base) var(--t-ease-out);
+  }
+}
+
 /* 代码块：一个框，头栏一行。
    Streamdown 默认给代码块「外框（描边 + 底 + 内边距）里面再套一层带描边的框」，语言标签漂在两层
    之间；压成单框：外框描边与底不变，里层去掉描边、底和圆角，代码贴着外框的内边距起笔。
@@ -439,10 +496,28 @@ html[data-lang='zh'] {
 /* 减动效（tokens.md）：五档 --t-dur-* 已经在 tokens.css 里改成 1ms，过渡自然就停了；循环动画改成 1ms
    反而会变成频闪，所以 animate-ebb 整条关掉。写在 @layer 之外，压得过 utilities 层的 animate-ebb。 */
 @media (prefers-reduced-motion: reduce) {
-  .animate-ebb {
+  .animate-ebb,
+  .unfold,
+  .unfold > *,
+  [data-sd-animate],
+  [data-sd-animate-marker]::marker {
     animation: none;
   }
+  .glint-text {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
 }
-[data-reduce-motion] .animate-ebb {
+[data-reduce-motion] .animate-ebb,
+[data-reduce-motion] .unfold,
+[data-reduce-motion] .unfold > *,
+[data-reduce-motion] [data-sd-animate],
+[data-reduce-motion] [data-sd-animate-marker]::marker {
   animation: none;
+}
+[data-reduce-motion] .glint-text {
+  animation: none;
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
 }

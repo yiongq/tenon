@@ -540,7 +540,9 @@
   },
   "clamp": {
     "expandAll": "{lines, plural, one {Show all (# line)} other {Show all (# lines)}}",
-    "collapse": "Collapse"
+    "collapse": "Collapse",
+    "showMore": "Show more",
+    "showLess": "Show less"
   },
   "tool": {
     "Read": "Read {path}",
@@ -570,6 +572,21 @@
       "delete": "Deleted this file"
     },
     "Delete": "Delete {path}",
+    "past": {
+      "Read": "Read {path}",
+      "Write": "Wrote {path}",
+      "Edit": "Edited {path}",
+      "Bash": "Ran {command}",
+      "Glob": "Found files matching {pattern}",
+      "Grep": "Searched files for {pattern}",
+      "WebSearch": "Searched the web for {query}",
+      "WebFetch": "Fetched {url}",
+      "AskUserQuestion": "Asked you a question",
+      "Agent": "Handed a subtask to an agent: {description}",
+      "generic": "Used {tool} from {server}",
+      "genericMapped": "Used {toolName}",
+      "Delete": "Deleted {path}"
+    },
     "whyUnasked": "Why it wasn’t asked"
   },
   "closure": {
@@ -744,10 +761,11 @@
     "separator": " · ",
     "delete": "Deleted {count, plural, one {# file} other {# files}}"
   },
+  "duration": "{minutes, plural, =0 {{seconds}s} other {{minutes}m {seconds}s}}",
   "thinking": {
     "label": "Thinking",
-    "live": "Thinking · {seconds}s",
-    "took": "Thought for {seconds}s"
+    "live": "Thinking · {duration}",
+    "took": "Thought for {duration}"
   },
   "message": {
     "copy": "Copy",
@@ -768,9 +786,13 @@
   },
   "status": {
     "thinking": "Thinking…",
+    "thinking2": "Gathering thoughts…",
+    "thinking3": "Working it through…",
+    "thinking4": "Still thinking…",
+    "thinking5": "Thinking it over…",
     "writing": "Writing…",
     "working": "Working",
-    "elapsed": " · {seconds}s"
+    "elapsed": " · {duration}"
   },
   "folder": {
     "label": "Folders",

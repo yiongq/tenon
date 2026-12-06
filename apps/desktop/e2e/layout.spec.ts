@@ -114,7 +114,8 @@ test('a thread taller than the window scrolls itself, never the shell', async ()
     const settled = await readMetrics(page)
     expect(settled.docScrollHeight).toBe(settled.innerHeight)
     // The premise of the whole test: the conversation really is taller than its viewport.
-    expect(settled.viewportScrollHeight).toBeGreaterThan(settled.viewportClientHeight)
+    // (and by more than the 200px past which 「回到最新」 shows: scrolled to the top it must be enabled)
+    expect(settled.viewportScrollHeight).toBeGreaterThan(settled.viewportClientHeight + 200)
     // Each defence on its own: the layout assertions survive losing either one, so removing a
     // single `relative` would otherwise leave this spec green and the bug one edit away.
     expect(settled.viewportPosition).toBe('relative')

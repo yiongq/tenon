@@ -5,8 +5,12 @@ import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ClampBox } from '@/components/ui/clamp-box'
+import { THINKING_CLAMP } from '@/lib/clamp'
+import { formatDuration } from '@/lib/duration'
 import { firstSentence } from '@/lib/first-sentence'
 import type { TurnCustom } from '@/runtime/to-thread-messages'
+import { Markdown } from './StreamdownText'
 
 // The collapsed line's rule lives in lib/first-sentence.ts, where a node test can reach it.
 export { firstSentence }
@@ -17,8 +21,10 @@ export { firstSentence }
  * streamed here shows how long it took, from its first delta to its last; a replayed one has no
  * timing on the Tape, so it shows none. While it is still the tail of a reply being written it says
  * so (「思考中 · N 秒」, its chevron pulsing; the words hold still, as a label at the pulse's low would
- * not read) and turns into 「思考了 N 秒」 once anything follows it. The chevron says it opens; opened,
- * the text sits behind a rule on the left.
+ * not read) and turns into 「思考了 N 秒」 once anything follows it. From a minute on N reads as minutes
+ * and seconds (lib/duration.ts). The chevron says it opens; opened, the text sits behind a rule on the
+ * left, drawn as Markdown by the same renderer as a reply (muted, with the same limits on images and
+ * links), and a body taller than a few lines stops at a fixed height with 「显示更多」.
  */
 export function ThinkingBlock(props: ReasoningMessagePartProps): JSX.Element | null {
   const { t, i18n } = useTranslation()
@@ -49,8 +55,8 @@ export function ThinkingBlock(props: ReasoningMessagePartProps): JSX.Element | n
         ? t('status.thinking')
         : t('thinking.label')
       : live
-        ? t('thinking.live', { seconds })
-        : t('thinking.took', { seconds })
+        ? t('thinking.live', { duration: formatDuration(t, seconds) })
+        : t('thinking.took', { duration: formatDuration(t, seconds) })
   return (
     <div
       data-testid="thinking-block"
@@ -82,12 +88,18 @@ export function ThinkingBlock(props: ReasoningMessagePartProps): JSX.Element | n
         )}
       </button>
       {open ? (
-        <p
-          data-testid="thinking-text"
-          className="ml-1.5 border-l-2 border-border-default pl-3 whitespace-pre-wrap"
+        <ClampBox
+          rule={THINKING_CLAMP}
+          testId="thinking-text"
+          className="ml-1.5 border-l-2 border-border-default pl-3"
+          toggleClassName="ml-5"
         >
-          {props.text}
-        </p>
+          <Markdown
+            text={props.text}
+            running={live}
+            className="font-sans text-[length:var(--t-size-ui-sm)] leading-[var(--t-leading-ui-sm)] text-text-muted"
+          />
+        </ClampBox>
       ) : null}
     </div>
   )

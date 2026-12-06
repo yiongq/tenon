@@ -395,7 +395,11 @@ for (const locale of ['en', 'zh-CN'] as const) {
       const line = page.getByTestId('status-line')
       // Sent, and nothing back yet: the line says the model is thinking.
       await expect(line).toHaveAttribute('data-state', 'thinking')
-      await expect(line).toHaveText(copy.thinking)
+      // The state word is there once for a screen reader; the phrase on screen is a separate,
+      // hidden-from-it span that changes while the model is slow to answer.
+      await expect(line.locator('.sr-only')).toHaveText(copy.thinking)
+      await expect(line.getByTestId('status-phrase')).toHaveText(copy.thinking)
+      await expect(line.getByTestId('status-phrase')).toHaveAttribute('aria-hidden', 'true')
       beforeAnything.resolve()
       // Thinking, held: the block, still the tail, says so with its time; the line steps aside, so
       // 「思考中」 is on screen once, not twice.
