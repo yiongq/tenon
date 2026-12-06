@@ -199,6 +199,12 @@
   },
   "thread": {
     "empty": "开始对话",
+    "greetingMorning": "上午好，想做点什么？",
+    "greetingAfternoon": "下午好，想做点什么？",
+    "greetingEvening": "晚上好，想做点什么？",
+    "starterFolder": "帮我梳理一下这个文件夹里有什么",
+    "starterRewrite": "把下面这段话改得更清楚",
+    "starterExplain": "解释一个我不懂的概念",
     "you": "你",
     "assistant": "Tenon",
     "generating": "生成中…",
