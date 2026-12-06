@@ -965,7 +965,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 - §10 清单逐条
 - 会话列表、编辑重发、分支
 - 记忆、知识库按 §6.3 简化版；本地版定时任务；Projects 页
-- **会话与基础可用**（[session-basics](../features/session-basics/spec.md)，ready）：2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份
+- **会话与基础可用**（[session-basics](../features/session-basics/spec.md)，implemented）：2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份
 - **Research（深度检索）**（2026-09-17 补；此前 parity 审计误归为「不做」，并非 owner 决定）：编排者 + 并行子 agent + 引用后置，架构照 Anthropic 公开的多 agent 检索系统文章（orchestrator-worker、子 agent 各自独立上下文、按题目复杂度定并行度与预算、引用由单独一步补），内部提示词不公开，自己写；数据源 = 网络搜索 + 已授权连接器；UI 照 `docs/ux/parity-audit-2026-09-12.md` 的「深度检索卡 / 检索面板」四行与录屏 02；前置：阶段 2 子 agent 契约与提示层、阶段 5 连接器与右面板；成本约为普通对话十倍以上，必须提示缓存 + 单次预算上限
 - **读**：§9 拆解方法、§10 打磨清单
 - **验收**：§10 清单逐项打钩；键盘可达性与 reduced-motion 降级通过检查；空 / 加载 / 错误态每个界面各有截图对照；一个需要 5 次以上检索的问题得到带引用的报告，来源面板可下钻到正文上标；中途停止保留已收集的来源与部分报告
@@ -1106,7 +1106,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 4c | [06-approval-modes](06-approval-modes/spec.md) | 审批档位 | implemented | 自动档免问能还原的改动与沙箱里的命令，撤不回与按规则拦的照问（06 D1–D10） |
 | 5 | `07`（目录待起草） | 扩展层、MCP Apps 和 Artifacts | 规划中 | Skills、Plugins 和 Connectors 复用已有权限与 OAuth |
 | 6 | 待起草 | 聊天体验、记忆、知识库和 Research | 规划中 | Research 有单次预算上限 |
-| 6（原 4d） | [session-basics](../features/session-basics/spec.md) | 会话与基础可用：侧栏置顶与最近、全部会话页（搜标题、多选）、改名、置顶、未读、归档、真删除、历史上翻、出错不白屏 | ready | 2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份 |
+| 6（原 4d） | [session-basics](../features/session-basics/spec.md) | 会话与基础可用：侧栏置顶与最近、全部会话页（搜标题、多选）、改名、置顶、未读、归档、真删除、历史上翻、出错不白屏 | implemented | 2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份 |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
 | 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | implemented | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
@@ -1197,3 +1197,4 @@ Claude Desktop 的概念 → Tenon 的实现：
 - CI 上偶发失败、重跑就绿、原因没查的两例：`apps/desktop/test/evals-runner.test.ts` 的「stops a cancelled run the same way…」（2026-12-04，PR #121 首跑红，与当次改动无关，待查时序）；`apps/desktop/test/snapshots.test.ts` 的「05 验收 14、45: a later published capture…」（2026-12-05，PR #126 首跑 ENOENT，之后没再红） · lead · 再红时 · session-basics 段 1 的 PR #121 CI 与段三期间的 CI
 - session-basics 评审留下的小项：（一）侧栏的行是 `role="link"` 的 div、里面嵌着「…」按钮（axe 的 nested-interactive）；要么把按钮挪出链接、用定位叠上去，要么写明接受（段三的页上的行也是这个结构，没有定）（待定；session-basics 段二评审第 1 轮）；（二）将来开第二个窗口时，另一个窗口删掉的会话会留在本窗口的列表里（`mergePage` 保留不在那一页里的行），要加跨窗口的删除通知或整表重读（开第二个窗口之前；session-basics 段二评审第 1 轮）；（三）改名、标记失败时列表静默回滚，用户只看到标题或圆点闪回，没有一句说明；spec 没要求文案（做界面报错的统一样式时；session-basics 段二评审第 1 轮） · lead · 各项括号里写的时机 · session-basics 段二评审（另记）
 - session-basics 收尾留下的小项：（一）全部会话页的行没有窗口化：行数到几千时每行一个菜单根，画起来会慢；session-basics 的资源预算只管读与删，不管画。先在 5000 行的夹具上量首次渲染，量出慢再做（量过之后；段三评审）；（二）消息区出错后点「重新载入」，按钮随出错界面卸掉，焦点落到页面上；可以落到输入框，spec 没写（待定；段四复审第 2 轮）；（三）`session.rename`、`session.mark` 答的行走列表的取数路径（`apps/desktop/src/main/session.ts` → `rowsOf`，从所问会话里最新的 head 往回走，一步 `ROWS_STEP` 50 行），目标行的 head 时间离得远时要多走几步；一次批量只走一趟，最坏的一批横跨整张表，约等于读完整张列表再加约 4 倍的摘要行读；常见的改名与标记刚看过的会话，走一步就找到。没见到慢，spec 没给这两条路由定预算。真慢时先试把 `ROWS_STEP` 提到 200，再议给端口加按 id 的读（要 owner 点名）（见到慢时；段二） · lead · 各项括号里写的时机 · session-basics 段二至段四评审与收尾（另记）
+- session-basics 验收时留下的小项：（一）全部会话页行多时慢：量过了（session-basics 的 evidence.md「实测 · 2026-12-06」），1000 行约 0.55 秒，5000 行边读边开约 22 秒、原因没定位；owner 定了不拦、以后再修；修之前先定位边读边开那一段，再议上一条（一）的窗口化（owner 说修时）；（二）全部会话页批量删除进行中点「关闭」后焦点落到 body，spec 没写这一刻的焦点去处，走查没演到；owner 定了先不改（owner 说改时）；（三）`spec-check` 的 tamper 把二进制夹具 `sessions-v2.db` 当成「被删」误报，靠 session-basics 的 log.md 里一行理由过；根治要改检查脚本，是门禁文件（owner 点名时）；（四）删除失败的侧栏提示没有 e2e：主进程没有回「没删掉」的注入口，只由 `session-basics-boxes.test.ts` 的 `afterDelete` 用例守（给删除加故障注入口时） · lead · 各项括号里写的时机 · session-basics 的 plan Open（验收时挪来）
