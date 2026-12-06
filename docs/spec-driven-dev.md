@@ -2,7 +2,7 @@
 
 > 下面两个标记之间的内容由 sdd skill 管理，升级时会被整块换掉，不要手改。本项目自己的规则写在后面的「本项目补充」。
 
-<!-- sdd:process v=2.6.0 tier=standard modules=roadmap,architecture,index,decisions,replace,notes hash=629569406b2c -->
+<!-- sdd:process v=2.7.0 tier=standard modules=roadmap,architecture,index,decisions,replace,notes hash=6e272dbbabe7 -->
 ## 术语
 
 - **owner**：本项目的主人。**agent**：在本项目里干活的 Claude，包括主会话和它派出的子 agent。
@@ -32,7 +32,7 @@
 
 | | lite | standard | heavy |
 |---|---|---|---|
-| spec 全文 | 不超过 3 千字符 | 不超过 1.5 万 | 不超过 2.5 万；超了按子阶段拆，比如 4a、4b |
+| spec 全文 | 不超过 3 千字符 | 不超过 1.5 万 | 不超过 2.5 万；起草时估下来会超的，先拆成几份再写，比如 4a、4b |
 | 给你看的一页 | 不单设，整份 spec 都用平常话写 | spec 第一节，不超过 40 行 | 同左 |
 | plan.md | 不超过 3 千字符 | 不超过 1 万 | 不超过 3 万 |
 | AGENTS.md | 不超过 40 行（含核心块） | 不超过 200 行，且不超过 24 KiB | 同左 |
@@ -61,6 +61,7 @@ draft ──owner 批──► ready ──owner 验收──► implemented（�
 - 验收时，agent 操作真的应用或产物，带 owner 把「怎么算做完」和所有（人工）条目走一遍，owner 在旁边看。每做一步，agent 说一句现在做什么、该看到什么；owner 觉得不对就当场说，agent 停下来记下。每个场景要 owner 明确说对或不对，笼统的一句「通过」不算。
 - 走查全程录制、可以回放，当作依据：有界面的用测试工具自带的录制；没有界面的项目，agent 当着 owner 的面跑命令，命令和原始输出原样留档。有问题就改，改完只重放受影响的那一段。录制不进仓库，放 `.sdd/local/walkthrough/<spec 目录名>/`，留到这份 spec 改成 implemented。
 - 走查要 owner 在场，应用要在 owner 看得到的地方跑起来；项目里有「不在 owner 的机器上起应用」这类规矩的，这一步要 owner 当次同意。走查用到的场景同时要有自动测试守着。自动生成的报告可以当 CI 的附带产物，不是验收的依据，也不要求做。细则见 skill 的 `references/walkthrough.md`。
+- 收尾只开一个 PR：走查记录、走查之后 owner 定下的事、跟进事项的去处、改 Status 和 Approved，放在同一个 PR 里，独立评审一次。这个 PR 等走查走完、owner 点名改 implemented 的那句话拿到之后再开；评审指出记录有错，就在这个 PR 里更正。走查中发现要改代码的，先另开 PR 改完、重放受影响的那一段，再开收尾的 PR。
 - 验收时顺带核对 README 里的启动命令还能跑；`--status` 同时列出这份 spec 放宽过的测试和理由。要留底的截图放 `<spec 文件夹>/walkthrough/`，文件名带验收号，log.md 按文件名引用；公开仓库里只放用假数据拍的。
 
 ### 3. 状态与批准
@@ -444,5 +445,4 @@ standard、heavy 的 spec 按这个顺序排；lite 的 spec 没有第 1 节，�
 
 ### 待回流 skill
 
-- heavy 档的 spec 在起草时就估字数，估着要超上限就先按子阶段分开写：等写完、代码按节名引用了再拆，引用都要跟着改（session-basics 写到 32957 字符才发现，owner 定了不拆） · 出处：session-basics 的 log.md「验收 · 2026-12-06」
 - `tamper` 把读不出文本的二进制夹具当成「被删」误报（`sessions-v2.db`、`session-list.db`），现在靠 log.md 里一行「测试改动」理由过；检查脚本归 skill 管，在那边修 · 出处：session-basics 的 log.md 两行测试改动
