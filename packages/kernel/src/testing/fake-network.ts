@@ -33,7 +33,7 @@ export interface SseExchange {
   readonly gate?: StreamGate
 }
 
-/** A JSON response — including the error statuses later steps retry on (401, 429). */
+/** A JSON response, error statuses such as 401 and 429 included. */
 export interface JsonExchange {
   readonly kind: 'json'
   readonly body: unknown

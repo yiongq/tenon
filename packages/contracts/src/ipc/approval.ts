@@ -1,7 +1,7 @@
 /**
  * Approvals across IPC (spec 02 §答复与投递, §判决记录与摘要). Plan step 12 restates the decision
  * summary — the only half of a decision that crosses the boundary; the full record, its steps and
- * the layer that decided stay on the Tape (F8). The four `approval.*` routes arrive with plan steps
+ * the layer that decided stay on the Tape (F8). The four `approval.*` routes came with plan steps
  * 15 and 16.
  */
 import type { PendingRoot } from '@tenon-app/kernel'

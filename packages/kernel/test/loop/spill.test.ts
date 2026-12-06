@@ -5,8 +5,8 @@
  * the real Bash on a fake child, a call whose arguments failed validation — then what the model is
  * sent afterwards, and the chat profile's Read of the file.
  *
- * WebFetch has no executor until plan step 27, and the test registry's fake one only echoes its
- * input, which the Tape already holds in `tool/call`. So a connector tool, `web__fetch`, stands in:
+ * The test registry's fake WebFetch only echoes its input, which the Tape already holds in
+ * `tool/call`. So a connector tool, `web__fetch`, stands in:
  * it returns a page the way a fetch would — text, an image, more text — and its result reaches the
  * same check through the same `execute()` as every executed call's.
  */

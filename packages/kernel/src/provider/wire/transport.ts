@@ -94,8 +94,8 @@ export const ANTHROPIC_OFFICIAL_HOST = 'api.anthropic.com'
 
 /**
  * How long the byte-level watchdog waits for the next byte (01 修补 4): 180 s on the official
- * endpoint, 300 s everywhere else — the latter is Tenon's own value, to be calibrated by 02 plan
- * step 7's live measurement.
+ * endpoint, 300 s everywhere else — the latter is Tenon's own value, kept after 02 plan step 7's
+ * live measurement on Zhipu (its record「实测 A5」: the longest gap between chunks was 72 s).
  */
 export const IDLE_MS_OFFICIAL = 180_000
 export const IDLE_MS_OTHER = 300_000

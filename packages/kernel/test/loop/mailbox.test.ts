@@ -4,8 +4,7 @@
  * command judged in arrival order even while the one ahead of it is still prebuilding; nothing written
  * when a new round cannot start; the lease finished before `run-ended` goes out.
  *
- * The waiting states, recovery and the queue's insertion arrive in plan steps 15–17, and their cases
- * with them.
+ * The waiting states, recovery and the queue's insertion have their own test files.
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -417,8 +416,8 @@ describe('「重试」 on run-ended (plan step 20)', () => {
   })
 })
 
-describe('the commands that come with later steps', () => {
-  it('resume and recover have nothing to act on yet; answer and continue find nothing', async () => {
+describe('the commands on a session with nothing waiting', () => {
+  it('resume and recover have nothing to act on; answer and continue find nothing', async () => {
     const h = harness()
     expect(await h.service.resume({ rootSessionId: SESSION, origin: null })).toEqual({
       status: 'none',

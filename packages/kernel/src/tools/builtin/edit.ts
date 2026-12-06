@@ -1,5 +1,5 @@
 /**
- * Edit (spec 02 §内置工具与参数「Edit」). The executor lands with plan step 22: `old_string` is
+ * Edit (spec 02 §内置工具与参数「Edit」). `old_string` is
  * replaced only when it occurs exactly once, or every occurrence with `replace_all` (sdk-tools:854),
  * at the real path its decision placed (§「在不在工作区里」第 5 步), once that path, resolved again
  * before the file is read, still names itself (a path a link now leads away from is refused and

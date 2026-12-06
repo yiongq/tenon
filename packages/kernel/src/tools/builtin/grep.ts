@@ -1,5 +1,5 @@
 /**
- * Grep (spec 02 §内置工具与参数「Glob、Grep」). The executor lands with plan step 18: in process, over
+ * Grep (spec 02 §内置工具与参数「Glob、Grep」). It runs in process, over
  * `HostFs`, with a table of the common ripgrep types. Files are searched in path order; one that is
  * not text, too large or unreadable is skipped, as ripgrep skips it.
  *

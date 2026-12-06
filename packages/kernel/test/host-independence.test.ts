@@ -144,10 +144,9 @@ describe('kernel host independence', () => {
     expect(await bundleErrors('src/testing/index.ts')).toEqual([])
   }, 60_000)
 
-  it('bundles the pinned provider SDKs, including one no entry reaches yet', async () => {
-    // `openai` is a kernel dependency from step 10 on, but nothing imports it until the
-    // OpenAI-compatible adapter's stream() lands — so the pin would otherwise sit unproven
-    // against acceptance 8 until then, which is exactly when a `node:` reach would be expensive.
+  it('bundles each pinned provider SDK on its own', async () => {
+    // The entry bundle above reaches both through the wire adapters; bundling each package by
+    // itself says which one a `node:` reach came from.
     expect(await bundleImportErrors('openai')).toEqual([])
     expect(await bundleImportErrors('@anthropic-ai/sdk')).toEqual([])
   }, 60_000)

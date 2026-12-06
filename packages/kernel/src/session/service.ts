@@ -328,7 +328,7 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
  * neither, and `SessionServiceOptions` carries neither (§主进程与 kernel 的循环接口「测试与 6b」).
  */
 export interface TestServiceExtras {
-  /** Every builtin tool is a candidate, whatever the product offers yet; the value is its executor. */
+  /** Every builtin is a candidate, whatever `PRODUCT_BUILTINS` says; the value is its executor. */
   readonly tools?: TestToolRegistry
   /** Layer 3 readings, which phase 2 has no producer for (§不带 tools 的请求与冻结后的变化). */
   readonly userSetting?: (key: ToolKey) => UserToolSetting | null
@@ -338,7 +338,7 @@ export interface TestServiceExtras {
 
 /**
  * The test tool registry: keyed by builtin name. `'fake'` (the default for a missing key) is a fake
- * executor, `'real'` the landed executor of a tool not yet in the product table, `null` no
+ * executor, `'real'` the one this build has in `BUILTIN_EXECUTORS`, `null` no
  * implementation at all — the tool is still in the table, and a call closes as `tool-unavailable`.
  * The executors run from the per-round loop on (plan step 13).
  */

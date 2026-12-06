@@ -448,8 +448,8 @@ export type PermissionDecidedPayload = CallRef & {
   summary: DecisionSummary // 判定时由 summarize 算出，读取时不重算（§权限引擎 · Inspector 与判决记录）
   policyVersion: string // 本次判决唯一一次 policy.current() 的 version；unavailable 时记 'unavailable'（D4）
   // verdict 为 ask 时有：要投递的卡面，requestId、sessionId 投递时再补。The spec writes the last
-  // half as `Pick<ConfirmRequest, 'kind' | 'target'>`; `ConfirmRequest.target` arrives with plan
-  // step 5, and until then `{ target: ConfirmTarget }` is that same member spelled out.
+  // half as `Pick<ConfirmRequest, 'kind' | 'target'>`; `{ target: ConfirmTarget }` is its `target`
+  // member spelled out.
   confirm?: NonNullable<Decision['confirm']> &
     Pick<ConfirmRequest, 'kind'> & { target: ConfirmTarget }
   block?: Decision['block'] // verdict 为 deny 时有：拦截码和它的必填槽位（D5）
