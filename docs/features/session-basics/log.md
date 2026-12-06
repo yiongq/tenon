@@ -1304,3 +1304,22 @@ owner 原话「session-basics 改 implemented」（对话）。依据是 owner �
 plan 的 Open 里另有两条不是待办、是写法上的教训，不进「以后再说」，留在这里：
 - heavy 档的 spec 从起草就按子阶段分开写。session-basics 写到 32957 字符才发现超上限 25000，占字数的几节（§接口 各小节、§一直要成立的规矩）已被约 30 个文件按节名引用，拆或挪都要跟着改引用；owner 定了不拆（原话「不拆，记一笔」）。
 - 新加的测试若用拼出来的路径动态导入被改的模块，`vitest related` 找不到它，`--mutants` 会对那个突变退回全量门禁；导入写成静态的（6e86e52、93e1884 的做法）。
+
+## 评审 · 2026-12-06 · 审过 c9f28c1
+
+独立评审（新上下文，只读，对照 AGENTS.md 核心规则、docs/spec-driven-dev.md 与 third-party-licenses 的先例）：不通过，blocker 1、minor 3、建议 2。核对过没问题的：spec 只动了 Status、Approved、开放问题、修订记录四处，原话逐字一致；总参考两处都改了；旧 Open 六条都有去处；plan 第 10 步勾上，验收矩阵抽查 1、7、12、19、30、33 用例都在，32 标人工；log.md 只追加；本地 `trace` 那一条拦完全是本地没有测试报告造成的，CI 的 spec-check 会下载三份报告。没能核实：owner 原话；CI 上报告的实际结果。
+
+| 条 | 级 | 说的是什么 | 处置 |
+|---|---|---|---|
+| 1 | blocker | 两条教训只记在 log 里，下个会话用不上（细则 6「不要只写在 log」） | 改：测试导入写成静态的，进 AGENTS.md「Development」；heavy 档 spec 起草时按子阶段分开写，进 `docs/spec-driven-dev.md`「待回流 skill」，plan 交接的「下一步」也带上一句 |
+| 2 | minor | spec 新加的修订记录行缺第四栏（PR 号）；说结果在「实测 · 2026-12-06」，12-04 的 P2、P3 结果其实在 evidence.md「探针 P2、P3」 | 不改 spec：c9f28c1 之后 Status 已是 implemented，再动正文会被 `frozen` 拦（试过，拦了），也不绕门禁。在这里补记：那一行对应 PR #133；P2、P3 的结果在 evidence.md「探针 P2、P3」，冷热复测在「实测 · 2026-12-06」 |
+| 3 | minor | 上一节「验收」里先写「正文没动」、后面又写改了开放问题，前后打架；「按检查的要求」说过了，`later` 只报警 | 改：见下面更正（log 只追加，不回头改上一节） |
+| 4 | minor | plan「需要你：无」，交接却写「录像清不清由 owner 说」 | 改：plan 写成这个 PR 合并之后 lead 清掉 |
+| 5 | 建议 | evidence.md「全部会话页的渲染」还写「处理：等 owner 定」 | 改：指向 owner 的决定 |
+| 6 | 建议 | tamper 的误报也出在 `session-list.db`；检查脚本归 skill 管，根治应记「待回流 skill」，不用改本项目的门禁文件 | 改：从总参考「以后再说」那一行拿掉，记进「待回流 skill」 |
+
+## 验收 · 2026-12-06 · 验收记录的更正（评审之后）
+
+- spec 正文动了一处，不是「没动」：「开放问题」原来写「无」加一句已了结的说明，改成「（无）」，修订记录记了一行。`later` 检查对原来的写法只报警，不是要求；改它是为了不留警告。
+- plan 的 Open 六条的去处，以这一条为准：页行多时慢、批量删除的焦点、删除失败提示没有 e2e 三条在总参考「以后再说」（「session-basics 验收时留下的小项」一行）；测试导入写成静态的在 AGENTS.md「Development」；heavy 档 spec 按子阶段分开写、tamper 对二进制夹具的误报两条在 `docs/spec-driven-dev.md`「待回流 skill」；spec 超字数 owner 已定不拆。上一节末尾「留在这里」的两条教训因此不只在 log 里。
+- `docs/spec-driven-dev.md`「待回流 skill」原来的占位行「（暂无）」换成了两条，`tamper` 会为这一行报警；没有删改或放宽任何规则。
