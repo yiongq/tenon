@@ -544,7 +544,7 @@ Tape 是 append-only fact store，修正/压缩/handoff 都是新事实，绝不
 | **Plugin** | 一个包：`.claude-plugin/plugin.json` + `.mcp.json` + `commands/` + `skills/` + `agents/` + `hooks/` | **任何含插件包的 Git 仓库都能当 marketplace**（填 `owner/repo`）；sha256 完整性校验；三层优先级 managed MCP > 组织插件 > 用户扩展，用户层可整体关闭；**组件级开关**（装了插件仍能单独禁某个 skill / hook）；限额：包 200MB / 5000 文件 / 单市场 500 插件 / 25 个市场 | anthropics/knowledge-work-plugins（Apache-2.0）做格式样板 |
 | **Connector 声明** | 插件里**按角色而非厂商**声明连接器（`~~source control`、`~~chat`），安装时用户把角色绑定到具体 MCP（GitHub / Gitee；Slack / 飞书） | 声明不含凭证，OAuth 自己走；STANDALONE（无连接器也能用）/ SUPERCHARGED（连上更强）两级降级 | 同上 |
 | **Connector 目录** | 目录 + 三档标签 Verified / Community / Custom（**只影响展示，不影响运行时能力**） | **连接器身份绑目录 ID 不绑 URL**（服务商改 `/sse`→`/mcp` 不能让用户的连接掉成 Custom）；五类：第一方 / 远程 MCP / MCP Apps / .mcpb / 本地自托管 | Goose `documentation/static/servers.json`（静态 JSON，约 95 条）做最小版 |
-| **远程连接器 OAuth** | 填 URL → 探测并预填认证设置 → 认证三选一（Always / When asked / None）→ client 三选一（**CIMD 优先** / DCR 兜底 / 自带） | 必须校验授权响应 `iss`（RFC 9207）；凭证按 issuer 分键进 keychain；认证设置添加后不可改 | LibreChat `packages/api/src/mcp/`（OAuth 落地）；DeepChat `mcpClient.ts` 的 `authProvider` |
+| **远程连接器 OAuth** | 填 URL → 探测并预填认证设置 → 认证三选一（Always / When asked / None）→ client 三选一（**CIMD 优先** / DCR 兜底 / 自带；这是调研时 Claude Desktop 的顺序，Tenon 的实现是自带 client > CIMD > DCR，见 03 §客户端身份） | 必须校验授权响应 `iss`（RFC 9207）；凭证按 issuer 分键进 keychain；认证设置添加后不可改 | LibreChat `packages/api/src/mcp/`（OAuth 落地）；DeepChat `mcpClient.ts` 的 `authProvider` |
 | **.mcpb** | ZIP，唯一必需 `manifest.json`；`user_config` → 表单 → `sensitive` 进 keychain → spawn 时 `${...}` 插值 | "双击即装"成立的前提是**宿主自带 Node runtime**——所以 Electron（ADR-001）；`.dxt` 旧扩展名兼容 | mcpb `src/index.ts` + `MANIFEST.md` + `schemas/`（MIT） |
 | **Hooks** | 会话生命周期事件点挂脚本（`SessionStart / UserPromptSubmit / PreToolUse / PostToolUse / PermissionRequest / Stop / SessionEnd`） | 风险最高的组件；DeepChat 的做法是**只通知不改变决策**，第一版照此 | DeepChat `src/main/hook/events.ts` |
 | **Record a skill** | 录屏 + 口述 → 可复跑 skill（2026 新增） | 需屏幕录制 + 转写 + "demo 转结构化指令"管线 | 无参照，**阶段 7 后** |
@@ -789,7 +789,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 |---|---|---|---|
 | 1 | 流式滚动 | 输出时贴底；用户上翻后不被拽回 | use-stick-to-bottom ✅ |
 | 2 | 中文输入法回车 | 拼音选词时回车误发送 | `compositionstart`/`compositionend` 或 `event.isComposing` |
-| 3 | 长对话性能 | 几百条后卡顿 | 虚拟列表（TanStack Virtual），和贴底、动态高度配合 |
+| 3 | 长对话性能 | 几百条后卡顿 | 虚拟列表（TanStack Virtual），和贴底、动态高度配合；session-basics 定了先不做（要改消息流的布局，单开），翻到头的长会话会变慢，写在它的「代价和已知限制」 |
 | 4 | 流式 Markdown | 逐字重排闪烁 | Streamdown |
 | 5 | 代码块、表格、公式 | 高亮、复制、横向滚动、LaTeX | Shiki、KaTeX；AI Elements |
 | 6 | 动效节奏 | 拖沓或生硬 | 参考 Linear、Things 3；只给"用户操作带来的变化"加动效 |
@@ -1077,7 +1077,6 @@ Claude Desktop 的概念 → Tenon 的实现：
 *第四版 rev2，2026-09-11：并入 DeepChat 与 sandbox-runtime 源码拆解结论。*
 *第四版 rev3，2026-09-12：项目定名 Tenon；整体审查后修 40 余处（矛盾、过时事实、悬空引用、个人语境）；补齐各阶段验收标准；定权限决策顺序表、等待模型、锚点压缩、HostAdapter.process；§15 移至上篇末；已定决策新增质量目标 / 仓库 / 分工 / 开发流程 / 多租户 / 内核壳分离；新增 §4.12 扩展层、§4.13 多租户与云端 host（含参考表）、§8.5 UX 最终形态、§13 仓库与发布规范、阶段 6b；railguard 边界（§4.11 ⑥、§4.12）；路线 A 依据改写为以质量目标为准。*
 
-
 # 总参考（sdd）
 
 ## 目标和不做
@@ -1125,7 +1124,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 模型请求不走系统代理与 `HTTPS_PROXY`，也不信任系统根证书；证书错误没有单独归类 · lead · 待定 · 2026-10-22 外部调研（另记）
 - 评测门禁只数记录不看结果：没有通过率阈值、没有 pass^k、不与上一版比、收下 dirty 工作区跑出的记录 · lead · 待定 · 2026-10-22 外部调研（另记）
 - 余额耗尽在运行时被当成「请求被拒」，与探测和智谱的判法不一致 · lead · 待定 · 2026-10-22 外部调研（另记）
-- 「投影版本变了就重建」没有实现，追加时还把游标上的版本号直接改成新版本（与 01 不符） · lead · 待定 · 2026-10-22 外部调研（另记）
+- spec 写了、产品没接上的：（一）「投影版本变了就重建」没有实现，追加时还把游标上的版本号直接改成新版本（与 01 不符；待定；2026-10-22 外部调研，另记）；（二）01 §哈希链 的 `verifyChain` 没有产品调用方，没有入口会要求校验（做诊断或导出入口时）；（三）05 验收 10、31 的「快照降级时消息流里提示一次」没接上：`createDesktopHost` 建 `DesktopSnapshots` 时没传 `onDegraded`（下一份动快照或消息流的 spec）；（四）`sqlite-store.ts` 的 `sqlite_master`（`readSchemaVersion`）与 `BEGIN IMMEDIATE`（`transact`）两处方言差异没进 `check-tape-schema.mjs` 的方言映射表（阶段 6b 写 Postgres 那一侧的 store 之前） · lead · 各项括号里写的时机 · 各项括号里的出处；（二）至（四）PR #135 对照
 - 更正本文件 §3、§14 的许可证记录（Cline 是 Apache-2.0；mcpb 与 ext-apps 新贡献是 Apache-2.0；Vercel AI Elements 已弃用，改指 shadcn 的 AI 组件），§11 要排除依据外泄源码写成的材料；动手前先对一手来源复核 · lead · 待定 · 2026-10-22 外部调研（另记）
 - CLA 文本与 cla-assistant 上线；上线前外部 PR 只审不合 · owner · 第一个外部 PR 出现前 · ADR-002 后续动作；00 plan
 - 「包管理器」预设加「npm 镜像地址」，填了就设 registry 并把镜像域名加进白名单（要改 04 不变量 3）；现在可用项目里的 .npmrc 绕过 · lead · 待定，不挡 · 04 plan Open（owner 2026-10-14）
@@ -1146,12 +1145,12 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 一个文件同时属于几类保护（如既是会被自动执行的位置、又有别的名字）时，审批卡只说第一类 · lead · 改审批卡格式的那一次（`sensitive-path` 的 facts 只有一个 category） · 05 第二段安全评审（log.md 2026-10-25）
 - spec-check 的 `--red-on-base`、`--mutants` 跑目标分支时跳过 04 的两组沙箱测试（`TENON_SANDBOX_TESTS=skip`），以后改沙箱的 heavy PR 在这两步上看不到沙箱用例的红 · owner（要 workflow 权限）· 让 CI 的 spec-check 一项也能起沙箱时 · PR #73 评审
 - kernel 加文件夹时带上主进程核过的真实路径、对不上就拒，关掉目录框或授权框之后到 kernel 解析之间的竞态窗口（要改 kernel 的 `WorkspaceChange`） · lead · 待定，06 之后单独加固 · 06 D44
-- 加「清空会话」入口时，用它的 e2e 守住 `index.ts` 把 `onRemoval` 接到文件夹授权的作废（现在产品里没有清空入口，这条接线走不到，单测守的是 `createSessionRemoval` 本身） · lead · 加清空入口的那份 spec · 06 第三段评审（2026-11-27，突变 e16）
+- 清空会话与撤回单条消息没有界面入口：`resetSession` 只有非安装版的 e2e 接缝能调（`apps/desktop/src/main/session-removal.ts` → `exposeSessionRemoval`）；`message/retracted`（01 R6 的「重新生成」也靠它）在产品代码里没有写入方，只有读的一侧（投影、重放、放行检查）。加清空入口时，用它的 e2e 守住 `index.ts` 把 `onRemoval` 接到文件夹授权的作废（现在这条接线走不到，单测守的是 `createSessionRemoval` 本身） · lead · 消息流那份 spec 起草时定做不做；加清空入口的那份 spec · 06 第三段评审（2026-11-27，突变 e16）；01 R6、§删除语义（PR #135 对照）
 - 让 Agent 调用也能出卡（例如策略给它加问的规则）之前，先让答复后的重判找得到 Agent 的执行器：现在出了卡又被批准的 Agent 调用会收口成 `tool-unavailable`，等于问了又拒 · lead · 让 Agent 出卡的那份 spec 之前 · 06 plan Open（2026-11-20 第二段复核）
 - 还原清单的「将还原 N 个」把默认保留的冲突也算进去（列了 6 个，实际还原 5 个、保留 1 个） · lead · 下次改还原清单时 · 05 第 23 步验收（2026-11-06）
 - [command-undo-copy](../features/command-undo-copy/spec.md)：命令的审批卡与工具行按快照的实情说改动能不能还原（原「命令的审批卡与工具行在可逆性为 `unknown` 时写『没法替你撤回』，同一轮结算行却是『可还原』」一行）
 - 06 第三段复审留下的三处测试缺口：`workspace.grant` 复核里 `!real.resolved` 那一支没有用例；设置「文件夹访问」列表经 `visible()` 没有用例（路径只由主进程写进 `folderAccess`）；`keepAccess` 的 `inSession` 过滤只在两步之间恰好被改时起作用、去掉它测试仍绿 · lead · 下次碰文件夹授权或设置列表时；不挡 · 06 plan Open（第三段复审，log.md 2026-11-28）
-- 06 验收 12 原文写「关机中回 `refused`」，desktop 实际由路由表先拒、IPC 回 `handler-failed`（06 §接口已说清，用例断言的是后者）；下一份改 06 的 spec 顺带改验收原文 · lead · 下一份动 06 的 spec · 06 plan Open（第三段复审）
+- implemented 的 spec 原文与实现不符，下一份改它的 spec 顺带改原文：（一）06 验收 12 原文写「关机中回 `refused`」，desktop 实际由路由表先拒、IPC 回 `handler-failed`（06 §接口已说清，用例断言的是后者；06 plan Open，第三段复审）；（二）session-basics §未读、上翻、错误边界 写消息区错误边界「以会话 id 为 key」，实现是会话 id 加本会话「重新载入」的次数（`App.tsx` → `App` 的 `reloads`：按 id 重开同一个会话时 key 得变，出错的那层才会扔掉，见该 spec 修订记录 2026-12-05 澄清①；PR #135 对照） · lead · 下一份动 06 或 session-basics 的 spec · 各项括号里的出处
 - 父路径被默认保留的文件占着时，下面的路径放回失败、它们被搬走的那份照删（已写进 05 §已知限制与代价与 SECURITY.md）；可以照 D70 的原则把这类路径算作「这次默认不放回起点」，起点进比对表 · lead · 下次改还原清单的计算时；不挡 · 05 第 18.3 步复核 Y1（第 20 步第四轮复核补：`mv x y; mkdir x; 写 x/a` 后你又改了 `x/a`，默认还原也是这一类，`y` 照删、`x` 放不回，起点只剩快照）
 - 还原清单里，05 D66、D67 传播出来的冲突目录与它下面的文件分开问：只覆盖目录、保留文件时目录记进 `failed`（起点没被搬走时不丢数据，搬走的见上一行）；让目录的选项跟随子项，或在 `failed` 原因里写明「里面还有保留的文件」 · lead · 下次碰还原清单时 · 05 第三段第五轮复核 X5
 - 还原清单里读不了的新目录：预览已进跳过，第一次确认却回 `stale`（拍还原前那张时把它下面的子项写成排除，previewKey 变了），第二次才成；8a31290 上预览列成删除加冲突，第一次确认同样回 `stale` · lead · 下次改还原清单的计算时；不挡 · 05 第 20 步第四轮复核
@@ -1198,3 +1197,4 @@ Claude Desktop 的概念 → Tenon 的实现：
 - session-basics 评审留下的小项：（一）侧栏的行是 `role="link"` 的 div、里面嵌着「…」按钮（axe 的 nested-interactive）；要么把按钮挪出链接、用定位叠上去，要么写明接受（段三的页上的行也是这个结构，没有定）（待定；session-basics 段二评审第 1 轮）；（二）将来开第二个窗口时，另一个窗口删掉的会话会留在本窗口的列表里（`mergePage` 保留不在那一页里的行），要加跨窗口的删除通知或整表重读（开第二个窗口之前；session-basics 段二评审第 1 轮）；（三）改名、标记失败时列表静默回滚，用户只看到标题或圆点闪回，没有一句说明；spec 没要求文案（做界面报错的统一样式时；session-basics 段二评审第 1 轮） · lead · 各项括号里写的时机 · session-basics 段二评审（另记）
 - session-basics 收尾留下的小项：（一）全部会话页的行没有窗口化：行数到几千时每行一个菜单根，画起来会慢；session-basics 的资源预算只管读与删，不管画。先在 5000 行的夹具上量首次渲染，量出慢再做（量过之后；段三评审）；（二）消息区出错后点「重新载入」，按钮随出错界面卸掉，焦点落到页面上；可以落到输入框，spec 没写（待定；段四复审第 2 轮）；（三）`session.rename`、`session.mark` 答的行走列表的取数路径（`apps/desktop/src/main/session.ts` → `rowsOf`，从所问会话里最新的 head 往回走，一步 `ROWS_STEP` 50 行），目标行的 head 时间离得远时要多走几步；一次批量只走一趟，最坏的一批横跨整张表，约等于读完整张列表再加约 4 倍的摘要行读；常见的改名与标记刚看过的会话，走一步就找到。没见到慢，spec 没给这两条路由定预算。真慢时先试把 `ROWS_STEP` 提到 200，再议给端口加按 id 的读（要 owner 点名）（见到慢时；段二） · lead · 各项括号里写的时机 · session-basics 段二至段四评审与收尾（另记）
 - session-basics 验收时留下的小项：（一）全部会话页行多时慢：量过了（session-basics 的 evidence.md「实测 · 2026-12-06」），1000 行约 0.55 秒，5000 行边读边开约 22 秒、原因没定位；owner 定了不拦、以后再修；修之前先定位边读边开那一段，再议上一条（一）的窗口化（owner 说修时）；（二）全部会话页批量删除进行中点「关闭」后焦点落到 body，spec 没写这一刻的焦点去处，走查没演到；owner 定了先不改（owner 说改时）；（三）删除失败的侧栏提示没有 e2e：主进程没有回「没删掉」的注入口，只由 `session-basics-boxes.test.ts` 的 `afterDelete` 用例守（给删除加故障注入口时） · lead · 各项括号里写的时机 · session-basics 的 plan Open（验收时挪来）
+- 本项目补充有两条与实际不符，删改要 owner 点名：（一）第 5 条「跑完两份 spec 再定 StrykerJS 进不进 CI」，05、06 都跑过，一直没定；仓库不放 Stryker 配置，每次由评审临时配，CI 重跑的是 `spec-check.py --mutants` 跑的登记突变；（二）第 7 条「key 只从使用它的进程环境读」，评测运行器的智谱 key 却是先取环境、没有再取 `.env.local`（进程内解析，不写进 `process.env`；`apps/desktop/evals/models.ts` → `readKey`，docs/evals/README.md 照此写），只有官方 key 只认环境；要么把第 7 条改成「只在使用它的进程内读」，要么去掉这个回退 · owner · 待定，不挡 · docs/spec-driven-dev.md「本项目补充」第 5、7 条；PR #135

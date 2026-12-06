@@ -1,7 +1,7 @@
 /**
- * The evals gate (spec 02 §评测集与测试宿主「门禁」): `pnpm evals:gate`, a merge condition in CI once
- * the eval baseline is built (plan step 34), never in pre-commit. Until then it is written and
- * skipped: plain `pnpm test` does not set TENON_EVALS_GATE.
+ * The evals gate (spec 02 §评测集与测试宿主「门禁」): `pnpm evals:gate`, a merge condition in CI
+ * (the `ci` job of `.github/workflows/ci.yml`), never in pre-commit. Plain `pnpm test` does not set
+ * TENON_EVALS_GATE, so there it is skipped.
  */
 import { join } from 'node:path'
 import { PROMPT_LAYER_VERSION } from '@tenon-app/kernel'

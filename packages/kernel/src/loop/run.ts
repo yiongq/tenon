@@ -1199,7 +1199,9 @@ function routeOf(attempt: AttemptOutcome, maxTokens: number): Route {
 }
 
 function overflow(): RunEndReason {
-  // Compaction and its retry are plan step 30's; until then an overflow ends the Run.
+  // Never called today: both callers handle a context overflow before they reach `route.end`. The
+  // main request compacts and resends (`loop/compaction.ts`, at most COMPACT_RETRY_CAP times) and
+  // ends with its own count; the summary request ends at once. This end only keeps `routeOf` total.
   return { code: 'context-overflow', compactions: 0 }
 }
 

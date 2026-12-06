@@ -510,8 +510,9 @@ export function App(): JSX.Element {
           title={named.sessionId === conversation.sessionId ? named.title : ''}
           overlay={pageOpen ? <SessionsPage /> : undefined}
         >
-          {/* The message area's own error view (§错误边界): keyed by the session, so another one is drawn
-              afresh; the sidebar, the top bar and the boxes around it are not inside it. */}
+          {/* The message area's own error view (§错误边界): keyed by the session and `reloads`, so another
+              session or the error view's 「重新载入」 draws it afresh; the sidebar, the top bar and the
+              boxes around it are not inside it. */}
           <ErrorBoundary
             key={`${conversation.sessionId}:${String(reloads)}`}
             fallback={<MessageAreaError onReload={reloadMessageArea} onList={openPage} />}
