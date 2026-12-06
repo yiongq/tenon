@@ -55,6 +55,7 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 - Tell the owner before reading the keychain (macOS may prompt). Read a live key only for the command that uses it; never put it in `.env.local`, shell profiles or logs.
 - In a new worktree, run `pnpm install --frozen-lockfile && pnpm build` before tsc.
 - Batch pushes to a PR branch: each push cancels its previous e2e run.
+- Once the module under test exists, import it statically in its tests. `vitest related` cannot follow a dynamic import whose path is built at run time, and `--mutants` then falls back to the full gate for that mutant.
 
 ## Working with more than one agent
 

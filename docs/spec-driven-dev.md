@@ -444,4 +444,5 @@ standard、heavy 的 spec 按这个顺序排；lite 的 spec 没有第 1 节，�
 
 ### 待回流 skill
 
-（暂无）
+- heavy 档的 spec 在起草时就估字数，估着要超上限就先按子阶段分开写：等写完、代码按节名引用了再拆，引用都要跟着改（session-basics 写到 32957 字符才发现，owner 定了不拆） · 出处：session-basics 的 log.md「验收 · 2026-12-06」
+- `tamper` 把读不出文本的二进制夹具当成「被删」误报（`sessions-v2.db`、`session-list.db`），现在靠 log.md 里一行「测试改动」理由过；检查脚本归 skill 管，在那边修 · 出处：session-basics 的 log.md 两行测试改动
