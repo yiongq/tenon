@@ -33,10 +33,9 @@ import type { SubagentHandoff } from './subagent.js'
  *     lease is finished — so commands are judged in arrival order even when the first one is still
  *     prebuilding outside.
  *
- * Plan step 9 builds the executor, the leases and the new-round path of `send`; step 13 the Run's
- * rounds and its terminal task, and 「继续」. The other commands are declared and answer as if there
- * were nothing for them to do (there is not, yet). Plan step 15 adds the waiting states and the rest
- * of the timing rules, step 16 recovery and resume, step 17 the queue's insertion and auto-send.
+ * Plan step 9 built the executor, the leases and the new-round path of `send`; step 13 the Run's
+ * rounds, its terminal task and 「继续」; step 15 the waiting states and the rest of the timing rules;
+ * step 16 recovery and resume; step 17 the queue's insertion and auto-send.
  */
 import type { AbsolutePath, ConfirmRequest, HostAdapter } from '../host/adapter.js'
 import type { IdSource } from '../ids.js'

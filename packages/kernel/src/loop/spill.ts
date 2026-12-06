@@ -18,9 +18,9 @@ export type SpillRecord = { file: string; bytes: number; sha256: string }
 
 /**
  * Past this many characters of text a result is written to disk. 02 plan step 34 kept this value
- * and the preview's below: the four runs of eval tasks 03 and 04 whose output spilled all answered
- * correctly, through Grep or Read on the file. No other value was tried
- * (docs/evals/calibration-2026-09-28.md).
+ * and the preview's below: the four runs of eval tasks 03 and 04 whose output spilled, all failed
+ * results, answered correctly through Grep or Read on the file. It compared no other value and no
+ * head-and-tail preview (docs/evals/calibration-2026-09-28.md).
  */
 export const SPILL_THRESHOLD_CHARS = 30_000
 /** How much of a spilled result the model sees: its head, a failed result's too (kept as above). */
