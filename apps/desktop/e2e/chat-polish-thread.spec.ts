@@ -228,7 +228,7 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
     await line.click()
     const details = ok.getByTestId('tool-row-details')
     await expect(details).toBeVisible()
-    expect(await details.evaluate((el) => animationOf(el.parentElement!))).toBe('unfold')
+    expect(await details.locator('xpath=..').evaluate(animationOf)).toBe('unfold')
     await expect.poll(() => chevron.evaluate((el) => getComputedStyle(el).rotate)).toBe('90deg')
     hold.resolve()
     await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
