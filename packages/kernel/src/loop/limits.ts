@@ -4,8 +4,9 @@
  * three STOP_* waits are the stop and Bash-timeout sequence's. Plan step 23 measured the first two
  * on two fork fixtures (apps/desktop/test/stop-tree.test.ts, which CI also runs on Linux); step 34
  * recorded nothing about the three, so they stay 待校准.
- * Child limits were approved in spec 02 Revisions (20). Step 34 kept both, on child runs far too
- * small to reach either (docs/evals/calibration-2026-09-28.md「步数与子 Run 用量口径」).
+ * Child limits were approved in spec 02 Revisions (20). Step 34 kept `SUBAGENT_STEP_LIMIT` and
+ * `SUBAGENT_TOKEN_LIMIT`, on child Runs far too small to reach either
+ * (docs/evals/calibration-2026-09-28.md「步数与子 Run 用量口径」).
  */
 export const STEP_LIMIT = 100 // 主会话，每条用户消息（H11 ownerNote）
 export const SUBAGENT_STEP_LIMIT = 30

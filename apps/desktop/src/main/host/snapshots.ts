@@ -71,7 +71,10 @@ export interface DesktopSnapshotsOptions extends GitPorts {
   gitPath?: string
   /** Test budgets use the same paths and real git, without allocating gigabytes or waiting minutes. */
   limits?: Partial<SnapshotLimits>
-  /** Host diagnostic, once per session. The product passes none, so no UI notice comes of it. */
+  /**
+   * Host diagnostic, once per session and state. 05 验收 10、31 ask for one notice in the message
+   * stream; the product passes no callback, so that notice is not wired.
+   */
   onDegraded?: (sessionId: string, state: 'file-only' | 'unavailable') => void
 }
 interface Session {

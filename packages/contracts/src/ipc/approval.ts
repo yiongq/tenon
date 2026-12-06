@@ -48,8 +48,8 @@ export const approvalRespond = defineRoute('approval.respond', {
 
 /**
  * What the root session shown waits on, or null: the approval card with its call's key, the row it
- * hangs under and the scope an allow grants (§调用的键与读写的数据). The question variant arrives with
- * AskUserQuestion (plan step 26).
+ * hangs under and the scope an allow grants (§调用的键与读写的数据). The `question` variant is
+ * AskUserQuestion's.
  */
 export const approvalCurrent = defineRoute('approval.current', {
   request: z.object({ sessionId: canonicalSessionIdSchema }),

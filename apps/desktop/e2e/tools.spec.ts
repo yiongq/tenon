@@ -27,7 +27,7 @@ const NEWLINE_MARK = '⏎'
 
 /**
  * Tool rows in the real shell (spec 02 §界面范围 `ToolRow`, `BlockedNotice`, `TurnSummaryLine`; plan
- * step 20: 旧 222; the Write and Edit cases came after).
+ * step 20: 旧 222; its write half is in write-card.spec.ts).
  */
 let fake: FakeAnthropic | undefined
 let tree: FolderTree | undefined

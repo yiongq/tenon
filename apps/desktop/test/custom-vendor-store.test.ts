@@ -846,7 +846,7 @@ describe('M6 §写入规则: one config lock per profile, config.json read again
 
 describe('M6 不变量 14: an instance key lives in the keychain only, under its tenant', () => {
   it('appears in no config.json, no provider.list response and no log line, failures included', async () => {
-    // 验收 8 (customVendor.list joins this in plan step 6).
+    // 验收 8 (customVendor.list's part is in custom-vendor-routes.test.ts).
     const h = await harness()
     const id = await created(h)
     expect([...h.keychain.values.keys()]).toEqual([`tenant:provider:${id}:apiKey`])
