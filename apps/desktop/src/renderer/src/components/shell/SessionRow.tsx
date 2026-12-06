@@ -8,6 +8,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { openedBy } from '@/lib/composer-focus'
+import type { OpenedBy } from '@/lib/composer-focus'
 import type { ListRow } from '@/lib/session-list'
 import { rowTitle } from '@/lib/session-list'
 import { shortcutAction, shortcutKeys } from '@/lib/session-menu'
@@ -20,7 +22,8 @@ export interface SessionRowProps {
   readonly row: ListRow
   /** The session the message area shows. */
   readonly current: boolean
-  readonly onOpen: (sessionId: string) => void
+  /** `by`: a click is a pointer's press, Enter and Space are the keyboard's (`openedBy`). */
+  readonly onOpen: (sessionId: string, by: OpenedBy) => void
   /** `held`: the keyboard focus was on the row, or its menu open, when the action was taken. */
   readonly onAct: (action: MenuAction, sessionId: string, held: boolean) => void
 }
@@ -37,13 +40,14 @@ function mine(event: MouseEvent | KeyboardEvent): boolean {
  * A row of the sidebar (spec session-basics §侧栏): the title on one line, the unread dot on the right
  * and, once the pointer or the keyboard focus is on the row, 「…」 in its place. The whole row is the
  * click target and can take the focus: pressing it opens the session, and a single key does what the
- * row's menu item with that key does (§行菜单与快捷键). The full name is the title's `title`, which
- * is the name a pointer resting on the row gets.
+ * row's menu item with that key does (§行菜单与快捷键). A click leaves the keyboard in the message
+ * box, Enter or Space on the row leaves it on the row (row-click-focus). The full name is the
+ * title's `title`, which is the name a pointer resting on the row gets.
  */
 export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JSX.Element {
   const { t, i18n } = useTranslation()
   const name = rowTitle(row, i18n.language, t('session.untitled'))
-  const { arrived } = useSessionUi()
+  const { arrival } = useSessionUi()
   const titleId = useId()
   const unreadId = useId()
   const element = useRef<HTMLDivElement>(null)
@@ -55,15 +59,16 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
     ),
   )
 
-  // Pressing another session's row draws the sidebar anew for it; the new row takes the focus.
+  // Opening another session with a key draws the sidebar anew for it; the new row takes the focus.
+  // A pointer's press does not: the message box takes it (`composerMayTakeFocus`).
   useEffect(() => {
-    if (current && arrived(row.sessionId)) element.current?.focus()
-  }, [current, arrived, row.sessionId])
+    if (current && arrival(row.sessionId) === 'keyboard') element.current?.focus()
+  }, [current, arrival, row.sessionId])
 
   const onClick = (event: MouseEvent): void => {
     if (!mine(event)) return
     if ((event.target as Element).closest('[data-row-actions]') !== null) return
-    onOpen(row.sessionId)
+    onOpen(row.sessionId, openedBy(event.detail))
   }
 
   /** A single key on the row (or on its 「…」): the item it stands for, if any; whether it did one. */
@@ -82,7 +87,7 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
     if (!mine(event)) return
     if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault()
-      onOpen(row.sessionId)
+      onOpen(row.sessionId, 'keyboard')
       return
     }
     shortcut(event)

@@ -12,6 +12,7 @@ import { isHeldSend } from '@/lib/composer-keys'
 import { MODEL_BLOCK_KEY, switchTarget } from '@/lib/send-block'
 import { ModelMenu } from '@/components/composer/ModelMenu'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
+import { useSessionUi } from '@/runtime/session-ui'
 
 /**
  * spec.md「国际化」: "Composer 收到 Enter 时若 `KeyboardEvent.isComposing === true` 或
@@ -53,7 +54,8 @@ function isImeEnter(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
  * The editor starts at one row and grows with its text up to the smaller of 360px and half the
  * window's height, then scrolls inside; the box sits at the bottom of the column, so it grows upward.
  * A held Enter sends once (`isHeldSend`). Once drawn, the box takes the keyboard from nothing
- * (`composerMayTakeFocus`): the window opening, a new conversation and another session all draw it.
+ * (`composerMayTakeFocus`): the window opening, a new conversation and another session all draw it;
+ * a session opened with a key on its row leaves the keyboard to the row.
  */
 export function Composer(): JSX.Element {
   const { t } = useTranslation()
@@ -100,10 +102,12 @@ export function Composer(): JSX.Element {
   const focusInput = (): void => input.current?.focus()
   // The box is drawn anew for every session the window shows (the provider above is keyed by it): the
   // window opening, a new conversation, another session. Whether it takes the keyboard then is
-  // `composerMayTakeFocus`'s to say, and the only place it is asked.
+  // `composerMayTakeFocus`'s to say, and the only place it is asked; it is told how a row opened the
+  // session, if one did (`arrival`: kept until the commit that drew this box has run).
+  const { arrival, currentId } = useSessionUi()
   useEffect(() => {
-    if (composerMayTakeFocus(focusSceneOf(document))) input.current?.focus()
-  }, [])
+    if (composerMayTakeFocus(focusSceneOf(document), arrival(currentId))) input.current?.focus()
+  }, [arrival, currentId])
   const stopEl = useRef<HTMLButtonElement | null>(null)
   const stopRef = useCallback((el: HTMLButtonElement | null) => {
     // Detached while still in the document: if it held the focus, hand it on before it is removed.

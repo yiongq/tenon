@@ -29,6 +29,7 @@ import { LeaveRunDialog } from './components/shell/LeaveRunDialog'
 import { RenameDialog } from './components/shell/RenameDialog'
 import { SessionsPage } from './components/shell/SessionsPage'
 import { Thread } from './components/thread/Thread'
+import type { OpenedBy } from './lib/composer-focus'
 import { boxOpen as layerOpen, afterDelete, boxStillOpen } from './lib/session-boxes'
 import type { DeleteFlow, RowScope } from './lib/session-boxes'
 import { neighborOf, visibleOrder } from './lib/session-focus'
@@ -122,10 +123,14 @@ export function App(): JSX.Element {
     current.current = conversation.sessionId
   }, [conversation.sessionId])
   /**
-   * The session a press on its row is moving to: the sidebar is drawn anew for it (the shell remounts
-   * with every session), and its row takes the keyboard focus the press had.
+   * The session a press on a row is moving to, and how the press was made (row-click-focus). The sidebar
+   * and the message box are drawn anew for it (the shell remounts with every session) and ask for it
+   * (`arrival`): a key leaves the keyboard on the new row, a pointer's press puts it in the box. It
+   * lives from the press, through the leave question and the read of the session, until the commit
+   * that drew them; a press on the row of the session on screen, with the page over it, has no such
+   * commit and is read, and dropped, when the page goes (`pageWasOpen` below).
    */
-  const arriving = useRef<string | null>(null)
+  const arriving = useRef<{ readonly sessionId: string; readonly by: OpenedBy } | null>(null)
 
   /** Bumped by every move: an answer that arrives after a later move is not applied. */
   const moves = useRef(0)
@@ -133,8 +138,8 @@ export function App(): JSX.Element {
   const boxUp = useRef(false)
 
   const show = useCallback((next: Conversation) => {
-    // Another way in than the row that was pressed (a New Chat, the banner's 「回去」): no row to refocus.
-    if (arriving.current !== next.sessionId) arriving.current = null
+    // Another way in than the row that was pressed (a New Chat, the banner's 「回去」): no press to tell.
+    if (arriving.current?.sessionId !== next.sessionId) arriving.current = null
     superseded.current = true
     moves.current += 1
     setRestoring(false)
@@ -324,22 +329,23 @@ export function App(): JSX.Element {
     applyUnread({ type: 'opened', sessionId: current.current })
   }, [applyUnread])
   const openSession = useCallback(
-    (sessionId: string) => {
+    (sessionId: string, by: OpenedBy) => {
       const step = rowPress(sessionId, current.current, pageUp.current)
       if (step === 'return') {
+        arriving.current = { sessionId, by }
         closePage()
       } else if (step === 'switch') {
-        arriving.current = sessionId
+        arriving.current = { sessionId, by }
         switchTo(sessionId)
       }
     },
     [switchTo, closePage],
   )
-  const arrived = useCallback((sessionId: string): boolean => {
-    if (arriving.current !== sessionId) return false
-    arriving.current = null
-    return true
-  }, [])
+  const arrival = useCallback(
+    (sessionId: string): OpenedBy | null =>
+      arriving.current?.sessionId === sessionId ? arriving.current.by : null,
+    [],
+  )
   /**
    * Once the sidebar is drawn again: the focus on a row, else on the first group's name, else (no
    * group is left either) on 「新对话」, so it never drops to the page body.
@@ -353,20 +359,37 @@ export function App(): JSX.Element {
   /**
    * The page was put away (Back, Esc, a row, 「新对话」): the element the focus was on is gone, so it goes
    * to the sidebar's row of the session now on screen, else 「查看全部」, else the message box
-   * (`pageCloseFocus`). Taken once the shell is drawn again, which a move to another session remounts.
+   * (`pageCloseFocus`); a pointer's press on a row goes to the message box (row-click-focus). Taken
+   * once the shell is drawn again, which a move to another session remounts.
    */
   const pageWasOpen = useRef(false)
   useEffect(() => {
     const closed = pageWasOpen.current && !pageOpen
     pageWasOpen.current = pageOpen
     if (!closed) return
+    // Only a press that moved the window to the session now on screen, or returned to it, is this
+    // page's press: Esc or 「返回」 while a move is still being read is not.
+    const pressed = arriving.current?.sessionId === current.current ? arriving.current.by : null
+    if (pressed !== null) arriving.current = null
     requestAnimationFrame(() => {
       const row = currentRowElement()
       const viewAll = viewAllButton()
-      const target = pageCloseFocus({ row: row !== null, viewAll: viewAll !== null })
-      ;(target === 'row' ? row : target === 'view-all' ? viewAll : composerInput())?.focus()
+      const box = composerInput()
+      const target = pageCloseFocus({
+        row: row !== null,
+        viewAll: viewAll !== null,
+        // No box to give it to (the message area's error view): the page's usual place.
+        pointer: pressed === 'pointer' && box !== null,
+      })
+      ;(target === 'row' ? row : target === 'view-all' ? viewAll : box)?.focus()
     })
   }, [pageOpen])
+  // Whatever draws for the session moved to has asked `arrival` by the time this runs (a parent's
+  // effect runs after its children's): the press is spent. Declared after the page's effect, which
+  // reads it first.
+  useEffect(() => {
+    arriving.current = null
+  }, [conversation.sessionId])
   const act = useCallback(
     (action: MenuAction, sessionId: string, held = false, from: RowScope = 'sidebar') => {
       switch (action) {
@@ -434,7 +457,7 @@ export function App(): JSX.Element {
       toggleGroup,
       rowOf: (sessionId) => listState.rows.find((row) => row.sessionId === sessionId),
       open: openSession,
-      arrived,
+      arrival,
       act,
       rename: (sessionId, title) => {
         void list.rename(sessionId, title)
@@ -457,7 +480,7 @@ export function App(): JSX.Element {
       folded,
       toggleGroup,
       openSession,
-      arrived,
+      arrival,
       act,
       list,
       pageOpen,
