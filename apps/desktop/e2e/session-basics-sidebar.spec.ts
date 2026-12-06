@@ -264,7 +264,10 @@ test('session-basics 验收 8: New Chat from the menu bar asks once over an open
     await rowOf(page, 'MIDX').focus()
     await page.keyboard.press('r')
     await expect(rename).toBeVisible()
+    // The box takes the keyboard a moment after it shows; keys sent before that go nowhere.
+    await expect(page.getByTestId('rename-input')).toBeFocused()
     await page.keyboard.type('abc')
+    await expect(page.getByTestId('rename-input')).toHaveValue('abc')
     await newChatFromMenu(app)
     await page.waitForTimeout(400)
     await expect(leave).toHaveCount(0)
