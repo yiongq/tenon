@@ -10,9 +10,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-/* Streamdown 的逐段淡入（助手正文流式时新到的文字）：关键帧与 `[data-sd-animate]` 规则在它自己的样式表里，
-   不是 Tailwind 工具类，@source 扫不到。减动效在文件末尾关掉。 */
-@import 'streamdown/styles.css';
 @import './tokens.css';
 @import './fonts.css';
 
@@ -324,6 +321,33 @@ html[data-lang='zh'] {
 }
 :lang(zh) em {
   font-weight: var(--t-weight-semibold);
+}
+
+/* 流式时新到的文字逐字淡入：Streamdown 的 animate 插件把新字包进 `[data-sd-animate]`，并在行内样式里
+   给 `--sd-animation`（关键帧名 sd-fadeIn）、`--sd-duration`、`--sd-easing`、`--sd-delay`；关键帧与这条规则
+   要我们自己写（不是 Tailwind 工具类，@source 扫不到；不引它的样式表，免得多一条要列进第三方许可的 css 引用）。
+   列表项的圆点由浏览器画在 ::marker 上，包不了 span，也不认透明度动画，只能用颜色淡入。
+   只在回复流式时才有这些元素；减动效在文件末尾关掉。 */
+@keyframes sd-fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sd-markerIn {
+  from {
+    color: transparent;
+  }
+}
+[data-sd-animate] {
+  animation: var(--sd-animation, sd-fadeIn) var(--sd-duration, 150ms) var(--sd-easing, ease)
+    var(--sd-delay, 0ms) both;
+}
+[data-sd-animate-marker]::marker {
+  animation: sd-markerIn var(--sd-marker-duration, 150ms) var(--sd-marker-easing, ease)
+    var(--sd-marker-delay, 0ms) both;
 }
 
 /* 工具行进行中：句子自己流光，行尾不再写「进行中…」。渐变只用文字色令牌（次要色底、主色亮带），
