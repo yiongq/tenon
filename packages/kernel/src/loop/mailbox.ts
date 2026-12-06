@@ -443,7 +443,10 @@ export function createLoop(deps: LoopDeps): Loop {
   const messageSlice = tape.writer('message')
   const executionSlice = tape.writer('execution')
   const boxes = new Map<string, RootBox>()
-  /** Sub-agent session → root (§主进程与 kernel 的循环接口「mailbox」): filled from plan step 31. */
+  /**
+   * Sub-agent session → root (§主进程与 kernel 的循环接口「mailbox」): set when a child is opened,
+   * when `linkedChild` reads a root's open `parent_link`, and by `recover()` from `subagentOf`.
+   */
   const roots = new Map<string, string>()
   const rootOf = (sessionId: string): string => roots.get(sessionId) ?? sessionId
   /** The resumable set (§主进程与 kernel 的循环接口「recover」): filled by `recover()`, per root. */
@@ -480,10 +483,10 @@ export function createLoop(deps: LoopDeps): Loop {
   // ----- the executor --------------------------------------------------------------------------
 
   /**
-   * The mailbox of a root. Sub-agent sessions map onto their root in plan step 31; until then every
-   * session is its own root. A box that falls idle is dropped (see `pump`), and every post happens
-   * either synchronously after this call or while the box holds a live lease, so no caller ever
-   * posts to a dropped box.
+   * The mailbox of a root. A sub-agent's Runs are in its root's box, and `rootOf` maps its session
+   * id there (an id not in `roots` is its own root; there are two layers only). A box that falls
+   * idle is dropped (see `pump`), and every post happens either synchronously after this call or
+   * while the box holds a live lease, so no caller ever posts to a dropped box.
    */
   function mailboxOf(rootSessionId: string): RootBox {
     let box = boxes.get(rootSessionId)

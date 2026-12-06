@@ -12,7 +12,7 @@ import { ANSWER as ZH_ANSWER } from '../checks/03-long-log-zh.js'
 import { ANSWER as EN_ANSWER } from '../checks/04-long-log-en.js'
 import { fixturePath, runNode } from '../checks/support.js'
 
-/** packages/kernel/src/loop/spill.ts. Both are 暂定 until plan step 34; keep these in step. */
+/** Copies of the two constants in packages/kernel/src/loop/spill.ts; keep these in step. */
 const SPILL_THRESHOLD_CHARS = 30_000
 const SPILL_PREVIEW_CHARS = 2_000
 

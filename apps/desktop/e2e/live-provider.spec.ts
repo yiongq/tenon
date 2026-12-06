@@ -289,7 +289,7 @@ const AGENT_MODELS = [...new Set([pick('TENON_LIVE_ZHIPU_MODEL') ?? 'glm-5.3-fla
 const AGENT_MAX_TOKENS = '8192'
 /** One model turn, thinking included. Generous: a slow turn is not what these cases test. */
 const TURN_MS = 180_000
-/** Past the window in which clicks on a card that just appeared are ignored (plan step 34 retunes it). */
+/** Past the window in which clicks on a new card are ignored (the window is 暂定，没校准). */
 const PAST_CLICK_GUARD_MS = APPROVAL_CLICK_GUARD_MS + 200
 const RECORD_DIR = LIVE ? pick('TENON_LIVE_RECORD_DIR') : undefined
 
