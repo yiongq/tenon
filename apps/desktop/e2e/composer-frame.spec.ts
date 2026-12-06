@@ -37,6 +37,11 @@ async function rectOf(locator: Locator): Promise<Rect> {
   return box
 }
 
+/** The room an element keeps clear at its left edge, in CSS px. */
+function leftPadOf(locator: Locator): Promise<number> {
+  return locator.evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingLeft))
+}
+
 function expectSamePlace(a: Rect, b: Rect): void {
   for (const key of ['x', 'y', 'width', 'height'] as const) {
     expect(Math.abs(a[key] - b[key]), key).toBeLessThan(0.5)
@@ -251,11 +256,12 @@ for (const [locale, first, expected, second] of [
     try {
       const { page } = firstLaunch
       const title = page.getByTestId('app-title')
-      // No session yet: the bar is empty, and 「Tenon」 is on screen once, in the sidebar.
+      // No session yet: the bar is empty, and the window does not spell the app's name on its own
+      // anywhere (the sidebar's head carries none).
       await expect(title).toHaveCount(0)
       await expect(page.getByTestId('topbar')).toHaveText('')
-      await expect(page.getByText('Tenon', { exact: true })).toHaveCount(1)
-      await expect(page.getByTestId('brand')).toHaveText('Tenon')
+      await expect(page.getByText('Tenon', { exact: true })).toHaveCount(0)
+      await expect(page.getByTestId('sidebar-head')).toHaveText('')
 
       await send(page, first)
       await expect(title).toHaveText(expected)
@@ -334,10 +340,11 @@ test('on macOS the title bar is hidden: the sidebar runs to the top, clears the 
     expect(chrome).toBe(0)
     const sidebar = await rectOf(page.getByTestId('sidebar'))
     expect(sidebar.y).toBe(0)
-    // The lights sit in the first ~72px: the brand and the collapse button start after them.
-    expect((await rectOf(page.getByTestId('brand'))).x).toBeGreaterThanOrEqual(76)
+    // The lights sit in the first ~72px: the head keeps that room clear, and its button is past it.
+    const header = page.getByTestId('sidebar-head')
+    expect(await leftPadOf(header)).toBeGreaterThanOrEqual(72)
+    expect((await rectOf(page.getByTestId('sidebar-collapse'))).x).toBeGreaterThanOrEqual(76)
     // The header is the window's handle, its button is not.
-    const header = page.getByTestId('brand').locator('xpath=..')
     expect(await dragRegion(header)).toBe('drag')
     expect(await dragRegion(page.getByTestId('topbar'))).toBe('drag')
     expect(await dragRegion(page.getByTestId('sidebar-collapse'))).toBe('no-drag')
@@ -403,7 +410,7 @@ test('on Windows and Linux the native frame stays: no drag region and no room ke
   try {
     expect(await platformOf(page)).toBe(process.platform)
     expect(await dragRegion(page.getByTestId('topbar'))).not.toBe('drag')
-    expect((await rectOf(page.getByTestId('brand'))).x).toBeLessThan(40)
+    expect(await leftPadOf(page.getByTestId('sidebar-head'))).toBeLessThan(40)
     await page.getByTestId('sidebar-collapse').click()
     expect((await rectOf(page.getByTestId('sidebar-expand'))).x).toBeLessThan(40)
   } finally {

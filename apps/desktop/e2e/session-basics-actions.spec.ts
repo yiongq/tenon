@@ -328,7 +328,7 @@ test('session-basics 验收 12: the top bar title renames in place and matches t
     // So does losing the focus.
     await bar.click()
     await field.fill('失焦时保存')
-    await page.getByTestId('brand').click()
+    await page.getByTestId('sidebar-head').click()
     await expect(field).toHaveCount(0)
     await expect(bar).toHaveText('失焦时保存')
     await expect(rowTitle).toHaveText('失焦时保存')

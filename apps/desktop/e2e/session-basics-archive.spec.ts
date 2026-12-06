@@ -127,7 +127,7 @@ test('session-basics 验收 14: archiving the last row puts the focus on 「新�
       // oxlint-disable-next-line no-await-in-loop -- see above
       await expect(rowOf(page, key)).toHaveCount(0)
     }
-    // No row and no group name is left to take it: the first control under the brand row does.
+    // No row and no group name is left to take it: the first control under the sidebar's head row does.
     await expect(page.getByTestId('sidebar-group')).toHaveCount(0)
     await expect(page.getByTestId('nav-item').first()).toBeFocused()
     // The sessions are there, only archived: the heading stands alone, not 「还没有对话」.
