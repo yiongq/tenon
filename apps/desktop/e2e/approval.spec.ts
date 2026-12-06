@@ -45,6 +45,7 @@ const RESPONSE_LANDED_MS = 500
 const COPY = {
   'zh-CN': {
     read: (path: string) => `读取 ${path}`,
+    readDone: (path: string) => `读取了 ${path}`,
     reason: '它不在这个任务的文件夹里。',
     allow: '允许（只这一次）⏎',
     undo: '只读，不会改动任何东西。',
@@ -54,6 +55,7 @@ const COPY = {
   },
   en: {
     read: (path: string) => `Read ${path}`,
+    readDone: (path: string) => `Read ${path}`,
     reason: "It is outside this task's folders.",
     allow: 'Allow (Just this once)⏎',
     undo: 'Read only: nothing changes.',
@@ -109,7 +111,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await expect(rows.first().getByTestId('approval-card')).toHaveCount(0)
       // The workspace root sits under a link, and so does the path the model gave: the read inside
       // it ran without asking, and the card names the file by its real path.
-      await expect(rows.first().getByTestId('tool-row-line')).toHaveText(copy.read(inside))
+      await expect(rows.first().getByTestId('tool-row-line')).toHaveText(copy.readDone(inside))
       await expect(anchored.getByTestId('approval-object')).toHaveText(realOutside)
       await expect(anchored.getByTestId('approval-reason')).toHaveText(copy.reason)
       await expect(anchored.getByTestId('approval-undo')).toHaveText(copy.undo)

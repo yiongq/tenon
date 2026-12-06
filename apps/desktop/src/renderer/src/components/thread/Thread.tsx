@@ -1,14 +1,17 @@
+import { cn } from '@/lib/utils'
 import { unfinishedRestore } from '@/lib/snapshots'
 import { useSnapshotRounds } from '@/runtime/SnapshotProvider'
 import { ThreadPrimitive, useThreadViewportStore } from '@assistant-ui/react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ComposerSlots } from '@/components/composer/ComposerSlots'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import { Composer } from './Composer'
 import { EarlierTop } from './EarlierTop'
+import { EmptyThread } from './EmptyThread'
 import { AssistantMessage, UserMessage } from './Message'
+import { ScrollToLatest } from './ScrollToLatest'
 import { StatusLine } from './StatusLine'
 import { PendingApprovalBanner, QueuedBubbles, ResumeRow } from './ThreadExtras'
 
@@ -62,12 +65,19 @@ function StopOnEscape(): null {
 }
 
 /**
+ * The widest the transcript and the composer under it get, and the same for both so a message and the
+ * box it answers share their edges. `mx-auto` centres it; the side padding is the parents'.
+ */
+const COLUMN = 'mx-auto w-full max-w-[768px]'
+
+/**
  * No assistant-ui stylesheet is imported anywhere: every visual is a Tailwind utility whose
  * name is the mechanical result of a `--t-*` key, resolved through `@theme inline`.
  */
 export function Thread(): JSX.Element {
   const { t } = useTranslation()
   const { data } = useSnapshotRounds()
+  const viewport = useRef<HTMLDivElement | null>(null)
   return (
     <ThreadPrimitive.Root
       data-testid="thread"
@@ -79,6 +89,7 @@ export function Thread(): JSX.Element {
           not its containing block, so it escaped this overflow, stretched the document and let a
           wheel scroll the whole shell — the same trap any future absolute content would hit. */}
       <ThreadPrimitive.Viewport
+        ref={viewport}
         data-testid="thread-viewport"
         className="edge-mask-y relative flex-1 overflow-y-auto overflow-x-hidden px-6 pt-8 pb-6"
       >
@@ -86,7 +97,12 @@ export function Thread(): JSX.Element {
             between two assistant messages (the Runs of one round read as one stream). Items carry
             no outer margin of their own, so nothing stacks (Message.tsx). The status line of a
             running round hangs 8px under the message above it. */}
-        <div className="mx-auto w-full max-w-[720px] [&>*+*]:mt-6 [&>[data-role=assistant]+[data-role=assistant]]:mt-2 [&>[data-role]+[data-testid=status-line]]:mt-2">
+        <div
+          className={cn(
+            COLUMN,
+            '[&>*+*]:mt-6 [&>[data-role=assistant]+[data-role=assistant]]:mt-2 [&>[data-role]+[data-testid=status-line]]:mt-2',
+          )}
+        >
           <EarlierTop />
           <PendingApprovalBanner />
           {unfinishedRestore(data) ? (
@@ -98,12 +114,7 @@ export function Thread(): JSX.Element {
             </output>
           ) : null}
           <ThreadPrimitive.Empty>
-            <p
-              data-testid="thread-empty"
-              className="py-16 text-center font-sans text-ui text-text-muted"
-            >
-              {t('thread.empty')}
-            </p>
+            <EmptyThread />
           </ThreadPrimitive.Empty>
           <ThreadPrimitive.Messages
             components={{ UserMessage, AssistantMessage, EditComposer: UserMessage }}
@@ -114,16 +125,11 @@ export function Thread(): JSX.Element {
         </div>
       </ThreadPrimitive.Viewport>
 
-      <ThreadPrimitive.ScrollToBottom
-        data-testid="scroll-to-bottom"
-        aria-label={t('thread.scrollToBottom')}
-        className="mx-auto mb-1 rounded-pill border border-border-default bg-surface-0 px-3 py-1 font-sans text-micro text-text-muted disabled:invisible"
-      >
-        {t('thread.scrollToBottom')}
-      </ThreadPrimitive.ScrollToBottom>
-
-      <div className="px-6 pb-6">
-        <div className="mx-auto w-full max-w-[720px]">
+      {/* `relative`: the 「回到最新」 button is positioned against this block's top edge, over the
+          transcript, and takes no room. */}
+      <div className="relative px-6 pb-6">
+        <ScrollToLatest viewport={viewport} />
+        <div className={COLUMN}>
           <ComposerSlots />
           <Composer />
         </div>

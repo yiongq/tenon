@@ -6,9 +6,9 @@ import { visible } from '@/lib/visible'
  * on the composer's top edge but takes no room: it comes and goes without moving the thread above or
  * the box below.
  *
- * The strip it lands on is the row the 「回到最新」 pill keeps, and the pill sits at its centre — but
- * only shows while the transcript is scrolled up. Without the pill the notice has the whole row; with
- * it, the notice rises one row, above the pill, and still has the whole width. It is never cut short:
+ * The strip it lands on is where the 「回到最新」 button floats, at its centre — but the button only
+ * shows while the transcript is well away from its end. Without the button the notice has the whole
+ * row; with it, the notice rises above the button and still has the whole width. It is never cut short:
  * the sentence is interface copy and the name is content (03 acceptance 46; 02 §界面范围: names are
  * shown whole and may wrap), so a name too long for the row wraps upward instead of ending in an
  * ellipsis. Its own background keeps it readable over the transcript's faded bottom edge.
@@ -19,7 +19,7 @@ export function ConnectorStatusNotice({ name }: { name: string }) {
     <div className="relative h-0">
       <output
         data-testid="connector-status-notice"
-        className="absolute bottom-1 left-0 max-w-full bg-surface-0 text-ui-sm text-text-muted [[data-testid=thread]:has([data-testid=scroll-to-bottom]:enabled)_&]:bottom-9"
+        className="absolute bottom-1 left-0 max-w-full bg-surface-0 text-ui-sm text-text-muted [[data-testid=thread]:has([data-testid=scroll-to-bottom]:enabled)_&]:bottom-11"
       >
         {t('mcp.connecting', { name: visible(name) })}
       </output>

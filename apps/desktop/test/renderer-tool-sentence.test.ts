@@ -133,6 +133,84 @@ describe('toolSentence', () => {
   })
 })
 
+/** The same calls once they went through: what they did, not what they are doing. */
+const DONE: ReadonlyArray<
+  readonly [name: string, input: Record<string, unknown>, en: string, zh: string]
+> = [
+  ['Read', { file_path: '/w/notes.md' }, 'Read /w/notes.md', '读取了 /w/notes.md'],
+  ['Write', { file_path: '/w/out.txt' }, 'Wrote /w/out.txt', '写入了 /w/out.txt'],
+  ['Edit', { file_path: '/w/a.ts' }, 'Edited /w/a.ts', '编辑了 /w/a.ts'],
+  ['Delete', { file_path: '/w/old.txt' }, 'Deleted /w/old.txt', '删除了 /w/old.txt'],
+  ['Bash', { command: 'ls -la' }, 'Ran ls -la', '运行了 ls -la'],
+  ['Glob', { pattern: '**/*.ts' }, 'Found files matching **/*.ts', '查找了匹配 **/*.ts 的文件'],
+  ['Grep', { pattern: 'TODO' }, 'Searched files for TODO', '在文件里搜索了 TODO'],
+  [
+    'WebSearch',
+    { query: 'tenon joint' },
+    'Searched the web for tenon joint',
+    '联网搜索了 tenon joint',
+  ],
+  [
+    'WebFetch',
+    { url: 'https://a.example/x' },
+    'Fetched https://a.example/x',
+    '抓取了 https://a.example/x',
+  ],
+  [
+    'Agent',
+    { description: 'survey' },
+    'Handed a subtask to an agent: survey',
+    '把子任务交给了 agent：survey',
+  ],
+  ['AskUserQuestion', { questions: [] }, 'Asked you a question', '向你提了问'],
+]
+
+describe('toolSentence, done', () => {
+  it.each(DONE)('says what %s did, in both locales', (name, input, en, zh) => {
+    expect(toolSentence(t.en, name, input, [], true)).toBe(en)
+    expect(toolSentence(t['zh-CN'], name, input, [], true)).toBe(zh)
+    expect(errors).toEqual([])
+  })
+
+  it('has a done sentence for every tool that has a plain one, and only the verb differs from it', () => {
+    const plain = new Set(NAMED.map(([name]) => name))
+    plain.add('Delete')
+    expect(new Set(DONE.map(([name]) => name))).toEqual(plain)
+    // The argument is shown the same way: a row must not read differently from its card.
+    const withArg = DONE.filter(([, input]) => typeof Object.values(input)[0] === 'string')
+    for (const [name, input] of withArg) {
+      const arg = String(Object.values(input)[0])
+      expect(toolSentence(t.en, name, input, [], true)).toContain(arg)
+      expect(toolSentence(t['zh-CN'], name, input, [], true)).toContain(arg)
+    }
+  })
+
+  it('keeps the argument escaped as the card does', () => {
+    const path = '/w/invoice\u202Etxt.exe'
+    expect(toolSentence(t.en, 'Write', { file_path: path }, [], true)).toBe(
+      'Wrote /w/invoice\\u{202E}txt.exe',
+    )
+    expect(toolSentence(t['zh-CN'], 'Read', { file_path: path }, [], true)).toBe(
+      '读取了 /w/invoice\\u{202E}txt.exe',
+    )
+  })
+
+  it('gives a connector tool its done sentence too, with the name it has now', () => {
+    const servers: Pick<McpServerView, 'displayName' | 'toolViews'>[] = [
+      {
+        displayName: 'Notes',
+        toolViews: [{ mappedName: 'notes__echo', originalName: 'echo' } as never],
+      },
+    ]
+    expect(toolSentence(t.en, 'notes__echo', {}, servers, true)).toBe('Used echo from Notes')
+    expect(toolSentence(t['zh-CN'], 'notes__echo', {}, servers, true)).toBe('使用了 Notes 的 echo')
+    expect(toolSentence(t.en, 'notes__gone', {}, servers, true)).toBe('Used notes__gone')
+    expect(toolSentence(t['zh-CN'], 'notes__gone', {}, [], true)).toBe('使用了 notes__gone')
+    // Not done: the sentence is what it always was.
+    expect(toolSentence(t.en, 'notes__echo', {}, servers)).toBe('Use echo from Notes')
+  })
+})
+
 describe('toolObject', () => {
   it('names the path or the command a queued row stands for, else the tool', () => {
     expect(toolObject('Write', { file_path: '/w/b.txt', content: 'x' })).toBe('/w/b.txt')

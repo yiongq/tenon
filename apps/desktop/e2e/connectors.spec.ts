@@ -298,7 +298,9 @@ test('presentation-r1 验收 6: connector rows use names and plain consequences;
     await expect(page.getByTestId('assistant-text').last()).toHaveText('allowed session')
     await expect(page.getByTestId('approval-card')).toHaveCount(0)
     await page.getByTestId('tool-row-line').last().click()
-    await expect(page.getByTestId('tool-row-line').last()).toHaveText('Use echo from Notes fixture')
+    await expect(page.getByTestId('tool-row-line').last()).toHaveText(
+      'Used echo from Notes fixture',
+    )
     await expect(page.getByTestId('tool-side-effects')).toHaveText(
       "Used a connector · If this changes anything, Tenon can't undo it.",
     )

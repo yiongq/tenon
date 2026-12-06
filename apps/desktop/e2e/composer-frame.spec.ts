@@ -95,6 +95,55 @@ test('the composer is two rows: the editor on top, the tool row under it with th
   }
 })
 
+const lines = (count: number): string =>
+  Array.from({ length: count }, (_, i) => `line ${String(i)}`).join('\n')
+
+// The editor grows with its text up to the smaller of 360px and half the window, then scrolls inside.
+for (const [height, cap] of [
+  [800, 360],
+  [600, 300],
+] as const) {
+  test(`the editor grows past 160px up to ${String(cap)}px in a window ${String(height)}px high, then scrolls inside, and the bottom of the frame stays where it was`, async () => {
+    const userData = makeUserDataDir(`frame-grow-${String(height)}`)
+    seedConfig(userData, { locale: 'en' })
+    const { app, page } = await launchTenon({
+      userData,
+      contentSize: { width: 1280, height },
+    })
+    try {
+      const input = page.getByTestId('composer-input')
+      const frame = page.getByTestId('composer')
+      const rest = await rectOf(frame)
+      const bottom = rest.y + rest.height
+      const fits = (): Promise<boolean> =>
+        input.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)
+
+      // Ten lines are taller than the old 160px cap and under the new one: all of them show, none scrolls.
+      await input.fill(lines(10))
+      await expect.poll(async () => (await rectOf(input)).height).toBeGreaterThan(200)
+      expect((await rectOf(input)).height).toBeLessThan(cap)
+      expect(await fits()).toBe(true)
+      const grown = await rectOf(frame)
+      expect(Math.abs(grown.y + grown.height - bottom)).toBeLessThan(0.5)
+      expect(grown.height).toBeGreaterThan(rest.height)
+
+      // Far more than fits: it stops at the cap and the rest scrolls inside the editor.
+      await input.fill(lines(60))
+      await expect.poll(async () => (await rectOf(input)).height).toBeCloseTo(cap, 0)
+      expect(await fits()).toBe(false)
+      const capped = await rectOf(frame)
+      expect(Math.abs(capped.y + capped.height - bottom)).toBeLessThan(0.5)
+
+      // Cleared, it is one row again and the frame is where it began.
+      await input.fill('')
+      await expect.poll(async () => (await rectOf(frame)).height).toBeCloseTo(rest.height, 0)
+      expectSamePlace(await rectOf(frame), rest)
+    } finally {
+      await app.close()
+    }
+  })
+}
+
 test('send keeps its place; while a Run is live a square Stop stands beside it, and the model chip does not move', async () => {
   const hold = deferred()
   fake = await startFakeAnthropic({ replies: [heldReply('Working', hold.promise)] })

@@ -43,7 +43,7 @@ export function statusLineOf(input: StatusLineInput): StatusLineState | null {
   if (!input.running) return null
   const working = (): StatusLineState => ({
     kind: 'working',
-    seconds: input.since === null ? 0 : Math.max(0, Math.floor((input.now - input.since) / 1000)),
+    seconds: elapsedSeconds(input.since, input.now),
   })
   const last = input.turns.at(-1)
   // A user message last means the new Run has produced nothing yet.
@@ -60,4 +60,43 @@ export function statusLineOf(input: StatusLineInput): StatusLineState | null {
   if (tail?.kind === 'text') return { kind: 'writing' }
   if (tail?.kind === 'thinking') return null
   return { kind: 'thinking' }
+}
+
+/**
+ * While the Run has produced nothing yet, the 思考中 line does not sit on one phrase: it goes through a
+ * few plain ones, a new one every `PHRASE_EVERY_S` seconds, and from `ELAPSED_FROM_S` seconds on it
+ * says how long the wait has been. The first phrase is the one the line always said, so a quick
+ * answer never sees the others. Both are pure functions of the seconds since the Run began.
+ */
+export const PHRASE_EVERY_S = 8
+export const ELAPSED_FROM_S = 5
+
+/** Catalogue keys of the phrases, in the order they come; the first is the line's own word. */
+export const THINKING_PHRASES = [
+  'status.thinking',
+  'status.thinking2',
+  'status.thinking3',
+  'status.thinking4',
+  'status.thinking5',
+] as const
+
+/** Whole seconds from `since` to `now`, never negative; 0 while the window has not heard of the Run. */
+export function elapsedSeconds(since: number | null, now: number): number {
+  return since === null ? 0 : Math.max(0, Math.floor((now - since) / 1000))
+}
+
+/** The phrase for a wait of `elapsed` seconds: the list again from its start once it runs out. */
+export function thinkingPhrase(elapsed: number): (typeof THINKING_PHRASES)[number] {
+  const turn = Math.floor(Math.max(0, elapsed) / PHRASE_EVERY_S)
+  return THINKING_PHRASES[turn % THINKING_PHRASES.length]!
+}
+
+/**
+ * The seconds a status line shows, or null for none. 正在干活 always counts (it says so from the
+ * start); 思考中 counts once the wait is long enough to notice; 撰写中 never does.
+ */
+export function shownSeconds(state: StatusLineState, elapsed: number): number | null {
+  if (state.kind === 'working') return state.seconds
+  if (state.kind === 'thinking' && elapsed >= ELAPSED_FROM_S) return elapsed
+  return null
 }

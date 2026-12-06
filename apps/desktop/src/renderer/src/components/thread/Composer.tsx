@@ -1,15 +1,18 @@
 import { ComposerPrimitive, useAui } from '@assistant-ui/react'
 import { ArrowUpIcon, SquareIcon } from 'lucide-react'
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ComposerLead } from '@/components/composer/ComposerLead'
 import { SettingsModal } from '@/components/settings/SettingsModal'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { ModelMenuHandle } from '@/components/composer/ModelMenu'
+import { composerMayTakeFocus, focusSceneOf } from '@/lib/composer-focus'
+import { isHeldSend } from '@/lib/composer-keys'
 import { MODEL_BLOCK_KEY, switchTarget } from '@/lib/send-block'
 import { ModelMenu } from '@/components/composer/ModelMenu'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
+import { useSessionUi } from '@/runtime/session-ui'
 
 /**
  * spec.md「国际化」: "Composer 收到 Enter 时若 `KeyboardEvent.isComposing === true` 或
@@ -47,6 +50,12 @@ function isImeEnter(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
  * Under the box, 8px down, one muted line that keeps its place whatever it says: a hint replacing the
  * disclaimer moves nothing. Folders are in the tool row (presentation-r1 R3/R8); toggling on adds
  * the chip without moving the box or this line. Only a long folder name makes the tool row taller.
+ *
+ * The editor starts at one row and grows with its text up to the smaller of 360px and half the
+ * window's height, then scrolls inside; the box sits at the bottom of the column, so it grows upward.
+ * A held Enter sends once (`isHeldSend`). Once drawn, the box takes the keyboard from nothing
+ * (`composerMayTakeFocus`): the window opening, a new conversation and another session all draw it;
+ * a session opened with a key on its row leaves the keyboard to the row.
  */
 export function Composer(): JSX.Element {
   const { t } = useTranslation()
@@ -91,6 +100,14 @@ export function Composer(): JSX.Element {
   // editor, where the next thing typed belongs.
   const input = useRef<HTMLTextAreaElement | null>(null)
   const focusInput = (): void => input.current?.focus()
+  // The box is drawn anew for every session the window shows (the provider above is keyed by it): the
+  // window opening, a new conversation, another session. Whether it takes the keyboard then is
+  // `composerMayTakeFocus`'s to say, and the only place it is asked; it is told how a row opened the
+  // session, if one did (`arrival`: kept until the commit that drew this box has run).
+  const { arrival, currentId } = useSessionUi()
+  useEffect(() => {
+    if (composerMayTakeFocus(focusSceneOf(document), arrival(currentId))) input.current?.focus()
+  }, [arrival, currentId])
   const stopEl = useRef<HTMLButtonElement | null>(null)
   const stopRef = useCallback((el: HTMLButtonElement | null) => {
     // Detached while still in the document: if it held the focus, hand it on before it is removed.
@@ -101,6 +118,11 @@ export function Composer(): JSX.Element {
   }, [])
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (isImeEnter(event)) {
+      event.preventDefault()
+      return
+    }
+    // A held Enter repeats: only its first press sends, and the repeats are not typed either.
+    if (isHeldSend(event)) {
       event.preventDefault()
       return
     }
@@ -132,7 +154,7 @@ export function Composer(): JSX.Element {
               : 'composer.placeholder',
           )}
           onKeyDown={onKeyDown}
-          className="max-h-40 w-full resize-none bg-transparent px-4 pt-3 pb-1 font-sans text-ui text-text-primary outline-none placeholder:text-text-muted"
+          className="max-h-[min(360px,50vh)] w-full resize-none bg-transparent px-4 pt-3 pb-1 font-sans text-ui text-text-primary outline-none placeholder:text-text-muted"
         />
         <div
           data-testid="composer-tools"

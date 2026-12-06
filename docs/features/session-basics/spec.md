@@ -5,6 +5,7 @@ Approved: ready · 2026-12-04 · 「session-basics 同意 9 处改动，含 dele
 Approved: implemented · 2026-12-06 · 「session-basics 改 implemented」 · 对话
 Tier: heavy — 删除会话是真删、找不回，还在 Tape 的库里加一张会话元数据表（D4）
 Changes: 00 §本地持久化布局（增补：sessions.db 另放会话元数据表；删会话时没删掉的快照与落盘目录由之后的清扫补删，快照目录经快照宿主删）；01 §存储端口（增补：TapeStore 只增 readSessionMeta、writeSessionMeta，读有上限）；01 §删除语义（增补：删会话同一事务删元数据行，提交后截断 WAL，被读者挡住时当场返回、之后补做）；01 §SQLite 实现约束（增补：打开连接时多设 secure_delete = ON；老库升到迁移 3 的那次打开跑一次 VACUUM）；02 §主进程与 kernel 的循环接口（改动：deleteSession 改为连子会话级联删除；增补：listRootSessions、rootSessionIds、childSessionsOf）；02 §大响应落盘（改动：删目录失败改为删除后与启动时清扫孤儿目录）；02 §离开会话（增补：列表点选等新入口，删除正在看的会话由删除确认代替离开确认，整窗出错先写明会停任务）；02 §界面范围（增补：LeaveRunDialog 的入口不止四个）；02 §启动恢复与发送防护（改动：「最近一个会话」跳过已归档的；认根读法从 8 行改为 2 行）
+Changed by: row-click-focus（§行菜单与快捷键）；row-click-focus（§全部会话页）
 
 ## 给你看的一页
 

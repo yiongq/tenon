@@ -69,3 +69,12 @@ export function toolMarker(outcome: ToolOutcomeViewContract | null) {
     ? ('irreversible' as const)
     : null
 }
+
+/**
+ * A call that ran to its end and went through. Only such a row says what it did in the past tense;
+ * one that reported an error, was refused, stopped or never ran keeps the sentence it had, and its
+ * marker or closure line says the rest.
+ */
+export function toolDone(outcome: ToolOutcomeViewContract | null): boolean {
+  return outcome !== null && outcome.state === 'completed' && outcome.isError !== true
+}
