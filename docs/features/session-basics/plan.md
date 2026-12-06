@@ -70,10 +70,10 @@
 
 2026-12-06（验收，lead）：只动文档。
 - owner 验收，spec 改 implemented；正文从此冻结，要改就新写一份 spec，用 `Changes` / `Changed by` 连起来。
-- Open 清空：四条挪进总参考「以后再说」的「session-basics 验收时留下的小项」；两条写法上的教训（heavy 档 spec 从起草就按子阶段分开写；测试的导入写成静态的）不是待办，记在 log.md「验收 · 2026-12-06」，owner 已定的三件在 log.md「决定 · 2026-12-06 · 走查之后的三件」。
-- 走查脚本与录像在本机 `.sdd/local/walkthrough/session-basics/`（不进仓库），现在可以清，清不清由 owner 说。
+- Open 清空：三条挪进总参考「以后再说」的「session-basics 验收时留下的小项」；测试导入写成静态的一条进了 AGENTS.md「Development」；spec 按子阶段分开写、tamper 误报两条进了 `docs/spec-driven-dev.md`「待回流 skill」，owner 已定的三件在 log.md「决定 · 2026-12-06 · 走查之后的三件」。
+- 走查脚本与录像在本机 `.sdd/local/walkthrough/session-basics/`（不进仓库）；这个 PR 合并之后 lead 清掉，不用 owner 做事。
 - spec 里两处文字出入没改、也不再改：侧栏区头代码里是「对话与任务」，修订记录简写成「对话」；删除确认框在 `session.deletePreview` 答回之前「删除」不可点，spec 没写，不矛盾。
-- 下一步：owner 定的顺序是另起一份 spec「后台运行」，再是「消息流与任务进度」；起草要 owner 发话。
+- 下一步：owner 定的顺序是另起一份 spec「后台运行」，再是「消息流与任务进度」；起草要 owner 发话，起草时先估字数、要超就按子阶段分开写。
 
 ## Open
 
