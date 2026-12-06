@@ -81,7 +81,7 @@
 
 | Tenon 名称 | 组件标识 | shadcn/ui 映射 | 阶段 | 行为要点 | 规格 |
 |---|---|---|---|---|---|
-| 输入框 | `Composer` | ComposerPrimitive.Root + Textarea（自增高） | **0** | 空态与会话内两种宽度；`Enter` 发送、`⇧Enter` 换行；输入法组合中的 `Enter` 不发送 | interactions.md §2.1、§2.2；spec.md「国际化」 |
+| 输入框 | `Composer` | ComposerPrimitive.Root + Textarea（自增高） | **0** | 空态与会话内两种宽度；`Enter` 发送、`⇧Enter` 换行；输入法组合中的 `Enter` 不发送。（2026-12-06 补：编辑区从一行起随内容长高，最高取 360px 与窗口高度一半中较小的那个，再多在框内滚动，框贴底、向上长，两行框体和框下一行不变。按住 `Enter` 只有第一下发送：`Enter` 与 `Cmd/Ctrl+Enter` 的连发被吞掉，既不再发、也不往已清空的框里打换行；`⇧Enter` 连发照旧打换行。输入框画出来时（窗口打开、新对话、换到另一个会话，三者都会重画它）从「没有焦点」手里取得焦点，用户直接就能打字；焦点已在别处则不取：侧栏刚按下的会话行、审批卡、改名框和别的输入框，打开着的对话框和菜单，全部会话页（关页后的去处仍按 `pageCloseFocus`）。） | interactions.md §2.1、§2.2；spec.md「国际化」 |
 | 占位文案 | `ComposerPlaceholder` | 自建 | **0** | 随上下文切换（空态问候 / 会话内 / 有技能时 / 输入 `/` 后 / 提问 widget 在场时），全部走目录 | interactions.md §2.1 |
 | 发送钮 | `SendButton` | ComposerPrimitive.Send + Button（icon） | **0** | 有正文或有附件即激活；禁用态也要能聚焦并说明原因；阶段 2 起生成中与停止钮并存，发送 = 入队，`Cmd/Ctrl+Enter` = 立即发送（2026-10-15 起是圆形图标钮，位置固定，见文末补记） | interactions.md §2.2；[02 §界面范围（2026-09-25）](../architecture/02-agent-loop/spec.md) |
 | 停止钮 | `StopButton` | ComposerPrimitive.Cancel + Button（icon） | **0** | 阶段 2 起与发送钮并存（阶段 0 生成中原地替换发送钮；2026-10-15 起是方形图标钮，出现在模型 chip 左侧，chip 与发送钮都不挪位，见文末补记）；`Esc` 等效；阶段 2 起「停止」即杀，杀整棵进程树，结果写在失败卡的副作用行 | interactions.md §2.2；parity-audit 2026-09-16；[02 §界面范围（2026-09-25）](../architecture/02-agent-loop/spec.md) |
@@ -116,6 +116,7 @@
 | Tenon 名称 | 组件标识 | shadcn/ui 映射 | 阶段 | 行为要点 | 规格 |
 |---|---|---|---|---|---|
 | 会话流 | `Thread` | ThreadPrimitive.Root / Viewport / Messages + ScrollArea | **0** | 跟随到底、用户上滚即脱离；脱离时出「回到最新」按钮 | interactions.md §3 |
+| 空对话 | `EmptyThread`（`components/thread/EmptyThread.tsx`；时段在 `lib/greeting.ts` → `dayPartAt`） | 自建 + Button（outline） | 随聊天打磨第 1 批 | 还没有消息时消息区正中：一句衬线问候（`font-serif`、`text-h1`），按时段「上午好 / 下午好 / 晚上好，想做点什么？」（5:00 起上午、12:00 起下午、18:00 起到次日 5:00 前晚上；英文 Good morning / afternoon / evening. What would you like to do?），时刻读 `runtime/clock.ts` 的粗粒度时钟，不自己读表；下面三枚描边按钮折行排开：「帮我梳理一下这个文件夹里有什么」「把下面这段话改得更清楚」「解释一个我不懂的概念」。点其中一枚 = 把它的话放进输入框并把焦点交给输入框，**不发送**，用户可先改；框里原有的草稿被换掉。上次会话还在恢复时只显示原来那一行灰字「开始对话」，不出问候和按钮。第一条消息发出后整块消失。与阶段 6 的 `PromptCategoryChips` / `SuggestionPanel`（展开面板、点某条直接发送）是两回事，后者仍待做 | interactions.md §2.5（只取起手话）；本表 2026-12-06 修订 |
 | 上翻提示 | `EarlierTop`（读在 `SessionStore.loadEarlier`，状态是快照的 `earlier`） | 自建（`output`）+ Button | **随 session-basics 段四** | 开窗只读尾部 200 条；滚到离顶部不到一屏时读前 200 条接上，视口钉在读之前最上面那条消息（读在途时又滚过的，钉在最后一次滚动时最上面的那条）。消息流顶上三种样子：读着写「正在加载更早的消息…」；读失败写「更早的消息没读出来」和「重试」，之后滚动不再自动读，只有「重试」读同一页；还可能有更早的、或已读到第一条（不满一页）时什么都不写，读到头后不再请求 | session-basics §未读、上翻、错误边界 |
 | 块渲染器注册表 | `BlockRegistry` | MessagePrimitive.Parts 的 components 映射 | **0** | 按块类型查表渲染，阶段 0 只注册 `text`；未知类型渲染成可见的占位而不是静默丢弃；不写 markdown 特例分支 | spec.md「UI 最小集」 |
 | 用户消息 | `UserMessage` | MessagePrimitive.Root + Parts | **0** | 右对齐气泡、限宽；气泡前有仅供屏读的标题，气泡后留空的 `role="status"` 发送状态区 | interactions.md §3.1；parity-audit 块词汇 |
@@ -248,6 +249,7 @@
 
 ## 修订
 
+- 2026-12-06 · §2「输入框」一行补自增高上限（360px 与窗口一半取小）、按住 `Enter` 只发一次、画出来时取焦点；§3 加「空对话」一行（时段问候与三条起手话，点一条只填框不发送） · 聊天打磨第 1 批，owner 已在可点原型上认可 · 本 PR
 - 2026-12-06 · §1 加「会话分组」「会话行」「会话菜单与单键」「改名框」「删除确认框」五行，`NavGroupHeader`、`PinnedGroup`、`SessionStatusDot`、`SessionRowMenu`、`ListSelectionBar`、`TopBar`、`ThreadTitleMenu` 各加一句补记；§3 加「上翻提示」「消息区出错界面」；§4「全部会话页」补行菜单「选择」与列表末尾的读取状态；§5–7 加「整窗出错界面」；版面工艺补记「侧栏」一条的区头名照代码改为「对话与任务」并补「查看全部」 · session-basics plan 第 6 步文档同步 · 本 PR
 - 2026-12-05 · §4「全部会话页」一行：Esc 先给页上按钮开着的提示；返回与 Esc 回到会话也读；晚到的批量删除答复不动焦点 · session-basics 段三评审第 2 轮 · 本 PR
 - 2026-12-05 · §4「全部会话页」一行加出口：左端「返回」按钮与 Esc 的次序、关页和批量后的焦点去处；owner 2026-12-05 点名同意（见 session-basics decisions「owner 原话」） · session-basics 段三评审第 1 轮 · 本 PR

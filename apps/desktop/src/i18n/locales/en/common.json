@@ -199,6 +199,12 @@
   },
   "thread": {
     "empty": "Start a conversation",
+    "greetingMorning": "Good morning. What would you like to do?",
+    "greetingAfternoon": "Good afternoon. What would you like to do?",
+    "greetingEvening": "Good evening. What would you like to do?",
+    "starterFolder": "Help me see what is in this folder",
+    "starterRewrite": "Make the text below clearer",
+    "starterExplain": "Explain a concept I do not understand",
     "you": "You",
     "assistant": "Tenon",
     "generating": "Generating…",

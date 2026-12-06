@@ -8,6 +8,7 @@ import { ComposerSlots } from '@/components/composer/ComposerSlots'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import { Composer } from './Composer'
 import { EarlierTop } from './EarlierTop'
+import { EmptyThread } from './EmptyThread'
 import { AssistantMessage, UserMessage } from './Message'
 import { StatusLine } from './StatusLine'
 import { PendingApprovalBanner, QueuedBubbles, ResumeRow } from './ThreadExtras'
@@ -98,12 +99,7 @@ export function Thread(): JSX.Element {
             </output>
           ) : null}
           <ThreadPrimitive.Empty>
-            <p
-              data-testid="thread-empty"
-              className="py-16 text-center font-sans text-ui text-text-muted"
-            >
-              {t('thread.empty')}
-            </p>
+            <EmptyThread />
           </ThreadPrimitive.Empty>
           <ThreadPrimitive.Messages
             components={{ UserMessage, AssistantMessage, EditComposer: UserMessage }}
