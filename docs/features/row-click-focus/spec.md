@@ -1,7 +1,8 @@
 # 点会话行后直接打字
 
-Status: ready
+Status: implemented
 Approved: ready · 2026-12-06 · 「row-click-focus 改 ready」 · 对话
+Approved: implemented · 2026-12-06 · 「row-click-focus 改 implemented」 · 对话
 Tier: lite — 只换「用鼠标点一行会话之后键盘焦点落在哪」这一处界面行为，契约、IPC、Tape、权限都不变；逐条替换已 implemented 的 session-basics 两处条款
 Changes: session-basics §行菜单与快捷键（替换：「焦点去处」的第一句）；session-basics §全部会话页（替换：点行换会话后页面关掉时的焦点去处）
 Related: [session-basics](../session-basics/spec.md)；`docs/ux/components.md` §2「输入框」一行（2026-12-06 补：输入框画出来时从「没有焦点」手里取焦点）
