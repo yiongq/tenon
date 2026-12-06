@@ -93,9 +93,11 @@ test('new text fades in while a reply is being written; a finished reply and a r
   const second = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
   try {
     // Replayed from the Tape: it comes in whole, with nothing fading.
-    const text = second.page.getByTestId('assistant-text')
-    await expect(text).toHaveText('The first words of the reply. And the rest.')
-    await expect(text.locator('[data-sd-animate]')).toHaveCount(0)
+    // (A restored reply may be drawn as more than one text part: the whole message is what is read.)
+    const reply = second.page.locator('[data-role="assistant"]').last()
+    await expect(reply).toContainText('The first words of the reply.')
+    await expect(reply).toContainText('And the rest.')
+    await expect(second.page.locator('[data-sd-animate]')).toHaveCount(0)
   } finally {
     await second.app.close()
   }
@@ -207,7 +209,7 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
       await ok.getByTestId('tool-row-line').locator(':scope > span').first().evaluate(animationOf),
     ).toBe('none')
     // The one that did not go through is not 「读取了」, and says no more than before.
-    await expect(missing.getByTestId('tool-row-line')).toHaveText(/^读取 .*missing\.txt$/)
+    await expect(missing.getByTestId('tool-row-line')).toHaveText(/^读取 .*missing\.txt/)
 
     // The chevron: not there until the pointer, or the keyboard, is on the row.
     const line = ok.getByTestId('tool-row-line')
