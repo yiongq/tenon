@@ -789,7 +789,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 |---|---|---|---|
 | 1 | 流式滚动 | 输出时贴底；用户上翻后不被拽回 | use-stick-to-bottom ✅ |
 | 2 | 中文输入法回车 | 拼音选词时回车误发送 | `compositionstart`/`compositionend` 或 `event.isComposing` |
-| 3 | 长对话性能 | 几百条后卡顿 | 虚拟列表（TanStack Virtual），和贴底、动态高度配合；session-basics 定了先不做（要改消息流的布局，单开），翻到头的长会话会变慢，写在它的「代价和已知限制」 |
+| 3 | 长对话性能 | 几百条后卡顿 | 虚拟列表（TanStack Virtual），和贴底、动态高度配合；session-basics 定了先不做（要改消息流的布局，单开），翻到头的长会话会变慢，见它 §给你看的一页 的「不做」与「还有」 |
 | 4 | 流式 Markdown | 逐字重排闪烁 | Streamdown |
 | 5 | 代码块、表格、公式 | 高亮、复制、横向滚动、LaTeX | Shiki、KaTeX；AI Elements |
 | 6 | 动效节奏 | 拖沓或生硬 | 参考 Linear、Things 3；只给"用户操作带来的变化"加动效 |
@@ -1150,7 +1150,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 还原清单的「将还原 N 个」把默认保留的冲突也算进去（列了 6 个，实际还原 5 个、保留 1 个） · lead · 下次改还原清单时 · 05 第 23 步验收（2026-11-06）
 - [command-undo-copy](../features/command-undo-copy/spec.md)：命令的审批卡与工具行按快照的实情说改动能不能还原（原「命令的审批卡与工具行在可逆性为 `unknown` 时写『没法替你撤回』，同一轮结算行却是『可还原』」一行）
 - 06 第三段复审留下的三处测试缺口：`workspace.grant` 复核里 `!real.resolved` 那一支没有用例；设置「文件夹访问」列表经 `visible()` 没有用例（路径只由主进程写进 `folderAccess`）；`keepAccess` 的 `inSession` 过滤只在两步之间恰好被改时起作用、去掉它测试仍绿 · lead · 下次碰文件夹授权或设置列表时；不挡 · 06 plan Open（第三段复审，log.md 2026-11-28）
-- implemented 的 spec 原文与实现不符，下一份改它的 spec 顺带改原文：（一）06 验收 12 原文写「关机中回 `refused`」，desktop 实际由路由表先拒、IPC 回 `handler-failed`（06 §接口已说清，用例断言的是后者；06 plan Open，第三段复审）；（二）session-basics §未读、上翻、错误边界 写消息区错误边界「以会话 id 为 key」，实现是会话 id 加本会话「重新载入」的次数（`App.tsx` → `App` 的 `reloads`：按 id 重开同一个会话时 key 得变，出错的那层才会扔掉，见该 spec 修订记录 2026-12-05 澄清①；PR #135 对照） · lead · 下一份动 06 或 session-basics 的 spec · 各项括号里的出处
+- implemented 的 spec 原文与实现不符，下一份改它的 spec 顺带改原文：（一）06 验收 12 原文写「关机中回 `refused`」，desktop 实际由路由表先拒、IPC 回 `handler-failed`（06 §接口已说清，用例断言的是后者；06 plan Open，第三段复审）；（二）session-basics §未读、上翻、错误边界 写消息区错误边界「以会话 id 为 key」，实现是会话 id 加本会话「重新载入」的次数（`App.tsx` → `App` 的 `reloads`：「重新载入」按 id 重开同一个会话（该 spec 修订记录 2026-12-05 澄清①），key 得跟着变，出错的那层才会扔掉；PR #135 对照） · lead · 下一份动 06 或 session-basics 的 spec · 各项括号里的出处
 - 父路径被默认保留的文件占着时，下面的路径放回失败、它们被搬走的那份照删（已写进 05 §已知限制与代价与 SECURITY.md）；可以照 D70 的原则把这类路径算作「这次默认不放回起点」，起点进比对表 · lead · 下次改还原清单的计算时；不挡 · 05 第 18.3 步复核 Y1（第 20 步第四轮复核补：`mv x y; mkdir x; 写 x/a` 后你又改了 `x/a`，默认还原也是这一类，`y` 照删、`x` 放不回，起点只剩快照）
 - 还原清单里，05 D66、D67 传播出来的冲突目录与它下面的文件分开问：只覆盖目录、保留文件时目录记进 `failed`（起点没被搬走时不丢数据，搬走的见上一行）；让目录的选项跟随子项，或在 `failed` 原因里写明「里面还有保留的文件」 · lead · 下次碰还原清单时 · 05 第三段第五轮复核 X5
 - 还原清单里读不了的新目录：预览已进跳过，第一次确认却回 `stale`（拍还原前那张时把它下面的子项写成排除，previewKey 变了），第二次才成；8a31290 上预览列成删除加冲突，第一次确认同样回 `stale` · lead · 下次改还原清单的计算时；不挡 · 05 第 20 步第四轮复核

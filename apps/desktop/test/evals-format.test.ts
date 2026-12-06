@@ -339,7 +339,7 @@ function withTasks(change: (tasks: EvalTask[]) => EvalTask[]): ReturnType<typeof
   return { tasks, records: tasks.flatMap((task) => recordsOf(task.id)) }
 }
 
-describe('the gate (skipped until plan step 34)', () => {
+describe('the gate (gateProblems)', () => {
   it('opens on a set that meets every condition', () => {
     expect(gateOf(passingSet())).toEqual([])
   })
