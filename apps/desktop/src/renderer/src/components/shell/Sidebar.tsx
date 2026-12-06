@@ -67,8 +67,9 @@ function Group(props: {
 
 /**
  * 264px, the shell's own background layer, from the top of the window down. On macOS the title bar
- * is hidden, so the traffic lights sit over the brand row's left end (`mac:pl-18` keeps them clear)
- * and the row is the window's drag handle. Order follows master-reference §8.5: brand row ·
+ * is hidden, so the traffic lights sit over the head row's left end (`mac:pl-18` keeps them clear)
+ * and the row is the window's drag handle; it holds the collapse button and no name. Order follows
+ * master-reference §8.5: head row ·
  * new chat · sessions (「置顶」 and 「最近」, then 「查看全部」, which opens the all-sessions page) ·
  * account row. The navigation rows for
  * projects, artifacts, scheduled tasks and skills and connectors (`sidebar.projects` ...
@@ -95,10 +96,11 @@ export function Sidebar({
       data-testid="sidebar"
       className="flex h-full w-[264px] shrink-0 flex-col gap-1 bg-shell-bg px-2 py-2 mac:pt-0"
     >
-      <div className="app-drag flex items-center justify-between px-2 pt-1 pb-2 mac:ctl-h-lg mac:py-0 mac:pl-18">
-        <span data-testid="brand" className="font-sans text-ui font-semibold text-text-primary">
-          {t('app.name')}
-        </span>
+      {/* No name here: the window's title and the app's own menu already say whose window it is. */}
+      <div
+        data-testid="sidebar-head"
+        className="app-drag flex items-center justify-end px-2 pt-1 pb-2 mac:ctl-h-lg mac:py-0 mac:pl-18"
+      >
         <Tooltip>
           <TooltipTrigger
             render={
