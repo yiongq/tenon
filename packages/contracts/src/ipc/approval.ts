@@ -1,7 +1,7 @@
 /**
  * Approvals across IPC (spec 02 §答复与投递, §判决记录与摘要). Plan step 12 restates the decision
  * summary — the only half of a decision that crosses the boundary; the full record, its steps and
- * the layer that decided stay on the Tape (F8). The four `approval.*` routes arrive with plan steps
+ * the layer that decided stay on the Tape (F8). The four `approval.*` routes came with plan steps
  * 15 and 16.
  */
 import type { PendingRoot } from '@tenon-app/kernel'
@@ -48,8 +48,8 @@ export const approvalRespond = defineRoute('approval.respond', {
 
 /**
  * What the root session shown waits on, or null: the approval card with its call's key, the row it
- * hangs under and the scope an allow grants (§调用的键与读写的数据). The question variant arrives with
- * AskUserQuestion (plan step 26).
+ * hangs under and the scope an allow grants (§调用的键与读写的数据). The `question` variant is
+ * AskUserQuestion's.
  */
 export const approvalCurrent = defineRoute('approval.current', {
   request: z.object({ sessionId: canonicalSessionIdSchema }),

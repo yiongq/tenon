@@ -264,7 +264,7 @@ test.describe('live provider · zhipu', () => {
  * the real endpoint — tools and the approval card over several turns, a card that outlives a
  * restart, the thinking levels, and connector names mapped to the 64-character limit. 旧 62 runs on
  * glm-5.3-flashx (TENON_LIVE_ZHIPU_MODEL) and glm-5.3-flash, the rest on flash, as the plan says;
- * the WebSearch round trip waits for plan step 28.
+ * the WebSearch round trip came with plan step 28.
  *
  * What went on the wire is read where it leaves: main's egress is undici's own fetch
  * (src/main/host/network.ts; 01 修补 9 (w), owner 2026-09-27), which announces every request on
@@ -289,7 +289,7 @@ const AGENT_MODELS = [...new Set([pick('TENON_LIVE_ZHIPU_MODEL') ?? 'glm-5.3-fla
 const AGENT_MAX_TOKENS = '8192'
 /** One model turn, thinking included. Generous: a slow turn is not what these cases test. */
 const TURN_MS = 180_000
-/** Past the window in which clicks on a card that just appeared are ignored (plan step 34 retunes it). */
+/** Past the window in which clicks on a new card are ignored (the window is 暂定，没校准). */
 const PAST_CLICK_GUARD_MS = APPROVAL_CLICK_GUARD_MS + 200
 const RECORD_DIR = LIVE ? pick('TENON_LIVE_RECORD_DIR') : undefined
 

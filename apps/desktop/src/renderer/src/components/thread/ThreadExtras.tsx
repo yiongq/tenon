@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import { useNavigation } from '@/runtime/conversation'
 
-/** The banner lists at most this many other sessions (暂定; calibrated in plan step 34). */
+/** The banner lists at most this many other sessions (暂定，没校准). */
 export const BANNER_LIMIT = 20
 
 type Row = { readonly sessionId: string; readonly waitKind: 'approval' | 'question' | 'resume' }

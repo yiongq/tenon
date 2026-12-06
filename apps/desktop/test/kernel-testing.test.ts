@@ -1,7 +1,7 @@
 /**
  * The `./testing` subpath has to resolve from an app, not just from inside the kernel:
  * at runtime through the `development` condition vitest/electron-vite apply, and at type
- * level through dist/testing/index.d.ts. Later steps drive desktop tests off fakeNetwork,
+ * level through dist/testing/index.d.ts. Desktop tests are driven off fakeNetwork,
  * so this is the guard that the subpath keeps working.
  */
 import { fakeNetwork } from '@tenon-app/kernel/testing'

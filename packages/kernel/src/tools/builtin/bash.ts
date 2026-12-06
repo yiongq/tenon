@@ -1,5 +1,5 @@
 /**
- * The Bash tool (spec 02 §内置工具与参数「Bash」). The executor lands with plan step 22.
+ * The Bash tool (spec 02 §内置工具与参数「Bash」).
  *
  * `CommandShell` is declared here because `LoopPorts.commandShell` references it (plan step 9, open
  * question 17). The batch awaits `commandShell.env()` before the dispatch, raced against the stop,
@@ -13,7 +13,7 @@
  * is read, in the order the shell wrote it. The stop and the timeout share one kill sequence —
  * SIGTERM, `STOP_TERM_GRACE_MS`, then SIGKILL unconditionally (the direct child's exit says nothing
  * of its group, §点停止时各状态怎么收「执行命令」) — and `exited` within `STOP_EXIT_CONFIRM_MS` of the
- * SIGKILL records `aborted`, anything later `uncertain`. Plan step 23 calibrates the constants.
+ * SIGKILL records `aborted`, anything later `uncertain`. Both waits are still 待校准 (loop/limits.ts).
  */
 import type { AbsolutePath, ChildHandle, HostAdapter, HostClock } from '../../host/adapter.js'
 import { STOP_EXIT_CONFIRM_MS, STOP_TERM_GRACE_MS } from '../../loop/limits.js'

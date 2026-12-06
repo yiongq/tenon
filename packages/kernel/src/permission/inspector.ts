@@ -63,7 +63,11 @@ export type InspectorRegistration =
       readonly beforeCall: (i: BeforeCallInput, s: AbortSignal) => Promise<DenyOpinion>
     })
 
-/** Per `kind`, given by the kernel; an inspector cannot state its own. To be calibrated (F1). */
+/**
+ * Per `kind`, given by the kernel; an inspector cannot state its own (F1). Plan step 34 kept
+ * `local-rule` on an offline measurement (docs/evals/calibration-2026-09-28.md「local-rule 独立本地耗时」);
+ * `model` is 暂定，没校准: there is no model inspector to measure yet.
+ */
 export const INSPECTOR_TIMEOUT_MS = { 'local-rule': 2_000, model: 30_000 } as const
 
 /** What the first half returns: every outcome in registration order, or that the Run was stopped. */

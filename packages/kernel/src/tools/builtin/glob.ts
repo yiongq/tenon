@@ -1,5 +1,5 @@
 /**
- * Glob (spec 02 §内置工具与参数「Glob、Grep」). The executor lands with plan step 18: in process, over
+ * Glob (spec 02 §内置工具与参数「Glob、Grep」). It runs in process, over
  * `HostFs`, sorted by path in code units, following no link that leads outside the workspace (暂定).
  */
 import { fill } from '../../prompts/index.js'

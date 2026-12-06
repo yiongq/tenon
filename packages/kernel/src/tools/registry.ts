@@ -30,10 +30,9 @@ export interface ToolTableItem extends ToolOrigin {
 // provider 服务端执行的 MCP 不在 source 里，要用时只增一个值
 
 /**
- * The builtin tools the PRODUCT offers. A tool joins the table only once both its approval and its
- * closure are done (M1): Read, Glob and Grep with plan step 18, Write, Edit and Bash with step 22,
- * AskUserQuestion step 26, WebFetch step 27 (as `'real'` in the test registry) then 29, WebSearch step
- * 28, Agent step 31. Until then kernel tests reach them through `createTestSessionService`.
+ * The builtin tools the PRODUCT offers. A tool joins this set only once both its approval and its
+ * closure are done (M1); every `BuiltinToolName` is in it today. `createTestSessionService` offers
+ * every builtin whatever the set says.
  */
 export const PRODUCT_BUILTINS: ReadonlySet<BuiltinToolName> = new Set<BuiltinToolName>([
   'Agent',

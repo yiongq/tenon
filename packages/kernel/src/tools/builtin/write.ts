@@ -1,5 +1,5 @@
 /**
- * Write (spec 02 §内置工具与参数「Write」). The executor lands with plan step 22: the whole file is
+ * Write (spec 02 §内置工具与参数「Write」). The whole file is
  * replaced at the real path its decision placed (§「在不在工作区里」第 5 步), once that path, resolved
  * again just before the write, still names itself (a path a link now leads away from is refused and
  * nothing is written); a missing parent folder is made first with `HostFs.mkdirp` — which is also how

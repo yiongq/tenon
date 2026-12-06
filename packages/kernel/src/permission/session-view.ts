@@ -34,7 +34,7 @@ export interface BeforeCallInput {
 
 export interface SessionView {
   readonly firstUserText: string // 你最初的请求：第一条真人 message/user 的文本块；子会话里为 ''
-  readonly recentUserTexts: readonly string[] // 最近几条真人 message/user 的文本块，旧→新；暂取 8 条，待校准
+  readonly recentUserTexts: readonly string[] // 最近几条真人 message/user 的文本块，旧→新；条数见 RECENT_USER_TEXTS
   readonly nonReadOnlyCalls: readonly {
     readonly toolName: string
     readonly reversibility: Reversibility
@@ -54,7 +54,11 @@ export interface ResultMarker {
   readonly code: string // 例：'looks-like-injection'、'private-data'
 }
 
-/** How many of the latest human messages the view carries (暂定, to be calibrated). */
+/**
+ * How many of the latest human messages the view carries (暂定，没校准). Plan step 34 recorded「保留」
+ * (docs/evals/calibration-2026-09-28.md「F5：外带检查与误报范围」), but no product inspector reads these
+ * texts, so nothing it ran depends on the count.
+ */
 export const RECENT_USER_TEXTS = 8
 
 export interface SessionViewQuery {

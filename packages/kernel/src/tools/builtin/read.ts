@@ -1,5 +1,5 @@
 /**
- * Read (spec 02 §内置工具与参数「Read」). The executor lands with plan step 18.
+ * Read (spec 02 §内置工具与参数「Read」).
  *
  * Every result keeps itself under `SPILL_THRESHOLD_CHARS`, counted the way the spill check counts
  * (open question 24, owner 2026-09-26): whole lines from `offset`, stopping before the next line that

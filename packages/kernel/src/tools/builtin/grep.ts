@@ -1,5 +1,5 @@
 /**
- * Grep (spec 02 §内置工具与参数「Glob、Grep」). The executor lands with plan step 18: in process, over
+ * Grep (spec 02 §内置工具与参数「Glob、Grep」). It runs in process, over
  * `HostFs`, with a table of the common ripgrep types. Files are searched in path order; one that is
  * not text, too large or unreadable is skipped, as ripgrep skips it.
  *
@@ -89,7 +89,7 @@ export const GREP_HEAD_LIMIT = 250
  * The most instructions a compiled pattern may have (adv-3; re2js's own limit is about 3.3 million).
  * Ordinary patterns compile to tens, `\w{1000}` to 1 002 and `\w{1,1000}` or `.{0,1000}` to about
  * 2 000; `.{1000}` written 142 times, 994 characters, compiles to 142 002 and took 1.9 s over one
- * 10 KB line. See the file's head for what the cap bounds and what it does not. 待校准（第 34 步）.
+ * 10 KB line. See the file's head for what the cap bounds and what it does not. 暂定，没校准.
  */
 export const GREP_MAX_PROGRAM = 3000
 
@@ -107,13 +107,13 @@ const TEXT_BOUND_LIMIT = 10 * GREP_MAX_PROGRAM
  * about 30 ns a unit where its DFA cannot settle (`[ab]*a[ab]{300}c` over a line of random `a` and
  * `b`), so the longest line taken holds the main process about 0.35 s, 0.45 s under `-o` (measured
  * at this bound). A pattern of 11 instructions, such as `function\(`, takes lines up to 909 090
- * characters; one at the cap, 3 333; one literal, ten million. 待校准（第 34 步）.
+ * characters; one at the cap, 3 333; one literal, ten million. 暂定，没校准.
  */
 export const GREP_LINE_WORK_MAX = 10_000_000
 
 /**
  * How long one call may search, the walk and the reads included (s18-safety-2): read between lines,
- * files and finds; past it the call stops with what it found. 待校准（第 34 步）.
+ * files and finds; past it the call stops with what it found. 暂定，没校准.
  */
 export const GREP_TIME_BUDGET_MS = 30_000
 

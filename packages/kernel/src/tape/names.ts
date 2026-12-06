@@ -66,8 +66,8 @@ export const EXT_NAMESPACE = 'ext'
 /**
  * A writer slice. It is the namespace it writes into: `tape.writer('message')` may write
  * `message/…` names and nothing else. `skill` is listed with no declared names because the
- * `context` kind is reserved for it — phase 3 declares the names, and until then the slice exists
- * so the rule can be stated instead of hard-coded.
+ * `context` kind is reserved for it: none is declared yet, and the slice exists so the rule can be
+ * stated instead of hard-coded.
  */
 export type TapeSlice =
   | 'session'
