@@ -292,12 +292,12 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 
 ## 组件不许写生色
 
-**任何组件文件里不得出现颜色字面量。** 具体禁的：`#rrggbb`、`rgb(` / `rgba(` / `hsl(` / `oklch(` 直接量、Tailwind 自带调色板类（`bg-gray-100`、`text-red-500`、`border-neutral-300`）。只允许两种写法：本表键名映射出来的工具类（`bg-*` / `text-*` / `border-*`，名字由 `--t-` 键名生成），或 `var(--t-*)`。
+**任何组件文件里不得出现颜色字面量。** 具体禁的：`#rgb` 到 `#rrggbbaa`、`rgb(` / `rgba(` / `hsl(` / `hsla(` / `oklch(` / `oklab(` / `color-mix(` 直接量、Tailwind 自带调色板类与 `black` / `white`（`bg-gray-100`、`text-red-500`、`border-neutral-300`、`bg-black/50`）。只允许两种写法：本表键名映射出来的工具类（`bg-*` / `text-*` / `border-*`，名字由 `--t-` 键名生成），或 `var(--t-*)`。
 
 三道拦：
 
 1. `@theme inline` 里写 `--color-*: initial;`，Tailwind 自带调色板被清空——`bg-red-500` 不是"不该用"，是编译不出来。
-2. lint 规则：`apps/desktop/src/**/*.{ts,tsx,css}` 里匹配 `#[0-9a-fA-F]{3,8}\b` 与 `\b(rgb|rgba|hsl|hsla|oklch)\(` 即失败，例外只有 `styles/tokens.css` 一个文件。挂在 `pnpm lint` 上（与 `i18n:check` 同一道门）。
+2. lint 规则（`scripts/check-colors.mjs`，即 `pnpm colors:check`）：`apps/desktop/src/**/*.{ts,tsx,css}` 里匹配 `#[0-9a-fA-F]{3,8}\b` 或 `\b(rgba?|hsla?|oklch|oklab|color-mix)\(` 即失败；出现调色板类也失败：`bg` `text` `border` `ring` `fill` `stroke` `from` `to` `via` `outline` `decoration` `shadow` `accent` `caret` `divide` 之一，接 Tailwind 默认调色板的 22 个色名（`slate` 到 `rose`）或 `black` / `white`，可带两三位数的色阶和 `/透明度`（`transparent`、`current` 不算）。例外只有 `styles/tokens.css` 一个文件；一行里 `//` 之后的部分和同一行内的 `/* … */` 不查。挂在 `pnpm lint` 上（与 `i18n:check` 同一道门）。
 3. 同一条规则适用于内联 `style`、`<svg fill>`、Streamdown 与 assistant-ui 的样式覆写——第三方组件的 class 覆写也走令牌。
 
 几何同理：间距只用 4 的倍数（走 `--spacing`），控件高度只用 `--t-h-control-*`，圆角只用 `--t-radius-*`。
@@ -352,3 +352,7 @@ owner 决定离开 Claude 式的赤陶奶油，先换一组临时种子（`bg #f
 | `system-ui` / `serif` / `monospace` / `ui-monospace` / `sans-serif` | CSS 通用字体关键字，不是字体名 |
 | 三款 CJK 回落 | spec「国际化」指定的，两边都回落到同一批常见系统字体（见上一条） |
 | `Inter`（2 处）、`Source Serif`（2 处） | 只在包里一句「换成这几款开源字体」的建议里出现；两款都是 §8.1 建仓时（`7cb3f00`）指定的，早于读包（见上一条） |
+
+## 修订
+
+- 2026-12-06 · §组件不许写生色：禁用清单与第 2 道拦按 `scripts/check-colors.mjs` 写全（加 `oklab(`、`color-mix(`、`black` / `white`、带透明度的调色板类、查哪些前缀、注释不查） · 原文比脚本窄，读文档的人会以为这些写法能过 · PR #135

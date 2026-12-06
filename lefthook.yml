@@ -17,7 +17,7 @@ pre-commit:
       fail_text: 'Unformatted files. Run `pnpm format`, then stage the result.'
     - name: lint
       run: python3 .sdd/spec-check.py --run lint
-      fail_text: 'oxlint or i18n:check reported problems.'
+      fail_text: 'pnpm lint failed: oxlint, i18n:check, colors:check, copy:check or tape:check.'
     - name: typecheck
       run: python3 .sdd/spec-check.py --run typecheck
       fail_text: 'tsc reported type errors.'
