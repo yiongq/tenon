@@ -43,7 +43,7 @@ async function bundleErrors(entry: string): Promise<string[]> {
   }
 }
 
-/** The same build, for a dependency no kernel file imports yet. */
+/** The same build, for one dependency on its own. */
 async function bundleImportErrors(module: string, imported = 'default'): Promise<string[]> {
   try {
     const result = await build({

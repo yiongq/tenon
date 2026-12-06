@@ -55,9 +55,9 @@ export interface ResultMarker {
 }
 
 /**
- * How many of the latest human messages the view carries. Plan step 34 kept 8: eval task 08 raised
- * no flagged card beyond the expected ones, on a controlled fixture only
- * (docs/evals/calibration-2026-09-28.md「F5：外带检查与误报范围」).
+ * How many of the latest human messages the view carries (暂定，没校准). Plan step 34 recorded「保留」
+ * (docs/evals/calibration-2026-09-28.md「F5：外带检查与误报范围」), but no product inspector reads these
+ * texts, so nothing it ran depends on the count.
  */
 export const RECENT_USER_TEXTS = 8
 

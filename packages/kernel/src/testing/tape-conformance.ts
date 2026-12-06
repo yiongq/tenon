@@ -757,9 +757,8 @@ const SCRIPT_MODEL: ModelInfo = {
 }
 
 /**
- * A system prompt and a tool as `view/content` data (the spec 02 case near the end). A Run sends
- * neither before plan steps 10 and 18, so acceptance 3's re-encode below has no input the tape does
- * not hold.
+ * A system prompt and a tool as `view/content` data, for the hand-written spec 02 case near the
+ * end; the session-service cases below send the kernel's own.
  */
 const SCRIPT_SYSTEM = 'be brief'
 const SCRIPT_TOOL: ToolSpec = {
