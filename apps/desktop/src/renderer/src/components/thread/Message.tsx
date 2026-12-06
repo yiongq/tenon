@@ -15,7 +15,8 @@ import { RunEndCard } from './RunEndCard'
  */
 
 /**
- * Right-aligned bubble, width-capped; interface font, because it is the user's own text. A message
+ * Right-aligned bubble, width-capped; interface font, because it is the user's own text, at the size
+ * of the reply under it (the two are read together). A message
  * longer than a screen's worth stops at a fixed height with 「显示更多」 (lib/clamp.ts).
  */
 export function UserMessage(): JSX.Element {
@@ -27,7 +28,7 @@ export function UserMessage(): JSX.Element {
       className="group/msg flex w-full flex-col items-end"
     >
       <h3 className="sr-only">{t('thread.you')}</h3>
-      <div className="max-w-[80%] rounded-md bg-role-user-bubble px-4 py-2 font-sans text-ui text-text-primary">
+      <div className="max-w-[80%] rounded-md bg-role-user-bubble px-4 py-2 font-sans text-body text-text-primary">
         <ClampBox rule={USER_MESSAGE_CLAMP} testId="user-message-body">
           <MessagePrimitive.Parts components={userBlockRegistry} />
         </ClampBox>
