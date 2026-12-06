@@ -192,7 +192,7 @@ export function Sidebar({
             size="sm"
             data-testid="sidebar-view-all"
             onClick={ui.openPage}
-            className="w-full justify-start px-2 font-sans text-ui text-text-secondary hover:bg-shell-row-hover hover:text-text-primary"
+            className="w-full justify-start px-2 font-sans text-ui text-text-primary hover:bg-shell-row-hover"
           >
             <span className="truncate">{t('session.viewAll')}</span>
           </Button>
