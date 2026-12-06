@@ -3,8 +3,8 @@
  * `execution/run_terminal.reason` is exactly this type — the slots live on the members, the payload
  * carries no separate `slots`.
  *
- * Declared in plan step 8 because `RunTerminalPayload` (§载荷) references it; the loop that produces
- * these values arrives in later steps and does not change the shape.
+ * Declared apart from the loop that produces these values, because `RunTerminalPayload` (§载荷)
+ * references it.
  */
 import type { ProviderErrorCode, ProviderId } from '../provider/types.js'
 

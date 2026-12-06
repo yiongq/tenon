@@ -569,9 +569,9 @@ describe('the RunRegistry’s pushes', () => {
 })
 
 /**
- * A sub-agent's Runs (spec 02 §进行中、暂停与 RunRegistry「runId 的来历」): the kernel opens none yet —
- * the Agent tool lands at plan step 31 — so these cases hand the desktop's loop ports the events and
- * leases the kernel will: the half under test is run-events.ts and the RunRegistry behind them.
+ * A sub-agent's Runs (spec 02 §进行中、暂停与 RunRegistry「runId 的来历」): these cases hand the desktop's
+ * loop ports the events and leases the kernel would for a child, with no kernel Run behind them:
+ * the half under test is run-events.ts and the RunRegistry.
  */
 function wired(): { loop: DesktopLoop; sent: Array<[string, unknown]> } {
   const sent: Array<[string, unknown]> = []

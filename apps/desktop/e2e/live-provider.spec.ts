@@ -264,7 +264,7 @@ test.describe('live provider · zhipu', () => {
  * the real endpoint — tools and the approval card over several turns, a card that outlives a
  * restart, the thinking levels, and connector names mapped to the 64-character limit. 旧 62 runs on
  * glm-5.3-flashx (TENON_LIVE_ZHIPU_MODEL) and glm-5.3-flash, the rest on flash, as the plan says;
- * the WebSearch round trip waits for plan step 28.
+ * the WebSearch round trip came with plan step 28.
  *
  * What went on the wire is read where it leaves: main's egress is undici's own fetch
  * (src/main/host/network.ts; 01 修补 9 (w), owner 2026-09-27), which announces every request on

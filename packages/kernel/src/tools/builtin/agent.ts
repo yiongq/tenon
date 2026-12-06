@@ -1,4 +1,4 @@
-/** Agent (spec 02 §内置工具与参数, §子 agent 契约). The executor arrives in plan step 31. */
+/** Agent (spec 02 §内置工具与参数, §子 agent 契约). The loop runs the call itself, as a child session. */
 import type { BuiltinTool } from './tool.js'
 import { COWORK_ONLY, noChecks } from './tool.js'
 

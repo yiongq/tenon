@@ -3,7 +3,7 @@
  *
  * Plan step 9 declares `AnswerCommand`, because `SessionService.answer` takes it. It has the shape of
  * `approval.respond`'s request, stated by the kernel and restated by contracts. What an answer
- * writes arrives in plan step 15 (approvals) and step 26 (questions).
+ * writes is in loop/answer.ts.
  */
 export type AnswerCommand =
   | {

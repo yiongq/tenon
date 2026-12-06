@@ -1,9 +1,9 @@
 /**
  * Search backends (spec 02 §工具形状与后端选择, §依赖方向与能力入口).
  *
- * Plan step 9 declares the shapes, because `RunAssembly.search` references `SearchBackend`. The two
- * backends arrive in plan step 28 and do not change them. A backend is constructed by the host, the
- * same way a provider is, and reaches the network only through `network.fetch`.
+ * `RunAssembly.search` references `SearchBackend`; the two backends are in backends.ts. A backend
+ * is constructed by the host, the same way a provider is, and reaches the network only through
+ * `network.fetch`.
  */
 import type { HostNetwork } from '../../host/adapter.js'
 

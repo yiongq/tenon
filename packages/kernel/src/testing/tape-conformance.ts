@@ -3222,7 +3222,7 @@ export function tapeConformanceCases(
     },
   )
 
-  // ----- spec 02 · the tape half of acceptance 12 (writers; the loop drives them in later steps) --
+  // ----- spec 02 · the tape half of acceptance 12 (the writers; the loop is tested elsewhere) ----
 
   add(
     'a phase-2 fact rewritten is created:false, and a second answer to one call is a conflict',

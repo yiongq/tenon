@@ -214,7 +214,7 @@ function plainRow(modelId: string) {
   return { id: modelId, contextLimit: 64_000, maxOutputTokens: 8_000 }
 }
 
-/** An instance's rows, written the way a probe's save will write them. */
+/** An instance's rows, written the way a probe's save writes them. */
 async function withRows(
   h: Harness,
   id: string,
