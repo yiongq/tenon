@@ -1,6 +1,8 @@
 import { MessagePrimitive } from '@assistant-ui/react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ClampBox } from '@/components/ui/clamp-box'
+import { USER_MESSAGE_CLAMP } from '@/lib/clamp'
 import { blockRegistry, userBlockRegistry } from './block-registry'
 import { AssistantActionBar, UserActionBar } from './MessageActions'
 import { RunEndCard } from './RunEndCard'
@@ -12,7 +14,10 @@ import { RunEndCard } from './RunEndCard'
  * below (8px). Nothing here stacks a margin on top of either.
  */
 
-/** Right-aligned bubble, width-capped; interface font, because it is the user's own text. */
+/**
+ * Right-aligned bubble, width-capped; interface font, because it is the user's own text. A message
+ * longer than a screen's worth stops at a fixed height with 「显示更多」 (lib/clamp.ts).
+ */
 export function UserMessage(): JSX.Element {
   const { t } = useTranslation()
   return (
@@ -23,7 +28,9 @@ export function UserMessage(): JSX.Element {
     >
       <h3 className="sr-only">{t('thread.you')}</h3>
       <div className="max-w-[80%] rounded-md bg-role-user-bubble px-4 py-2 font-sans text-ui text-text-primary">
-        <MessagePrimitive.Parts components={userBlockRegistry} />
+        <ClampBox rule={USER_MESSAGE_CLAMP} testId="user-message-body">
+          <MessagePrimitive.Parts components={userBlockRegistry} />
+        </ClampBox>
       </div>
       <output className="sr-only" />
       <UserActionBar />

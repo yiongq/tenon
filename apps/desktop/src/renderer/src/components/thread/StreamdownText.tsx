@@ -4,27 +4,28 @@ import { useMemo } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
-import type { ControlsConfig, StreamdownProps, UrlTransform } from 'streamdown'
+import type { AnimateOptions, ControlsConfig, StreamdownProps, UrlTransform } from 'streamdown'
 
 const PLUGINS = { cjk }
 const DISALLOWED_ELEMENTS = ['img']
 // Match main/navigation.ts EXTERNAL_SCHEMES without importing privileged main code.
 const LINK_PROTOCOLS = ['https:', 'http:', 'mailto:']
-const REHYPE_PLUGINS: StreamdownProps['rehypePlugins'] = Object.entries(defaultRehypePlugins).map(
-  ([name, plugin]) =>
-    name === 'harden' && Array.isArray(plugin)
-      ? [
-          plugin[0],
-          {
-            allowedImagePrefixes: [],
-            allowDataImages: false,
-            allowedLinkPrefixes: ['*'],
-            allowedProtocols: LINK_PROTOCOLS,
-            imageBlockPolicy: 'remove',
-            linkBlockPolicy: 'text-only',
-          },
-        ]
-      : plugin,
+const REHYPE_PLUGINS: NonNullable<StreamdownProps['rehypePlugins']> = Object.entries(
+  defaultRehypePlugins,
+).map(([name, plugin]) =>
+  name === 'harden' && Array.isArray(plugin)
+    ? [
+        plugin[0],
+        {
+          allowedImagePrefixes: [],
+          allowDataImages: false,
+          allowedLinkPrefixes: ['*'],
+          allowedProtocols: LINK_PROTOCOLS,
+          imageBlockPolicy: 'remove',
+          linkBlockPolicy: 'text-only',
+        },
+      ]
+    : plugin,
 )
 
 // Harden adds protocols to a built-in list; this public transform enforces our exact list.
@@ -51,9 +52,30 @@ const CONTROLS: ControlsConfig = {
 }
 
 /**
- * The one real entry in the block registry. This is NOT a markdown special case: `text` is
- * one registered block type whose renderer happens to render markdown.
+ * How text that has just arrived comes in while a reply is still being written: each character fades
+ * in, a few milliseconds after the one before (Streamdown caps how far behind the stream that may
+ * fall, so a fast stream never lags). Characters, not words: a Chinese sentence has no spaces to
+ * split on, and Streamdown would fade it in as one piece. The keyframes and the off switch for
+ * reduced motion are in styles/theme.css (`[data-sd-animate]`). It runs only while `isAnimating`
+ * is on, so a finished or restored message is drawn whole and nothing fades on mount.
+ */
+const ANIMATED: AnimateOptions = {
+  animation: 'fadeIn',
+  duration: 160,
+  easing: 'ease-out',
+  sep: 'char',
+  stagger: 16,
+}
+
+/**
+ * Markdown as Tenon draws it, for anything that is the assistant's own writing: the reply, and the
+ * open text of a thinking block. One place sets what is safe (images never render, three link
+ * schemes only), so the second use cannot drift from the first.
  *
+ * - `running`: the text is still arriving. New text fades in (`ANIMATED`), and Streamdown keeps the
+ *   code block's copy button off.
+ * - `className`: the font, size, leading and colour of the text. Streamdown merges it with its own
+ *   classes (gotcha 2 below), so a size is written as `text-[length:…]`.
  * - `mode="streaming"` splits the text into blocks, so settled blocks memoize and only the
  *   tail re-renders. MEASURED: the code-block DOM node kept one identity across 93 frames
  *   of a character-by-character stream — no unmount/remount flicker.
@@ -65,19 +87,26 @@ const CONTROLS: ControlsConfig = {
  *   language name). It copies through `navigator.clipboard`, the same write seam as the failure
  *   card's 「复制诊断信息」, which main allows to the app's own document only. Streamdown disables the
  *   button while the message is still streaming.
+ * - Code blocks and tables have no height of their own (`codeBlockMaxHeight`, `tableMaxHeight` 0):
+ *   they take the room their content needs and only scroll sideways, so there is never a scroll
+ *   box inside the thread's own scrolling.
  * - Syntax colours are off on purpose: Streamdown 2.x highlights only through its separate code
  *   plugin, which brings in shiki and its grammars — a heavy dependency for a colour the block does
  *   not need to be readable.
  *
  * TWO MEASURED GOTCHAS:
  * 1. Streamdown DROPS unknown props — a `data-testid` handed to <Streamdown> never reaches
- *    the DOM. Test hooks go on the wrapper below, not on the component.
+ *    the DOM. Test hooks go on the wrapper of the caller, not on the component.
  * 2. Streamdown merges your className with tailwind-merge, which treats an arbitrary text
  *    utility carrying no type hint as a COLOUR and silently drops it when it collides with
- *    the text-colour class next to it. The `length:` hint below is load-bearing; without it
+ *    the text-colour class next to it. The `length:` hint is load-bearing; without it
  *    the font size vanishes from the rendered class list.
  */
-export const StreamdownText: TextMessagePartComponent = ({ text, status }): JSX.Element => {
+export function Markdown(props: {
+  readonly text: string
+  readonly running: boolean
+  readonly className: string
+}): JSX.Element {
   const { t } = useTranslation()
   // Every string Streamdown can show with the controls left on: the code block's copy button, and
   // the dialog its link safety (on by default) puts before an external link. Blocked images are
@@ -96,22 +125,38 @@ export const StreamdownText: TextMessagePartComponent = ({ text, status }): JSX.
     [t],
   )
   return (
-    <div data-testid="assistant-text" data-streaming={status.type === 'running'}>
-      <Streamdown
-        className="font-serif text-[length:var(--t-size-body)] leading-[var(--t-leading-body)] text-text-primary"
-        mode="streaming"
-        parseIncompleteMarkdown
-        isAnimating={status.type === 'running'}
-        controls={CONTROLS}
-        plugins={PLUGINS}
-        rehypePlugins={REHYPE_PLUGINS}
-        disallowedElements={DISALLOWED_ELEMENTS}
-        urlTransform={transformUrl}
-        lineNumbers={false}
-        translations={translations}
-      >
-        {text}
-      </Streamdown>
-    </div>
+    <Streamdown
+      className={props.className}
+      mode="streaming"
+      parseIncompleteMarkdown
+      animated={ANIMATED}
+      isAnimating={props.running}
+      codeBlockMaxHeight={0}
+      tableMaxHeight={0}
+      controls={CONTROLS}
+      plugins={PLUGINS}
+      rehypePlugins={REHYPE_PLUGINS}
+      disallowedElements={DISALLOWED_ELEMENTS}
+      urlTransform={transformUrl}
+      lineNumbers={false}
+      translations={translations}
+    >
+      {props.text}
+    </Streamdown>
   )
 }
+
+/**
+ * The one real entry in the block registry. This is NOT a markdown special case: `text` is
+ * one registered block type whose renderer happens to render markdown (`Markdown`, in the
+ * assistant's serif).
+ */
+export const StreamdownText: TextMessagePartComponent = ({ text, status }): JSX.Element => (
+  <div data-testid="assistant-text" data-streaming={status.type === 'running'}>
+    <Markdown
+      text={text}
+      running={status.type === 'running'}
+      className="font-serif text-[length:var(--t-size-body)] leading-[var(--t-leading-body)] text-text-primary"
+    />
+  </div>
+)

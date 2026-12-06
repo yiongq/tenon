@@ -4,7 +4,16 @@
  * all. No kernel event is read that does not already exist.
  */
 import { describe, expect, it } from 'vitest'
-import { statusLineOf } from '../src/renderer/src/lib/status-line.js'
+import { createI18n } from '../src/i18n/create-instance.js'
+import {
+  ELAPSED_FROM_S,
+  PHRASE_EVERY_S,
+  THINKING_PHRASES,
+  elapsedSeconds,
+  shownSeconds,
+  statusLineOf,
+  thinkingPhrase,
+} from '../src/renderer/src/lib/status-line.js'
 import type { StatusLineInput } from '../src/renderer/src/lib/status-line.js'
 import type { Part, ToolPart, Turn } from '../src/renderer/src/runtime/thread-model.js'
 
@@ -119,5 +128,51 @@ describe('statusLineOf', () => {
         now: NOW,
       }),
     ).toBeNull()
+  })
+})
+
+describe('the wait before the first word', () => {
+  it('counts whole seconds from the start of the Run, never below zero, and none before it is heard of', () => {
+    expect(elapsedSeconds(NOW - 7_400, NOW)).toBe(7)
+    expect(elapsedSeconds(NOW - 999, NOW)).toBe(0)
+    expect(elapsedSeconds(NOW + 5_000, NOW)).toBe(0)
+    expect(elapsedSeconds(null, NOW)).toBe(0)
+  })
+
+  it('goes through the phrases a new one every 8 s, the first being the word the line always had, and starts over after the last', () => {
+    expect(PHRASE_EVERY_S).toBe(8)
+    expect(THINKING_PHRASES[0]).toBe('status.thinking')
+    expect(thinkingPhrase(0)).toBe(THINKING_PHRASES[0])
+    expect(thinkingPhrase(7)).toBe(THINKING_PHRASES[0])
+    expect(thinkingPhrase(8)).toBe(THINKING_PHRASES[1])
+    expect(thinkingPhrase(15)).toBe(THINKING_PHRASES[1])
+    expect(thinkingPhrase(16)).toBe(THINKING_PHRASES[2])
+    expect(thinkingPhrase(8 * (THINKING_PHRASES.length - 1))).toBe(THINKING_PHRASES.at(-1))
+    expect(thinkingPhrase(8 * THINKING_PHRASES.length)).toBe(THINKING_PHRASES[0])
+    expect(thinkingPhrase(8 * THINKING_PHRASES.length + 8)).toBe(THINKING_PHRASES[1])
+    // A clock that went backwards still reads a phrase.
+    expect(thinkingPhrase(-3)).toBe(THINKING_PHRASES[0])
+  })
+
+  it('has every phrase in both catalogues, all different, in plain words', async () => {
+    expect(THINKING_PHRASES.length).toBeGreaterThanOrEqual(4)
+    for (const lng of ['zh-CN', 'en'] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- two instances, built one after the other
+      const { t } = await createI18n(lng, () => {})
+      const words = THINKING_PHRASES.map((key) => t(key))
+      expect(new Set(words).size).toBe(words.length)
+      for (const word of words) expect(word).toMatch(/^\S.*…$/u)
+    }
+  })
+
+  it('shows seconds on 正在干活 from the start, on 思考中 from the fifth, and never on 撰写中', () => {
+    expect(ELAPSED_FROM_S).toBe(5)
+    expect(shownSeconds({ kind: 'working', seconds: 0 }, 0)).toBe(0)
+    expect(shownSeconds({ kind: 'working', seconds: 12 }, 12)).toBe(12)
+    expect(shownSeconds({ kind: 'thinking' }, 0)).toBeNull()
+    expect(shownSeconds({ kind: 'thinking' }, 4)).toBeNull()
+    expect(shownSeconds({ kind: 'thinking' }, 5)).toBe(5)
+    expect(shownSeconds({ kind: 'thinking' }, 72)).toBe(72)
+    expect(shownSeconds({ kind: 'writing' }, 30)).toBeNull()
   })
 })

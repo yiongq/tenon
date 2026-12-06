@@ -45,16 +45,33 @@ export interface TextFitMetrics {
  *    (an icon, a `<strong>`, a clipped run): the clipped row reports 2 rects on 1 line.
  */
 export async function measureTextFit(locator: Locator): Promise<TextFitMetrics[]> {
+  // An expanding row's details clip themselves for the 0.2 s they unfold (theme.css `unfold`);
+  // measured halfway, their text would read as clipped. Wait for that, and only that: the looping
+  // animations never end.
+  await locator.page().evaluate(async () => {
+    const unfolding = document
+      .getAnimations()
+      .filter(
+        (each) =>
+          each instanceof CSSAnimation &&
+          (each.animationName === 'unfold' || each.animationName === 'unfold-clip'),
+      )
+    await Promise.allSettled(unfolding.map((each) => each.finished))
+  })
   return await locator.evaluateAll((elements) =>
     elements.map((element) => {
       const el = element as HTMLElement
       const descendants = [...el.querySelectorAll('*')] as HTMLElement[]
 
       // Elements with a non-empty direct text node - the only ones with real line boxes.
-      const textHosts = [el, ...descendants].filter((node) =>
-        [...node.childNodes].some(
-          (child) => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '').trim() !== '',
-        ),
+      // Words that are only for a screen reader (`sr-only`: a 1px clipped box by design) are not text
+      // a user reads, so they are neither measured as lines nor counted as clipped.
+      const textHosts = [el, ...descendants].filter(
+        (node) =>
+          node.closest('.sr-only') === null &&
+          [...node.childNodes].some(
+            (child) => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '').trim() !== '',
+          ),
       )
 
       // Flat on purpose: this body is serialised into the page, so it cannot call helpers
@@ -129,6 +146,7 @@ export async function measureTextFit(locator: Locator): Promise<TextFitMetrics[]
       let scrollOverflowX = 0
       let scrollOverflowY = 0
       for (const node of [el, ...descendants]) {
+        if (node.closest('.sr-only') !== null) continue
         const style = getComputedStyle(node)
         if (style.overflowX !== 'auto' && style.overflowX !== 'scroll') {
           scrollOverflowX = Math.max(scrollOverflowX, node.scrollWidth - node.clientWidth)
