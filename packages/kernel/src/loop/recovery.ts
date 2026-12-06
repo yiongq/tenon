@@ -12,8 +12,11 @@ import type { PathScope as SensitivePathScope } from '../permission/workspace.js
  *   4. list what can be resumed: the Tape criterion, so both this start's tightenings and an earlier
  *      start's that were never opened are listed. Nothing is resumed here.
  *
- * Sub-agent sessions are recovered before their parents from plan step 31, and the hand-off class
- * with them; until then every session is a root.
+ * Sub-agent sessions (those with `subagentOf` in their facts) are recovered before all others.
+ * Before a session's own rewrite, each of its open `parent_link`s whose child neither waits on an
+ * answer nor can be resumed has that Agent call closed with an `uncertain` hand-off, and the later
+ * calls of the same reply that have no result closed as not run. A child's resumable item is listed
+ * under its root.
  */
 import type { AbsolutePath, ConfirmRequest, HostAdapter } from '../host/adapter.js'
 import type { UserToolSetting } from '../permission/decide.js'

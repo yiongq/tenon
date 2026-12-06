@@ -713,7 +713,7 @@ describe('Grep', () => {
         const taken = await run(grepExecutor, host, 'Grep', input, absolutePath('/ws/x.txt'))
         // About 0.4 s on the M5 Mac this was measured on and about 1.5 s on CI's ubuntu runner; the
         // bound only shows the line costs seconds, not the minutes it would without GREP_LINE_WORK_MAX
-        // (its calibration is plan step 34's).
+        // (暂定，没校准).
         expect(performance.now() - started).toBeLessThan(5000)
         expect(taken).toMatchObject({ isError: false, state: 'completed' })
         // One character more, and the file is skipped before the line is matched, and named after

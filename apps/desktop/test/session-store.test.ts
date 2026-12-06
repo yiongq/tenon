@@ -1166,7 +1166,7 @@ describe('reads that answer out of order', () => {
     expect(store.getSnapshot().resumable).toBe(false)
   })
 
-  it('asks approval.list for APPROVAL_LIST_LIMIT rows (暂定 20, plan step 34)', async () => {
+  it('asks approval.list for APPROVAL_LIST_LIMIT rows (暂定 20，没校准)', async () => {
     const fake = fakeBridge()
     const store = new SessionStore(SESSION, fake.bridge, [])
     await store.refreshResumable()
