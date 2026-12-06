@@ -13,3 +13,8 @@
 测试改动：apps/desktop/e2e/session-basics-page.spec.ts · session-basics 验收 20: with a task running the page asks before a row of another session or 「新对话」 moves the window, and the open session’s own row only returns to it · 点页里正看着的那一行回到消息区后，焦点断言从侧栏当前行换成输入框：这是指针点的，row-click-focus 验收 3；「返回」与 Esc 落在侧栏当前行仍由同文件的 session-basics 验收 20 用例和 row-click-focus 验收 3 覆盖
 测试改动：apps/desktop/e2e/session-basics-page.spec.ts · session-basics 验收 20: a task keeps running while the page is open · 同上：点页里那一行回到会话后，焦点断言从侧栏当前行换成输入框
 测试改动：apps/desktop/e2e/session-basics-page.spec.ts · session-basics 验收 20: a session the sidebar does not list, switched to from the page, leaves the focus on 「查看全部」 · 打开方式从点击改成焦点在行上按回车，断言原样不动：指针点开现在落输入框，「查看全部」这个去处只对键盘打开成立，原来的去处规则仍被覆盖
+
+## 评审 · 2026-12-06
+
+- 在新上下文里（Opus）独立评审，没有拦路问题。验收 1–4 各有对应的测试：1 是 `e2e/row-click-focus.spec.ts` 的验收 1 加 `renderer-composer-focus.test.ts` 里指针的几例；2 是 e2e 的验收 2（回车打开、单键 U 接着能用）；3 是 e2e 的两例加 `renderer-row-click-focus.test.ts` 里 `pageCloseFocus` 的三种关法；4 是 e2e 的验收 4（「留在这里」）。
+- 落在本 spec 文件上的发现一条：plan 的「当前」与「交接」还写着没提交 — 已修（改成 b44ae2b、PR #137，第 5 步打勾）。

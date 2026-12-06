@@ -3,6 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
+// A literal specifier, so that `vitest related` reaches this file; the test project sets no `--jsx`,
+// so the type check does not resolve a .tsx module (as in session-basics-error-views.test.ts).
+// @ts-expect-error TS6142: the module is only rendered, never type-checked from here
+import { Markdown, StreamdownText } from '../src/renderer/src/components/thread/StreamdownText.tsx'
 
 let i18n: Awaited<ReturnType<typeof createI18n>>
 
@@ -10,10 +14,7 @@ beforeAll(async () => {
   i18n = await createI18n('zh-CN', () => {})
 })
 
-// Load TSX through Vite, outside the Node-only typecheck project, as in renderer-approval-card.
-const componentPath = '../src/renderer/src/components/thread/StreamdownText.tsx'
 async function render(text: string, running = false): Promise<string> {
-  const { StreamdownText } = await import(componentPath)
   return renderToStaticMarkup(
     createElement(
       I18nextProvider,
@@ -106,6 +107,21 @@ describe('new text fades in only while the reply is being written', () => {
     const markup = await render('Hello 你好 **bold**\n\n- a\n- b')
     expect(markup).not.toMatch(FADE)
     expect(markup).not.toContain('data-sd-animated')
+  })
+
+  it('fade 关掉时，写着的文字也不带淡入标记（思考块打开时里面已经有字）', async () => {
+    const draw = (fade: boolean): string =>
+      renderToStaticMarkup(
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(Markdown, { text: 'Hello 你好', running: true, fade, className: '' }),
+        ),
+      )
+    expect(draw(true)).toMatch(FADE)
+    const still = draw(false)
+    expect(still).not.toMatch(FADE)
+    expect(still.replace(/<[^>]*>/g, '')).toBe('Hello 你好')
   })
 
   it('代码块不拆成逐字的 span（它整块进来）', async () => {

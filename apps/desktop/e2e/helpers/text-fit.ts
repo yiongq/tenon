@@ -45,7 +45,7 @@ export interface TextFitMetrics {
  *    (an icon, a `<strong>`, a clipped run): the clipped row reports 2 rects on 1 line.
  */
 export async function measureTextFit(locator: Locator): Promise<TextFitMetrics[]> {
-  // An expanding row's details clip themselves for the 0.2 s they unfold (theme.css `unfold`);
+  // An expanding row's details clip themselves for the 0.24 s they unfold (theme.css `unfold`);
   // measured halfway, their text would read as clipped. Wait for that, and only that: the looping
   // animations never end.
   await locator.page().evaluate(async () => {

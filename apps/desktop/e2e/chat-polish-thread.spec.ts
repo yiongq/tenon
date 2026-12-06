@@ -267,13 +267,24 @@ test('a message longer than a screen folds to 200px with 「Show more」; a shor
 
     await toggle.click()
     await expect(body).toHaveAttribute('data-clipped', 'true')
-    // Keyboard focus landing in the folded part opens it: a focused control must not be out of sight.
+    // A click on a control in the part that is shown does not open it.
     await body.evaluate((el) => {
-      const probe = document.createElement('button')
-      probe.textContent = 'probe'
-      el.firstElementChild?.append(probe)
-      probe.focus()
+      const near = document.createElement('button')
+      near.textContent = 'near'
+      near.dataset.testid = 'probe-near'
+      el.firstElementChild?.prepend(near)
     })
+    await page.getByTestId('probe-near').click()
+    await expect(body).toHaveAttribute('data-clipped', 'true')
+    // Keyboard focus landing in the folded part opens it: a focused control must not be out of sight.
+    // Shift+Tab from the toggle goes back to the last control in the body, which is the far one.
+    await body.evaluate((el) => {
+      const far = document.createElement('button')
+      far.textContent = 'far'
+      el.firstElementChild?.append(far)
+    })
+    await toggle.focus()
+    await page.keyboard.press('Shift+Tab')
     await expect(body).toHaveAttribute('data-clipped', 'false')
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
 
@@ -423,7 +434,10 @@ test('「回到最新」 floats over the thread as a round button past 200px fro
     await expect(pill).toBeHidden()
     const atEnd = await boxes()
 
-    // A little way up is still reading the end; well up is somewhere else.
+    // Well up is somewhere else; coming back to a little way up is still reading the end.
+    await scrollUp(250)
+    await expect(pill).toBeVisible()
+    await expect(pill).toBeEnabled()
     await scrollUp(150)
     await expect(pill).toBeHidden()
     await scrollUp(250)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { needsClamp } from '@/lib/clamp'
+import { focusOpensClamp, needsClamp } from '@/lib/clamp'
 import type { ClampRule } from '@/lib/clamp'
 import { cn } from '@/lib/utils'
 
@@ -11,8 +11,8 @@ import { cn } from '@/lib/utils'
  * A body that fits has neither. The body's height is measured (it follows the column's width and the
  * text it holds); the decision is `needsClamp`.
  *
- * Keyboard focus moving into the clipped part opens it: the focused control would otherwise sit where
- * nobody can see it.
+ * Keyboard focus landing in the clipped part opens it: the focused control would otherwise sit where
+ * nobody can see it. A click on something in the part that is shown does not (`focusOpensClamp`).
  *
  * `className` and `testId` belong to the part that is clipped; the toggle is the line after it.
  */
@@ -51,8 +51,19 @@ export function ClampBox(props: {
         data-clipped={clipped}
         style={clipped ? { maxHeight: rule.height } : undefined}
         className={cn(props.className, clipped && 'overflow-hidden edge-mask-end')}
-        onFocus={() => {
-          if (clipped) setExpanded(true)
+        onFocus={(event) => {
+          const content = body.current
+          if (!clipped || content === null) return
+          const focused = event.target as HTMLElement
+          const open = focusOpensClamp(
+            {
+              focusVisible: focused.matches(':focus-visible'),
+              elementBottom: focused.getBoundingClientRect().bottom,
+              contentTop: content.getBoundingClientRect().top,
+            },
+            rule,
+          )
+          if (open) setExpanded(true)
         }}
       >
         <div ref={body}>{props.children}</div>

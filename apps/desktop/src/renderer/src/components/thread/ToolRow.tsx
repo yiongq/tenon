@@ -140,7 +140,7 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
           aria-hidden
           data-testid="tool-row-chevron"
           className={cn(
-            'size-3.5 shrink-0 self-center text-text-muted opacity-0 transition-[opacity,rotate] duration-[var(--t-dur-base)] ease-in-out group-hover/line:opacity-100 group-focus-visible/line:opacity-100',
+            'size-3.5 shrink-0 self-center text-text-muted opacity-0 transition-[opacity,rotate] duration-[var(--t-dur-fast)] ease-snap group-hover/line:opacity-100 group-focus-visible/line:opacity-100',
             open && 'rotate-90',
           )}
         />

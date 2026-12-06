@@ -3,7 +3,10 @@
  * from what the window already knows — `run.state` and the thread — and when there is no line at
  * all. No kernel event is read that does not already exist.
  */
-import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { I18nextProvider } from 'react-i18next'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
 import {
   ELAPSED_FROM_S,
@@ -16,6 +19,24 @@ import {
 } from '../src/renderer/src/lib/status-line.js'
 import type { StatusLineInput } from '../src/renderer/src/lib/status-line.js'
 import type { Part, ToolPart, Turn } from '../src/renderer/src/runtime/thread-model.js'
+// A literal specifier, so that `vitest related` reaches this file; the test project sets no `--jsx`,
+// so the type check does not resolve a .tsx module (as in session-basics-error-views.test.ts).
+// @ts-expect-error TS6142: the module is only rendered, never type-checked from here
+import { StatusLine } from '../src/renderer/src/components/thread/StatusLine.tsx'
+
+const scene = vi.hoisted(() => ({
+  snapshot: {} as Record<string, unknown>,
+  clockReads: 0,
+}))
+vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
+  useSessionSnapshot: () => scene.snapshot,
+}))
+vi.mock('../src/renderer/src/runtime/clock', () => ({
+  useSecondNow: () => {
+    scene.clockReads += 1
+    return 100_000
+  },
+}))
 
 const NOW = 100_000
 
@@ -174,5 +195,38 @@ describe('the wait before the first word', () => {
     expect(shownSeconds({ kind: 'thinking' }, 5)).toBe(5)
     expect(shownSeconds({ kind: 'thinking' }, 72)).toBe(72)
     expect(shownSeconds({ kind: 'writing' }, 30)).toBeNull()
+  })
+})
+
+const statusLineHtml = async (): Promise<string> => {
+  const i18n = await createI18n('en', () => {})
+  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(StatusLine)))
+}
+
+describe('StatusLine and the one-second clock', () => {
+  const snapshot = (over: Record<string, unknown>) => {
+    scene.snapshot = { running: true, runSince: 90_000, pending: null, ...over }
+  }
+
+  beforeEach(() => {
+    scene.clockReads = 0
+  })
+
+  it('reads the clock when a line is shown', async () => {
+    snapshot({ model: { turns: [userTurn] } })
+    expect(await statusLineHtml()).toContain('data-testid="status-line"')
+    expect(scene.clockReads).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['no Run is going', { running: false, model: { turns: [userTurn] } }],
+    [
+      'a thinking block is the tail of the reply',
+      { model: { turns: [userTurn, turn('assistant', 'running', thinking)] } },
+    ],
+  ])('does not read the clock when there is no line: %s', async (_, over) => {
+    snapshot(over)
+    expect(await statusLineHtml()).toBe('')
+    expect(scene.clockReads).toBe(0)
   })
 })
