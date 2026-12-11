@@ -21,7 +21,7 @@
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
 - [row-click-focus](features/row-click-focus/spec.md) · implemented · 用鼠标点一行会话打开它之后，键盘焦点落在输入框，可以直接打字。 · 需要你：无。
 - [session-basics](features/session-basics/spec.md) · implemented · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：无。
-- [stream-progress](features/stream-progress/spec.md) · draft · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次一张，后面叠影子卡，答完就消失。 · 需要你：先定开放问题 1（逐次审批卡还是按文件夹授权；定之前 D5–D7 不动）；再定 D2–D4（都标了 ★，D3 的 B …
+- [stream-progress](features/stream-progress/spec.md) · draft · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次一张，后面叠影子卡，答完就消失。 · 需要你：定 D2–D4（都标了 ★，D3 的 B 选错难退；D1 按规则是 heavy）；点名同意 8 处改动（decisio…
 - [third-party-licenses](features/third-party-licenses/spec.md) · implemented · 两个安装包各带一份第三方许可证汇总，列出包里每个别人写的组件和它的许可证全文；许可证不在允许清单里、或手写补充漏了项，构建就失败。发 0.1.1，清掉「挡上线… · 需要你：无。
 
 ## 被改过的节
