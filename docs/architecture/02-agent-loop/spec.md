@@ -21,6 +21,7 @@ Changed by: claude-5-5-models（§对 01-provider-and-tape 的修补，含 §点
 Changed by: session-basics（§主进程与 kernel 的循环接口）；session-basics（§离开会话）；session-basics（§启动恢复与发送防护）
 Changed by: session-basics（§大响应落盘）；session-basics（§界面范围）
 Changed by: stream-progress（§阶段 2 做的组件）；stream-progress（§思考的默认与显示）；stream-progress（§最小审批卡）；stream-progress（§多卡、拒绝与取代）
+Changed by: stream-progress（§一批工具怎么执行）；stream-progress（§验收标准）
 
 ## 背景与问题
 
