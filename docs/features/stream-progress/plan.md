@@ -1,0 +1,77 @@
+# stream-progress · plan
+
+## 当前 / 需要你
+
+当前：draft，等 owner 批 ready。2026-12-11 草稿按第一轮独立评审改过一遍（P1 3 条、P2 9 条、P3 照改），还没做挑刺评审与可测性试译（第 1 步）。
+需要你：先定开放问题 1（逐次审批卡还是按文件夹授权；定之前 D5–D7 不动）；再定 D2–D4（都标了 ★，D3 的 B 选错难退；D1 按规则是 heavy）；点名同意 8 处改动（decisions.md「要点名的改动」）；然后批 ready，比如「stream-progress D2–D4 按推荐，同意 8 处改动，stream-progress 改 ready」。
+
+## 开工前读
+
+- spec 的 §步骤组、§审批卡的位置与排队、§答完以后、§结算行与各「对 … 的改动」；decisions.md。
+- 02 §最小审批卡 与 §阶段 2 做的组件；presentation-r1 §工具行、§答完与拒绝、§结算行；05 §审批卡、工具行、结算行与「查看本次记录」；04 §回执上有什么 与读法 31；06 §从回执允许一次、§界面；command-undo-copy §对 presentation-r1 §工具行 的替换。
+- `components/thread/ToolRow.tsx`（`AnsweredRow`、`QueuedRows`、`SandboxNotice`、`BlockedNotice`、`InspectorRelease`）、`ThinkingBlock.tsx`、`StatusLine.tsx`、`RunEndCard.tsx` 的 `SummaryLine`、`lib/snapshots.ts` 的 `restoreNotes`、`components/composer/ComposerSlots.tsx`、`ComposerBanner.tsx`、`block-registry.tsx`、`Message.tsx`、`runtime/thread-model.ts`、`runtime/session-store.ts`。
+
+## 步骤
+
+- [ ] 1. 批 ready 前：派新上下文做挑刺评审（至少含测试视角，配小程序把分组边界的各种先后试一遍，放 `research/`），处置后做可测性试译；两条记录进 log.md。
+- [ ] 2. 纯函数：先写验收 1、4、5、6 与验收 11 的数据部分的失败用例，再写 `lib/step-groups.ts` 的 `stepGroupsOf`、`groupSummary` 与一步的结局；`ToolPart` 加 `seenAt`；重画路径用 `threadFromRows` 的结果喂同一函数；验收 32。
+- [ ] 3. 步骤组组件：`block-registry.tsx` 的步骤位、`StepGroup` 三态（进行中、等你处理、做完）与展开、一次一行、默认开的行、思考行、回执挂在组行下；`ToolRow` 变成组里的一行，`AnsweredRow` 挪进详情，`answered` 带 `host`；验收 2、7、8、9、10、15、16、17、19、22、24、25、31。
+- [ ] 4. 状态行：只剩小圆点，去掉话术轮换与秒数；减弱动效；验收 3、20。
+- [ ] 5. 审批卡挪进 `ComposerSlots`：「需要你处理」标签、影子卡、高度上限与卡内滚动、与横幅和连接提示的先后、答完后焦点回输入框；去掉审批的 `QueuedRows`（提问的照旧）；卡组件内部不动；验收 12、13、14、23、27、28、29、30。
+- [ ] 6. 结算行：`SummaryLine` 只留改动类、05 的「可还原」与命令附注（D2）；验收 18。
+- [ ] 7. 文案：两份 locale 加新键（进行中、小结各类与括号、「需要你处理」、影子卡屏读、「思考」），删轮换话术键；文案覆盖测试穷举；验收 21。
+- [ ] 8. e2e：live 与重启后重画同一段多步对话（验收 11），卡位置、800×520 下的长卡与影子卡（验收 12、13）；在 CI 跑，不在本机起 Electron。
+- [ ] 9. 文档：`docs/ux/components.md` 的思考块、会话状态行、单工具回执行、内联审批卡（两行）、轮次结算行、连续只读折叠行、子任务行各补一段带日期的补记，文末「## 修订」记一行；02、04、05、06、presentation-r1 页头的 `Changed by` 已在起草时加。
+- [ ] 10. 门禁与评审：format、lint、typecheck、相关 Vitest（`--maxWorkers=2`）、`python3 .sdd/spec-check.py`；heavy 多视角评审（对照 spec、安全、突变），记录进 log.md。
+- [ ] 11. 真窗口人工验收 26（macOS，独立配置目录，owner 在场并同意起应用）。
+- [ ] 12. 对照验收逐条核对。
+- [ ] 13. 清理。
+- [ ] 14. owner 验收 → 改 Status
+
+## 交接
+
+2026-12-11：草稿按第一轮独立评审改完（回执挂在组行下、结算行带命令附注、卡的高度上限、跨消息渲染层、重画边界例外、8 处改动），总参考阶段表登记一行，02、04、05、06、presentation-r1 页头加了 `Changed by`。下一步是第 1 步，等 owner 定开放问题 1 与卡之后做；不要先动代码。
+
+## Open
+
+- 逐次审批卡还是按文件夹授权（spec §开放问题 1）：owner 12-11 的对话页录屏里，参照产品手动档没出过逐次审批卡，只在文件夹这一层弹两次模态框。owner 定；定之前 D5–D7 不动，改成按文件夹授权另写 spec。
+- D5–D7 与「答完卡消失、改成过去式」的依据，多数来自参照产品另一个页面（写代码那页）的实拍；对话页的审批卡是另一个组件。owner 2026-12-11 在对话页补录，核对后再批 ready；对不上就改这几条。
+
+## 验收矩阵
+
+每行一条验收：最低在哪一层测、由哪个门禁拦、被哪个突变盯着（评审出了再填，先写 `—`）。「平台」照本项目补充第 4 条：e2e 在 CI 里只在 Linux 上全量跑。
+
+| 验收号 | 层 | 测试用例名 | 门禁命令 | 突变 | 平台 |
+|---|---|---|---|---|---|
+| 1 | 单元 | stream-progress 验收 1: 分组边界 | test | — | 任意 |
+| 2 | 集成 | stream-progress 验收 2: 进行中一行 | test | — | 任意 |
+| 3 | 集成 | stream-progress 验收 3: 等第一个字只有小圆点 | test | — | 任意 |
+| 4 | 单元 | stream-progress 验收 4: 小结按类计数 | test | — | 任意 |
+| 5 | 单元 | stream-progress 验收 5: 没做成写成字 | test | — | 任意 |
+| 6 | 单元 | stream-progress 验收 6: 只有思考的组 | test | — | 任意 |
+| 7 | 集成 | stream-progress 验收 7: 展开与收起 | test | — | 任意 |
+| 8 | 集成 | stream-progress 验收 8: 一次一行与默认开的行 | test | — | 任意 |
+| 9 | 集成 | stream-progress 验收 9: 思考是组里一行 | test | — | 任意 |
+| 10 | 集成 | stream-progress 验收 10: 回执挂在组行下 | test | — | 任意 |
+| 11 | e2e | stream-progress 验收 11: live 与重画一致 | test:e2e | — | Linux（CI） |
+| 12 | e2e | stream-progress 验收 12: 卡在输入框上方与 800×520 长卡 | test:e2e | — | Linux（CI） |
+| 13 | 集成 | stream-progress 验收 13: 影子卡 | test | — | 任意 |
+| 14 | 集成 | stream-progress 验收 14: 换卡防抖 | test | — | 任意 |
+| 15 | 集成 | stream-progress 验收 15: 答完卡消失 | test | — | 任意 |
+| 16 | 集成 | stream-progress 验收 16: 授权信息在详情里 | test | — | 任意 |
+| 17 | 集成 | stream-progress 验收 17: 拒绝的小结 | test | — | 任意 |
+| 18 | 集成 | stream-progress 验收 18: 结算行只剩改动类 | test | — | 任意 |
+| 19 | 集成 | stream-progress 验收 19: 键盘开合 | test | — | 任意 |
+| 20 | 集成 | stream-progress 验收 20: 减弱动效 | test | — | 任意 |
+| 21 | 单元 | stream-progress 验收 21: 文案覆盖 | test | — | 任意 |
+| 22 | 集成 | stream-progress 验收 22: 不可信文本转义 | test | — | 任意 |
+| 23 | 集成 | stream-progress 验收 23: 卡内不变 | test | — | 任意 |
+| 24 | 集成 | stream-progress 验收 24: 等你处理与排队 | test | — | 任意 |
+| 25 | 集成 | stream-progress 验收 25: 停下之后 | test | — | 任意 |
+| 27 | 集成 | stream-progress 验收 27: 输入框上方的先后 | test | — | 任意 |
+| 28 | 集成 | stream-progress 验收 28: 答完后焦点 | test | — | 任意 |
+| 29 | 集成 | stream-progress 验收 29: 取代时卡与影子卡一起消失 | test | — | 任意 |
+| 30 | 集成 | stream-progress 验收 30: 等卡时停止 | test | — | 任意 |
+| 31 | 集成 | stream-progress 验收 31: 子任务卡答完进 Agent 详情 | test | — | 任意 |
+| 32 | 单元 | stream-progress 验收 32: 类别只看工具名 | test | — | 任意 |
+| 26 | 你用 | （人工） | — | — | macOS |

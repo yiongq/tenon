@@ -10,6 +10,7 @@ Revisions: 2026-10-15 首版。同日按三轮评审就地修订（尚无代码�
 Changed by: 05（§审批卡）；05（§结算行）；05（§工具行）
 Changed by: 06（§审批卡）；06（§拦截回执）；06（§工具行）
 Changed by: command-undo-copy（§审批卡）；command-undo-copy（§工具行）
+Changed by: stream-progress（§结算行）；stream-progress（§答完与拒绝）
 
 ## 背景
 
