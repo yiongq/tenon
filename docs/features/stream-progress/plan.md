@@ -3,7 +3,7 @@
 ## 当前 / 需要你
 
 当前：draft，等 owner 批 ready。2026-12-11 草稿按第一轮独立评审改过一遍（P1 3 条、P2 9 条、P3 照改），又按 owner 录的对话页实拍改了 6 处；还没做挑刺评审与可测性试译（第 1 步）。
-需要你：第 1 步已做完，请批 ready，说法如「stream-progress 改 ready」。
+需要你：暂无。owner 12-11 批了 ready，下一步是第 2 步（纯函数，先写失败用例）。
 
 ## 开工前读
 
@@ -29,6 +29,8 @@
 - [ ] 14. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-11（深夜）：owner 原话「stream-progress 改 ready」，Status 改 ready。下一步第 2 步。
 
 2026-12-11（深夜）：第 1 步做完。可测性试译交回 31 条，按 log.md 逐条处置（22 条改了 spec，12 条不改：内容在别的 spec 或代码里）；原型补到 v3.7。下一步：owner 批「stream-progress 改 ready」，之后从第 2 步开始。
 
