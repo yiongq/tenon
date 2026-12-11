@@ -1,6 +1,7 @@
 # 消息流与任务进度
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-11 · 「stream-progress 改 ready」 · 对话
 Tier: heavy — 授权信息挪进点开才看得见的详情、审批卡的位置与排队、放行入口与撤不回标记的位置，都属权限语义的展示（本项目补充第 2、3 条），见 D1
 Changes: 02 §阶段 2 做的组件（改动：`ToolRow`、`BlockedNotice` 两行与 `ComposerSlots`、`AskWidget`、`AskSummaryCard` 一行的槽位半句）；02 §思考的默认与显示（替换：只换「`ThinkingBlock`」一条）；02 §最小审批卡（改动：「位置」「排队行」两条）；02 §多卡、拒绝与取代（改动：「多卡」一条里排队行那半句）；02 §一批工具怎么执行（改动：例子里「d 以排队行叠在卡下」随影子卡改）；02 §验收标准（改动：第 20 条排队行、第 36 条卡的位置）；presentation-r1 §验收标准（改动：第 4 条塌行、第 7 条结算行计数）；presentation-r1 §拦截回执（改动：挂到组行下时带那一步的行句）；presentation-r1 §结算行（替换：逐条见正文）；presentation-r1 §答完与拒绝（改动：塌行挪进那一步的展开详情，拒绝由步骤组的小结说）；04 §回执上有什么（改动：回执挂在步骤组的组行下）；05 §对 presentation-r1 §工具行「收起时的标记」的替换（改动：标记在组展开后的行上）；06 §从回执允许一次（改动：「允许这一次」随回执挂在组行下）；06 §界面（改动：拦截回执一条的位置同上）
 Related: [session-basics](../session-basics/spec.md)（2026-12-04 由「任务模式界面」拆出的另一份）；[command-undo-copy](../command-undo-copy/spec.md)（工具行 ④ 的现行句子）
