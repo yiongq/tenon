@@ -62,7 +62,7 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 - While the owner is using this Mac, run Electron e2e in CI or under xvfb in a Lima VM; launch it locally only when the owner asks.
 - Always pass `--maxWorkers=2` to Vitest; run at most one Electron instance at a time.
 - Tell the owner before reading the keychain (macOS may prompt). Read a live key only for the command that uses it; never put it in `.env.local`, shell profiles or logs.
-- In a new worktree, run `pnpm install --frozen-lockfile && pnpm build` before tsc.
+- In a new worktree, run `pnpm install --frozen-lockfile && python3 .sdd/spec-check.py --run build` before tsc.
 - Leave historical mutation replay and old-code validation to CI. Local runs of either are blocked by `ci_only_replay`. Check the exact PR commit after review for the full results. Only verify new mutations and the relevant fixes locally.
 - Linux CI runs the non-live Electron tests on three separate runners with one worker each. Each shard caches its own report. The combined report must match the complete test inventory.
 - Batch pushes to a PR branch: each push cancels its previous e2e run.
