@@ -65,7 +65,7 @@
 - 02 §模型选择 ← claude-5-5-models
 - 02 §模型菜单与输入框 ← claude-5-5-models ← claude-5-5-models
 - 02 §记录格式与费用口径 ← claude-5-5-models
-- 02 §开工前裁决 ← claude-5-5-models
+- 02 §开工前裁决 ← claude-5-5-models ← stream-progress
 - 02 §工具调用的收口 的工具结果视图 ← presentation-r1
 - 02 §大响应落盘 ← session-basics
 - 02 §离开会话 ← session-basics
@@ -77,6 +77,8 @@
 - 02 §多卡 ← stream-progress
 - 02 §一批工具怎么执行 ← stream-progress
 - 02 §验收标准 ← stream-progress
+- 02 §暂停 ← stream-progress
+- 02 §目标与非目标 ← stream-progress
 - 03 §地址与出网 ← 04
 - 03 §连接器卡 ← auto-tier-hardening
 - 03 §接口 ← error-logs ← packaging
