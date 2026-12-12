@@ -53,6 +53,7 @@ const tool = (outcome: ToolPart['outcome'] = null): Part => ({
   input: {},
   outcome,
   run: 1,
+  seenAt: null,
 })
 
 function running(over: Partial<StatusLineInput> & Pick<StatusLineInput, 'turns'>): StatusLineInput {

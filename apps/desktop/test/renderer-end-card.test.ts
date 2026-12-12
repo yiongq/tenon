@@ -211,6 +211,7 @@ function read(path: string, n: number, name = 'Read'): ToolPart {
     name,
     input: { file_path: path, limit: n },
     run: null,
+    seenAt: null,
     outcome: { state: 'completed', effect: 'read', source: null, output: '' },
   }
 }

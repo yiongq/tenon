@@ -90,6 +90,8 @@ export type SummaryItem =
   | { readonly kind: 'category'; readonly key: string }
   | { readonly kind: 'outcome'; readonly key: StepStatus; readonly count: number }
 export function groupSummary(group: StepGroup): readonly SummaryItem[]
+export function soleCall(group: StepGroup): Extract<Step, { kind: 'tool' }> | null // 只有一个工具调用的组：那一步
+export function thoughtSeconds(group: StepGroup): number | null // 各条思考用时之和；重画为 null
 ```
 
 - `runtime/thread-model.ts`：`ToolPart` 加渲染端字段 `seenAt: number | null`，`applyEvent` 收到 `tool-call` 时填 `ctx.now`，`threadFromRows` 填 null；不进契约。
@@ -103,7 +105,7 @@ export function groupSummary(group: StepGroup): readonly SummaryItem[]
 
 **分组**：一轮（上一条用户消息以来的所有 Run）里，连着的思考与工具调用是一组，跨助手消息、跨因审批暂停而续跑的 Run 都不断。遇到这些就断开：去掉首尾空白后不为空的正文、AskUserQuestion、用户消息（含插入的排队消息）；live 时另在以 `paused` 以外的码结束的 Run 处断开（重画没有结束码，见验收 11 的例外）。去掉首尾空白后为空的思考不成行。AskUserQuestion 不进组：它的行、汇总卡与它后面同批的排队行照 02 不变。同批排在它后面的调用，提问答完、轮到它们时，另成一组，画在 AskUserQuestion 之后；它们出卡时，这一组照常变成「需要你处理」。
 
-**组的状态**，从上到下取第一条成立的：待批的卡（子任务卡按它挂的那次 Agent 调用）所在的组 → 等你处理（D5）；组里有 outcome 为 null 的调用，或 `running` 为真、这一组是这一轮到目前为止最后的东西（后面没有正文、没有别的组、没有用户消息）→ 进行中；其余 → 做完。两次工具调用之间、Run 已暂停而卡还没读回的那一小段，组都是进行中。live 时以 error 结束、结束原因为 null 的 Run 也算「`paused` 以外的码」，在那里断开。
+**组的状态**，从上到下取第一条成立的：待批的卡（子任务卡按它挂的那次 Agent 调用）所在的组 → 等你处理（D5）；组里有 outcome 为 null 的调用，或 `running` 为真、这一组是这一轮到目前为止最后的东西（后面没有正文、没有别的组、没有提问、没有用户消息，live 时它所在的 Run 也没有以 `paused` 以外的码结束）→ 进行中；其余 → 做完。两次工具调用之间、Run 已暂停而卡还没读回的那一小段，组都是进行中。live 时以 error 结束、结束原因为 null 的 Run 也算「`paused` 以外的码」，在那里断开。
 
 **排队的步骤**：同一批（同一条助手消息的 `calls`，取父会话的）里，排在最前、outcome 为 null 的那一步算在等或在跑，它后面 outcome 也为 null 的都算排队；有待批的卡时，「排在最前的」就是卡挂的那一步（按 `anchorCallKey`，子任务转上来的卡是父会话那次 Agent 调用），有待答的提问时是那次提问（按 `callKey`）。排队的步骤不画成行，也不写还有几步，轮到它或它有了 outcome 再画；刚点完允许、下一步还没轮到时也一样。同批并行的只读步骤照此也只先画最前一步。只有排队步骤的组不画。
 
@@ -306,3 +308,4 @@ export function groupSummary(group: StepGroup): readonly SummaryItem[]
 - 2026-12-12 · §接口 `SummaryItem`、§步骤组「做完」、§答完以后、对 presentation-r1 §答完与拒绝 与对 05 的改动、验收 5、6、17、22、26、28、29、30 · owner 定「照录屏的写法」：没有做成的组，开头写「失败：<行句>」或「没执行：<行句>」；多于一步时的「还有 N 步」录屏里没有，owner 同日另定「写出还有几步」 · PR #140
 - 2026-12-12 · Changes、§给你看的一页、§步骤组「排队的步骤」「做完」「一步的结局」「展开」、对 02 与 presentation-r1 的改动、规矩、验收 4、5、6、13、22、24、25、29 · 修订评审（log.md）查出的矛盾与漏写：停止时没派发的算未执行、做到一半被取代的子任务算已停止、「排队」在本 spec 里写全、单步组带思考怎么算、参数与计数分开画、收口句和组行的结局一致、补上漏列的 02 与 presentation-r1 条文 · PR #140
 - 2026-12-12 · §步骤组「进行中」「一步的结局」、对 02 §思考的默认与显示 的替换、验收 2、5 · owner 定：一步没做成后还在想时写「失败：…」加秒数（照录屏）；用量上限、截断、服务出错等还没开始的步骤写「没执行」 · PR #140
+- 2026-12-12 · §接口、§步骤组「组的状态」 · 实现第 2 步时的澄清：提问之后、以 `paused` 以外的码结束的 Run 之后，前面那一组算做完（分组本来就在那里断开，括注漏写，照字面点「继续」后旧组会又动起来）；接口补两个取数函数（单步组的那一步、思考秒数，验收 6 要用） · 分支 feat/stream-progress-step-groups

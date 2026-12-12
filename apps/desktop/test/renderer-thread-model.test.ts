@@ -225,6 +225,7 @@ describe('threadFromRows', () => {
         input: { file_path: '/a' },
         outcome: read,
         run: null,
+        seenAt: null,
       },
       {
         kind: 'tool',
@@ -233,6 +234,7 @@ describe('threadFromRows', () => {
         input: { pattern: 'p' },
         outcome: null,
         run: null,
+        seenAt: null,
       },
       { kind: 'text', text: 'second' },
     ])
@@ -505,6 +507,7 @@ describe('applyEvent: tool calls and outcomes', () => {
         input: { file_path: '/a' },
         outcome: null,
         run: 0,
+        seenAt: 1_020,
       },
       {
         kind: 'tool',
@@ -513,6 +516,7 @@ describe('applyEvent: tool calls and outcomes', () => {
         input: { file_path: '/b' },
         outcome: null,
         run: 0,
+        seenAt: 1_030,
       },
     ])
     // The next Run's calls carry the next Run's number.
@@ -1236,6 +1240,7 @@ describe('summaryBefore (TurnSummaryLine)', () => {
       input: {},
       outcome: view('read'),
       run: 0,
+      seenAt: null,
     }
     const write: Part = { ...read, callKey: 'r2:1:0', name: 'Write', outcome: view('write') }
     const turns = [
