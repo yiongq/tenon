@@ -319,6 +319,25 @@ describe('stream-progress 组的状态与排队的步骤', () => {
     expect(d.groups()[0]?.state).toBe('done')
   })
 
+  it('takes a call its Run left open when it ended as one that may have run, until it closes', () => {
+    const d = started().apply(call('a', 'Bash'), call('b', 'Bash'), failed())
+    const [group] = d.groups(null, false)
+    expect(group?.state).toBe('done')
+    expect(statuses(group)).toEqual(['uncertain', 'uncertain'])
+    // The kernel's own closure, written later, is the one that counts.
+    d.apply(closes('a', OK), closes('b', NOT_RUN))
+    expect(statuses(d.groups(null, false)[0])).toEqual(['done', 'not-run'])
+  })
+
+  it('takes it the same way when the Run that broke off is the one its approval started', () => {
+    const d = started().apply(call('a', 'Bash'), done(PAUSED), failed())
+    const groups = d.groups(null, false)
+    expect(groups.map((group) => group.state)).toEqual(['done'])
+    expect(statuses(groups[0])).toEqual(['uncertain'])
+    // A card still waiting on it says more than an earlier end does.
+    expect(statuses(d.groups(card('a'), false)[0])).toEqual(['waiting'])
+  })
+
   it('queues what is behind the first open call of a batch, and only that', () => {
     const d = started().apply(call('a'), call('b', 'Bash'), call('c', 'Bash'), call('d', 'Bash'))
     expect(statuses(d.groups()[0])).toEqual(['running', 'queued', 'queued', 'queued'])

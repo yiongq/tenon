@@ -9,7 +9,10 @@ import { toolCategory } from './tool-row-effect'
  * only, and one function for a live thread and a redrawn one: the words are the component's.
  */
 
-/** How a step closed; one with no outcome yet is `running`, `waiting` (on its card) or `queued`. */
+/**
+ * How a step closed; one with no outcome yet is `running`, `waiting` (on its card) or `queued`, and
+ * `uncertain` once its Run has ended without writing one.
+ */
 export type StepStatus =
   | 'done'
   | 'failed'
@@ -55,14 +58,16 @@ export function stepGroupsOf(
   // The group the next step joins; null once something cut it. Still open at the end: the round's
   // latest thing.
   let open: (typeof drafts)[number] | null = null
-  for (const turn of turns) {
+  // The last place a live Run ended for good. A call still open up to there has no Run left to close it.
+  const lastEnd = turns.findLastIndex(endedForGood)
+  for (const [at, turn] of turns.entries()) {
     // A reply typed at a question is not drawn until it turns out to be a message.
     if (turn.answering === true) continue
     if (turn.role === 'user') {
       open = null
       continue
     }
-    const statuses = statusesOf(turn, pending)
+    const statuses = statusesOf(turn, pending, at <= lastEnd)
     for (const [index, part] of turn.parts.entries()) {
       if (part.kind === 'text') {
         if (part.text.trim() !== '') open = null
@@ -90,7 +95,7 @@ export function stepGroupsOf(
       )
     }
     // Only a live thread knows where a Run ended; its failure card hangs there.
-    if (turn.end !== undefined && turn.end.endReason?.code !== 'paused') open = null
+    if (endedForGood(turn)) open = null
   }
   return drafts
     .filter(({ steps }) =>
@@ -105,26 +110,37 @@ export function stepGroupsOf(
     }))
 }
 
+function endedForGood(turn: Turn): boolean {
+  return turn.end !== undefined && turn.end.endReason?.code !== 'paused'
+}
+
 function stateOf(steps: readonly Step[], latest: boolean): StepGroup['state'] {
   const calls = steps.filter((step) => step.kind === 'tool')
   if (calls.some((step) => step.status === 'waiting')) return 'waiting'
   // An open call keeps the group going with no Run: it paused, and its card is not read back yet.
-  return latest || calls.some((step) => step.part.outcome === null) ? 'running' : 'done'
+  return latest || calls.some((step) => step.status === 'running') ? 'running' : 'done'
 }
 
 /**
  * One reply's calls are one batch. The first still open is the one waited on or running — the one a
  * card or a question hangs on, when one does — and the open ones behind it have not had their turn.
+ * `leftOpen`: the Run ended without closing them, so they may have run; a later closure replaces that.
  */
-function statusesOf(turn: Turn, pending: Pending): ReadonlyMap<ToolPart, StepStatus> {
+function statusesOf(
+  turn: Turn,
+  pending: Pending,
+  leftOpen: boolean,
+): ReadonlyMap<ToolPart, StepStatus> {
   const calls = turn.parts.filter((part) => part.kind === 'tool')
   const openCalls = calls.filter((part) => part.outcome === null)
   const waitsOn = pending?.waitKind === 'approval' ? pending.anchorCallKey : pending?.callKey
-  const first = openCalls.find((part) => part.callKey === waitsOn) ?? openCalls[0]
+  const anchor = openCalls.find((part) => part.callKey === waitsOn)
+  const first = anchor ?? openCalls[0]
   let behind = false
   return new Map(
     calls.map((part) => {
       if (part.outcome !== null) return [part, closedStatus(part.outcome)]
+      if (leftOpen && anchor === undefined) return [part, 'uncertain']
       if (behind) return [part, 'queued']
       behind = part === first
       return [part, part.callKey === waitsOn ? 'waiting' : 'running']

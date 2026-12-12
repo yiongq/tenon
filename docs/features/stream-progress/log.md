@@ -116,3 +116,5 @@ overview：本 spec 还没实现，`docs/architecture/overview.md` 等改 implem
 overview：界面还没接上，`docs/architecture/overview.md` 等改 implemented 的那个 PR 再看。
 
 单点核对：6883d8a · 第 3、4、5 条的修正：两个存活的突变现在都被杀，`thoughtSeconds` 只多了没有思考时返回 null，spec 只补注释和提交号，别的行为没变 · 通过
+
+owner 回复：2026-12-12 「都按推荐」——评审第 1 条写进验收 11 的例外；第 2 条算「可能已执行」，代码与用例同一次提交。
