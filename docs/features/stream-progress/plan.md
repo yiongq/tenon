@@ -15,7 +15,7 @@
 
 - [x] 1. 批 ready 前：派新上下文做挑刺评审（至少含测试视角，配小程序把分组边界的各种先后试一遍，放 `research/`），处置后做可测性试译；两条记录进 log.md。
 - [ ] 2. 纯函数：先写验收 1、4、5、6 与验收 11 的数据部分的失败用例，再写 `lib/step-groups.ts` 的 `stepGroupsOf`、`groupSummary` 与一步的结局；`ToolPart` 加 `seenAt`；重画路径用 `threadFromRows` 的结果喂同一函数；验收 32。
-- [ ] 3. 步骤组组件：`block-registry.tsx` 的步骤位、`StepGroup` 三态（进行中、「需要你处理」、做完）与展开、一次一行、没做成的行尾红字、思考行、回执挂在组行下；`ToolRow` 变成组里的一行，`AnsweredRow` 挪进详情，`answered` 带 `host`；验收 2、7、8、9、10、15、16、17、19、22、24、25、31。测试改动要记：`e2e/ask.spec.ts` 的 Ask 同批排队行（Ask 行仍照 02，答完后同批另成一组）。
+- [ ] 3. 步骤组组件：`block-registry.tsx` 的步骤位、`StepGroup` 三态（进行中、「需要你处理」、做完）与展开、一次一行、没做成的行尾红字、`uncertain` 写「可能已执行」（今天只写来源码的收口句）、思考行、回执挂在组行下；`ToolRow` 变成组里的一行，`AnsweredRow` 挪进详情，`answered` 带 `host`；验收 2、7、8、9、10、15、16、17、19、22、24、25、31。测试改动要记：`e2e/ask.spec.ts` 的 Ask 同批排队行（Ask 行仍照 02，答完后同批另成一组）。
 - [ ] 4. 状态行：等待行「小圆点 + 轮换词」、满 8 秒带秒数，轮换词的共用当前词与 8 秒换词（假时钟测试），去掉 `StatusLine` 的五句话术；减弱动效；验收 3、20。
 - [ ] 5. 审批卡挪进 `ComposerSlots`：一次一张、后面的不显示、高度上限与卡内滚动、与横幅和连接提示的先后、答完后焦点回输入框；去掉审批的 `QueuedRows`（提问的照旧）；卡组件内部不动；验收 12、13、14、23、27、28、29、30。测试改动要记：`e2e/approval.spec.ts`（「the batch’s later call waits as a queued row…」）、`e2e/write-card.spec.ts`、`e2e/subagent.spec.ts` 里断言 `approval-queued-row` 的用例改断「没有排队行、只有一张卡」，各记一行。
 - [ ] 6. 结算行：`SummaryLine` 只留改动类、05 的「可还原」与命令附注（D2）；验收 18。测试改动要记：presentation-r1 验收 7 的结算行用例（读、查找、命令的数挪到组小结）。
