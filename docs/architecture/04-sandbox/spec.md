@@ -12,6 +12,7 @@ Changed by: 06（§档位计划写进判决）；06（§告诉模型）
 Changed by: packaging（§依赖）
 Changed by: packaging（§档位到 srt 配置）
 Changed by: error-logs（§afterExit、清理与违规）
+Changed by: stream-progress（§回执上有什么）
 
 引用写法照裁决卡页头：`00:N`、`01:N`、`02:N`、`03:N` = docs/architecture/0N-*/spec.md 第 N 行；`02plan:N` = 02 的 plan.md；`主参考:N` = master-reference.md；`comp:N` = docs/ux/components.md；`parity:N` = docs/ux/parity-audit-2026-09-12.md；`mech:N` = docs/reference/sandbox-runtime-mechanisms.md；`srt79 …` = npm `@anthropic-ai/sandbox-runtime@0.0.79` 的发布包（仓库外 `audit-facts/srt79/package/`）；`srt-1`、`security-m3` 这类是仓库外 `verified-facts.md` 的事实编号；Q、T 是裁决卡题号。代码路径相对仓库根。所有行号按 dev `2d9e53e`，即本 spec 给 00–03 加 `Amended by` 之前的行号：到工作树里对照时：本 spec 在 00 第 6 行起、01 第 7 行起、02 第 6 行起、03 第 4 行起各加了一行 `Amended by`，之后别的 spec 又在这四份的头部加了注，正文合计偏移 00 +2、01 +3、02 +4、03 +2（2026-10-22 核对）；mech 头部加了一行 Revisions、第 8 行起加一；主参考、AGENTS.md、docs/spec-driven-dev.md、comp 与 parity 本 spec 都只在原行上改写、不增删行（§文档同步），之后主参考在第 709 行后（`c5272c1`）、parity 在第 294 行后（`31b7fa6`）各被插了两行，这之后的行加二（如主参考:912 现在在第 914 行、parity:326 在第 328 行）。
 
