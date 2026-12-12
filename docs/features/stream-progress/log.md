@@ -87,3 +87,32 @@ spec-check 报「Changes 指的节『多卡』不存在」：节名「多卡、�
 代码现状：结局 `uncertain` 的行今天只写来源码的收口句（如「已停止。」），没有照 02 写「可能已执行」，实现第 3 步时一并改正（`ToolRow.tsx` 的 `closureKey`）。
 
 overview：本 spec 还没实现，`docs/architecture/overview.md` 等改 implemented 的那个 PR 再看。
+
+## 实施 · 2026-12-12
+
+第 2 步（纯函数），提交 4abe7af、6883d8a。先写用例、对着空壳跑：75 条全红。其中 9 条（按卡的答复定结局）那一次红在夹具字段写错，不是红在断言，改好夹具后没有再对空壳跑。实现后全绿，连同后补的共 79 条；受影响的 12 个测试文件 359 条全绿。全量测试没在本机跑，以 CI 为准。
+
+- 测试改动：apps/desktop/test/renderer-thread-model.test.ts · 「maps text, thinking and tool requests in order…」「attaches the calls to the reply that asked for them…」与结算行一处夹具 · `ToolPart` 多了 `seenAt`，补上字段，断言没减
+- 测试改动：apps/desktop/test/renderer-status-line.test.ts · `tool` 夹具 · 同上
+- 测试改动：apps/desktop/test/renderer-end-card.test.ts · `read` 夹具 · 同上
+
+## 评审 · 2026-12-12 · 审过 4abe7af
+
+新上下文的 Opus agent 对照 spec 看了这次提交；用真 kernel 加脚本化 provider 跑出事件与存下的行，比了 live 与重画，子任务卡与提问用合成事件跑。
+
+结论：通过    只针对第 2 步的纯函数，不代表界面或整份 spec 验收通过
+突变：评审 40 个，存活 5 个：2 个是第 3、4 条，已补用例；另 3 个在可达输入上等价，或不影响显示（删文件不带数）。实现时另跑 26 个，先存活 2 个，补用例后全杀
+
+| # | 级别 | 问题 | 处置 |
+|---|---|---|---|
+| 1 | minor | 一条回复里「调用、正文、调用」，或连着两个思考块，live 与重画分组不同，验收 11 没列为例外 | 交 owner：推荐写进例外，见 plan 的 Open |
+| 2 | minor | Run 意外崩掉、没写收口时，组一直是进行中 | 交 owner：推荐算「可能已执行」，见 plan 的 Open |
+| 3 | minor | 思考秒数的用例分不出向下取整和四舍五入 | 改：6883d8a |
+| 4 | minor | 没有用例断同一条回复里两组的 `key` 不同 | 改：6883d8a |
+| 5 | minor | `thoughtSeconds` 对没有思考的组返回 1 | 改：6883d8a，返回 null |
+| 6 | 建议 | 两次调用之间发消息，小结会闪一下 | 不修：照 spec 字面没错；第 3 步看真画面，记在 plan 交接 |
+| 7 | 建议 | 上翻载入后页首那一组的 `key` 会变 | 第 3 步处理，记在 plan 交接 |
+
+overview：界面还没接上，`docs/architecture/overview.md` 等改 implemented 的那个 PR 再看。
+
+单点核对：6883d8a · 第 3、4、5 条的修正：两个存活的突变现在都被杀，`thoughtSeconds` 只多了没有思考时返回 null，spec 只补注释和提交号，别的行为没变 · 通过
