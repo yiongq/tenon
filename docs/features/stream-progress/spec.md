@@ -91,7 +91,7 @@ export type SummaryItem =
   | { readonly kind: 'outcome'; readonly key: StepStatus; readonly count: number }
 export function groupSummary(group: StepGroup): readonly SummaryItem[]
 export function soleCall(group: StepGroup): Extract<Step, { kind: 'tool' }> | null // 只有一个工具调用的组：那一步
-export function thoughtSeconds(group: StepGroup): number | null // 各条思考用时之和；重画为 null
+export function thoughtSeconds(group: StepGroup): number | null // 各条思考用时之和；没有思考或重画时为 null
 ```
 
 - `runtime/thread-model.ts`：`ToolPart` 加渲染端字段 `seenAt: number | null`，`applyEvent` 收到 `tool-call` 时填 `ctx.now`，`threadFromRows` 填 null；不进契约。
@@ -308,4 +308,4 @@ export function thoughtSeconds(group: StepGroup): number | null // 各条思考�
 - 2026-12-12 · §接口 `SummaryItem`、§步骤组「做完」、§答完以后、对 presentation-r1 §答完与拒绝 与对 05 的改动、验收 5、6、17、22、26、28、29、30 · owner 定「照录屏的写法」：没有做成的组，开头写「失败：<行句>」或「没执行：<行句>」；多于一步时的「还有 N 步」录屏里没有，owner 同日另定「写出还有几步」 · PR #140
 - 2026-12-12 · Changes、§给你看的一页、§步骤组「排队的步骤」「做完」「一步的结局」「展开」、对 02 与 presentation-r1 的改动、规矩、验收 4、5、6、13、22、24、25、29 · 修订评审（log.md）查出的矛盾与漏写：停止时没派发的算未执行、做到一半被取代的子任务算已停止、「排队」在本 spec 里写全、单步组带思考怎么算、参数与计数分开画、收口句和组行的结局一致、补上漏列的 02 与 presentation-r1 条文 · PR #140
 - 2026-12-12 · §步骤组「进行中」「一步的结局」、对 02 §思考的默认与显示 的替换、验收 2、5 · owner 定：一步没做成后还在想时写「失败：…」加秒数（照录屏）；用量上限、截断、服务出错等还没开始的步骤写「没执行」 · PR #140
-- 2026-12-12 · §接口、§步骤组「组的状态」 · 实现第 2 步时的澄清：提问之后、以 `paused` 以外的码结束的 Run 之后，前面那一组算做完（分组本来就在那里断开，括注漏写，照字面点「继续」后旧组会又动起来）；接口补两个取数函数（单步组的那一步、思考秒数，验收 6 要用） · 分支 feat/stream-progress-step-groups
+- 2026-12-12 · §接口、§步骤组「组的状态」 · 实现第 2 步时的澄清：提问之后、以 `paused` 以外的码结束的 Run 之后，前面那一组算做完（分组本来就在那里断开，括注漏写，照字面点「继续」后旧组会又动起来）；接口补两个取数函数（单步组的那一步、思考秒数，验收 6 要用） · 4abe7af

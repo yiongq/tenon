@@ -221,6 +221,9 @@ describe('stream-progress 验收 1: 分组边界', () => {
     const before = second?.key
     d.apply(closes('b', OK), thinks('more'))
     expect(d.groups()[1]?.key).toBe(before)
+    // Two groups one reply opens with thinking still have names of their own.
+    const twice = started().apply(thinks('hm'), text('So.'), thinks('and'), call('a'))
+    expect(new Set(twice.groups().map((group) => group.key)).size).toBe(2)
   })
 
   it('is cut by text, and not by blank text or blank thinking', () => {
@@ -566,10 +569,10 @@ describe('stream-progress 验收 6: 只有思考的组', () => {
     d.apply(thinks('b'), text(' '))
     d.now += 5_000
     d.apply(thinks('c'))
-    d.now += 1_000
+    d.now += 1_600
     d.apply(thinks('d'))
     const [group] = d.groups(null, false)
-    // 1990 ms and 1010 ms: rounded down once, over the sum, and the gap between them is not thinking.
+    // 1990 ms and 1610 ms: rounded down once, over the sum, and the gap between them is not thinking.
     expect(thoughtSeconds(group as StepGroup)).toBe(3)
     expect(groupSummary(group as StepGroup)).toEqual([])
     const quick = started().apply(thinks('a')).groups(null, false)[0]
@@ -594,6 +597,7 @@ describe('stream-progress 验收 6: 只有思考的组', () => {
     expect(soleCall(replied([read('/a'), read('/a')]))).toBeNull()
     const none = started().apply(thinks('hm')).groups(null, false)[0]
     expect(soleCall(none as StepGroup)).toBeNull()
+    expect(thoughtSeconds(replied([read('/a')]))).toBeNull()
   })
 })
 

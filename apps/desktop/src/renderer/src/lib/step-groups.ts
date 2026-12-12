@@ -276,12 +276,15 @@ export function soleCall(group: StepGroup): ToolStep | null {
   return calls.length === 1 ? (calls[0] as ToolStep) : null
 }
 
-/** How long the group thought, in whole seconds, at least 1; null when a redraw has no timing. */
+/**
+ * How long the group thought, in whole seconds, at least 1; null when it did not think, or a redraw
+ * has no timing.
+ */
 export function thoughtSeconds(group: StepGroup): number | null {
+  const thoughts = group.steps.flatMap((step) => (step.kind === 'thinking' ? [step.part] : []))
+  if (thoughts.length === 0) return null
   let total = 0
-  for (const step of group.steps) {
-    if (step.kind !== 'thinking') continue
-    const { startedAt, endedAt } = step.part
+  for (const { startedAt, endedAt } of thoughts) {
     if (startedAt === null || endedAt === null) return null
     total += endedAt - startedAt
   }
