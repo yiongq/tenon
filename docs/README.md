@@ -21,6 +21,7 @@
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
 - [row-click-focus](features/row-click-focus/spec.md) · implemented · 用鼠标点一行会话打开它之后，键盘焦点落在输入框，可以直接打字。 · 需要你：无。
 - [session-basics](features/session-basics/spec.md) · implemented · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：无。
+- [stream-progress](features/stream-progress/spec.md) · ready · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次只出一张，答完就消失。 · 需要你：暂无。下一步是第 2 步（纯函数，先写失败用例）。
 - [third-party-licenses](features/third-party-licenses/spec.md) · implemented · 两个安装包各带一份第三方许可证汇总，列出包里每个别人写的组件和它的许可证全文；许可证不在允许清单里、或手写补充漏了项，构建就失败。发 0.1.1，清掉「挡上线… · 需要你：无。
 
 ## 被改过的节
@@ -64,12 +65,20 @@
 - 02 §模型选择 ← claude-5-5-models
 - 02 §模型菜单与输入框 ← claude-5-5-models ← claude-5-5-models
 - 02 §记录格式与费用口径 ← claude-5-5-models
-- 02 §开工前裁决 ← claude-5-5-models
+- 02 §开工前裁决 ← claude-5-5-models ← stream-progress
 - 02 §工具调用的收口 的工具结果视图 ← presentation-r1
 - 02 §大响应落盘 ← session-basics
 - 02 §离开会话 ← session-basics
 - 02 §界面范围 ← session-basics
 - 02 §启动恢复与发送防护 ← session-basics
+- 02 §阶段 2 做的组件 ← stream-progress
+- 02 §思考的默认与显示 ← stream-progress
+- 02 §最小审批卡 ← stream-progress
+- 02 §多卡 ← stream-progress
+- 02 §一批工具怎么执行 ← stream-progress
+- 02 §验收标准 ← stream-progress
+- 02 §暂停 ← stream-progress
+- 02 §目标与非目标 ← stream-progress
 - 03 §地址与出网 ← 04
 - 03 §连接器卡 ← auto-tier-hardening
 - 03 §接口 ← error-logs ← packaging
@@ -80,16 +89,22 @@
 - 04 §已知限制 ← auto-tier-hardening
 - 04 §afterExit ← error-logs
 - 04 §依赖 ← packaging
+- 04 §回执上有什么 ← stream-progress
 - 05 §给 06 的接口 ← 06
 - 05 §硬链接 ← auto-tier-hardening
 - 05 §已知限制与代价 ← auto-tier-hardening
+- 05 §对 presentation-r1 ← stream-progress
+- 06 §从回执允许一次 ← stream-progress
+- 06 §界面 ← stream-progress
 - custom-vendors §写入规则 的「新建」与「保存实例的 key」：第一次存 key ← presentation-r1
 - model-display-names §对 02 的修补 ← claude-5-5-models
 - packaging §安装包怎么打 ← third-party-licenses
 - packaging §已知限制与代价 ← third-party-licenses
 - presentation-r1 §审批卡 ← 05 ← 06 ← 06 ← command-undo-copy
-- presentation-r1 §结算行 ← 05
+- presentation-r1 §结算行 ← 05 ← stream-progress
 - presentation-r1 §工具行 ← 05 ← 05 ← 06 ← command-undo-copy
-- presentation-r1 §拦截回执 ← 06
+- presentation-r1 §拦截回执 ← 06 ← stream-progress
+- presentation-r1 §验收标准 ← stream-progress
+- presentation-r1 §答完与拒绝 ← stream-progress
 - session-basics §行菜单与快捷键 ← row-click-focus
 - session-basics §全部会话页 ← row-click-focus
