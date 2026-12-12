@@ -25,6 +25,12 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 细则：docs/spec-driven-dev.md（standard 起）；没有时见 skill 的 references/core.md。
 <!-- /sdd:core -->
 
+## Project defaults
+
+- 2026-12-13 起，本规则合入 dev 后，Tenon 启用「低风险自动选档」「低风险默认回看」。owner 原话「Tenon、Mortise 启用低风险自动选档和默认回看，仅限生效后新建且符合规则的低风险规格」（2026-12-13 Codex 对话，第 3 项授权回复）。
+- 仅限授权仍有效且完整覆盖的新规格。按流程「低风险默认规则」只自选 lite 或 standard 并说明理由。仅可复现、无敏感副作用且证据完整的低风险场景默认回看，ready 前列明验收号、引用授权并告知 owner。仍由 owner 逐项验收、点名批准状态，执行授权另核。旧规格、heavy 和更严格的项目约定照旧。Tape 和提示层等额外升档条件照旧。
+- `pnpm check` already queues the entire check. Do not wrap it again or call its internal `check:steps` directly. For all local unit tests use `python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2`. The existing `--run test` replay gate also queues and excludes sandbox tests. For builds and approved desktop runs use `--run build` and `--run test:e2e`. Queue other heavy foreground commands with `python3 .sdd/spec-check.py --local-heavy -- <command> [args...]`. Keep existing Electron, sandbox and live restrictions. Direct commands outside these entry points do not queue.
+
 ## How we work
 
 - Substantial work — a new module, a cross-module change, a data migration, a public contract — starts from `docs/architecture/<goal>/spec.md` (a user-visible feature: `docs/features/<goal>/spec.md`). Read it before writing code. Do not invent architecture the spec does not describe; if the spec is insufficient, stop and say exactly what is missing.
