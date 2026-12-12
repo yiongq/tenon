@@ -11,13 +11,14 @@ function* cases(suite) {
   for (const child of suite.suites ?? []) yield* cases(child)
 }
 
-export function collectSuites(inventory, parts) {
+export function collectReport(inventory, parts) {
   const pending = new Set()
   for (const [id] of cases(inventory)) {
     if (pending.has(id)) throw new Error('Duplicate test in Playwright inventory')
     pending.add(id)
   }
-  if (!pending.size || inventory.errors?.length) throw new Error('Invalid Playwright inventory')
+  if (!pending.size || inventory.config?.shard !== null || inventory.errors.length)
+    throw new Error('Invalid Playwright inventory')
   const count = pending.size
   for (const [index, part] of parts.entries()) {
     const shard = part.config.shard
@@ -32,7 +33,7 @@ export function collectSuites(inventory, parts) {
     if (before === pending.size) throw new Error('Empty Playwright shard')
   }
   if (pending.size) throw new Error(`Missing ${pending.size} of ${count} Playwright tests`)
-  return parts.flatMap((part) => part.suites)
+  return { config: inventory.config, suites: parts.flatMap((part) => part.suites) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -40,7 +41,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const read = (file) => JSON.parse(readFileSync(`${root}/${file}`, 'utf8'))
   const parts = [1, 2, 3].map((i) => read(`e2e-report-${i}/e2e.json`))
   const inventory = read('e2e-report-1/inventory.json')
-  const suites = collectSuites(inventory, parts)
-  writeFileSync(`${root}/e2e.json`, JSON.stringify({ suites }))
+  const report = collectReport(inventory, parts)
+  writeFileSync(`${root}/e2e.json`, JSON.stringify(report))
   console.log(`All ${Array.from(cases(inventory)).length} Playwright tests accounted for`)
 }
