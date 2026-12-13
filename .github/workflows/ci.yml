@@ -2,13 +2,15 @@ name: CI
 
 on:
   pull_request:
-    # ready_for_review: the mutants job waits for it.
+    # Drafts cannot merge. Start E2E and mutation checks when marked ready.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main, dev]
+  schedule:
+    - cron: '23 18 * * *' # 02:23 Singapore, on the default branch (dev).
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -78,7 +80,31 @@ jobs:
           if-no-files-found: ignore
       - run: pnpm evals:gate --maxWorkers=2
 
+  e2e-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.plan.outputs.scope }}
+      filter: ${{ steps.plan.outputs.filter }}
+      # Never share partial, fork, nightly or release reports.
+      reuse: >-
+        ${{ steps.plan.outputs.scope == 'full' &&
+            ((github.event_name == 'push' && github.ref == 'refs/heads/dev') ||
+             (github.event_name == 'pull_request' && github.base_ref == 'dev' &&
+              !startsWith(github.head_ref, 'release') && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: plan
+        run: node scripts/collect-e2e.mjs --plan | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+
   e2e:
+    needs: e2e-plan
+    env:
+      REUSE_REPORTS: ${{ needs.e2e-plan.outputs.reuse }}
+    if: ${{ needs.e2e-plan.outputs.scope != 'docs' && needs.e2e-plan.outputs.scope != 'draft' }}
     name: e2e (${{ matrix.shard }}/3)
     strategy:
       fail-fast: false
@@ -88,16 +114,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      # Reuse the reports of an earlier green run on the same code and runner image (this pull
-      # request's, or its base branch's): the key covers every tracked file except docs/ and
-      # top-level *.md, and is saved only after the whole suite passed.
-      - name: Fingerprint everything except documents
+      # Only full dev runs can read or save full-suite reports. Scheduled runs and
+      # release checks always execute the suite. The fingerprint includes test inputs.
+      - name: Fingerprint tracked files and runner image
         id: tree
-        run: echo "hash=$({ echo "$ImageOS $ImageVersion"; git ls-files -s -- . ':(exclude)docs' ':(exclude,glob)*.md'; } | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+        run: echo "hash=$({ echo "$ImageOS $ImageVersion"; git ls-files -s; } | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - name: Reuse a green run of the same code
         id: passed
         # Not for a fork: a pull request can store under any key it can compute.
-        if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+        if: ${{ env.REUSE_REPORTS == 'true' }}
         uses: actions/cache/restore@v6
         with:
           path: apps/desktop/reports/
@@ -125,7 +150,13 @@ jobs:
       - if: ${{ steps.passed.outputs.cache-hit != 'true' }}
         run: pnpm build
       - if: ${{ steps.passed.outputs.cache-hit != 'true' }}
-        run: xvfb-run --auto-servernum pnpm --filter @tenon-app/desktop exec playwright test --shard=${{ matrix.shard }}/3
+        env:
+          FILTER: ${{ needs.e2e-plan.outputs.filter }}
+        run: |
+          args=()
+          if [[ -n "$FILTER" ]]; then args+=("$FILTER"); fi
+          xvfb-run --auto-servernum pnpm --filter @tenon-app/desktop exec playwright test --shard=${{ matrix.shard }}/3 "${args[@]}"
+        shell: bash
       # Compare the union with an independent, unsharded collection of the non-live suite.
       - if: ${{ steps.passed.outputs.cache-hit != 'true' && matrix.shard == 1 }}
         run: pnpm --filter @tenon-app/desktop exec playwright test --list --reporter=json > apps/desktop/reports/inventory.json
@@ -146,7 +177,7 @@ jobs:
           if-no-files-found: error
 
       - name: Remember that this code passed
-        if: ${{ success() && steps.passed.outputs.cache-hit != 'true' }}
+        if: ${{ success() && env.REUSE_REPORTS == 'true' && steps.passed.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: apps/desktop/reports/
@@ -158,19 +189,22 @@ jobs:
   # case-insensitive and Unicode-alias cases run only here) and the restore end-to-end
   # (acceptance 15); the rest of e2e runs on Linux only.
   sandbox-macos:
+    needs: e2e-plan
+    env:
+      REUSE_REPORTS: ${{ needs.e2e-plan.outputs.reuse }}
     name: sandbox-macos
     runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       # Same reuse as in `e2e`.
-      - name: Fingerprint everything except documents
+      - name: Fingerprint tracked files and runner image
         id: tree
-        run: echo "hash=$({ echo "$ImageOS $ImageVersion"; git ls-files -s -- . ':(exclude)docs' ':(exclude,glob)*.md'; } | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+        run: echo "hash=$({ echo "$ImageOS $ImageVersion"; git ls-files -s; } | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
       - name: Reuse a green run of the same code
         id: passed
         # Not for a fork: a pull request can store under any key it can compute.
-        if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+        if: ${{ env.REUSE_REPORTS == 'true' }}
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -196,8 +230,9 @@ jobs:
         run: pnpm vitest run --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=reports/vitest-macos.json apps/desktop/test/sandbox/escape.test.ts apps/desktop/test/stop-tree.test.ts apps/desktop/test/snapshot-restore apps/desktop/test/snapshot-preview
         env:
           TENON_SANDBOX_TESTS: required
+      # Keep every sandbox unit check above, including on drafts and documentation PRs.
       - name: Cache Electron binary
-        if: ${{ steps.passed.outputs.cache-hit != 'true' }}
+        if: ${{ needs.e2e-plan.outputs.scope == 'full' && steps.passed.outputs.cache-hit != 'true' }}
         uses: actions/cache@v6
         with:
           path: ~/Library/Caches/electron
@@ -205,12 +240,12 @@ jobs:
           restore-keys: |
             electron-${{ runner.os }}-${{ runner.arch }}-
       # The install above skips scripts, so fetch Electron's binary here.
-      - if: ${{ steps.passed.outputs.cache-hit != 'true' }}
+      - if: ${{ needs.e2e-plan.outputs.scope == 'full' && steps.passed.outputs.cache-hit != 'true' }}
         run: pnpm --filter @tenon-app/desktop exec install-electron
       # The runner's screen is smaller than the e2e window (1280x800); fit the window to it.
-      - if: ${{ steps.passed.outputs.cache-hit != 'true' }}
+      - if: ${{ needs.e2e-plan.outputs.scope == 'full' && steps.passed.outputs.cache-hit != 'true' }}
         run: system_profiler SPDisplaysDataType | grep -i resolution || true
-      - if: ${{ steps.passed.outputs.cache-hit != 'true' }}
+      - if: ${{ needs.e2e-plan.outputs.scope == 'full' && steps.passed.outputs.cache-hit != 'true' }}
         run: pnpm --filter @tenon-app/desktop exec playwright test e2e/restore.spec.ts e2e/write-card.spec.ts e2e/inspector-release.spec.ts e2e/approval-mode.spec.ts
         env:
           TENON_E2E_FIT_SCREEN: '1'
@@ -223,7 +258,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && needs.e2e-plan.outputs.scope == 'full' }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-macos-report
@@ -232,7 +267,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Remember that this code passed
-        if: ${{ success() && steps.passed.outputs.cache-hit != 'true' }}
+        if: ${{ success() && env.REUSE_REPORTS == 'true' && steps.passed.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: |
@@ -242,7 +277,9 @@ jobs:
 
   spec-check:
     name: spec-check
-    needs: [ci, e2e, sandbox-macos]
+    env:
+      E2E_SCOPE: ${{ needs.e2e-plan.outputs.scope }}
+    needs: [e2e-plan, ci, e2e, sandbox-macos]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -266,11 +303,13 @@ jobs:
         with:
           name: vitest-macos-report
           path: reports
-      - uses: actions/download-artifact@v8
+      - if: ${{ env.E2E_SCOPE != 'docs' && env.E2E_SCOPE != 'draft' }}
+        uses: actions/download-artifact@v8
         with:
           pattern: e2e-report-*
           path: apps/desktop/reports
-      - run: node scripts/collect-e2e.mjs
+      - if: ${{ env.E2E_SCOPE != 'docs' && env.E2E_SCOPE != 'draft' }}
+        run: node scripts/collect-e2e.mjs
       - run: python3 .sdd/spec-check.py
       - if: ${{ github.event_name == 'pull_request' }}
         run: python3 .sdd/spec-check.py --red-on-base
@@ -296,14 +335,17 @@ jobs:
         run: python3 .sdd/spec-check.py --mutants
 
   # The single required status check. A skipped job counts as passing on GitHub,
-  # so this job fails unless every needed job actually succeeded.
+  # so require success except for an explicitly classified docs-only PR.
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
-    needs: [ci, e2e, sandbox-macos, spec-check, mutants]
+    needs: [e2e-plan, ci, e2e, sandbox-macos, spec-check, mutants]
     if: ${{ always() }}
     steps:
       - env:
+          PLAN_RESULT: ${{ needs.e2e-plan.result }}
+          SCOPE: ${{ needs.e2e-plan.outputs.scope }}
+          BASE: ${{ github.base_ref }}
           CI_RESULT: ${{ needs.ci.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
           SANDBOX_MACOS_RESULT: ${{ needs.sandbox-macos.result }}
@@ -313,7 +355,14 @@ jobs:
         run: |
           echo "ci=$CI_RESULT e2e=$E2E_RESULT sandbox-macos=$SANDBOX_MACOS_RESULT spec-check=$SPEC_CHECK_RESULT mutants=$MUTANTS_RESULT"
           [ "$CI_RESULT" = "success" ] || exit 1
-          [ "$E2E_RESULT" = "success" ] || exit 1
+          [ "$PLAN_RESULT" = "success" ] || exit 1
+          echo "E2E scope: $SCOPE"
+          case "$SCOPE" in
+            full) [ "$E2E_RESULT" = success ] || exit 1 ;;
+            thread|sessions) [ "$BASE" = dev ] && [ "$E2E_RESULT" = success ] || exit 1 ;;
+            docs) [ "$BASE" = dev ] && [ "$E2E_RESULT" = skipped ] || exit 1 ;;
+            *) exit 1 ;;
+          esac
           [ "$SANDBOX_MACOS_RESULT" = "success" ] || exit 1
           [ "$SPEC_CHECK_RESULT" = "success" ] || exit 1
           [ "$MUTANTS_RESULT" = "success" ] || exit 1
