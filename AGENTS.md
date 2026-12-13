@@ -37,12 +37,12 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 - Changes after `implemented` follow core rule 4; the scope of presentation-only clause replacement is defined in the project additions in `docs/spec-driven-dev.md`.
 - Documentation starts at `docs/README.md`; the roadmap is [the sdd stage table](docs/architecture/master-reference.md#阶段表). The architecture reference is `docs/architecture/master-reference.md`; the current architecture overview is `docs/architecture/overview.md`. Project decisions live in `docs/adr/`; mechanism-level reference notes in `docs/reference/`; process details in `docs/spec-driven-dev.md`.
 - UI work starts from the design, not from code. Before you write a spec or code that changes what the user sees, open the owner's private design system (「Tenon 设计系统」) and prototype (「Tenon 主对话页原型」):
-  1. Use the component or token that is already there. If there is none, add it to the design system first.
-  2. Draw the change in the prototype and wait for the owner to approve it.
+  1. Use the component or token that is already there. If there is none, add it to the design system first, marked as pending approval.
+  2. Draw the change in the prototype and wait for the owner to approve both the drawing and any new component or token.
   3. Write the spec if the change needs one, then the code. Check the result against the prototype before you say it is done.
-  - Where `docs/ux/` still has older sizes, colors or icons, the design system wins. A drawing does not change behavior fixed by a `ready` or `implemented` spec; that follows core rule 4.
-  - If you cannot open them, use only what the spec or the task brief quotes, and stop when something is missing. Whoever hands out UI work quotes the needed values and rules in the brief.
-  - Work with no visible change, and fixes that bring a screen back to its approved design, skip this.
+  - Where `docs/ux/` or section 8 of the architecture reference still has older sizes, colors or icons, the approved design wins. A drawing changes nothing that a `ready` or `implemented` spec fixes, layout and sizes included; that follows core rule 4.
+  - If you cannot open them, use the spec, the task brief, then `docs/ux/` and the existing components, in that order; stop if they conflict or lack a value you need. Whoever hands out UI work quotes the needed values, the rules and the owner's approval in the brief.
+  - Work with no visible change skips this. A fix that brings a screen back to its approved design skips steps 1 and 2; name the approved screen or spec section it restores.
 - UX specs live in `docs/ux/`. They are derived from a private teardown kit at `../<private-material>/` (outside this repo). You may read `../<private-material>/interactions.md` for behavior; never copy its files, class names, token values or font names into this repository.
 
 ## Hard rules (non-negotiable)
