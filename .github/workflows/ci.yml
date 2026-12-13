@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
     # Drafts cannot merge. Start E2E and mutation checks when marked ready.
-    types: [opened, synchronize, reopened, ready_for_review]
+    # Recompute the scope if a PR is retargeted to main or its title requests a full run.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [main, dev]
   schedule:

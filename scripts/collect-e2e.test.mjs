@@ -46,8 +46,8 @@ const pr = {
   base: { ref: 'dev', repo, sha: 'a'.repeat(40) },
   head: { ref: 'topic', repo },
 }
-const thread = 'apps/desktop/src/renderer/src/components/thread/EmptyThread.tsx'
-const session = 'apps/desktop/src/renderer/src/lib/relative-time.ts'
+const thread = 'apps/desktop/src/renderer/src/components/thread/StatusLine.tsx'
+const session = 'apps/desktop/src/renderer/src/lib/session-title.ts'
 const diff =
   (...files) =>
   () =>
@@ -137,4 +137,32 @@ test('selected tests match exact paths and must appear in the unfiltered invento
       expectedReport({ ...all, suites: [{ file: files[0] }, ...suites.slice(1)] }, scope),
     ).toThrow(/Missing/)
   }
+})
+
+test('cross-area dependencies run in full and focused groups keep direct UI regressions', () => {
+  for (const file of [
+    'lib/first-sentence.ts',
+    'lib/relative-time.ts',
+    'components/thread/EmptyThread.tsx',
+  ]) {
+    expect(scopeFor('pull_request', pr, diff('apps/desktop/src/renderer/src/' + file))).toBe('full')
+  }
+  expect(selectedFiles('thread')).toEqual(
+    expect.arrayContaining([
+      'text-fit-02-rest.spec.ts',
+      'text-fit-03.spec.ts',
+      'connectors.spec.ts',
+      'message-craft.spec.ts',
+    ]),
+  )
+  expect(selectedFiles('sessions')).toEqual(
+    expect.arrayContaining([
+      'ux-foundation.spec.ts',
+      'shell-i18n.spec.ts',
+      'session-basics-errors.spec.ts',
+      'tools.spec.ts',
+      'ux-craft.spec.ts',
+      'composer-frame.spec.ts',
+    ]),
+  )
 })
