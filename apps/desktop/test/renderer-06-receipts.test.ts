@@ -32,6 +32,15 @@ vi.mock('react', async (original) => {
         : actual.useState(initial),
   }
 })
+// Called as functions, the receipts get their release state from the test, not from a provider.
+vi.mock('../src/renderer/src/components/thread/receipt-states', () => ({
+  useReleaseState: () => [
+    releaseState,
+    (next: string) => {
+      releaseState = next
+    },
+  ],
+}))
 vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   useSessionStore: () => ({ sessionId: 'session-1' }),
   useSessionSnapshot: () => ({

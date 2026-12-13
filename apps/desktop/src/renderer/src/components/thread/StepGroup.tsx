@@ -27,6 +27,7 @@ import { useMcp } from '@/runtime/mcp-store'
 import { thinkingKeyAt } from '@/runtime/to-thread-messages'
 import type { TurnCustom } from '@/runtime/to-thread-messages'
 import { ApprovalCard } from './ApprovalCard'
+import { ReceiptStatesProvider } from './receipt-states'
 import { Pieces, StepReceipts, ThinkingStepRow, ToolStepRow } from './StepRow'
 import { QueuedRows, ToolRow } from './ToolRow'
 
@@ -56,7 +57,11 @@ export function StepGroupsProvider(props: { readonly children: ReactNode }): JSX
   )
   const [open, setOpen] = useState(CLOSED)
   const value = useMemo(() => ({ groups, open, setOpen }), [groups, open])
-  return <StepGroupsContext value={value}>{props.children}</StepGroupsContext>
+  return (
+    <StepGroupsContext value={value}>
+      <ReceiptStatesProvider>{props.children}</ReceiptStatesProvider>
+    </StepGroupsContext>
+  )
 }
 
 /** The thread's groups; none outside a provider. */
@@ -185,14 +190,20 @@ function GroupLine(props: { readonly group: Group }): JSX.Element {
   const { servers } = useMcp()
   const { group } = props
   if (group.state === 'waiting') {
+    // As the prototype draws it: a still dot in a ring, then the words on an amber tint.
     return (
       <>
         <span
           aria-hidden
           data-testid="step-group-dot"
-          className="size-1.5 shrink-0 rounded-pill bg-fill-warning"
+          className="mx-1 size-1.5 shrink-0 rounded-pill bg-fill-warning shadow-[0_0_0_2px_var(--t-surface-0),0_0_0_3.5px_var(--t-fill-warning)]"
         />
-        <span className="shrink-0 text-text-warning">{t('step.needsYou')}</span>
+        <span
+          data-testid="step-group-needs-you"
+          className="shrink-0 rounded-pill bg-fill-warning/16 px-2 py-0.5 text-text-warning"
+        >
+          {t('step.needsYou')}
+        </span>
       </>
     )
   }

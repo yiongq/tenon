@@ -5,7 +5,7 @@ import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
 import { PAST_CLICK_GUARD_MS, newChatFromSidebar } from './helpers/navigation.js'
-import { answeredLine, openStepGroups } from './helpers/steps.js'
+import { answeredLine, attachShot, openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { expectSingleLineUnclipped } from './helpers/text-fit.js'
 import {
@@ -132,6 +132,7 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await send(page, 'read guarded and two')
       const card = page.getByTestId('approval-card')
       await expect(card).toHaveCount(1)
+      await attachShot(page, `step-group-waiting-${locale}`)
       const notice = page.getByTestId('blocked-notice')
       await expect(notice).toHaveAttribute('data-source', 'protected')
       // The single receipt line contains only interface words.

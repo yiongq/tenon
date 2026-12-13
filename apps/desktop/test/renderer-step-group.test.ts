@@ -356,3 +356,34 @@ describe('stream-progress §步骤组: 只有一个调用的组', () => {
     expect(html).not.toContain('tool-row-closure')
   })
 })
+
+describe('stream-progress §步骤组: 回执的放行状态在消息流之上', () => {
+  const receiptsPath = '../src/renderer/src/components/thread/receipt-states.tsx'
+  const rowPath = '../src/renderer/src/components/thread/ToolRow.tsx'
+
+  it('draws a release done before the group moved to another message as done', async () => {
+    const { ReceiptStatesContext } = (await import(receiptsPath)) as {
+      readonly ReceiptStatesContext: Context<unknown>
+    }
+    const { InspectorRelease } = (await import(rowPath)) as {
+      readonly InspectorRelease: (props: { readonly callKey: string }) => ReactElement
+    }
+    const drawn = (states: ReadonlyMap<string, string>, callKey: string): string =>
+      renderToStaticMarkup(
+        createElement(
+          I18nextProvider,
+          { i18n: zh },
+          createElement(
+            ReceiptStatesContext,
+            { value: { states, set: () => undefined } },
+            createElement(InspectorRelease, { callKey }),
+          ),
+        ),
+      )
+    const kept = new Map([['inspector:a', 'released']])
+    // Remounted wherever the group is now drawn, the receipt reads the release by its call.
+    expect(text(drawn(kept, 'a'))).toContain('已放行')
+    expect(drawn(kept, 'a')).toMatch(/data-testid="receipt-allow-once"[^>]*disabled/)
+    expect(text(drawn(kept, 'b'))).toContain('允许这一次')
+  })
+})

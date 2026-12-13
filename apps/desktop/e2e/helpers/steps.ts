@@ -5,7 +5,7 @@
  * (details, the answered line) shows only once the group and then the row are open.
  */
 import type { Locator, Page } from '@playwright/test'
-import { expect } from './test.js'
+import { expect, test } from './test.js'
 
 type Scope = Page | Locator
 
@@ -47,4 +47,12 @@ export async function answeredLine(row: Locator): Promise<Locator> {
 /** A call's row by its key, wherever it is drawn: a lone call's own row, or a row of an open group. */
 export function rowOf(scope: Scope, callKey: string): Locator {
   return scope.locator(`[data-testid="tool-row"][data-call-key="${callKey}"]`)
+}
+
+/**
+ * A picture of the window for review against the prototype (stream-progress 第 3 步「看真画面」):
+ * attached to the report, not compared, so it gates nothing.
+ */
+export async function attachShot(page: Page, name: string): Promise<void> {
+  await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }

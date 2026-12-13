@@ -179,3 +179,17 @@ overview：界面还没接上，`docs/architecture/overview.md` 等改 implement
 - `openStepGroups` 先等线程画出一组再点，免得在组出来之前什么都不开；chat-polish 那条另等组行出来（流式时前一个调用会先单独画一下）
 - 测试改动：e2e/text-fit-02.spec.ts · presentation-r1 验收 5 · 按 callKey 找行改成取最后一行，断言没减
 - 测试改动：e2e/text-fit-r1.spec.ts · 连接器四个调用那条与「edit」那段 · 答复行挪进各行详情、一次只开一行（§步骤组「展开」），「3 条答复行同时在」的计数断言改成逐行打开再量，每行仍量单行不截；补记，第一轮漏写
+
+第 3 步收尾（片 5）：
+
+- Open「回执的已放行状态」定为做：组由第一步的位置画，上翻载入更早一页时组挪到别的消息里重挂，回执组件自己的状态会回到「允许这一次」（再点一次服务端答「已放行过」，不出错，但画面退回去了；旧的按调用画的行没有这个问题，是分组带进来的）。放行结果提到消息流之上（`components/thread/receipt-states.tsx` 的 `ReceiptStatesProvider`，挂在 `StepGroupsProvider` 里），按「种类:callKey」与放行对象记；没有 provider 时照旧是组件自己的状态。重新登录的「进行中 / 出错」是一闪而过的，不提。用例 `renderer-step-group.test.ts`「draws a release done before the group moved…」，旧代码读不到这份状态，会画成「允许这一次」
+- 测试改动：apps/desktop/test/renderer-06-receipts.test.ts · 06 验收 20、26 · 这两条把组件当函数调用，React 渲染之外拿不到 context，改为 mock `receipt-states` 的 `useReleaseState`，状态仍由测试给，断言没动
+- 「需要你处理」组行照原型画：环形圆点（`t-fill-warning` 点外一圈页面底色、再一圈 `t-fill-warning`），字在淡琥珀底的小签里（`t-fill-warning` 透明度 16%，写作 `bg-fill-warning/16`，`t-text-warning` 字）。spec 只写「琥珀色圆点 +「需要你处理 ›」」，原型的画法不和它冲突。设计系统的 NeedsYou 是往上翻时浮出的提醒胶囊，不是这一行，不套用
+- 看真画面：不在本机起 Electron，在 chat-polish（进行中、展开一行、做完）与 text-fit-02（等你处理，两种语言）里把截图挂进报告（`attachShot`，只挂不比对，不挡门禁），CI 跑完下载对照原型 3.3–3.9、4.1
+- 四个还在测 `ToolRow` 的单测文件：`renderer-tool-row`（14 条用 `renderRow` 的，改为按 `stepGroupsOf` 算出的步骤状态画单步组或两步组）、`renderer-presentation-fit`（1 条）、`renderer-sandbox`（1 条，另把 `useState` 的模拟换成模拟 `receipt-states`）改画组里的行；`renderer-06-receipts` 只画回执组件，不用挪。AskUserQuestion 那条仍画 `ToolRow`。`toolMarker` 的注释补一句：组里的行「没做成」看结局，它在那里只挡掉失败调用的「撤不回」
+- 测试改动：apps/desktop/test/renderer-tool-row.test.ts · presentation-r1 验收 4 / 不变量 3 与「linked workspace 的 Write」 · 答复行挪进行的详情（§答完以后），先展开那一行再断言，断言没减
+- 测试改动：apps/desktop/test/renderer-tool-row.test.ts · presentation-r1 验收 4「a denied card is the only feedback」 · 单步组被拒写「没执行：<行句>」、不带收口句（§步骤组「做完」），原断言挪到两步组里的那一行上验，单步的写法另断
+- 测试改动：apps/desktop/test/renderer-tool-row.test.ts · 同一条里「后面的调用写未执行」那段 · 单步组的未执行行没有收口句，改在两步组里断收口句「未执行」
+- 测试改动：apps/desktop/test/renderer-tool-row.test.ts · 05 验收 47 · 红字按 `step.status`（§步骤组「一步的结局」「只带 observed 违规的沙箱回执不改结局」），「回执压掉标记」只对被拦下的调用成立，改用 `source: 'sandbox'` 断；另加一条：只带回执而失败的仍写「没做成」
+- 测试改动：apps/desktop/test/renderer-tool-row.test.ts · presentation-r1 验收 5（四种拦截码与 sandbox） · 回执挂在组行下（§步骤组「回执挂在组行下」），改画收着的单步组再断回执，断言内容没变
+- 测试改动：apps/desktop/test/renderer-sandbox.test.ts、renderer-presentation-fit.test.ts · 画 `ToolRow` 的各 1 条 · 改画组，断言原样

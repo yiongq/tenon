@@ -4,7 +4,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { allowCard } from './helpers/navigation.js'
-import { openStepGroups } from './helpers/steps.js'
+import { attachShot, openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   bashCall,
@@ -206,6 +206,7 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
     await send(page, '读两个文件')
     // Both calls are one group (one line once the batch is in); its rows are there once it is opened.
     await expect(page.getByTestId('step-group-line')).toHaveCount(1)
+    await attachShot(page, 'step-group-running')
     await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
     await expect(rows).toHaveCount(2)
@@ -240,8 +241,13 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
     await expect(details).toBeVisible()
     expect(await details.locator('xpath=..').evaluate(animationOf)).toBe('unfold')
     await expect.poll(() => chevron.evaluate((el) => getComputedStyle(el).rotate)).toBe('90deg')
+    await attachShot(page, 'step-group-open-row')
     hold.resolve()
     await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
+    // Done, closed again: the summary line.
+    await page.getByTestId('step-group-line').click()
+    await expect(page.getByTestId('step-group-box')).toHaveCount(0)
+    await attachShot(page, 'step-group-done')
   } finally {
     await app.close()
   }

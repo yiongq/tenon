@@ -26,6 +26,8 @@ import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import type { Answered, SessionSnapshot } from '@/runtime/session-store'
 import { ApprovalCard, ObjectLine, scopeKey } from './ApprovalCard'
 import { AskSummaryCard } from './AskSummaryCard'
+import { useReleaseState, useReleaseStates } from './receipt-states'
+import type { ReleaseState } from './receipt-states'
 
 /** The four block codes (§原因码表): they get a `BlockedNotice`, not a closure line. */
 export const BLOCK_CODES: ReadonlySet<string> = new Set([
@@ -352,8 +354,6 @@ function queuedBehindCard(snapshot: SessionSnapshot, callKey: string): boolean {
 type SandboxOutcome = NonNullable<ToolOutcomeViewContract['sandbox']>
 type Violation = SandboxOutcome['violations'][number]
 type ReleaseAction = 'allow-domain' | 'allow-path' | 'rerun-unsandboxed'
-type ReleaseState = 'busy' | 'released' | 'stale' | 'not-found' | 'refused' | 'failed'
-
 /** Only recorded classifications decide the copy; a path never implies read, write or credentials. */
 function violationWhy(violation: Violation): string {
   if (violation.kind === 'fs') {
@@ -380,7 +380,7 @@ export function SandboxNotice(props: {
 }): JSX.Element {
   const { t } = useTranslation()
   const store = useSessionStore()
-  const [states, setStates] = useState(new Map<string, ReleaseState>())
+  const [stateOf, setState] = useReleaseStates(`sandbox:${props.callKey}`)
   const { violations, more, anyProtected } = props.sandbox
   const objects = violations.filter((violation) => violation.target !== null)
   const unknown = violations.length - objects.length
@@ -400,7 +400,7 @@ export function SandboxNotice(props: {
   const hintOnly = violations.every((v) => v.observed) && exitedZero
 
   async function release(action: ReleaseAction, target: string | null, key: string) {
-    setStates((was) => new Map(was).set(key, 'busy'))
+    setState(key, 'busy')
     let state: ReleaseState
     try {
       const result = await invokeRoute(window.tenon, sandboxRelease, {
@@ -417,12 +417,12 @@ export function SandboxNotice(props: {
     } catch {
       state = 'failed'
     }
-    setStates((was) => new Map(was).set(key, state))
+    setState(key, state)
   }
 
   function actionButton(action: ReleaseAction, target: string | null): JSX.Element {
     const key = JSON.stringify([action, target])
-    const state = states.get(key)
+    const state = stateOf(key)
     return (
       <div
         key={key}
@@ -543,7 +543,7 @@ export function BlockedNotice(props: {
 export function InspectorRelease(props: { readonly callKey: string }): JSX.Element {
   const { t } = useTranslation()
   const store = useSessionStore()
-  const [state, setState] = useState<ReleaseState | undefined>(undefined)
+  const [state, setState] = useReleaseState(`inspector:${props.callKey}`)
 
   async function release() {
     setState('busy')

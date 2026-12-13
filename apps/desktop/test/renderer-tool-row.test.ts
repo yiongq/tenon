@@ -1,5 +1,6 @@
 import { beforeAll, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
+import type { Context, ReactElement } from 'react'
 import type * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
@@ -7,6 +8,10 @@ import type { i18n as I18n } from 'i18next'
 import type { ToolOutcomeViewContract } from '@tenon-app/contracts'
 import { createI18n } from '../src/i18n/create-instance.js'
 import type { Answered } from '../src/renderer/src/runtime/session-store.js'
+import type { Turn } from '../src/renderer/src/runtime/thread-model.js'
+import { stepGroupsOf } from '../src/renderer/src/lib/step-groups.js'
+import type { StepGroup } from '../src/renderer/src/lib/step-groups.js'
+import { CLOSED, toggleGroup, toggleRow } from '../src/renderer/src/lib/step-open.js'
 import { toolDone, toolRowEffect } from '../src/renderer/src/lib/tool-row-effect.js'
 import * as toolCopy from '../src/renderer/src/lib/tool-sentence.js'
 it('03 验收 45: the expanded sentence uses tool names, only irreversible rows carry markers, and unauthorized-only relogin uses the mapped server ID (R25)', () => {
@@ -58,7 +63,9 @@ it('presentation-r1 验收 6: write without reversibility defaults to unknown wi
   ).toMatchObject({ undoKey: 'confirm.undo.unknown', marker: false })
 })
 
-// Render the real rows and translations; stores and the local expansion state are controlled.
+// Render the real step group and its row, and the translations; stores are controlled. `expanded`
+// is whether the row is open: the group's open state for a lone call, and the AskUserQuestion
+// `ToolRow`'s own local state (the one path that still draws it).
 const context = vi.hoisted(() => ({
   answered: new Map<string, Answered>(),
   expanded: false,
@@ -85,8 +92,10 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   useSessionStore: () => ({ sessionId: 'session-1' }),
   useSessionSnapshot: () => ({
     pending: null,
+    runSince: null,
     facts: { profile: context.profile },
     answered: context.answered,
+    answeredHosts: new Map(),
     asked: new Map(),
   }),
 }))
@@ -146,6 +155,50 @@ const strip = (html: string): string =>
     .replaceAll('&#x27;', "'")
     .replaceAll('&amp;', '&')
 
+const stepGroupPath = '../src/renderer/src/components/thread/StepGroup.tsx'
+
+/** A reply's batch as the thread draws it: the call under test, and a finished read before it. */
+function groupOf(
+  toolName: string,
+  input: Readonly<Record<string, unknown>>,
+  outcome: ToolOutcomeViewContract | null,
+  batch: boolean,
+): StepGroup {
+  const part = {
+    kind: 'tool',
+    callKey: 'call-1',
+    name: toolName,
+    input,
+    outcome,
+    run: null,
+    seenAt: null,
+  } as const
+  const before = {
+    kind: 'tool',
+    callKey: 'call-0',
+    name: 'Read',
+    input: { file_path: '/before.txt' },
+    outcome: { effect: 'read', state: 'completed', source: null, output: 'ok' },
+    run: null,
+    seenAt: null,
+  } as const
+  const turn: Turn = {
+    id: 'm1',
+    role: 'assistant',
+    parts: batch ? [before, part] : [part],
+    status: 'complete',
+    runId: null,
+    createdAt: 0,
+  }
+  const [group] = stepGroupsOf([turn], null, false)
+  return group as StepGroup
+}
+
+/**
+ * A call as the thread draws it: a group of its own (its line is the row, open as the group opens),
+ * or with `batch` the second step of a group that is open, the row open when `expanded`.
+ * AskUserQuestion is the one call still drawn by `ToolRow`.
+ */
 async function renderRow(
   answered: Answered | null,
   toolName: string,
@@ -153,6 +206,7 @@ async function renderRow(
   i18n: I18n,
   persisted = false,
   result: ToolOutcomeViewContract | null = null,
+  shape: { readonly open?: boolean; readonly batch?: boolean } = {},
 ): Promise<string> {
   context.answered = new Map(answered === null || persisted ? [] : [['call-1', answered]])
   const outcome =
@@ -174,9 +228,49 @@ async function renderRow(
               }
             : {}),
         })
-  const { ToolRow } = await import(componentPath)
   const tooltipPath = '../src/renderer/src/components/ui/tooltip.tsx'
   const { TooltipProvider } = await import(tooltipPath)
+  const open = shape.open ?? context.expanded
+  if (toolName === 'AskUserQuestion') {
+    // Drawn by `ToolRow`, whose open state is local; `context.expanded` stands in for it.
+    const { ToolRow } = await import(componentPath)
+    const was = context.expanded
+    context.expanded = open
+    try {
+      return renderToStaticMarkup(
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(
+            TooltipProvider,
+            null,
+            createElement(ToolRow, {
+              toolCallId: 'call-1',
+              toolName,
+              args: input,
+              result: outcome,
+            }),
+          ),
+        ),
+      )
+    } finally {
+      context.expanded = was
+    }
+  }
+  const { StepGroup: StepGroupView, StepGroupsContext } = (await import(stepGroupPath)) as {
+    readonly StepGroup: (props: { readonly group: StepGroup }) => ReactElement | null
+    readonly StepGroupsContext: Context<unknown>
+  }
+  const group = groupOf(toolName, input, outcome, shape.batch === true)
+  const opened = toggleGroup(CLOSED, group)
+  const state =
+    shape.batch === true
+      ? open
+        ? toggleRow(opened, group, 'call-1')
+        : opened
+      : open
+        ? opened
+        : CLOSED
   return renderToStaticMarkup(
     createElement(
       I18nextProvider,
@@ -184,12 +278,11 @@ async function renderRow(
       createElement(
         TooltipProvider,
         null,
-        createElement(ToolRow, {
-          toolCallId: 'call-1',
-          toolName,
-          args: input,
-          result: outcome,
-        }),
+        createElement(
+          StepGroupsContext,
+          { value: { groups: [group], open: state, setOpen: () => undefined } },
+          createElement(StepGroupView, { group }),
+        ),
       ),
     ),
   )
@@ -250,7 +343,9 @@ it('presentation-r1 验收 4 / presentation-r1 不变量 3: an allowed main-sess
           : `已允许（${row.target.type === 'url' ? '本会话里这个域名' : '本会话'}）`
       for (const persisted of [false, true]) {
         // oxlint-disable-next-line no-await-in-loop -- live and persisted answers in both locales
-        const html = await renderRow(answered, row.name, row.input, i18n, persisted)
+        const html = await renderRow(answered, row.name, row.input, i18n, persisted, null, {
+          open: true,
+        })
         expect(collapsed(html)).toBe(label + (i18n === en ? row.en : row.zh))
       }
       // Subtask rows retain their own object, not the parent Agent's prompt.
@@ -261,6 +356,9 @@ it('presentation-r1 验收 4 / presentation-r1 不变量 3: an allowed main-sess
           'Agent',
           { description: 'parent prompt' },
           i18n,
+          false,
+          null,
+          { open: true },
         )
         const text = collapsed(html)
         expect(text).not.toContain(i18n === en ? 'this round stops here' : '这一轮到此为止')
@@ -324,7 +422,15 @@ it('presentation-r1 验收 4: a Write through a linked workspace keeps the real 
         }
         for (const persisted of [false, true]) {
           // oxlint-disable-next-line no-await-in-loop -- real versus displayed paths, live and redraw
-          const html = await renderRow(answered, 'Write', { file_path: filePath }, i18n, persisted)
+          const html = await renderRow(
+            answered,
+            'Write',
+            { file_path: filePath },
+            i18n,
+            persisted,
+            null,
+            { open: true },
+          )
           expect(collapsed(html)).toBe(
             filePath === path
               ? i18n === en
@@ -394,23 +500,39 @@ it('presentation-r1 验收 4: a denied card is the only feedback: no closure lin
       target: { type: 'path', path: '/real/notes.txt' },
       subtask: false,
     }
-    for (const persisted of [false, true]) {
-      // oxlint-disable-next-line no-await-in-loop -- live and redraw in both locales
-      const html = await renderRow(answered, 'Write', { file_path: 'notes.txt' }, i18n, persisted)
-      expect(collapsed(html)).toBe(
-        i18n === en ? 'Denied · this round stops here' : '已拒绝 · 这一轮到此为止',
-      )
-      expect(html).not.toContain('tool-row-closure')
-      expect(collapsed(html)).not.toContain('notes.txt')
+    // A lone denied call is the group, its line says 没执行 itself; after a finished read in a
+    // batch it is a row of its own. Either way it has no closure line, and its answered line is in
+    // its details, so open.
+    for (const batch of [false, true]) {
+      for (const persisted of [false, true]) {
+        // oxlint-disable-next-line no-await-in-loop -- live and redraw in both locales
+        const html = await renderRow(
+          answered,
+          'Write',
+          { file_path: 'notes.txt' },
+          i18n,
+          persisted,
+          null,
+          { open: true, batch },
+        )
+        expect(collapsed(html)).toBe(
+          i18n === en ? 'Denied · this round stops here' : '已拒绝 · 这一轮到此为止',
+        )
+        expect(html).not.toContain('tool-row-closure')
+        expect(collapsed(html)).not.toContain('notes.txt')
+      }
     }
-    // Later calls in the batch have no answer of their own and still say 「未执行」.
+    // Later calls in the batch have no answer of their own and still say 「未执行」, closed.
     // oxlint-disable-next-line no-await-in-loop -- both locales
-    const later = await renderRow(null, 'Read', { file_path: '/later.txt' }, i18n, false, {
-      state: 'not-run',
-      source: 'user-rejected',
-      effect: 'blocked',
-      output: '',
-    })
+    const later = await renderRow(
+      null,
+      'Read',
+      { file_path: '/later.txt' },
+      i18n,
+      false,
+      { state: 'not-run', source: 'user-rejected', effect: 'blocked', output: '' },
+      { open: false, batch: true },
+    )
     expect(later).toContain('tool-row-closure')
     expect(strip(later)).toContain(i18n === en ? 'Not run' : '未执行')
     expect(later).not.toContain('approval-answered')
@@ -675,7 +797,7 @@ it('presentation-r1 验收 5 (sandbox): a call with a sandbox member never rende
   expect(strip(markup)).toContain('Could not connect to example.com')
 })
 
-it('05 验收 47: the failure icon has failure screen-reader text, never irreversible text, and receipts suppress it', async () => {
+it('05 验收 47: the failure icon has failure screen-reader text, never irreversible text, and a blocked call’s receipt suppresses it', async () => {
   context.expanded = false
   const outcome: ToolOutcomeViewContract = {
     effect: 'write',
@@ -689,11 +811,23 @@ it('05 验收 47: the failure icon has failure screen-reader text, never irrever
   expect(failed).toContain('data-testid="tool-effect-marker"')
   expect(failed).toContain('没做成')
   expect(failed).not.toContain('撤不回')
+  // A call the sandbox stopped is 被拦下, not 没做成: its receipt says so and no marker stacks on it.
   const receipt = await renderRow(null, 'Delete', { file_path: '/work/a' }, zh, false, {
+    ...outcome,
+    source: 'sandbox',
+    sandbox: { violations: [], more: 0, anyProtected: false },
+  })
+  expect(receipt).toContain('data-testid="sandbox-notice"')
+  expect(receipt).not.toContain('data-testid="tool-effect-marker"')
+  expect(receipt).not.toContain('没做成')
+  // A call that failed with only a receipt beside it still failed (一步的结局): 没做成 stays.
+  const observed = await renderRow(null, 'Delete', { file_path: '/work/a' }, zh, false, {
     ...outcome,
     sandbox: { violations: [], more: 0, anyProtected: false },
   })
-  expect(receipt).not.toContain('data-testid="tool-effect-marker"')
+  expect(observed).toContain('data-testid="sandbox-notice"')
+  expect(observed).toContain('没做成')
+  expect(observed).not.toContain('撤不回')
 })
 
 it('05 验收 48: successful Delete renders the file and consequence in both locales; failures do not claim deletion', async () => {
