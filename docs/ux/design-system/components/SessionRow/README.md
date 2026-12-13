@@ -1,5 +1,7 @@
 # SessionRow
 
+> 目标样子，不是现状；和已批准的 spec 不一样时，照 spec。见 [总说明](../../README.md)。
+
 侧栏一行：一行一个会话，导航项也是同一种行。
 
 - 高 `t-h-control-row`（32），圆角 `t-radius-control`，字 `t-ui`，左边图标 16。侧栏宽 288。放不下用省略号，指上去能读到全名。
@@ -8,4 +10,4 @@
 - 列表长了只滚会话那一段，上面的「新对话」和最下面的「本机配置」不动。
 - 一行同时有几件事，只显示一个：在等你 > 正在跑 > 没看过。
 - 鼠标点一行：会话换过去，焦点进输入框。键盘打开：焦点留在这一行。
-- 代码里的位置：`shell/NavItem.tsx、SessionRow.tsx`。
+- 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`shell/NavItem.tsx、SessionRow.tsx`。

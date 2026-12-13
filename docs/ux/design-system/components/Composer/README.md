@@ -1,5 +1,7 @@
 # Composer
 
+> 目标样子，不是现状；和已批准的 spec 不一样时，照 spec。见 [总说明](../../README.md)。
+
 输入框：新对话里是一大块，对话里是一行，字多了往上长。
 
 - 圆角 `t-radius-box`，底 `t-surface-1`；新对话那块用 `t-shadow-sm`、没有边，对话里那行用 1px `t-border-subtle` 加 `t-shadow-xs`。边故意淡：里面有占位文字、加号和发送，认得出来。新对话宽 656、高 104；对话里宽 768、一行高 46。字 15 / 24（英文界面 15 / 21，框高不变）。
@@ -8,4 +10,4 @@
 - 窗口打开、新对话、用鼠标点会话之后，焦点直接在这里。
 - 上面有卡在等你点头时，框下写「发送会取消上面待批的操作。」。
 - 回车发送，按住不连发，Shift+回车换行。
-- 代码里的位置：`thread/Composer.tsx`。
+- 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`thread/Composer.tsx`。

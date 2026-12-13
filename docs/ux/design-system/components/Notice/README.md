@@ -1,5 +1,7 @@
 # Notice
 
+> 目标样子，不是现状；和已批准的 spec 不一样时，照 spec。见 [总说明](../../README.md)。
+
 小提示：做成了、没做成、离线了，用一小条告诉你。
 
 - 做成了：右下角，圆角 `t-radius-md`，6 秒后自己消失；指着它或焦点在上面时不消失（建议值）。
@@ -7,4 +9,4 @@
 - 同时只出一条：新的换掉旧的；出错的不会被做成了的换掉（建议值）。
 - 离线、「再按 Esc 停止」：在输入框上方 8，和输入框一样宽，圆角 `t-radius-box`，边 `t-border-subtle`。
 - 出错的那种要让读屏软件马上念出来；其他的等它念完手上的再念。
-- 代码里的位置：`提示条要新建；组件里现在只有 ui/tooltip.tsx`。
+- 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：要新建；现在有 ui/tooltip.tsx，输入框上面的条在 composer/ComposerBanner.tsx、composer/ConnectorStatusNotice.tsx。

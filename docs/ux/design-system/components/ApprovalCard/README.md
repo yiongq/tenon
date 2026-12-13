@@ -1,5 +1,9 @@
 # ApprovalCard
 
+> 目标样子，不是现状；和已批准的 spec 不一样时，照 spec。见 [总说明](../../README.md)。
+
+**还没生效，别照着改权限：** 同意一次管多大范围、哪个键算允许、哪些事只给一次，现在都照 [spec 02](../../../../architecture/02-agent-loop/spec.md)。比如读文件夹外面的，现在每次都问；一般的卡，现在按 ↵ 就是允许。要换成下面这样，先得有 owner 点名批准的新 spec。
+
 审批卡：要你同意才能做的事，出现在输入框上方。
 
 - 圆角 `t-radius-box`，底 `t-surface-1`，边 `t-border-subtle`。一次只出一张。
@@ -27,4 +31,4 @@
 | 拒绝没送出去（建议值） | 卡回来，小提示同上 | 还在等你，没有做 |
 | 卡换了新的，点的是旧卡 | 留着新卡 | 不算数 |
 | 你喊停之后，允许的回音才到 | 已经收走，不再出来 | 「已停止」，不做 |
-- 代码里的位置：`thread/ApprovalCard.tsx`。
+- 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`thread/ApprovalCard.tsx`。

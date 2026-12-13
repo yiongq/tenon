@@ -1,5 +1,7 @@
 # AssistantProse
 
+> 目标样子，不是现状；和已批准的 spec 不一样时，照 spec。见 [总说明](../../README.md)。
+
 回复：不带气泡，直接排在列里，用衬线体。
 
 - 字从输入框左边线往里 20 开始，最宽 680；代码块和表格往里 16，宽 736。正文 `t-body`（中文界面 15 / 24，英文界面 15 / 21），段与段之间 0.75em。小标题和正文同号，只加粗（600），不放大。
@@ -7,4 +9,4 @@
 - 表格用无衬线 14 / 20，不限高，只横向滚。
 - 下面一排 24 的图标按钮：复制、朗读、回答得好、回答得不好、重试。只有最后一条一直显示；旧的平时看不见但占着位置，指到那条回复、或键盘走到才出来，用 `t-dur-snap` 淡入。
 - 流式到来的字直接显示，不做动画。
-- 代码里的位置：`thread/StreamdownText.tsx、MessageActions.tsx`。
+- 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`thread/StreamdownText.tsx、MessageActions.tsx`。

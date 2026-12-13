@@ -1,5 +1,7 @@
 # SendButton
 
+> 目标样子，不是现状；和已批准的 spec 不一样时，照 spec。见 [总说明](../../README.md)。
+
 发送和停止：同一个位置的一个钮，按当时的情况换样子。
 
 - 都是 28×28，圆角 `t-radius-control`。发送用 `t-fill-accent`，停止用 `t-text-primary` 做底。
@@ -14,4 +16,4 @@
 | 只有文件，没写字 | 发送 | 发送，先排队 | 发送，并取消待批的操作 |
 | 文件还在读 | 变淡，读完自己恢复 | 同左 | 同左 |
 | 有文件没带进来 | 变淡，框下写原因 | 同左 | 同左 |
-- 代码里的位置：`components/thread/Composer.tsx`。
+- 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`thread/Composer.tsx`。

@@ -1,5 +1,7 @@
 # ChoiceRow
 
+> 目标样子，不是现状；和已批准的 spec 不一样时，照 spec。见 [总说明](../../README.md)。
+
 选项行：它反过来问你时，一行一个答案。
 
 - 卡宽 508，窗口窄了跟着窄。一行最低 44，圆角 `t-radius-sm`，指上去 `t-alpha-2`。
@@ -8,4 +10,4 @@
 - 答过又翻回来：选过的那行底是 `t-alpha-3`。一个没选时「下一题」点不了。
 - 最后一行总是「其他」，可以自己写；也可以直接在输入框里回复。
 - 读法：能选几个的是勾选框；只能选一个的是按钮，因为点了就走。
-- 代码里的位置：`composer/AskWidget.tsx`。
+- 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`composer/AskWidget.tsx`。
