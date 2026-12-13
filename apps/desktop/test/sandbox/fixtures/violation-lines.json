@@ -1,7 +1,7 @@
 {
   "srt": "0.0.79",
   "captured": "2026-10-14, spec 04 probes P1-P3 (plan 实施记录)",
-  "source": "../<private-notebook>/2026-10-09-phase4-sandbox/probes/results/{macos,linux-u2404,linux-u2604-apparmorfix}/{violation-lines.json,p2.json,p3.json}; the x64 CI lines: ../ci-probe x64-capture.json from CI run 38835121660 (ubuntu-24.04 x86_64, bubblewrap 0.9.0), plan step 21",
+  "source": "Private probe captures EV-003; the x64 CI lines: EV-004 from CI run 38835121660 (ubuntu-24.04 x86_64, bubblewrap 0.9.0), plan step 21",
   "placeholders": "Each platform's probe run directory is /fx: <run>/p1/home becomes /fx/p1/home and so on (home, ws, outside, the profile at home/tenon-profile). Pids and ports are as captured. Left out: the probe's own canary lines, Linux 24.04's mkdirat lines for the probe machine's directories above the run directory (the chain from /Users down; /fx and /fx/p1 stand for its tail), and lines that differ from one kept here only by a pid, port, timestamp or temp-file name (their platforms are listed on the kept one).",
   "lines": [
     {

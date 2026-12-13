@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 554 144" fill="currentColor">
+  <g id="mark" transform="translate(0 0) scale(6)">
+    <path d="M2 10V9C2 5 5 2 9 2H20Q22 2 22 4V10H14.5V14.5H9.5V10Z"/>
+    <path d="M2 12.5H7V17H17V12.5H22V15C22 19 19 22 15 22H4Q2 22 2 20Z"/>
+  </g>
+  <g id="wordmark" fill-rule="evenodd" transform="translate(0 -6)">
+    <path transform="translate(164 0)" d="M0 44V38Q0 24 14 24H82V30Q82 44 68 44H52V120H30V44Z"/>
+    <path transform="translate(233 0)" d="M72 89H21C22 100 28 105 38 105C46 105 51 102 54 97L71 103C66 115 54 122 37 122C14 122 0 108 0 85V83C0 60 15 46 37 46C59 46 72 60 72 83ZM21 77H52C51 67 46 62 37 62C28 62 22 67 21 77Z"/>
+    <path transform="translate(315 0)" d="M0 120V48H19V58C24 50 32 46 43 46C59 46 69 56 69 75V120H48V79C48 69 44 64 35 64C26 64 21 70 21 80V120Z"/>
+    <path transform="translate(393 0)" d="M0 83C0 60 14 46 37 46C60 46 74 60 74 83V85C74 108 60 122 37 122C14 122 0 108 0 85ZM21 86C21 98 26 105 37 105C48 105 53 98 53 86V82C53 70 48 63 37 63C26 63 21 70 21 82Z"/>
+    <path transform="translate(477 0)" d="M0 120V48H19V58C24 50 32 46 43 46C59 46 69 56 69 75V120H48V79C48 69 44 64 35 64C26 64 21 70 21 80V120Z"/>
+  </g>
+</svg>

@@ -2,10 +2,13 @@
 
 Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independent agent kernel. Read this file first; it is the single source of rules for any coding agent (Claude Code reads it via `CLAUDE.md`, Codex reads it directly).
 
-<!-- sdd:core v=2.7.0 tier=standard hash=3abb7c1d2050 -->
+<!-- sdd:core v=2.14.0 tier=standard hash=20252578dc01 -->
 ## 规格驱动开发（sdd 核心）
 1. 两个文件：每个目标一个文件夹。spec.md 写做什么、怎样算做完；plan.md 是唯一的进度表；有记录时才建 log.md，只往后追加。
 2. 开工与交接：说「继续」「开工」或没有指令时，按 python3 .sdd/spec-check.py --status 选中的 spec 和步骤做，选中多份就问 owner；
+   先核对分支、提交、相关 PR 和对应 CI，查不到就标未核实。执行授权、验收结果和状态批准分开核对。
+   默认确认选档、现场走查。仅新建非 heavy 规格的低风险场景，按 ready 前点名授权或项目事先批准的回看规则异步验收。
+   项目可分别启用低风险自动选档和默认回看。见 skill 的 references/modes/spec.md 与 references/walkthrough.md，依据不全保持默认。
    动手前说清挑了哪份、哪一步。停下前重写 plan 的「当前」和「交接」。plan 只剩「owner 验收」时，停下等，不自己改 Status。
 3. 状态与批准：draft → ready → implemented，或 superseded。改成 ready、implemented 只由 owner 定，
    并在页头记 Approved: 状态 · 日期 · 「逐字原话」· 出处；原话要点名这份 spec，泛泛的同意不算（approval 检查会拦）。
@@ -22,12 +25,26 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 细则：docs/spec-driven-dev.md（standard 起）；没有时见 skill 的 references/core.md。
 <!-- /sdd:core -->
 
+## Project defaults
+
+- 2026-12-13 起，本规则合入 dev 后，Tenon 启用「低风险自动选档」「低风险默认回看」。owner 原话「Tenon、Mortise 启用低风险自动选档和默认回看，仅限生效后新建且符合规则的低风险规格」（2026-12-13 Codex 对话，第 3 项授权回复）。
+- 仅限授权仍有效且完整覆盖的新规格。按流程「低风险默认规则」只自选 lite 或 standard 并说明理由。仅可复现、无敏感副作用且证据完整的低风险场景默认回看，ready 前列明验收号、引用授权并告知 owner。仍由 owner 逐项验收、点名批准状态，执行授权另核。旧规格、heavy 和更严格的项目约定照旧。Tape 和提示层等额外升档条件照旧。
+- `pnpm check` already queues the entire check. Do not wrap it again or call its internal `check:steps` directly. For all local unit tests use `python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2`. The existing `--run test` replay gate also queues and excludes sandbox tests. For builds and approved desktop runs use `--run build` and `--run test:e2e`. Queue other heavy foreground commands with `python3 .sdd/spec-check.py --local-heavy -- <command> [args...]`. Keep existing Electron, sandbox and live restrictions. Direct commands outside these entry points do not queue.
+
 ## How we work
 
 - Substantial work — a new module, a cross-module change, a data migration, a public contract — starts from `docs/architecture/<goal>/spec.md` (a user-visible feature: `docs/features/<goal>/spec.md`). Read it before writing code. Do not invent architecture the spec does not describe; if the spec is insufficient, stop and say exactly what is missing.
 - Changes after `implemented` follow core rule 4; the scope of presentation-only clause replacement is defined in the project additions in `docs/spec-driven-dev.md`.
 - Documentation starts at `docs/README.md`; the roadmap is [the sdd stage table](docs/architecture/master-reference.md#阶段表). The architecture reference is `docs/architecture/master-reference.md`; the current architecture overview is `docs/architecture/overview.md`. Project decisions live in `docs/adr/`; mechanism-level reference notes in `docs/reference/`; process details in `docs/spec-driven-dev.md`.
-- UX specs live in `docs/ux/`. They are derived from a private teardown kit at `../<private-material>/` (outside this repo). You may read `../<private-material>/interactions.md` for behavior; never copy its files, class names, token values or font names into this repository.
+- UI work starts from the design, not from code. Before you write a spec or code that changes what the user sees, read the design system (`docs/ux/design-system/`, exported from the owner's 「Tenon 设计系统」) and open the prototype (the owner's private 「Tenon 主对话页原型」; on the owner's Mac a copy with every screen is at `paths.prototype` in `sdd-private.json` (see below), start at its `README.md`):
+  1. Use the component or token that is already there. If there is none, add it to the owner's design system first, marked as pending approval; if you cannot edit it, stop and ask the owner. Never edit the export by hand.
+  2. Draw the change in the prototype and wait for the owner to approve both the drawing and any new component or token.
+  3. Write the spec if the change needs one, then the code. Check the result against the prototype before you say it is done.
+  - Where the rest of `docs/ux/` or section 8 of the architecture reference still has older sizes, colors or icons, the approved design wins. A drawing changes nothing that a `ready` or `implemented` spec fixes, layout and sizes included; that follows core rule 4.
+  - If you cannot see the prototype in either place, use the spec, the task brief, then `docs/ux/` and the existing components, in that order; stop if they conflict or lack a value you need. Whoever hands out UI work quotes the needed values, the rules and the owner's approval in the brief.
+  - Work with no visible change skips this. A fix that brings a screen back to its approved design skips steps 1 and 2; name the approved screen or spec section it restores.
+- UX specs live in `docs/ux/`. Use only the interaction behavior in the locally mapped document (EV-005). Never copy private files, class names, token values or font names into this repository.
+- Keep private locations and raw evidence out of tracked files, commit messages and PRs. Record conclusions and evidence IDs. Resolve `paths.interactions`, `paths.prototype` and `paths.evidence` in `sdd-private.json` under the directory reported by `git rev-parse --git-common-dir`. Do not guess missing locations or expand access. Run the staged check before committing.
 
 ## Hard rules (non-negotiable)
 
@@ -53,9 +70,19 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 - While the owner is using this Mac, run Electron e2e in CI or under xvfb in a Lima VM; launch it locally only when the owner asks.
 - Always pass `--maxWorkers=2` to Vitest; run at most one Electron instance at a time.
 - Tell the owner before reading the keychain (macOS may prompt). Read a live key only for the command that uses it; never put it in `.env.local`, shell profiles or logs.
-- In a new worktree, run `pnpm install --frozen-lockfile && pnpm build` before tsc.
+- In a new worktree, run `pnpm install --frozen-lockfile && python3 .sdd/spec-check.py --run build` before tsc.
+- Leave historical mutation replay and old-code validation to CI. Local runs of either are blocked by `ci_only_replay`. Check the exact PR commit after review for the full results. Only verify new mutations and the relevant fixes locally.
+- The CI plan in `scripts/collect-e2e.mjs` selects non-live Electron tests. Drafts defer E2E and cannot merge. On same-repo PRs to dev, ordinary Markdown-only changes skip E2E. Changes confined to a listed thread or session UI group run core smoke and related tests in three Linux shards. Full E2E uses five Linux shards. The aggregate must match the selected cases from an independent full inventory. Missing or duplicate cases fail. macOS sandbox unit tests remain required in every scope.
+- Unknown paths, mixed areas, changes to spec.md or CI, release PRs, pushes to dev/main and the daily run (02:23 Singapore on dev) use the full suite including macOS E2E. Nightly and release checks run without reusing test results. For wider impact than the path suggests, include `[full e2e]` in the PR title to require the full suite. PR edits, including retargeting, trigger CI. Do not add a file to a focused group without checking the affected scenarios.
+- On full runs, macOS sandbox unit tests and desktop E2E run on separate machines. Both must pass. Only the unit job runs for narrower scopes. Each dev push can start independently of earlier commits.
 - Batch pushes to a PR branch: each push cancels its previous e2e run.
 - Once the module under test exists, import it statically in its tests. `vitest related` cannot follow a dynamic import whose path is built at run time, and `--mutants` then falls back to the full gate for that mutant.
+
+## Code health trial
+
+- After staging, read the advisory output in the existing lint hook and PR checks. Run `python3 .sdd/code-health/check.py --staged` to recheck it. See `.sdd/code-health/limits.json` for source and test thresholds. For a review-level finding, explain the split or why keeping the code together is clearer. Avoid unrelated refactors.
+- Check the weekly duplication report when working on affected code. Confirm shared behavior before extracting anything. Review noise and cost two weeks after adoption. Never turn warnings into failures automatically.
+- Keep external resource locations and raw material out of tracked files, commit messages, logs and PRs. Follow local access instructions. If a required mapping is missing, pause only the dependent step and do not guess paths.
 
 ## Working with more than one agent
 
@@ -71,7 +98,10 @@ Claude Code is the primary developer of this repository; Codex is optional and, 
 
 - Conventional Commits: `type(scope): subject`, subject <= 50 chars. Never add AI co-author trailers.
 - Routine PRs target `dev`; only release branches target `main`.
-- Auto-merge is on for this repository; `dev` and `main` require the `ci-ok` check, which passes only when `ci`, `e2e`, `sandbox-macos`, `spec-check` and `mutants` all succeed. `e2e` and `sandbox-macos` reuse the reports of an earlier green run when every tracked file outside `docs/` and top-level `*.md` is unchanged (same pull request, or its base branch). `mutants` runs its mutants only once the pull request is no longer a draft, and `ci-ok` is never green on a draft, so open a pull request as a draft and mark it ready when the review is done. Only the reviewer enables it (`gh pr merge <PR> --auto --merge`) once the review is done, never the PR's author on its own PR. GitHub then merges when `ci-ok` is green. If more commits land after that, disable it (`gh pr merge <PR> --disable-auto`) until they are reviewed. Never enable it on a PR that touches gate files (`.github/workflows/**`, `lefthook.yml`, `.sdd/config.json`, `.sdd/spec-check.py`, `.claude/settings.json` or test runner configuration), or `apps/desktop/oauth/**` (merging to `dev` publishes the CIMD document to Pages); those merge only when the owner says so. The Pages publishing workflow `.github/workflows/pages.yml` is covered by the same rule.
+- Auto-merge is on for this repository; `dev` and `main` require the `ci-ok` check, which requires a successful E2E plan, `ci`, `sandbox-macos`, `spec-check` and `mutants`. `e2e` must succeed except on an explicitly classified docs-only dev PR, where it must be skipped. Full runs on dev and eligible same-repository PRs may reuse full reports only for identical tracked files and runner image.
+- `mutants` runs its mutants only once the pull request is no longer a draft, and drafts report `draft-ok` instead of the required `ci-ok`. A draft still requires every check above except E2E must be skipped and the mutation step is deferred. Open a pull request as a draft and mark it ready after review. Verify `ci-ok` on the ready run before merging.
+- Only the reviewer enables auto-merge (`gh pr merge <PR> --auto --merge`) once the review is done, never the PR's author on its own PR. GitHub then merges when `ci-ok` is green. If more commits land after that, disable it (`gh pr merge <PR> --disable-auto`) until they are reviewed.
+- Never enable auto-merge on a PR that touches gate files (`.github/workflows/**`, `lefthook.yml`, `.sdd/config.json`, `.sdd/spec-check.py`, `.claude/settings.json` or test runner configuration), or `apps/desktop/oauth/**` (merging to `dev` publishes the CIMD document to Pages); those merge only when the owner says so. The Pages publishing workflow `.github/workflows/pages.yml` is covered by the same rule.
 - For UI changes include a concise BEFORE/AFTER description in the PR.
 
 ## Style

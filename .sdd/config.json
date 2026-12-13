@@ -1,11 +1,20 @@
 {
+  "public_paths": true,
   "target_branch": "dev",
+  "ci_only_replay": true,
+  "local_heavy_gates": ["test", "build", "test:e2e"],
+  "red_on_base_by_test": {
+    "test": "TENON_SANDBOX_TESTS=skip pnpm vitest run --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=reports/vitest.json {tests}"
+  },
   "gates": {
     "install": "pnpm install --frozen-lockfile --ignore-scripts",
     "test": "TENON_SANDBOX_TESTS=skip pnpm vitest run --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=reports/vitest.json"
   },
   "related_gates": {
-    "test": "TENON_SANDBOX_TESTS=skip pnpm vitest related {file} --run --maxWorkers=2"
+    "test": {
+      "default": "TENON_SANDBOX_TESTS=skip pnpm vitest related {file} --run --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=reports/vitest.json",
+      "by_test": "TENON_SANDBOX_TESTS=skip pnpm vitest run --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=reports/vitest.json {test}"
+    }
   },
   "commit_gates": ["format:check", "lint", "typecheck"],
   "commit_time_limit_s": 30,
@@ -86,7 +95,6 @@
   "modules": {
     "replace": true,
     "notes": {
-      "path": "",
       "sensitive": ["定价", "营收", "变现"]
     }
   },

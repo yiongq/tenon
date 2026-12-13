@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-# sdd:spec-check v=2.7.0 hash=6fda367ad172
+# sdd:spec-check v=2.14.0 hash=139b6eee65b1
 """sdd spec-check：规格驱动开发（sdd）的检查脚本。
 
-单文件，只用 Python 标准库（兼容 3.9），调子进程和 git，不联网。
-装进项目后的路径是 .sdd/spec-check.py。设计依据：sdd-v2-design.md 第 7 节。
+单文件，只用 Python 标准库（兼容 3.9），调子进程和 git。可用 SDD_NO_GH=1 停用自动查询 CI。
+装进项目后的路径是 .sdd/spec-check.py。规则说明见 references/spec-check.md。
 
 用法（详见 --help）：
   python3 .sdd/spec-check.py                 按整个 PR 的范围跑全部检查（CI 用）
   python3 .sdd/spec-check.py --staged        只看暂存的文件（提交时用）
   python3 .sdd/spec-check.py --run <门禁>    经本脚本跑项目的门禁并记耗时
+  python3 .sdd/spec-check.py --local-heavy -- 命令 [参数...]  本机跨仓串行执行
   其余模式：--measure --status --index --review-pack --red-on-base --mutants
             --all --report [--save] --handoff --fingerprint --stamp
 
-退出码：0 = 没有拦（可以有警）；1 = 有拦；2 = 用法或环境错误。
+退出码：0 = 没有拦（可以有警）；1 = 有拦；2 = 用法或环境错误。--run 和 --local-heavy 返回命令的退出码。
 """
 import argparse
+import contextlib
 import datetime
 import difflib
 import hashlib
@@ -33,7 +35,7 @@ import time
 import traceback
 import unicodedata
 
-VERSION = "2.7.0"
+VERSION = "2.14.0"
 TIERS = ("lite", "standard", "heavy")
 TIER_RANK = {"lite": 0, "standard": 1, "heavy": 2}
 BLOCK = "block"
@@ -41,7 +43,7 @@ WARN = "warn"
 LEVEL_LABEL = {BLOCK: "拦", WARN: "警"}
 
 # 7.2 检查一览：每项检查在 lite / standard / heavy 三档的力度（None = 不跑）。
-# gate-files、docs-sync、later、roadmap 四项一律只警，调用时直接写 ctx.warn，不查这张表
+# gate-files、docs-sync、spec-scope、later、roadmap 五项一律只警，调用时直接写 ctx.warn，不查这张表
 LEVEL_TABLE = {
     "status": (BLOCK, BLOCK, BLOCK),
     "approval": (BLOCK, BLOCK, BLOCK),
@@ -91,7 +93,7 @@ GATE_FILE_LABELS = [(".github/workflows/**", "CI 流程"), ("lefthook.yml", "提
                     (".lefthook.yml", "提交钩子"), ("lefthook-local.yml", "提交钩子"), (".sdd/config.json", "sdd 的配置"),
                     (".sdd/spec-check.py", "检查脚本本身"), (".claude/settings.json", "agent 的设置和钩子")]
 GATE_CONFIG_NAMES = ["vitest.config.*", "playwright.config.*", "jest.config.*", "pytest.ini", "conftest.py"]  # 任何目录下的 conftest.py 都算
-NO_KNOWN_CHECKS = ("gate-files",)  # 这类发现不许被 config 的 known 放过，不然改裁判的 PR 能先把提醒登记掉
+NO_KNOWN_CHECKS = ("gate-files", "public-paths")  # 这类发现不许被 config 的 known 放过，不然改裁判的 PR 能先把提醒登记掉
 
 MODULE_ORDER = ["roadmap", "architecture", "index", "decisions", "evidence", "critique", "matrix", "replace", "notes"]
 TIER_MODULES = {
@@ -563,6 +565,10 @@ class Finding(object):
         return "%s %s %s: %s" % (LEVEL_LABEL[self.level], self.check, self.file, self.msg)
 
 
+def is_ci(env):
+    return bool(env.get("GITHUB_ACTIONS") or env.get("CI"))
+
+
 class Ctx(object):
     def __init__(self, root, cfg, args, env=None):
         self.root = root
@@ -575,7 +581,7 @@ class Ctx(object):
         self.notes = []
         self.proj_tier = "lite"
         self.modules = set()
-        self.is_ci = bool(self.env.get("GITHUB_ACTIONS") or self.env.get("CI"))
+        self.is_ci = is_ci(self.env)
         self.is_push = self.env.get("GITHUB_EVENT_NAME") == "push"  # push 事件（不经 PR）只跑「仓库现状」类检查
         # 已知不合规（config 的 known）：每项 {check, file, message}，按「检查 + 文件 + 归一后的消息」逐条匹配。
         # 向后兼容：老版本 --save 写的 {check, file} 没有 message，当作该 check+file 的通配（整个文件的这类发现都放过）。
@@ -1235,7 +1241,8 @@ def finding_disposition(rest):
 
 
 class Mutant(object):
-    def __init__(self, mid, spec_ref, gate, path, original, replacement, lineno):
+    def __init__(self, mid, spec_ref, gate, path, original, replacement, lineno, test=None):
+        self.test = test
         self.id, self.spec_ref, self.gate, self.path = mid, spec_ref, gate, path
         self.original, self.replacement, self.lineno = original, replacement, lineno
 
@@ -1305,12 +1312,15 @@ class Log(object):
             while j < n and not re.match(r"^#{1,3}\s", self.lines[j]):
                 j += 1
             body = self.lines[i + 1:j]
-            path, orig, repl = None, None, None
+            path, orig, repl, test = None, None, None, None
             k = 0
             while k < len(body):
                 fm = re.match(r"^\s*文件[:：]\s*`?([^`\s]+)`?\s*$", body[k])
                 if fm:
                     path = fm.group(1)
+                tm = re.match(r"^\s*测试[:：]\s*(.+?)\s*$", body[k])
+                if tm and orig is None and repl is None:
+                    test = tm.group(1).strip("`")
                 lab = re.match(r"^\s*(原文|改成)[:：]\s*$", body[k])
                 if lab:
                     k += 1
@@ -1328,7 +1338,7 @@ class Log(object):
                         else:
                             repl = "\n".join(buf)
                 k += 1
-            res.append(Mutant(m.group(1), m.group(2), m.group(3), path, orig, repl, i + 1))
+            res.append(Mutant(m.group(1), m.group(2), m.group(3), path, orig, repl, i + 1, test))
             i = j
         return res
 
@@ -1668,7 +1678,7 @@ def canon_of_line(line, aliases):
     return aliases.get(key, BASE_KEYS.get(key, (None, None)))[0]
 
 
-# 来源：biz-agent-kit · .sdd/spec-check.py · 8037c74
+# Changed by 重定向逻辑由同一作者从项目副本回移并调整，署名见 NOTICE。
 def retarget_changed_by(pj, baseline, previous, frozen, removed_indexes, added_headers, changes):
     def has_change(target, link):
         return any(change["target"] is not None and change["target"].path == frozen.path
@@ -2009,7 +2019,7 @@ def shape_intro(ctx, pj, s, is_new=True):
     if first is None:
         return
     if not heading_matches("给你看的一页", first[1]):
-        # 只对新写的 spec 报（2.2）：接入前的老 spec 没有这一节，每改一次就报一次、没法修（Tenon 重放 13 次）。
+        # 只对新写的 spec 报（2.2）：接入前的老 spec 没有这一节，每改一次就报一次、没法修。
         # 已经有这一节的 spec，下面的行数、代号、验收号照旧查
         if is_new:
             ctx.warn("shape", s.path, "第一节应该是「给你看的一页」，现在是「%s」" % short(first[1], 20))
@@ -2184,7 +2194,7 @@ def chk_index(ctx, pj):
     sc = pj.scope
     for f, msg in warns:
         # 「指的节不存在」只在写 Changes 的那份 spec 本次动过时报（--all 照报）：那份 spec 冻结之后改不了，
-        # 每个 PR 都报一遍只会教人无视警告（2.2，Tenon 实测每个 PR 都报 4–6 条没人修）
+        # 每个 PR 都报一遍只会教人无视警告（2.2）
         if msg.startswith("Changes 指的节") and sc.mode != "all" and f not in sc.changes:
             continue
         ctx.warn("index", f, msg)
@@ -2199,18 +2209,131 @@ def chk_index(ctx, pj):
 # 私有笔记、交接、耗时
 # --------------------------------------------------------------------------
 
-def chk_notes(ctx, pj):
+# 只匹配明确的同级私有目录。普通文档名和测试用的示例用户不直接拦。
+PRIVATE_DIR = re.compile(r"(?<![@\w.-])(?!release-notes/)[\w.-]+-(?:notes|uxkit|design)(?=/)"
+                         r"|\.\./(?!release-notes(?:/|\b))[\w.-]+-(?:notes|uxkit|design)(?![\w.-])", re.I)
+HOME_PATH = re.compile(r"(?<![\w/])(?:[a-z]:)?/(?:users|home)/[\w.-]+", re.I)
+
+
+def public_paths_ci(ctx):
+    return any(ctx.env.get(k, "").lower() not in ("", "0", "false") for k in ("CI", "GITHUB_ACTIONS"))
+
+
+def private_map(ctx):
+    """每个克隆的本机设置。CI 不碰本机配置，仓库内容不能指定配置文件位置。"""
+    if public_paths_ci(ctx):
+        return {}, []
+    common = ctx.git.out("rev-parse", "--git-common-dir")
+    if not common:
+        raise EnvError("无法定位 Git 公共目录中的 sdd-private.json")
+    path = os.path.join(ctx.root, common.rstrip("\n"), "sdd-private.json")
+    if not os.path.lexists(path):
+        return {}, []
+    try:
+        if os.path.islink(path) or not os.path.isfile(path):
+            raise ValueError
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        paths, terms = data.get("paths", {}), data.get("terms", [])
+        if not isinstance(paths, dict) or not isinstance(terms, list):
+            raise ValueError
+        if any(not isinstance(v, str) or not os.path.isabs(v) or "\0" in v for v in paths.values()):
+            raise ValueError
+        if any(not isinstance(v, str) or not v.strip() for v in terms):
+            raise ValueError
+        return paths, terms
+    except (OSError, ValueError, AttributeError):
+        raise EnvError("请检查 Git 公共目录中的 sdd-private.json 格式和权限")
+
+
+def public_paths_enabled(ctx, sc):
+    # 钩子取暂存配置，PR 也尊重基线，不能在同一批改动里悄悄关闭检查。
+    name = ".sdd/config.json"
+    if sc.after == "worktree" and ctx.cfg.get("public_paths") is True:
+        return True
+    texts = []
+    if sc.after != "worktree":
+        texts.append((sc.read_state(name), False))
+    if sc.base and (name in sc.changes or any(fc.old == name for fc in sc.changes.values())):
+        texts.append((ctx.git.show(sc.base, name), True))
+    for text, old in texts:
+        if text:
+            try:
+                cfg = json.loads(text)
+            except ValueError:
+                if old:
+                    continue  # 允许修复历史坏配置
+                raise EnvError("无法解析变更中的 .sdd/config.json")
+            if isinstance(cfg, dict) and cfg.get("public_paths") is True:
+                return True
+    return False
+
+
+def chk_public_paths(ctx, pj):
+    sc = pj.scope
+    if not public_paths_enabled(ctx, sc):
+        return None
+    paths, terms = private_map(ctx)
+    terms += [os.path.basename(os.path.normpath(v)) for v in paths.values()]
+    local_home = None
+    if not public_paths_ci(ctx):
+        home = os.path.expanduser("~")
+        if os.path.isabs(home) and home != os.sep:
+            local_home = re.compile(re.escape(home.rstrip(os.sep).casefold().replace("\\", "/")) + r"(?![\w.-])")
+    terms = [v.casefold().replace("\\", "/") for v in terms if v]
+
+    def match(text):
+        norm = text.casefold().replace("\\\\", "/").replace("\\", "/")
+        if PRIVATE_DIR.search(norm) or (local_home and local_home.search(norm)) or any(word in norm for word in terms):
+            return BLOCK
+        if HOME_PATH.search(norm):
+            return WARN
+        return None
+
+    for p in sc.changes:
+        if sc.status(p) == "D":
+            continue
+        unsafe_name = match(p)
+        if unsafe_name and sc.status(p) in ("A", "R", "C"):
+            ctx.add("public-paths", "-", "文件名含本机路径或私有标识，请改名",
+                    WARN if sc.mode == "all" else unsafe_name)
+        if sc.after == "worktree" and os.path.islink(os.path.join(ctx.root, p)):
+            continue  # 不读链接目标。暂存和 CI 检查链接文本。
+        text = sc.read_after(p)
+        if not text or "\0" in text[:8192] or not match(text):
+            continue
+        # 先筛再做行级 diff，历史命中只在全量体检时提醒。
+        lines = enumerate(text.splitlines(), 1) if sc.mode == "all" else sc.added(p)
+        hits = {}
+        for n, line in lines:
+            level = match(line)
+            if level and level not in hits:
+                hits[level] = n
+            if BLOCK in hits:
+                break
+        if hits:
+            level = BLOCK if BLOCK in hits else WARN
+            ctx.add("public-paths", "-" if unsafe_name else p, "第 %d 行疑似本机路径或私有标识，改用资料编号或核实样例" % hits[level],
+                    WARN if sc.mode == "all" else level)
+    return paths, match
+
+
+def chk_notes(ctx, pj, local_paths=None):
     if not ctx.has_module("notes"):
         return
     conf = ctx.module_conf("notes")
     sc = pj.scope
     dirs = set()
     default = "../%s-notes" % os.path.basename(os.path.abspath(ctx.root))
-    dirs.add(conf.get("path") or default)
+    if local_paths is None:
+        dirs.add(conf.get("path") or default)
+    elif local_paths.get("notes"):
+        dirs.add(local_paths["notes"])
+    # 老项目沿用从文档发现目录的行为，启用后不再从公开内容定位本机文件。
     md_files = [p for p in pj.files if p.endswith(".md")]
     scan = md_files if sc.mode != "staged" else [p for p in sc.changes if p.endswith(".md") and sc.status(p) != "D"]
     words = [w for w in (conf.get("sensitive") or []) if isinstance(w, str) and w]
-    for p in md_files:
+    for p in (md_files if local_paths is None else []):
         if sc.mode == "staged" and p not in sc.changes:
             continue
         t = sc.read_state(p)
@@ -2222,12 +2345,12 @@ def chk_notes(ctx, pj):
         if not os.path.isdir(full):
             continue
         if not os.path.exists(os.path.join(full, ".git")):
-            ctx.warn("notes", d, "笔记目录不是 git 仓库（笔记没有历史记录）；在那里 git init")
+            ctx.warn("notes", d if local_paths is None else "-", "笔记目录不是 git 仓库（笔记没有历史记录）；在那里 git init")
     for p in scan:
         if sc.mode == "all":
             t = sc.read_state(p)
         else:
-            # 只看这次新增的行（2.2）：老文档里已有的词每个 PR 都报一遍，Tenon 29 个 PR 里 21 个是同一条
+            # 只看这次新增的行（2.2）：老文档里已有的词每个 PR 都报一遍
             t = "\n".join(l for _, l in sc.added(p))
         if not t:
             continue
@@ -2334,7 +2457,7 @@ def handoff_messages(ctx, pj):
 
 
 def chk_handoff(ctx, pj):
-    # CI 里不报（2.2）：这条是提醒停下前的会话重写 plan，CI 里没人能照做；Tenon 29 个 PR 里 8 个响过、没人理。
+    # CI 里不报（2.2）：这条是提醒停下前的会话重写 plan，CI 里没人能照做。
     # 本地照报（lite 项目没有 Stop 钩子，靠说做完前跑的这一次提醒），Stop 钩子走 --handoff
     if ctx.is_ci:
         return
@@ -2470,7 +2593,8 @@ def _vitest_status(s):
     return "passed" if s == "passed" else ("failed" if s == "failed" else "skipped")
 
 
-def parse_report_data(data):
+def parse_report_data(data, replay=False):
+    """重放时在归一化之前排除执行异常，避免把中断、超时和夹具失败统一折成 failed。"""
     cases = []
     if not isinstance(data, dict):
         raise ValueError("报告顶层不是对象")
@@ -2495,6 +2619,8 @@ def parse_report_data(data):
                 msg = ""
                 for t in sp.get("tests") or []:
                     res = t.get("results") or []
+                    if replay and any(r.get("status") in ("timedOut", "interrupted") for r in [t] + res):
+                        raise ValueError
                     st = res[-1].get("status") if res else t.get("status")
                     if t.get("status") == "skipped" or st == "skipped":
                         sts.append("skipped")
@@ -2519,6 +2645,9 @@ def parse_report_data(data):
         for t in data["tests"]:
             node = t.get("nodeid") or ""
             oc = t.get("outcome")
+            if replay and (oc == "error" or any((t.get(ph) or {}).get("outcome") in ("failed", "error")
+                                                for ph in ("setup", "teardown"))):
+                raise ValueError
             st = "passed" if oc in ("passed", "xpassed") else ("skipped" if oc in ("skipped", "xfailed") else "failed")
             msg = ""
             for ph in ("call", "setup", "teardown"):
@@ -3384,6 +3513,12 @@ def chk_docs_sync(ctx, pj):
     if OVERVIEW_PATH in pj.files:  # 项目有 overview 才用「接口」这一节去提醒
         ifaces = [s for s in pj.specs.list if s.path in sc.changes and sc.status(s.path) != "D" and interface_changed(sc, s.path)]
     arch, ops = hits("architecture_paths"), hits("ops_paths")
+    # 项目登记的路径只能提示复核，不足以判定归属或直接升档。
+    if (arch or ops) and ctx.proj_tier != "lite" and pj.effective_tier() == "lite":
+        paths = sorted(set(arch + ops))
+        ctx.warn("spec-scope", paths[0],
+                 "改了架构或运维路径（%s），但本次没有关联 standard 或 heavy 规格。请核对实际改动、所属规格和独立评审，尤其是权限、凭据和不可逆操作" %
+                 ("、".join(paths[:3]) + ("…" if len(paths) > 3 else "")))
     if (ifaces or arch) and OVERVIEW_PATH not in sc.changes:
         what = []
         if ifaces:
@@ -3636,16 +3771,106 @@ def current_tree(ctx):
     return o.strip() if o else ""
 
 
+@contextlib.contextmanager
+def local_heavy_lock():
+    """同一用户、同一把锁。只关文件，不删路径，否则等待者和新来者可能锁住不同文件。"""
+    if os.environ.get("SDD_LOCAL_HEAVY"):
+        raise EnvError("本机重任务不能嵌套，请只在最外层排队")
+    if os.name != "posix":
+        raise EnvError("本机重任务排队需要 macOS 或 Linux")
+    import fcntl
+    directory = os.path.expanduser("~/.sdd")
+    try:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+        fd = os.open(os.path.join(directory, "local-heavy.lock"),
+                     os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    except OSError as e:
+        raise EnvError("无法打开 ~/.sdd/local-heavy.lock：%s" % e.strerror)
+    with os.fdopen(fd, "wb") as lock:
+        try:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("正在等待本机其他重任务结束…", file=sys.stderr, flush=True)
+                fcntl.flock(lock, fcntl.LOCK_EX)
+        except OSError as e:
+            raise EnvError("无法取得本机重任务锁：%s" % e.strerror)
+        yield fd
+
+
+def heavy_group_alive(pgid):
+    """组长已退出，只探测原进程组，不再向可能复用的组号发终止信号。"""
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    if sys.platform != "linux":
+        return True
+    # 容器的 PID 1 可能不回收孤儿。僵尸也能让 killpg(0) 成功，不能一直等它。
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        stat = read_file("/proc/%s/stat" % pid)
+        # 进程名可带括号和空格，最后一个右括号后依次是状态、父进程、进程组、会话。
+        fields = stat.rpartition(")")[2].split() if stat else []
+        if len(fields) >= 4 and fields[2] == fields[3] == str(pgid) and fields[0] not in ("Z", "X"):
+            return True
+    return False
+
+
+def call_heavy(cmd, fd, cwd=None):
+    """接管终端中断，把信号转发给整个命令组，等命令退出才交还锁。"""
+    child = None
+    pending = []
+    forwarded = False
+
+    def forward(signum, frame):
+        nonlocal forwarded
+        if child is None:
+            pending.append(signum)
+        elif child.returncode is None:
+            try:
+                os.killpg(child.pid, signum)
+                forwarded = True
+            except ProcessLookupError:
+                pass
+
+    previous = {sig: signal.signal(sig, forward) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        # 子进程也持锁，包装脚本被强杀时仍避免和下一条命令重叠。
+        options = {} if fd is None else {"env": dict(os.environ, SDD_LOCAL_HEAVY="1"), "pass_fds": (fd,)}
+        try:
+            child = subprocess.Popen(cmd, cwd=cwd, shell=isinstance(cmd, str), start_new_session=True, **options)
+        except OSError as e:
+            raise EnvError("无法启动重任务：%s" % e.strerror)
+        for sig in pending:
+            forward(sig, None)
+        rc = child.wait()
+        # 中间层先退出时，仍在清理的工作进程可能没有继承锁描述符。
+        if fd is not None and forwarded:
+            while heavy_group_alive(child.pid):
+                time.sleep(0.05)
+        return rc
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
 def mode_run(ctx, gate):
     cmd = gate_cmd(ctx, gate)
     if not cmd:
         raise EnvError("门禁「%s」没配：在 .sdd/config.json 的 gates 里写对照表（通用名 → 项目命令）" % gate)
-    t0 = time.time()
-    rc = subprocess.call(cmd, shell=True, cwd=ctx.root)
-    secs = time.time() - t0
-    code = exit_code(rc)
-    append_timing(ctx, gate, secs, code, scenario_of(ctx), current_tree(ctx), failed_names(ctx, gate, t0) if code else [])
-    return code
+    heavy = ctx.cfg.get("local_heavy_gates", [])
+    if not isinstance(heavy, list) or not all(isinstance(g, str) and g and g == g.strip() for g in heavy):
+        raise EnvError(".sdd/config.json 的 local_heavy_gates 必须是门禁名的字符串数组")
+    lock = local_heavy_lock() if gate in heavy and not ctx.is_ci else contextlib.nullcontext()
+    with lock as fd:
+        t0 = time.time()
+        rc = call_heavy(cmd, fd, ctx.root) if fd is not None else subprocess.call(cmd, shell=True, cwd=ctx.root)
+        secs = time.time() - t0
+        code = exit_code(rc)
+        append_timing(ctx, gate, secs, code, scenario_of(ctx), current_tree(ctx), failed_names(ctx, gate, t0) if code else [])
+        return code
 
 
 # --------------------------------------------------------------------------
@@ -3994,7 +4219,7 @@ def save_known(ctx):
     known = [k for k in (raw.get("known") or []) if isinstance(k, dict)]
     have = set((k.get("check"), k.get("file"), norm_msg(k["message"]) if isinstance(k.get("message"), str) else None) for k in known)
     for f in ctx.findings:
-        if f.level != BLOCK:
+        if f.level != BLOCK or getattr(f, "redacted", False):
             continue  # 只记「拦」的；警告不用放过
         entry = {"check": f.check, "file": f.file, "message": norm_msg(f.msg)}
         key = (entry["check"], entry["file"], entry["message"])
@@ -4029,7 +4254,8 @@ def run_checks(ctx, pj, mode):
     chk_numbering(ctx, pj)
     chk_shape(ctx, pj)
     chk_codes(ctx, pj)
-    chk_notes(ctx, pj)
+    guard = chk_public_paths(ctx, pj)
+    chk_notes(ctx, pj, guard[0] if guard else None)
     chk_delivery(ctx, pj)
     if mode != "staged":
         chk_index(ctx, pj)
@@ -4048,6 +4274,15 @@ def run_checks(ctx, pj, mode):
         chk_review(ctx, pj)
         if mode == "range":
             chk_rerun(ctx, pj)
+    if guard:
+        # 其他检查也可能在消息中引用文件名或原文。统一在输出和 --save 前脱敏。
+        match = guard[1]
+        for finding in ctx.findings:
+            if match(finding.file) or match(finding.msg):
+                if match(finding.file):
+                    finding.file = "-"
+                finding.msg = "位置或原文含本机信息，已隐藏"
+                finding.redacted = True
 
 
 def emit(ctx, tier_label):
@@ -4120,13 +4355,140 @@ def unit_gates(ctx, wt_path):
 def report_path(ctx, gate, root):
     conf = ctx.cfg.get("test_reports") or {}
     rel = conf.get(gate) if isinstance(conf, dict) else None
-    return os.path.join(root, rel) if rel else None
-
-
-def file_matches(case_file, paths):
-    if not case_file:
+    if rel is None:
         return None
-    return [p for p in paths if case_file.endswith(p) or p.endswith(case_file)] or []
+    if not isinstance(rel, str) or not rel or os.path.isabs(rel):
+        raise EnvError("test_reports 的 %s 应为仓库内的相对路径" % gate)
+    path = os.path.join(root, rel)
+    if ".." in rel.split("/") or os.path.realpath(path) != os.path.normpath(os.path.join(os.path.realpath(root), rel)):
+        raise EnvError("test_reports 的 %s 不能通过链接或上级目录访问" % gate)
+    return path
+
+
+ASSERTION_RE = re.compile(r"\bAssertionError\b|\bassert(?:ion failed| )|\bexpect\(.*\)\.|\bExpected:", re.I)
+RUNNER_ERROR_RE = re.compile(
+    r"^\s*at (?:async )?runHook\s*\(|"
+    r"^\s*(?:Error:\s*|thrown:\s*[\"']?)?(?:Startup Error|Unhandled (?:Error|Rejection|Exception)|"
+    r"worker (?:exited|crashed|process|terminated|stopped)|(?:before|after)(?:All|Each) (?:hook|failed)|hook (?:failed|timed out)|"
+    r"command not found|segmentation fault|(?:JS |JavaScript )?heap out of memory|(?:test |hook )?timed? out|TimeoutError\b|"
+    r"timeout of \d+\s*ms exceeded|Exceeded timeout of \d+\s*ms)", re.I | re.M)
+# 有报告时只查控制台上运行器自己的错误标题，普通用例可能正在验证同样的报错文字。
+RUNNER_HEADER_RE = re.compile(r"^\s*(?:[─⎯-]+\s*)?(?:Startup Error|Unhandled (?:Errors?|Rejection)|"
+                              r"Vitest caught \d+ unhandled errors?|FATAL ERROR)\b", re.I | re.M)
+
+
+def is_assertion(c):
+    return (c.level == "case" and c.status == "failed" and not IMPORT_FAIL_RE.search(c.message)
+            and bool(ASSERTION_RE.search(c.message)))
+
+
+def replay_gate(ctx, gate, root, cmd, timeout, timing=None, full=False, red_check=False):
+    """清掉上轮报告。返回退出码、秒数、用例和无法判定的原因。异常由调用方决定退回全量或中止。"""
+    rp = report_path(ctx, gate, root)
+    try:
+        if rp and os.path.lexists(rp):
+            os.remove(rp)
+        if timing:
+            rc, secs, to, out = timing.run(cmd, root, timeout, full)
+        else:
+            rc, secs, to, out = exec_cmd(cmd, root, timeout=timeout, env=gate_env())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None, 0, [], "门禁启动或报告清理失败"
+    if to:
+        return rc, secs, [], "超时"
+    if ran_no_tests(out):
+        return rc, secs, [], "未找到测试"
+    if rc not in (0, 1):
+        return rc, secs, [], "退出码 %s" % rc
+    if rc and (RUNNER_HEADER_RE if rp else RUNNER_ERROR_RE).search(ANSI_RE.sub("", out)):
+        return rc, secs, [], "测试进程异常"
+    if not rp:
+        # 旧门禁没有 JSON 报告，保留 0/1 约定，排除明确的工具错误和导入失败。
+        if not rc:
+            return rc, secs, [], None
+        if IMPORT_FAIL_RE.search(out):
+            if red_check:
+                return rc, secs, [Case("(输出)", "", "failed", out, "file")], None
+            return rc, secs, [], "导入失败"
+        if not ASSERTION_RE.search(out):
+            if re.search(r"Traceback \(most recent call last\)|\b\w*Error:|failed to start|failed to load config", out, re.I):
+                return rc, secs, [], "测试进程异常"
+            if red_check and out.strip():
+                return rc, secs, [], "输出没有断言失败证据"
+        return rc, secs, [Case("(输出)", "", "failed", out)], None
+    try:
+        data = json.loads(read_file(report_path(ctx, gate, root), limit=64 * 1024 * 1024) or "")
+        cases = parse_report_data(data, replay=True)
+        if not all(isinstance(v, str) for c in cases for v in (c.file, c.name, c.title, c.message)):
+            raise ValueError
+        if any("\x00" in c.file or (c.level == "case" and (not c.file or not c.name)) for c in cases):
+            raise ValueError
+        if "success" in data and data["success"] is not (rc == 0):
+            raise ValueError
+        if "testResults" in data:
+            tests = [c for c in cases if c.level == "case"]  # 包含 skipped 和 todo，不含文件级导入错误
+            if "numTotalTests" in data and data["numTotalTests"] != len(tests):
+                raise ValueError
+            if "numFailedTests" in data and data["numFailedTests"] != sum(c.status == "failed" for c in tests):
+                raise ValueError
+            # Vitest 的嵌套 describe 也计入套件数，不能拿文件数校验套件数。
+            if "numFailedTestSuites" in data and (data["numFailedTestSuites"] > 0) != bool(rc):
+                raise ValueError
+            for tr in data["testResults"]:
+                if tr.get("assertionResults"):
+                    failed_case = any(a.get("status") == "failed" for a in tr["assertionResults"])
+                    if "status" in tr and failed_case != (tr["status"] == "failed"):
+                        raise ValueError
+                    if tr.get("message") and RUNNER_ERROR_RE.search(tr["message"]):
+                        raise ValueError  # 套件钩子错误，不能归到用例上
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, EnvError):
+        return rc, secs, [], "本次报告缺失、矛盾或指示执行异常"
+    failed = [c for c in cases if c.status == "failed"]
+    if not any(c.status in ("passed", "failed") for c in cases):
+        return rc, secs, [], "未找到测试"
+    if bool(failed) != bool(rc):
+        return rc, secs, [], "退出码与测试报告不符"
+    for c in failed:
+        if RUNNER_ERROR_RE.search(c.message):
+            return rc, secs, [], "测试进程或钩子异常"
+        if red_check and (c.level == "file" or IMPORT_FAIL_RE.search(c.message)):
+            continue  # 新功能在旧代码上导入失败，保留原有警告
+        if c.level != "case" or not c.message.strip() or IMPORT_FAIL_RE.search(c.message):
+            return rc, secs, [], "没有可靠的用例失败证据"
+    for c in cases:
+        if c.file:
+            c.file = os.path.relpath(os.path.realpath(os.path.join(root, c.file)), os.path.realpath(root))
+    return rc, secs, cases, None
+
+
+def red_selection(ctx, gates, tests, root):
+    """只让明确配置的单门禁把一组受跟踪的测试名当作独立参数。"""
+    conf = ctx.cfg.get("red_on_base_by_test")
+    if len(gates) != 1 or not isinstance(conf, dict):
+        return None
+    gate = gates[0]
+    template = conf.get(gate)
+    if (not isinstance(template, str) or template.count("{tests}") != 1 or "{tests}" not in template.split()
+            or not report_path(ctx, gate, root) or not gate_cmd(ctx, gate, root)):
+        return None
+    tracked = set(ctx.git.ls_files())
+    if not all(safe_test(ctx, test, ctx.root, tracked) for test in tests):
+        return None
+    return template.replace("{tests}", " ".join(shlex.quote(p) for p in tests))
+
+
+def matches_repro(c, path, name):
+    if c.file != path or c.level != "case":
+        return False
+    return c.title == name or (path.endswith(".py") and c.title.startswith(name + "[") and c.title.endswith("]"))
+
+
+def red_evidence(cases, tests, repros):
+    ran = {c.file for c in cases if c.level == "case" and c.name and c.status in ("passed", "failed")}
+    return (set(tests) <= ran and any(c.file in tests and is_assertion(c) for c in cases)
+            and all(is_assertion(c) for c in cases if c.status == "failed")
+            and all(any(matches_repro(c, p, name) and c.status in ("passed", "failed") for c in cases)
+                    for p, name in repros))
 
 
 def new_repro_names(sc, paths):
@@ -4149,6 +4511,8 @@ def mode_red_on_base(ctx, args):
         print("这是 push 事件（不经 PR），--red-on-base 不跑（直接通过）。")
         return 0
     scope = build_scope(ctx, args, "range")
+    if args.base is not None and (not args.base or scope.note):
+        raise EnvError("指定的重放基线不可用，请检出完整历史并核对 --base")
     pj = Project(ctx, scope)
     if pj.pr_tier != "heavy":
         print("这个 PR 所属的 spec 不是 heavy，--red-on-base 不跑（直接通过）。")
@@ -4164,54 +4528,53 @@ def mode_red_on_base(ctx, args):
         print("本 PR 没有新增或改动的测试，--red-on-base 不跑。")
         return 0
     findings_start = len(ctx.findings)
+    repros = new_repro_names(scope, tests)
     with TempWorktree(ctx, scope.base) as wt:
         prepare_worktree(ctx, wt)
         gates = unit_gates(ctx, wt.path)
         for g in gates:
             cmd = gate_cmd(ctx, g, wt.path)
-            rc, secs, to, out = exec_cmd(cmd, wt.path, timeout=GATE_TIMEOUT, env=gate_env())
-            if rc != 0 or to:
-                raise EnvError("目标分支的旧代码上 %s 就不绿（退出码 %s），--red-on-base 中止，免得把偶发失败当成「变红」" % (g, "超时" if to else rc))
+            if not cmd:
+                raise EnvError("没有配置重放门禁 %s" % g)
+            rc, _, _, why = replay_gate(ctx, g, wt.path, cmd, GATE_TIMEOUT)
+            if rc or why:
+                raise EnvError("目标分支的旧代码上 %s 就不绿（%s），--red-on-base 中止，免得把偶发失败当成「变红」" % (g, why or "退出码 %s" % rc))
         for p in tests:
             dst = os.path.join(wt.path, p)
+            if os.path.realpath(dst) != os.path.join(os.path.realpath(wt.path), p):
+                raise EnvError("不能通过链接覆盖旧代码里的测试文件")
+            content = scope.read_after(p)
+            if content is None:
+                raise EnvError("无法读取待重放的测试文件")
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, "w", encoding="utf-8", newline="") as f:
-                f.write(scope.read_after(p) or "")
-        cases, all_out, any_fail_rc = [], "", False
-        for g in gates:
-            rp = report_path(ctx, g, wt.path)
-            if rp and os.path.exists(rp):
-                os.remove(rp)
-            cmd = gate_cmd(ctx, g, wt.path)
-            rc, secs, to, out = exec_cmd(cmd, wt.path, timeout=GATE_TIMEOUT, env=gate_env())
-            all_out += out
-            any_fail_rc = any_fail_rc or rc != 0
-            if rp and os.path.exists(rp):
-                try:
-                    cases += parse_report_data(json.loads(read_file(rp) or "{}"))
-                except ValueError:
-                    pass
-    own = []
-    for c in cases:
-        if c.level == "file" and not c.file:
-            own.append(c)
-        elif file_matches(c.file, tests):
-            own.append(c)
-    have_report = bool(cases)
+                f.write(content)
+        cases = []
+        selected = red_selection(ctx, gates, tests, wt.path)
+        if selected:
+            rc, _, trial, why = replay_gate(ctx, gates[0], wt.path, selected, GATE_TIMEOUT)
+            if not why and rc == 1 and red_evidence(trial, tests, repros):
+                print("旧代码全量基线通过 · 定向测试覆盖全部变更测试文件，已确认断言失败")
+                cases = trial
+            else:
+                print("定向测试%s，回退全量门禁" % (why or "证据不足"))
+        if not cases:
+            for g in gates:
+                cmd = gate_cmd(ctx, g, wt.path)
+                _, _, batch, why = replay_gate(ctx, g, wt.path, cmd, GATE_TIMEOUT, red_check=True)
+                if why:
+                    raise EnvError("旧代码上重跑 %s 无法判定：%s" % (g, why))
+                cases += batch
+    own = [c for c in cases if c.file in tests or (not c.file and (c.level == "file" or c.name == "(输出)"))]
     failing = [c for c in own if c.status == "failed"]
     imp = [c for c in failing if c.level == "file" or IMPORT_FAIL_RE.search(c.message or "")]
-    red = [c for c in failing if c not in imp]
-    if not have_report and any_fail_rc:
-        if IMPORT_FAIL_RE.search(all_out):
-            imp = [Case("(输出)", "", "failed", all_out, "file")]
-        else:
-            red = [Case("(输出)", "", "failed", all_out)]
-    for p, name in new_repro_names(scope, tests):
-        hit = [c for c in own if name in c.name]
+    red = [c for c in failing if c not in imp and (not c.file or is_assertion(c))]
+    for p, name in repros:
+        hit = [c for c in own if matches_repro(c, p, name)]
         ok = False
         if hit:
             c = hit[0]
-            if c.status == "failed" and c not in imp:
+            if c in red:
                 ok = True
             elif c.status == "passed":
                 # 只报警（2.2）：同一个 PR 里先引入、后修好的 bug，旧代码上本来就复现不出来；硬拦会逼人补凑数的用例
@@ -4221,7 +4584,7 @@ def mode_red_on_base(ctx, args):
         if not ok:
             ctx.warn("red-on-base", p, "「%s」在旧代码上不是断言失败的红（导入失败、被跳过或没跑出结果）" % short(name, 40))
     if not red:
-        if imp:
+        if imp and len(imp) == len(failing):
             ctx.warn("red-on-base", tests[0], "新测试在旧代码上全是导入失败（新功能的测试多半如此），不算断言失败的红")
         else:
             ctx.warn("red-on-base", tests[0], "新测试在旧代码上没有一条是红的；先看到红再写实现，请对照评审记录")
@@ -4234,12 +4597,81 @@ def mode_red_on_base(ctx, args):
 
 
 def related_cmd(template, path):
-    """把相关测试命令模板里的 {file} 换成转义过的路径。"""
+    """把相关测试命令模板里的 {file} 换成转义过的路径；按路径配的命令可以不带 {file}，原样跑。"""
     return template.replace("{file}", shlex.quote(path))
 
 
+class RelatedEntry:
+    """一个门禁的相关测试命令：按路径的规则（第一条匹配的生效），没匹配上用默认的 {file} 模板。"""
+
+    def __init__(self, rules, default, by_test=None):
+        self.by_test = by_test
+        self.rules = [([glob_to_re(strip_dot(g)) for g in globs], cmd) for globs, cmd in rules]
+        self.default = default
+
+    def pick(self, path):
+        """这个文件该跑哪条相关命令，以及是不是按路径的规则给的；(None, False) = 没有，直接跑全量。"""
+        path = strip_dot(path)
+        for pats, cmd in self.rules:
+            if any(p.match(path) for p in pats):
+                return cmd, True
+        return self.default, False
+
+
+def strip_dot(path):
+    return path[2:] if path.startswith("./") else path
+
+
+# 输出说一个测试都没跑：vitest（related / run）、jest、pytest 的原话。只认这几句，宁可漏判，不误判。
+# 同一份输出里另有跑过测试的汇总（多包命令里别的包跑了），不算没跑
+NO_TESTS_RE = re.compile(r"No (?:affected )?test files found|\bno tests (?:found|ran)\b|\bran 0 tests\b", re.I)
+RAN_TESTS_RE = re.compile(r"Test Files\s+\d+ (?:passed|failed)|Tests:\s+\d+ (?:passed|failed)|\b[1-9]\d* (?:passed|failed)\b")
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def ran_no_tests(out):
+    text = ANSI_RE.sub("", out or "")
+    return bool(NO_TESTS_RE.search(text)) and not RAN_TESTS_RE.search(text)
+
+
+def parse_related_entry(conf):
+    """config 里一个门禁的写法 → (RelatedEntry, None) 或 (None, 哪里写得不对)。"""
+    if isinstance(conf, str):
+        if "{file}" not in conf:
+            return None, None
+        return RelatedEntry([], conf), None
+    if not isinstance(conf, dict):
+        return None, None
+    extra = sorted(k for k in conf if k not in ("rules", "default", "by_test"))
+    if extra:
+        return None, "不认识的键 %s（只有 rules、default、by_test）" % "、".join(extra)
+    rules_conf = conf.get("rules", [])
+    default = conf.get("default")
+    if not isinstance(rules_conf, list):
+        return None, "rules 要是数组"
+    rules = []
+    for i, r in enumerate(rules_conf, 1):
+        if not isinstance(r, dict):
+            return None, "rules 第 %d 条要是对象（paths、cmd）" % i
+        globs, cmd = r.get("paths"), r.get("cmd")
+        if not (isinstance(globs, list) and globs and all(isinstance(g, str) and g for g in globs)):
+            return None, "rules 第 %d 条的 paths 要是非空的路径 glob 数组" % i
+        if not (isinstance(cmd, str) and cmd.strip()):
+            return None, "rules 第 %d 条的 cmd 要是命令字符串" % i
+        rules.append((globs, cmd))
+    if default is not None and not (isinstance(default, str) and "{file}" in default):
+        return None, "default 要是带 {file} 的命令字符串"
+    by_test = conf.get("by_test")
+    if by_test is not None and not (isinstance(by_test, str) and "{test}" in by_test.split()):
+        return None, "by_test 要带独立的 {test} 参数"
+    if not rules and default is None and by_test is None:
+        return None, "rules、default、by_test 至少写一个"
+    return RelatedEntry(rules, default, by_test), None
+
+
 def related_templates(ctx, root):
-    """读 config 的 related_gates：门禁名 → 带 {file} 的命令模板。写得不对的条目报警并忽略，那个门禁照旧跑全量。"""
+    """读 config 的 related_gates：门禁名 → 带 {file} 的命令模板，或按路径的规则加默认模板。
+    写得不对的条目报警并忽略，那个门禁照旧跑全量。"""
     conf = ctx.cfg.get("related_gates")
     if conf is None:
         return {}
@@ -4249,13 +4681,75 @@ def related_templates(ctx, root):
         return {}
     res = {}
     for gate, tpl in sorted(conf.items()):
-        if not isinstance(tpl, str) or "{file}" not in tpl:
+        entry, why = parse_related_entry(tpl)
+        if why:
+            ctx.warn("mutants", where, "related_gates 的 %s 写得不对：%s；这一条忽略，这个门禁的突变跑全量" % (gate, why))
+        elif entry is None:
             ctx.warn("mutants", where, "related_gates 的 %s 要是带 {file} 的命令字符串，这一条忽略，这个门禁的突变跑全量" % gate)
         elif not gate_cmd(ctx, gate, root):
             ctx.warn("mutants", where, "related_gates 的 %s 不是已配置的门禁（gates 里没有），这一条忽略" % gate)
         else:
-            res[gate] = tpl
+            res[gate] = entry
     return res
+
+
+def shard_number(value):
+    if re.fullmatch(r"[1-9][0-9]{0,5}/[1-9][0-9]{0,5}", value):
+        i, n = map(int, value.split("/"))
+        if i <= n:
+            return i, n
+    raise argparse.ArgumentTypeError("分组写成 I/N，1 ≤ I ≤ N ≤ 999999")
+
+
+def safe_test(ctx, test, root, files):
+    path = os.path.join(root, test)
+    return (re.fullmatch(r"[\w.][\w./-]*", test) and test in files and ctx.runner_collects(test)
+            and os.path.isfile(path) and os.path.realpath(path) == os.path.join(os.path.realpath(root), test))
+
+
+def replay_command(ctx, entry, mutant, root, files):
+    """日志只能选已有的测试文件，不能传命令、选项、通配符或指向检出目录外的链接。"""
+    if not entry:
+        return None, "全量"
+    test = mutant.test
+    if test and entry.by_test:
+        if safe_test(ctx, test, root, files):
+            return entry.by_test.replace("{test}", shlex.quote(test)), "指定测试"
+        ctx.warn("mutants", mutant.path, "%s 指定测试不可用，按原规则选择" % mutant.id)
+    template, by_rule = entry.pick(mutant.path)
+    return (related_cmd(template, mutant.path) if template else None), ("路径规则" if by_rule else "相关测试")
+
+
+class ReplayTiming:
+    def __init__(self, files):
+        self.files = files
+        self.slowest = (0.0, "")
+        self.slowest_file = (0, "")
+        self.full = self.fallback = 0
+
+    def run(self, cmd, root, timeout, full=False):
+        if full:
+            self.full += 1
+        result = exec_cmd(cmd, root, timeout=timeout, env=gate_env())
+        # 只提取 Vitest 可识别的仓库文件名和毫秒数，不打印命令、参数和测试输出。
+        for line in ANSI_RE.sub("", result[3]).splitlines():
+            match = re.search(r"(?:^|\s)(\S+) \(\d+ tests?[^)]*\)\s+(\d{1,12})ms\s*$", line)
+            if match and match[1] in self.files:
+                self.slowest_file = max(self.slowest_file, (int(match[2]), match[1]))
+        return result
+
+    def record(self, log, mutant, seconds, route):
+        key = "%s/%s" % (os.path.basename(os.path.dirname(log)), mutant.id)
+        self.slowest = max(self.slowest, (seconds, key))
+        print("重放 %s · %s · %.2fs" % (key, route, seconds), flush=True)
+
+    def report(self):
+        line = "重放统计 · 回退 %d 个 · 全量执行 %d 次（含基线）" % (self.fallback, self.full)
+        if self.slowest[1]:
+            line += " · 最慢突变 %s %.2fs" % (self.slowest[1], self.slowest[0])
+        if self.slowest_file[1]:
+            line += " · 最慢测试文件 %s %dms" % (self.slowest_file[1], self.slowest_file[0])
+        print(line)
 
 
 def mode_mutants(ctx, args):
@@ -4263,6 +4757,8 @@ def mode_mutants(ctx, args):
         print("这是 push 事件（不经 PR），--mutants 不跑（直接通过）。")
         return 0
     scope = build_scope(ctx, args, "range")
+    if args.base is not None and (not args.base or scope.note):
+        raise EnvError("指定的重放基线不可用，请检出完整历史并核对 --base")
     pj = Project(ctx, scope)
     heavy = [s for s in pj.owners if pj.tier_of(s) == "heavy"]
     if not heavy:
@@ -4272,7 +4768,7 @@ def mode_mutants(ctx, args):
         print("只改了文档，--mutants 不跑（直接通过）。")
         return 0
     todo = []
-    for s in heavy:
+    for s in sorted(heavy, key=lambda spec: spec.path):
         lp = s.dir + "/log.md"
         if lp not in pj.files:
             continue
@@ -4281,38 +4777,57 @@ def mode_mutants(ctx, args):
         for m in log.mutants():
             if m.id not in revoked:
                 todo.append((s, lp, m))
+    if args.shard:
+        i, n = args.shard
+        total = len(todo)
+        todo = todo[i - 1::n]
+        print("突变分组 %d/%d · 全部 %d · 本组 %d" % (i, n, total, len(todo)))
+        if not todo:
+            return 0
+    timing = ReplayTiming(pj.files)
     if not todo:
         print("log.md 里没有登记（或都已撤销）的突变，--mutants 不跑。")
         return 0
     head = ctx.git.rev("HEAD")
     start = len(ctx.findings)
     killed = survived = stale = related_killed = 0
-    timeouts = []
     with TempWorktree(ctx, head) as wt:
         prepare_worktree(ctx, wt)
         related = related_templates(ctx, wt.path)
         base_secs = {}
-        rel_base = {}  # (门禁, 文件) → 相关命令的基线耗时；None = 基线不绿，这个文件走全量
+        rel_base = {}  # (门禁, 相关命令) → (基线耗时, 不能用的原因, 是否没跑测试)；耗时 None = 走全量
+        rel_warned = set()
 
         def full_baseline(gate):
             """全量门禁的基线：用到时才跑，每个门禁只跑一次；不绿就中止。"""
             if gate not in base_secs:
-                rc, secs, to, out = exec_cmd(gate_cmd(ctx, gate, wt.path), wt.path, timeout=GATE_TIMEOUT, env=gate_env())
-                if rc != 0 or to:
-                    raise EnvError("基线上门禁 %s 就不绿（退出码 %s），--mutants 中止，免得把偶发失败当成「杀死了突变」" % (gate, "超时" if to else rc))
+                rc, secs, _, why = replay_gate(ctx, gate, wt.path, gate_cmd(ctx, gate, wt.path), GATE_TIMEOUT, timing, full=True)
+                if rc or why:
+                    raise EnvError("基线上门禁 %s 就不绿（%s），--mutants 中止，免得把偶发失败当成「杀死了突变」" % (gate, why or "退出码 %s" % rc))
                 base_secs[gate] = secs
             return base_secs[gate]
 
-        def related_baseline(gate, path):
-            key = (gate, path)
+        def related_baseline(gate, path, cmd, route):
+            """相关命令的基线：同一个门禁的同一条命令只跑一次（按路径配的命令常被多个文件共用）；不能用的，每个文件各报一条警。"""
+            key = (gate, cmd)
             if key not in rel_base:
-                rc, secs, to, out = exec_cmd(related_cmd(related[gate], path), wt.path, timeout=GATE_TIMEOUT, env=gate_env())
-                if rc != 0 or to:
-                    ctx.warn("mutants", path, "相关测试命令（related_gates 的 %s）在没打突变的代码上就不绿（退出码 %s），这个文件的突变改跑全量门禁" %
-                             (gate, "超时" if to else rc))
-                    secs = None
-                rel_base[key] = secs
-            return rel_base[key]
+                rc, secs, _, why = replay_gate(ctx, gate, wt.path, cmd, GATE_TIMEOUT, timing)
+                empty = why == "未找到测试"
+                if empty:
+                    why = "一个测试都没跑（%s输出说没找到测试）" % ("退出码 %s，" % rc if rc != 0 else "")
+                elif rc or why:
+                    why = "就不绿（%s）" % (why or "退出码 %s" % rc)
+                rel_base[key] = (None if why else secs, why, empty)
+            secs, why, empty = rel_base[key]
+            if why and (gate, path) not in rel_warned:
+                rel_warned.add((gate, path))
+                hint = ""
+                if empty:
+                    hint = "；核对这条 rules 的 cmd 跑的是哪些测试" if route == "路径规则" else "；在 related_gates 里按路径给它配相关测试"
+                if route == "指定测试":
+                    hint = "；核对突变块的测试文件和 by_test"
+                ctx.warn("mutants", path, "相关测试命令（related_gates 的 %s）在没打突变的代码上%s，这个文件的突变改跑全量门禁%s" % (gate, why, hint))
+            return secs
 
         for _, _, m in todo:
             if not gate_cmd(ctx, m.gate, wt.path):
@@ -4349,41 +4864,45 @@ def mode_mutants(ctx, args):
             if crlf:
                 new = new.replace("\n", "\r\n")
             # 先跑相关测试：它是全量的子集，变红就一定杀死；全绿或超时说明不了问题，退回全量
-            rel_secs = related_baseline(m.gate, m.path) if m.gate in related else None
-            by_related = False
+            rcmd, route = replay_command(ctx, related.get(m.gate), m, wt.path, pj.files)
+            rel_secs = related_baseline(m.gate, m.path, rcmd, route) if rcmd else None
+            trial = 0.0
+            reason = "基线不可用"
             if rel_secs is not None:
                 try:
                     with open(fpath, "wb") as f:
                         f.write(new.encode("utf-8"))
-                    rc, secs, to, out = exec_cmd(related_cmd(related[m.gate], m.path), wt.path,
-                                                 timeout=max(rel_secs * 3, 5.0), env=gate_env())
+                    rc, secs, _, why = replay_gate(ctx, m.gate, wt.path, rcmd, max(rel_secs * 3, 5.0), timing)
                 finally:
                     with open(fpath, "wb") as f:
                         f.write(raw)
-                by_related = rc != 0 and not to
-            if by_related:
-                killed += 1
-                related_killed += 1
-                continue
+                trial = secs
+                if rc == 1 and not why:
+                    killed += 1
+                    related_killed += 1
+                    timing.record(lp, m, trial, route)
+                    continue
+                reason = why or "全绿"
+            if rcmd:
+                timing.fallback += 1
             limit = max(full_baseline(m.gate) * 3, 5.0)
             try:
                 with open(fpath, "wb") as f:
                     f.write(new.encode("utf-8"))
-                rc, secs, to, out = exec_cmd(gate_cmd(ctx, m.gate, wt.path), wt.path, timeout=limit, env=gate_env())
+                rc, secs, _, why = replay_gate(ctx, m.gate, wt.path, gate_cmd(ctx, m.gate, wt.path), limit, timing, full=True)
             finally:
                 with open(fpath, "wb") as f:
                     f.write(raw)
-            if to:
-                killed += 1
-                timeouts.append(m.id)
-            elif rc == 0:
+            timing.record(lp, m, trial + secs, route + reason + " → 全量" if rcmd else "全量")
+            if why:
+                raise EnvError("突变 %s 的全量门禁 %s 无法判定：%s" % (m.id, m.gate, why))
+            if rc == 0:
                 survived += 1
                 ctx.add("mutants", where, "突变 %s（%s）打上之后门禁 %s 仍然全绿：存活，说明这一处没被测到；补测试杀掉它，或写一句理由说明它是等价突变" %
                         (m.id, short(m.spec_ref, 20), m.gate), tier="heavy")
             else:
                 killed += 1
-    if timeouts:
-        ctx.warn("mutants", "-", "超时算杀死，但单独列出：%s" % "、".join(timeouts))
+    timing.report()
     new_f = ctx.findings[start:]
     for f in sorted(new_f, key=lambda f: 0 if f.level == BLOCK else 1):
         print(f.line())
@@ -4403,15 +4922,18 @@ def mode_mutants(ctx, args):
 
 def build_parser():
     p = argparse.ArgumentParser(prog="spec-check.py", description="sdd 检查脚本：不带模式时按整个 PR 的范围跑全部检查。",
-                                epilog="退出码：0 没有拦；1 有拦；2 用法或环境错误（--handoff 例外：环境错误也退出 0）。")
+                                epilog="退出码：0 没有拦；1 有拦；2 用法或环境错误（--handoff 环境错误退出 0）。--run 和 --local-heavy 返回命令的退出码。")
     p.add_argument("--staged", action="store_true", help="提交时用：只看暂存的文件")
     p.add_argument("--run", metavar="门禁名", help="经本脚本跑项目的门禁，并把耗时记进 .sdd/local/timing.jsonl")
+    p.add_argument("--local-heavy", action="store_true", help="--local-heavy -- 命令 [参数...]：在当前目录排队执行本机重任务，CI 不排队")
     p.add_argument("--measure", action="store_true", help="实测快检查和全量测试要多久，给出建议和一段 config JSON")
     p.add_argument("--status", action="store_true", help="开工规则选中了哪份 spec；等 owner 验收时列出待办；「以后再说」的条数；「要你做的」")
     p.add_argument("--index", action="store_true", help="重新生成入口页 docs/README.md")
     p.add_argument("--review-pack", action="store_true", help="生成评审包，写到 .sdd/local/ 并打印路径")
     p.add_argument("--red-on-base", action="store_true", help="heavy：新测试在目标分支的旧代码上必须红")
     p.add_argument("--mutants", action="store_true", help="heavy：把 log.md 里登记的突变逐个打上，确认变红")
+    p.add_argument("--allow-local-replay", action="store_true", help="仅在 owner 明确要求本机重放时使用，限 --mutants 或 --red-on-base")
+    p.add_argument("--shard", type=shard_number, metavar="I/N", help="仅与 --mutants 同用，执行 N 组中的第 I 组（从 1 起）")
     p.add_argument("--all", action="store_true", help="和 --report 一起用：全量体检，不区分新旧内容")
     p.add_argument("--report", action="store_true", help="只打印，退出码恒为 0")
     p.add_argument("--save", action="store_true", help="和 --all --report 一起用：把结果记进 config 的 known，并记 baseline_commit")
@@ -4439,27 +4961,48 @@ def main(argv=None):
         except (AttributeError, ValueError):
             pass
     parser = build_parser()
-    args = parser.parse_args(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # 单独拆出命令，避免 argparse 把子命令的参数当作自己的选项，或在报错时回显。
+    if any(a.startswith("--l") and "--local-heavy".startswith(a.partition("=")[0]) for a in argv):
+        if argv[:2] != ["--local-heavy", "--"] or len(argv) < 3 or not argv[2].strip():
+            parser.error("用法：--local-heavy -- 命令 [参数...]")
+        args = parser.parse_args(argv[:1])
+    else:
+        args = parser.parse_args(argv)
     if args.version:
         print("spec-check %s" % VERSION)
         return 0
-    chosen = [n for n in ("staged", "run", "measure", "status", "index", "review_pack", "red_on_base", "mutants",
+    chosen = [n for n in ("staged", "run", "local_heavy", "measure", "status", "index", "review_pack", "red_on_base", "mutants",
                           "all", "handoff", "fingerprint", "stamp") if getattr(args, n)]
     if len(chosen) > 1:
         parser.error("一次只能选一个模式（现在选了：%s）" % "、".join(chosen))
+    if args.allow_local_replay:
+        if not (args.mutants or args.red_on_base):
+            parser.error("--allow-local-replay 只能和 --mutants 或 --red-on-base 一起用")
+        if "--allow-local-replay" not in (sys.argv[1:] if argv is None else argv):
+            parser.error("请完整写出 --allow-local-replay")
+    if args.shard and not args.mutants:
+        parser.error("--shard 只能和 --mutants 一起用")
     if args.all != args.report:
         parser.error("--all 和 --report 要一起用（全量体检，只打印）")
     if args.save and not args.all:
         parser.error("--save 要和 --all --report 一起用")
     mode = chosen[0] if chosen else "default"
-    root = find_root()
-    tolerant = mode in ("measure", "all", "fingerprint", "stamp")
     try:
+        if mode == "local_heavy":
+            lock = contextlib.nullcontext() if is_ci(os.environ) else local_heavy_lock()
+            with lock as fd:
+                return exit_code(call_heavy(argv[2:], fd))
+        root = find_root()
+        tolerant = mode in ("measure", "all", "fingerprint", "stamp")
         if root is None:
             if not tolerant:
                 raise EnvError("当前目录不在 git 仓库里")
             root = os.getcwd()
         ctx = Ctx(root, load_config(root), args)
+        if (mode in ("mutants", "red_on_base") and ctx.cfg.get("ci_only_replay") is True
+                and ctx.env.get("GITHUB_ACTIONS") != "true" and not args.allow_local_replay):
+            raise EnvError("本项目只在 CI 重放，请查看当前提交的 GitHub Actions 结果。仅在 owner 明确要求本机重放时加 --allow-local-replay")
         if mode == "fingerprint":
             return mode_fingerprint(ctx)
         if mode == "stamp":
@@ -4507,6 +5050,10 @@ def main(argv=None):
             return mode_review_pack(ctx, pj)
         run_checks(ctx, pj, "range")
         return 1 if emit(ctx, tier_label(ctx, pj)) else 0
+    except KeyboardInterrupt:
+        if mode in ("local_heavy", "run"):
+            return 130
+        raise
     except EnvError as e:
         if mode == "handoff":
             print("spec-check --handoff：%s（跳过，不拦停下）" % e)

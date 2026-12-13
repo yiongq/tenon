@@ -20,7 +20,20 @@ and Source Code Pro name Google Inc. as the copyright holder, which the font fil
 - Source Serif 4 — © 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'
 - Source Code Pro — © 2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 
+The component previews in docs/ux/design-system use icons from the following package, under the MIT License
+(full text in docs/ux/design-system/ICONS-LICENSE):
+
+- @openai/apps-sdk-ui 0.2.2 — Copyright 2025 OpenAI (https://github.com/openai/apps-sdk-ui)
+
 The third-party software that a Tenon package contains, with the license of each and its full text, is
 listed in licenses/THIRD-PARTY-LICENSES.txt in the resources folder of the package.
 
 No code from AGPL-licensed or proprietary sources is included.
+
+SDD v2.14.0 (https://github.com/yiongq/sdd/tree/v2.14.0) — Apache-2.0
+Includes .sdd/spec-check.py and the managed sections of AGENTS.md and docs/spec-driven-dev.md.
+SDD
+Copyright 2026 yiongq
+
+The Changed by retargeting logic in scripts/spec-check.py was adapted
+from a project-specific copy of SDD by the same author.

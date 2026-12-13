@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="pine" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#306F59"/>
+      <stop offset="1" stop-color="#1C4D3E"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <path fill="url(#pine)" d="M400 100H624
+      C684 100 764 100 809 115
+      C854 130 894 170 909 215
+      C924 260 924 340 924 400V624
+      C924 684 924 764 909 809
+      C894 854 854 894 809 909
+      C764 924 684 924 624 924H400
+      C340 924 260 924 215 909
+      C170 894 130 854 115 809
+      C100 764 100 684 100 624V400
+      C100 340 100 260 115 215
+      C130 170 170 130 215 115
+      C260 100 340 100 400 100Z"/>
+  </g>
+  <g id="mark" transform="translate(200 206) scale(26)">
+    <path fill="#F4F5F3" d="M2 10V9C2 5 5 2 9 2H20Q22 2 22 4V10H14.5V14.5H9.5V10Z"/>
+    <path fill="#CEE0D7" d="M2 12.5H7V17H17V12.5H22V15C22 19 19 22 15 22H4Q2 22 2 20Z"/>
+  </g>
+</svg>

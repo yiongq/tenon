@@ -4,7 +4,7 @@
 
 - **分层**按 §8.5 定的语义层：surface / text / border / fill / alpha / radius / h-control / weight / ease / dur / z，亮暗两套，壳层背景独立一层。`space` / `type` / `role` 三层是本文在 §8.5 之外自己加的（间距单位、字号行高、别名层），§8.5 没列，也没禁。
 - **键名**用 `--t-` 前缀、kebab-case；层名与层内的一部分档位名沿用 §8.5 允许保留的那套语义分层——§8.5 的原话是「键名可进，**值不进**」，键名稳定正是换装只改一处的前提。
-- **值**全部是 Tenon 自己的。颜色：种子是下面三个临时皮肤色（2026-10-15 起；此前取 §8.1 借来的赤陶奶油，那三个值不再生效，§8.1 的表是历史记录），其余每一个颜色值都由下面四条派生规则算出来，算式写在表里。字族与两档字号：§8.1 与 [spec 的「国际化」一节](../architecture/00-foundation/spec.md)的原值。几何与节奏（radius、h-control、dur、z、weight、alpha 不透明度、字号倍率）：§8.1 只给了 4px 单位和两档圆角，其余是本文按写明的算式自己推的，各表里注明。
+- **值**全部是 Tenon 自己的。颜色：种子是下面三个临时皮肤色（2026-10-15 起；此前取 §8.1 借来的赤陶奶油，那三个值不再生效，§8.1 的表是历史记录），其余每一个颜色值都由下面四条派生规则算出来，算式写在表里。字族与两档字号：§8.1 与 [spec 的「国际化」一节](../architecture/00-foundation/spec.md)的原值。几何与节奏（radius、h-control、dur、z、weight、alpha 不透明度、字号倍率）：§8.1 只给了 4px 单位和两档圆角，其余是本文按写明的算式自己推的，各表里注明。这句只说本表；目标值看 [design-system](design-system/README.md)。
 - **暗色是暂定反相**，§8.3 定稿时整套重算，见末尾「怎么换装」。2026-10-15 换种子时暗色里有几档按对比度挪了步长，记在那一节。
 
 ## 种子与派生规则
@@ -50,8 +50,6 @@ L   20 #f6f7f5  40 #f8f9f8  70 #fcfcfb        B  20 #111415  40 #0d0f10
 | `--t-radius-lg` | `18px` | sm × 3 | Composer 外框、Modal |
 | `--t-radius-pill` | `9999px` | — | 胶囊 Chip、头像 |
 
-> `parity-audit` 记的「行内代码 4px 圆角」是对照对象的值；Tenon 用同一档位的自己的值 `3px`，视觉等价。
->
 > Composer 不另立圆角键——它和 Modal 共用 `--t-radius-lg`，少一个只服务一个组件的键。
 
 ### h-control（5 档）
@@ -84,7 +82,7 @@ L   20 #f6f7f5  40 #f8f9f8  70 #fcfcfb        B  20 #111415  40 #0d0f10
 | `--t-font-serif` | `"Source Serif 4", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", serif` |
 | `--t-font-mono` | `"Source Code Pro", ui-monospace, monospace` |
 
-> `Inter` / `Source Serif 4` 来自 §8.1（2026-09-12 建仓时就写在那里，`7cb3f00`）；CJK 回落三款来自 spec「国际化」。等宽栈两处都没给，2026-10-15 补上 `Source Code Pro`（与 Source Serif 4 同属 Adobe 的 Source 家族），后面的 `ui-monospace` / `monospace` 是通用关键字兜底。挑字体的标准只有一条：§8.1 与 spec 已经指定的照用；两处都没给、要新挑的，只挑在 uxkit 里零命中的名字（见末尾自查）。
+> `Inter` / `Source Serif 4` 来自 §8.1；CJK 回落三款来自 spec「国际化」。等宽栈两处都没给，2026-10-15 补上 `Source Code Pro`（与 Source Serif 4 同属 Adobe 的 Source 家族），后面的 `ui-monospace` / `monospace` 是通用关键字兜底。要新挑字体，照末尾「值的来源声明」。
 >
 > **zh 下的字族栈首项换成别名**（2026-10-15）：`Tenon Sans Latin` / `Tenon Serif Latin` 是同一批 Inter、Source Serif 4 文件的别名，`unicode-range` 去掉了 U+2000-206F（通用标点）。中文句子里的 “” ‘’ —— …… 是中文字符，照 spec「国际化」落到 CJK 回落字体，不由拉丁字体画成窄字形；en 下字族栈不变。声明在 `src/styles/fonts.css` 文末，换栈写在 `theme.css` 的 `html[lang^='zh']` 里（与 zh 降字重同一处），`tokens.css` 仍逐表誊抄本表。
 >
@@ -118,7 +116,7 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 
 ### dur / ease
 
-**行为照做，数字自己定。**`interactions.md` §0 / §5 给的是节奏与配对关系——hover / focus 走最短档、浮层与动作条出现走次短档、消失比出现快一档、Modal 与侧滑走最长的过渡档、循环类单列一档、reduced-motion 全降级——这些是行为，AGENTS.md 与 §8.5 都允许复刻。毫秒数与贝塞尔控制点**没有取包里的**：时长以 60Hz 下 5 帧（≈80ms）为一格，取 1 / 2 / 3 / 4 / 6 格；四条曲线按下面写的形状自己拟控制点，不抄现成曲线目录（Material、easings.net 那几条都没用）。
+**行为照做，数字自己定。**`EV-005` §0 / §5 给的是节奏与配对关系——hover / focus 走最短档、浮层与动作条出现走次短档、消失比出现快一档、Modal 与侧滑走最长的过渡档、循环类单列一档、reduced-motion 全降级——这些是行为，AGENTS.md 与 §8.5 都允许复刻。毫秒数与贝塞尔控制点**没有取包里的**：时长以 60Hz 下 5 帧（≈80ms）为一格，取 1 / 2 / 3 / 4 / 6 格；四条曲线按下面写的形状自己拟控制点，不抄现成曲线目录（Material、easings.net 那几条都没用）。
 
 | 键 | 值 | 算式 | 用在哪 |
 |---|---|---|---|
@@ -137,7 +135,7 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 
 配对写死在这里，组件不自己挑：hover / focus ＝ `--t-dur-fast` ＋ `--t-ease-snap`；浮层 / 菜单 / 动作条 进 ＝ `--t-dur-snap` ＋ `--t-ease-snap`、出 ＝ `--t-dur-fast` ＋ `--t-ease-snap`；折叠与侧栏 ＝ `--t-dur-base` ＋ `--t-ease-in-out`；Modal 与右面板 ＝ `--t-dur-sheet` ＋ `--t-ease-out`；循环类 ＝ `--t-dur-slow` ＋ `--t-ease-in-out`。
 
-**减动效**（`interactions.md` 要求必须复刻）：在 `@media (prefers-reduced-motion: reduce)` 与 `[data-reduce-motion]` 下把五个 `--t-dur-*` 全部重写成 `1ms`，不逐个组件写降级分支。依赖 `transitionend` 的组件改用状态驱动，别依赖事件一定触发。
+**减动效**（`EV-005` 要求必须复刻）：在 `@media (prefers-reduced-motion: reduce)` 与 `[data-reduce-motion]` 下把五个 `--t-dur-*` 全部重写成 `1ms`，不逐个组件写降级分支。依赖 `transitionend` 的组件改用状态驱动，别依赖事件一定触发。
 
 ### z
 
@@ -331,28 +329,12 @@ owner 决定离开 Claude 式的赤陶奶油，先换一组临时种子（`bg #f
 
 ## 值的来源声明
 
-**这张表里没有一个值来自 uxkit**（plan 步骤 10.7 的硬要求）。键名是另一回事，§8.5 写得很清楚：`tokens.css` 的「键名可进，**值不进**」。
-
-- **键名与分层照 §8.5 的允许保留**：读 `../<private-material>/tokens.css` 的方式是 `sed -E 's/:[^;]*;/: <redacted>;/'`，值在进入上下文之前就被替换掉。层名（surface / text / border / fill / alpha / radius / h-control / weight / ease / dur / z）与层内的一部分档位名和那份键表一致，这是 §8.5 要的结果——键名稳定，换装才只改值。前缀换成 `--t-`。
-- **由键名生成的 Tailwind 工具类**（`bg-*` / `text-*` / `ease-*` …）是键名的机械后果，不是从任何外部样式表摘来的类串。本文不写任何外部样式表里的类名；需要自定义工具类的地方（`ctl-h`）用本文自己的名字。
-- **时长与缓动**：`interactions.md` §0 / §5 给的**节奏与配对关系**照做（AGENTS.md 与 §8.5 把它划为行为不是品牌），具体的毫秒数和贝塞尔控制点没有取包里的——五档时长是本文按 60Hz 下 5 帧一格排的梯级，四条曲线是本文按形状自己拟的控制点，也不抄公开曲线目录里的成品。
-- `animations.json` 只含关键帧名与属性名，没有取用。
-- **颜色**：2026-10-15 起是本文「种子与派生规则」里的三个临时种子，其余颜色都由那四条规则算出；§8.1 的赤陶奶油三色只作历史记录，不再生效。三个种子不出自 §8.1，也不出自包：取自 2026-09-12 十三款产品差异化调研的推荐值（仓库外，另记），当时记的是 owner 尚未确认。owner 2026-10-15 定的是离开赤陶、先换一组中性临时种子；owner 2026-10-15 在 PR #46 评审中确认用这三个值作临时皮肤；它们仍是临时值，定稿照 §8.3。
-- **字族、字号、圆角**：来自本仓库的 §8.1 与 spec「国际化」，或由本文写明的算式推出。三款 CJK 回落在包里大量出现，那是两边都回落到同一批常见系统字体。`Inter` 与 `Source Serif` 在包里各只出现在 README 与实现说明里的同一句话中：那句话建议用三款开源字体替换包里的私有字体，三款正是 Inter、Source Serif 与 JetBrains Mono（只数位置，没有摘录）。Inter 与 Source Serif 4 是 §8.1 在 2026-09-12 建仓时（`7cb3f00`）就指定的，早于读包；本分支只是把它们随包分发。等宽栈 2026-10-15 起是 `Source Code Pro`（此前一个具体字体名都不写），它是新挑的，所以按「新挑的只挑零命中」排除了 JetBrains Mono，自查见下文「自查」与 type 表下的注。**§8.1 和 spec 都没给的**（等宽字族、h-control 梯级、z 梯级、weight、alpha 不透明度、字号倍率、时长与缓动），本文在对应表里注明是自己定的，并写出推法。
-- 没有引用 `css/`，没有摘任何 class 串。
-
-**自查**：把本表里的每个 hex、每条贝塞尔控制点、每个字体名，以及每个「键名 ＋ 值」组合（按包里的写法变体展开：`--x--sm:`、`.12s` 这类）在 uxkit 全包里逐个 grep 过一遍。2026-10-15 换装后又按同样的方式（只数命中，不读内容）重查了新的 46 个颜色值与新增的字体名：颜色里只有 `#fcfcfb`（`L(70)` 作用在 `bg #f4f5f3` 上的机械结果，规则定死，没有第二种写法）和白 `#ffffff` 有命中，字体里 Source Code Pro 零命中——候选里的 JetBrains Mono 在 uxkit 出现过（4 处，其中 2 处就是上面那句替换建议），等宽字体是新挑的，所以没有用它。同日复核后又查了两类，同样只数命中：暗色 `text-accent` 的新值 `#92b0a5` 零命中；`theme.css` 里每个自定义的 `@utility`、`@keyframes`、`@property`、`@custom-variant` 名字（`ctl-h-*` 五个、`edge-mask-y`、`edge-mask-end` 与它们的 `--edge-mask`、`ebb`、`overflow-hint` 与 `--overflow-hint-start` / `-end`、`mac`）也都是零命中——`dark` 是 Tailwind 自带变体的名字，这里只是改写它的选择器。此前有几个名字已经改名，以避开私有拆解包里的名字；以后在 theme.css 新增这几类名字，照此先数一遍。命中的只有这几类，都是绕不开的重合，不是取用：
-
-| 命中 | 为什么绕不开 |
-|---|---|
-| `#ffffff` / `#000000` | `L(p)` / `B(p)` 两条派生规则的端点，白和黑没有第二种写法 |
-| `#fcfcfb` | 当前种子下 `L(70)` 的结果，近白色，撞上是巧合；换种子就消失 |
-| `24px` / `32px` | `--t-size-h1` / `--t-leading-h1`（body × 1.5，行高取 ≥ 1.3 倍的最小 4 倍数），通用像素值 |
-| `regular` ↔ `400`、`medium` ↔ `500` | `font-weight` 规范自带的名值对应 |
-| `system-ui` / `serif` / `monospace` / `ui-monospace` / `sans-serif` | CSS 通用字体关键字，不是字体名 |
-| 三款 CJK 回落 | spec「国际化」指定的，两边都回落到同一批常见系统字体（见上一条） |
-| `Inter`（2 处）、`Source Serif`（2 处） | 只在包里一句「换成这几款开源字体」的建议里出现；两款都是 §8.1 建仓时（`7cb3f00`）指定的，早于读包（见上一条） |
+- **本表的值都是 Tenon 自己的**：颜色由「种子与派生规则」算出；字族、字号、圆角来自 §8.1 与 spec「国际化」，或由表里写明的算式推出；时长、缓动和其余档位由本文自己定，推法写在各表里。
+- **键名与分层**照 §8.5 保留，前缀是 `--t-`；只用键名，不用外部样式表里的值和类名。
+- **三个颜色种子是临时值**：owner 2026-10-15 在 PR #46 确认先用，定稿照 §8.3。
+- **以后新增**颜色、字体，或在 `theme.css` 里加 `@utility`、`@keyframes`、`@property`、`@custom-variant` 的名字，先确认没有和私有规格包里的重名或同值；黑白两端、通用字体关键字、规范自带的名值这类绕不开的除外。
 
 ## 修订
 
 - 2026-12-06 · §组件不许写生色：禁用清单与第 2 道拦按 `scripts/check-colors.mjs` 写全（加 `oklab(`、`color-mix(`、`black` / `white`、带透明度的调色板类、查哪些前缀、注释不查） · 原文比脚本窄，读文档的人会以为这些写法能过 · PR #135
+- 2026-12-13 · 行为说明和令牌键表的来源改用证据编号 · 避免在公开仓库暴露本机资料路径 · `9a8e647b`
