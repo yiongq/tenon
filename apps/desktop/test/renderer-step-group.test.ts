@@ -505,6 +505,15 @@ describe('stream-progress 验收 6: 一条思考加一个调用的组，收起�
     const stopped = draw(group('done', [thought('m1:0', 2), (cases[0] as [string, Step])[1]]))
     expect(testid(stopped, 'tool-row-closure')).toBe(zh.t('closure.stopped'))
   })
+
+  it('says it once when opened: on the call’s own row in the box, not on the line too', () => {
+    for (const [, step] of cases) {
+      const g = group('done', [thought('m1:0', 2), step])
+      const open = draw(g, toggleGroup(CLOSED, g))
+      expect(count(open, 'tool-row-closure')).toBeLessThanOrEqual(1)
+      expect(count(open, 'tool-effect-marker')).toBeLessThanOrEqual(1)
+    }
+  })
 })
 
 describe('stream-progress 验收 5、25: 展开后每一行的收口句与组行说的结局一致', () => {

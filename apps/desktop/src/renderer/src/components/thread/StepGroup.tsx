@@ -142,7 +142,7 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
         onClick={onToggle}
         className="flex min-h-(--t-h-control-compact) min-w-0 max-w-full items-center gap-1.5 self-start text-left font-sans text-body text-text-muted"
       >
-        <GroupLine group={group} />
+        <GroupLine group={group} open={open} />
         <ChevronRight
           aria-hidden
           className={cn(
@@ -151,7 +151,7 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
           )}
         />
       </button>
-      {group.state === 'done' && soleCall(group) !== null ? (
+      {group.state === 'done' && !open && soleCall(group) !== null ? (
         <SoleClosure step={soleCall(group) as ToolStep} />
       ) : null}
       <StepReceipts steps={calls} />
@@ -196,7 +196,7 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
 }
 
 /** The group's one line, by its state (§步骤组「进行中」「等你处理」「做完」). */
-function GroupLine(props: { readonly group: Group }): JSX.Element {
+function GroupLine(props: { readonly group: Group; readonly open: boolean }): JSX.Element {
   const { t } = useTranslation()
   const { servers } = useMcp()
   const { group } = props
@@ -235,7 +235,8 @@ function GroupLine(props: { readonly group: Group }): JSX.Element {
       <span data-testid="step-group-summary" className="flex min-w-0 items-center">
         <Pieces pieces={donePieces(t, group, servers)} />
       </span>
-      {sole === null ? null : <SoleMarks step={sole} />}
+      {/* Closed only: open, the call's own row in the box says it. */}
+      {sole === null || props.open ? null : <SoleMarks step={sole} />}
     </>
   )
 }
