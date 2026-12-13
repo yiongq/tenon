@@ -1226,5 +1226,41 @@
       "title": "No log for this run",
       "body": "Tenon could not open its log folder when it started, so this run has no log."
     }
+  },
+  "step": {
+    "separator": ", ",
+    "kindSeparator": ", ",
+    "done": {
+      "edit": "Changed files",
+      "delete": "Deleted files",
+      "agent": "Handed to a subtask {count, plural, one {# time} other {# times}}"
+    },
+    "lead": {
+      "failed": "Failed: ",
+      "not-run": "Not run: "
+    },
+    "more": {
+      "failed": "{count, plural, one {# more step} other {# more steps}} failed",
+      "not-run": "{count, plural, one {# more step} other {# more steps}} not run"
+    },
+    "kind": {
+      "read": "Read files",
+      "search": "Search",
+      "edit": "Edit files",
+      "delete": "Delete files",
+      "command": "Run commands",
+      "network": "Go online",
+      "connector": "Connectors",
+      "agent": "Subtasks"
+    },
+    "outcome": {
+      "failed": "{count, plural, one {# step} other {# steps}} failed",
+      "blocked": "{count, plural, one {# step} other {# steps}} blocked",
+      "stopped": "{count, plural, one {# step} other {# steps}} stopped",
+      "not-run": "{count, plural, one {# step} other {# steps}} not run",
+      "uncertain": "{count, plural, one {# step} other {# steps}} may have run"
+    },
+    "needsYou": "Needs you",
+    "uncertain": "May have run"
   }
 }
