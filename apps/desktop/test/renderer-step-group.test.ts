@@ -7,7 +7,7 @@
 import { toolOutcomeViewSchema } from '@tenon-app/contracts'
 import type { ToolOutcomeViewContract } from '@tenon-app/contracts'
 import type { i18n as I18n } from 'i18next'
-import { cloneElement, createElement, isValidElement } from 'react'
+import { cloneElement, createElement, isValidElement, useContext } from 'react'
 import type { Context, ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
@@ -314,6 +314,9 @@ describe('stream-progress 验收 7、8、9: 展开、一次一行、思考行', 
     expect(closed).not.toContain('step-group-box')
     const html = draw(g, toggleGroup(CLOSED, g))
     expect(html).toContain('aria-expanded="true"')
+    // A button in the Tab order (验收 19); Enter and Space are e2e's.
+    expect(html).toMatch(/<button type="button" data-testid="step-group-line"/)
+    expect(html).not.toContain('tabindex')
     expect(count(html, 'step-group-box')).toBe(1)
     expect(testid(html, 'thinking-row')).toBe('思考了 2 秒')
     expect(html).not.toContain('First sentence')
@@ -327,6 +330,14 @@ describe('stream-progress 验收 7、8、9: 展开、一次一行、思考行', 
     expect(count(html, 'tool-row-details')).toBe(1)
     expect(testid(html, 'tool-row-details')).toContain('command: pnpm lint')
     expect(testid(html, 'tool-row-details')).toContain('boom')
+  })
+
+  it('writes hidden characters in a call’s output out, as in its input', () => {
+    const odd = call('c', 'done', 'ls', view({ output: 'ok \u202Etxt.exe' }))
+    const h = group('done', [read('a'), odd])
+    const details = testid(draw(h, toggleRow(toggleGroup(CLOSED, h), h, 'c')), 'tool-row-output')
+    expect(details).toContain('ok \\u{202E}txt.exe')
+    expect(details).not.toContain('\u202E')
   })
 
   it('opens a thinking row into its text', () => {
@@ -429,6 +440,21 @@ describe('stream-progress §步骤组: 回执的放行状态在消息流之上',
     expect(text(drawn(kept, 'a'))).toContain('已放行')
     expect(drawn(kept, 'a')).toMatch(/data-testid="receipt-allow-once"[^>]*disabled/)
     expect(text(drawn(kept, 'b'))).toContain('允许这一次')
+  })
+
+  it('keeps the releases with the thread’s groups, above every message', async () => {
+    const { ReceiptStatesContext } = (await import(receiptsPath)) as {
+      readonly ReceiptStatesContext: Context<unknown>
+    }
+    const { StepGroupsProvider } = (await import(stepGroupPath)) as {
+      readonly StepGroupsProvider: (props: { readonly children: ReactNode }) => ReactElement
+    }
+    function Probe(): ReactElement {
+      return createElement('i', null, useContext(ReceiptStatesContext) === null ? 'local' : 'kept')
+    }
+    expect(
+      renderToStaticMarkup(createElement(StepGroupsProvider, null, createElement(Probe))),
+    ).toBe('<i>kept</i>')
   })
 })
 
