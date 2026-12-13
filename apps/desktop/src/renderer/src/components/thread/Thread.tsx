@@ -13,6 +13,7 @@ import { EmptyThread } from './EmptyThread'
 import { AssistantMessage, UserMessage } from './Message'
 import { ScrollToLatest } from './ScrollToLatest'
 import { StatusLine } from './StatusLine'
+import { StepGroupsProvider } from './StepGroup'
 import { PendingApprovalBanner, QueuedBubbles, ResumeRow } from './ThreadExtras'
 
 /**
@@ -116,10 +117,12 @@ export function Thread(): JSX.Element {
           <ThreadPrimitive.Empty>
             <EmptyThread />
           </ThreadPrimitive.Empty>
-          <ThreadPrimitive.Messages
-            components={{ UserMessage, AssistantMessage, EditComposer: UserMessage }}
-          />
-          <StatusLine />
+          <StepGroupsProvider>
+            <ThreadPrimitive.Messages
+              components={{ UserMessage, AssistantMessage, EditComposer: UserMessage }}
+            />
+            <StatusLine />
+          </StepGroupsProvider>
           <QueuedBubbles />
           <ResumeRow />
         </div>

@@ -5,6 +5,7 @@ import { elapsedSeconds, shownSeconds, statusLineOf, thinkingPhrase } from '@/li
 import type { StatusLineInput } from '@/lib/status-line'
 import { useSessionSnapshot } from '@/runtime/ChatProvider'
 import { useSecondNow } from '@/runtime/clock'
+import { useStepGroups } from './StepGroup'
 
 /**
  * The line under the latest turn while a Run is going (components.md `StatusLine`): 思考中… / 撰写中… /
@@ -22,6 +23,9 @@ import { useSecondNow } from '@/runtime/clock'
  */
 export function StatusLine(): JSX.Element | null {
   const { model, running, runSince, pending } = useSessionSnapshot()
+  // A group in progress or waiting on you says so on its own line (stream-progress §状态行).
+  const groups = useStepGroups()
+  if (groups.some((group) => group.state !== 'done')) return null
   // A card hangs under its anchor row (a sub-agent's call under the Agent row): neither is at work.
   const waitingOn =
     pending === null
