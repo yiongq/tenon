@@ -12,17 +12,7 @@ Tenon 的交互行为对齐 Claude Desktop（信息架构、状态机、快捷�
 
 ## 规格从哪来
 
-交互规格来自一份**私有的 UX 拆解包**（实拍的交互状态机、DOM 快照、令牌表）。它含有第三方的样式表、品牌令牌值和字体名，**不进仓库**。本地约定路径：
-
-```
-../<private-material>/          # 与 tenon 平级，不在 git 里
-  interactions.md        # 交互规格：状态机、点击行为、键盘、动效、空/加载/错误态（主规格）
-  fixtures/index.html    # 状态快照浏览器，只用来看
-  tokens.css             # 只抄键名与分层，不抄值
-  css/                   # 不引用
-```
-
-代码 agent 需要时可以读 `../<private-material>/interactions.md`，但不得把其中任何文件、class 串、令牌值或字体名复制进本仓库。
+交互规格来自一份私有规格包 `../<private-material>/`，不进仓库。代码 agent 需要时可以读其中的 `interactions.md`（状态机、键盘、动效、空 / 加载 / 错误态），但不得把包里的任何文件、class 串、令牌值或字体名复制进本仓库。
 
 ## 仓库里放什么
 

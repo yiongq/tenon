@@ -538,7 +538,7 @@ Tape 是 append-only fact store，修正/压缩/handoff 都是新事实，绝不
 
 行为细节全在 [claude-desktop-feature-map](../reference/claude-desktop-feature-map.md) §06，这里只写架构位置。四个概念一句话：**Connector 是 UI 概念，MCP 是协议，Plugin 是打包格式，Skill 是提示词工程的模块化。** Customize 页 = `skills / connectors / plugins` × `yours / discover` 六个 tab。
 
-| 组件 | Tenon 里是什么 | 关键约束（来自 Claude Desktop 实测 / 官方文档） | 参考代码 |
+| 组件 | Tenon 里是什么 | 关键约束 | 参考代码 |
 |---|---|---|---|
 | **Skill** | 一个文件夹（`SKILL.md` + 脚本 + 资源），**三级渐进加载**：L1 元数据常驻 system prompt（≈100 token/skill）→ L2 正文命中时读 → L3 脚本走 bash 只有 stdout 进上下文 | description 是路由表（纯语义匹配，无意图分类器）；成立前提是 agent 有文件系统和 bash；恶意 skill 能反向指使工具 → 沙箱执行 + 内容扫描 + 组织级禁用 | DeepChat `src/main/skill/`（🟢，能与 Claude Code / Cursor 互导）；Cherry `src/main/ai/skills/`（🟡只看） |
 | **Plugin** | 一个包：`.claude-plugin/plugin.json` + `.mcp.json` + `commands/` + `skills/` + `agents/` + `hooks/` | **任何含插件包的 Git 仓库都能当 marketplace**（填 `owner/repo`）；sha256 完整性校验；三层优先级 managed MCP > 组织插件 > 用户扩展，用户层可整体关闭；**组件级开关**（装了插件仍能单独禁某个 skill / hook）；限额：包 200MB / 5000 文件 / 单市场 500 插件 / 25 个市场 | anthropics/knowledge-work-plugins（Apache-2.0）做格式样板 |
@@ -746,7 +746,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 视觉资产 | 自己的 Logo、图标（lucide）、插画、文案 | — | 自己的进 |
 | **不做** | Claude Code 壳（`interactions.md` §8，用户明确不关心）、Claude Design 壳 | — | — |
 
-**规格已经存在**：`interactions.md`（288 行，每条挂 fixture 编号，全部实拍验证）就是 UX 规格本身，不用另写。缺的两样：(1) 每个界面到 shadcn/ui 组件的映射表；(2) 令牌值替换表。这两样在阶段 0 做基础组件时补。
+**规格已经存在**：`interactions.md` 就是 UX 规格本身，不用另写。缺的两样：(1) 每个界面到 shadcn/ui 组件的映射表；(2) 令牌值替换表。这两样在阶段 0 做基础组件时补。
 
 **用法边界**：fixtures 用来**看**结构和状态（打开 `fixtures/index.html` 逐个对照），不复制 class 串、不引用 `css/`；`tokens.css` 只抄键名。uxkit 整包放仓库外的私人目录。
 
