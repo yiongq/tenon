@@ -157,3 +157,17 @@ overview：界面还没接上，`docs/architecture/overview.md` 等改 implement
 - 参数段用纯文本加 `title`，不用 `PathText`：`PathText` 把路径拆成可换行的块，截断时出不来省略号；设计系统 ToolRow 写「放不下用省略号，指上去读到全名」
 - 没做、留给后面的：轮换词先用固定的「思考中…」（第 4、7 步）；审批的排队行仍在卡下（第 5 步删，验收 24「不写个数」那半条不勾）；回执「已放行」仍是回执组件自己的状态，组开合不卸载所以不丢，上翻载入更早一页让组换到别的消息里重挂时会丢（记进 plan 的 Open）；`renderer-tool-row`、`renderer-presentation-fit`、`renderer-sandbox`、`renderer-06-receipts` 里直接画 `ToolRow` 的用例，测的是现在只给 AskUserQuestion 用的那条路径，要挪到组里的行上再算覆盖；没对照原型看真画面（「需要你处理」原型是带淡底的小签，这里先是点加琥珀字），跨消息的组后面那条消息只剩空壳，留没留空隙也没看
 
+第 3 步片 4（e2e，没在本机跑，靠 CI）：选择器按组的状态改，加了 `e2e/helpers/steps.ts`（开组、开一行、读答复行）。改弱或改了意思的断言：
+
+- 测试改动：e2e/thinking.spec.ts · 「a thinking block shows its first sentence…」「each thinking block of a reply shows its own time」 · 收起的思考不出首句、进行中不带秒数（§步骤组「思考行」，轮换词归第 4 步），改断组行与展开后的「思考了 N 秒」和正文
+- 测试改动：e2e/approval.spec.ts · 验收 1 · 卡不再画在锚定的那一行里，改断卡在组里、锚定那行 `data-status=waiting`；第 5 步卡挪到输入框上方时再改
+- 测试改动：e2e/approval.spec.ts · 旧 21，e2e/queue.spec.ts · 「while a card waits, Cmd/Ctrl+Enter…」 · 只有一个调用的组未执行时写「没执行：<行句>」、不带收口句（§步骤组「做完」），「你发了新消息」那句原因不再出现
+- 测试改动：e2e/approval.spec.ts · 「a denied card is the only feedback: no closure line (live)」 · 同上，没有收口句是规定，不再经拒绝逻辑判出来
+- 测试改动：e2e/recovery.spec.ts · 「the stop button of a resumable session」 · `not-run` 加 `stopped` 写「未执行」（§步骤组「展开」），不再是「已停止。」；另加组小结一条
+- 测试改动：e2e/message-craft.spec.ts · 状态行两条 · 进行中的组行取代「正在干活」状态行，秒数满 8 秒才出（验收 2）；思考正文左边那条竖线没了，改断展开框的边
+- 测试改动：e2e/tools.spec.ts · 撤不回标记 · › 紧跟在字后面（设计系统 ToolRow），不再顶到行尾，改断 › 是行里最后一个、不出行
+- 测试改动：e2e/ux-craft.spec.ts · 节奏与路径折行两条 · 两步不再分在两条消息里，改断同一组里行距相等、不超过 24px（这个数是改测试时定的，spec 没给）；行句改成省略号截断，路径折行改在展开后的输入里查
+- 测试改动：e2e/text-fit-02-rest.spec.ts · 状态行一条 · 量组行与在跑那一行的动词段，不再量带秒数的思考标签与状态行
+- 测试改动：e2e/live-provider.spec.ts · `allowCard` · 答复行挪进详情，改等卡消失（不在 CI 跑）
+- 改测试时假设、要 CI 证实的：run-end 步数上限后续跑的调用另成一组；recovery 停止后组小结的写法；text-fit-r1 的 15 个调用同一组；sandbox 提权重跑的两步同一组
+

@@ -15,6 +15,7 @@ import {
   setDefaultModel,
   waitingSessions,
 } from './helpers/navigation.js'
+import { openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   callsReply,
@@ -379,9 +380,15 @@ test('the stop button of a resumable session stops it: no request, no resume row
     expect(await waitingSessions(page)).toEqual([])
     expect(await routeCalls(app, 'chat.stop')).toBe(1)
     expect(await routeCalls(app, 'approval.resume')).toBe(0)
-    // The batch's other call closes with the stop; nothing asks, nothing goes out.
+    // The batch's other call closes with the stop; nothing asks, nothing goes out. It was not
+    // dispatched yet, so the group counts it as not run, and its row says the same (§步骤组「展开」:
+    // `not-run` with `stopped` reads 「未执行」, not 「已停止」).
+    await expect(page.getByTestId('step-group-summary')).toHaveText(
+      'Read files, 1 step blocked, 1 step not run',
+    )
+    await openStepGroups(page)
     await expect(page.getByTestId('tool-row').last().getByTestId('tool-row-closure')).toHaveText(
-      'Stopped.',
+      'Not run',
     )
     await expect(page.getByTestId('approval-card')).toHaveCount(0)
     await page.waitForTimeout(500)

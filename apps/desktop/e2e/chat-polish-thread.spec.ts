@@ -4,6 +4,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { allowCard } from './helpers/navigation.js'
+import { openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   bashCall,
@@ -157,9 +158,13 @@ test('a running tool row glints and has no 「进行中…」 on screen; a stopp
     await send(page, 'run it')
     await allowCard(page)
     const line = page.getByTestId('tool-row-line')
-    const label = line.locator(':scope > span').first()
+    // The sentence's own span: the in-progress dot comes before it in the line.
+    const label = line.locator(':scope > span').filter({ hasText: 'sleep 30' })
     await expect(label).toContainText('sleep 30')
-    await expect(page.getByTestId('status-line')).toHaveAttribute('data-state', 'working')
+    // One call and nothing else, so the call's own row is the group, running: the status line
+    // steps aside while a group works (§状态行).
+    await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'running')
+    await expect(page.getByTestId('status-line')).toHaveCount(0)
     // The sentence itself sweeps with light; the words 「Running…」 are there for a screen reader only.
     expect(await label.evaluate(animationOf)).toBe('glint')
     const said = line.locator('.sr-only').filter({ hasText: 'Running…' })
@@ -199,6 +204,8 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
   try {
     await startTask(app, page, ws)
     await send(page, '读两个文件')
+    // Both calls are one group; its rows are there once it is opened.
+    await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
     await expect(rows).toHaveCount(2)
     const ok = rows.first()
@@ -210,19 +217,21 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
     ).toBe('none')
     // The one that did not go through is not 「读取了」, and says no more than before.
     await expect(missing.getByTestId('tool-row-line')).toHaveText(/^读取 .*missing\.txt/)
+    // A call that did not go through ends its line in red words, not an icon (§步骤组「展开」).
+    await expect(missing.getByTestId('tool-effect-marker')).toHaveText('没做成')
+    await expect(ok.getByTestId('tool-effect-marker')).toHaveCount(0)
 
-    // The chevron: not there until the pointer, or the keyboard, is on the row.
+    // The chevron: always there, with the pointer away and with it (or the keyboard) on the row.
     const line = ok.getByTestId('tool-row-line')
     const chevron = ok.getByTestId('tool-row-chevron')
     await page.mouse.move(2, 2)
-    expect(await opacityOf(chevron)).toBe('0')
+    expect(await opacityOf(chevron)).toBe('1')
     await line.hover()
-    await expect.poll(() => opacityOf(chevron)).toBe('1')
+    expect(await opacityOf(chevron)).toBe('1')
     await page.mouse.move(2, 2)
-    await expect.poll(() => opacityOf(chevron)).toBe('0')
     await page.keyboard.press('Shift')
     await line.focus()
-    await expect.poll(() => opacityOf(chevron)).toBe('1')
+    expect(await opacityOf(chevron)).toBe('1')
 
     // Opening it: the chevron turns, and the details come in over a short unfold, not at once.
     await line.click()
@@ -325,6 +334,8 @@ test('the open text of a thinking block is Markdown, muted, without images, and 
   try {
     await send(page, 'think about it')
     await expect(page.getByTestId('assistant-text')).toHaveText('Answer.')
+    // The thinking is a group of its own: opened, one row whose text opens on a click.
+    await openStepGroups(page)
     await page.getByTestId('thinking-toggle').click()
     const text = page.getByTestId('thinking-text')
     await expect(text.locator('[data-streamdown="strong"]')).toHaveText('Plan')

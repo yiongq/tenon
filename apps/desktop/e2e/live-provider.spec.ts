@@ -29,6 +29,7 @@ import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helper
 import { compact, deepseekKey, officialGroup } from './helpers/live-env.js'
 import type { InstanceKey, LiveGroup } from './helpers/live-env.js'
 import { echoGaps, echoedReasoning, expectedEchoes } from './helpers/reasoning-echo.js'
+import { answeredLine, openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { makeFolderTree, send, startTask } from './helpers/tools.js'
 import type { FolderTree } from './helpers/tools.js'
@@ -493,10 +494,9 @@ async function allowCard(page: Page): Promise<void> {
   await expect(card).toHaveCount(1, { timeout: TURN_MS })
   await page.waitForTimeout(PAST_CLICK_GUARD_MS)
   await card.getByTestId('approval-allow').click()
-  await expect(page.getByTestId('approval-answered').last()).toHaveAttribute(
-    'data-outcome',
-    'allowed',
-  )
+  // The answer leaves its line in the call's details (a closed row today); the card going is what
+  // shows here that it was taken.
+  await expect(card).toHaveCount(0, { timeout: TURN_MS })
 }
 
 /** A case's requests and its Tape's attempts, as JSON under TENON_LIVE_RECORD_DIR. */
@@ -698,8 +698,12 @@ test.describe('live agent · zhipu', () => {
 
         // The thread: both turns, a row per call, the one answered card, no failure.
         await expect(page.getByTestId('user-text')).toHaveText([first, second])
+        await openStepGroups(page)
         expect(await page.getByTestId('tool-row').count()).toBeGreaterThanOrEqual(2)
-        await expect(page.getByTestId('approval-answered')).toHaveText('Allowed (Just this once)')
+        // The Read the card was for is the round's last call; its answer is in its details.
+        await expect(await answeredLine(page.getByTestId('tool-row').last())).toHaveText(
+          'Allowed (Just this once)',
+        )
         await expect(page.getByTestId('failure-card')).toHaveCount(0)
         await expect(page.getByTestId('message-error')).toHaveCount(0)
       } finally {
@@ -1182,6 +1186,7 @@ for (const instance of ZHIPU_INSTANCES) {
         await settles(page, epsilon)
         // A Read in the workspace asks nothing.
         await expect(page.getByTestId('approval-card')).toHaveCount(0)
+        await openStepGroups(page)
         expect(await page.getByTestId('tool-row').count()).toBeGreaterThanOrEqual(1)
         await expect(page.getByTestId('failure-card')).toHaveCount(0)
         await expect(page.getByTestId('message-error')).toHaveCount(0)

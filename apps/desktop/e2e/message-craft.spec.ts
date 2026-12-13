@@ -5,6 +5,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
+import { openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { allowCard } from './helpers/navigation.js'
 import {
@@ -341,29 +342,23 @@ const STATUS: Record<
   {
     thinking: string
     writing: string
-    working: RegExp
-    thinkingLive: RegExp
     took: string
   }
 > = {
   en: {
     thinking: 'Thinking…',
     writing: 'Writing…',
-    working: /^Working · \d+s$/,
-    thinkingLive: /Thinking · \d+s/,
     took: 'Thought for',
   },
   'zh-CN': {
     thinking: '思考中…',
     writing: '撰写中…',
-    working: /^正在干活 · \d+ 秒$/,
-    thinkingLive: /思考中 · \d+ 秒/,
     took: '思考了',
   },
 }
 
 for (const locale of ['en', 'zh-CN'] as const) {
-  test(`the status line follows the Run: 思考中 before anything comes, then the thinking block alone says it, then 撰写中, then gone with the Run (${locale})`, async () => {
+  test(`the status line follows the Run: 思考中 before anything comes, then the thinking group alone says it, then 撰写中, then gone with the Run (${locale})`, async () => {
     const copy = STATUS[locale]
     const beforeAnything = deferred()
     const afterThinking = deferred()
@@ -401,27 +396,26 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await expect(line.getByTestId('status-phrase')).toHaveText(copy.thinking)
       await expect(line.getByTestId('status-phrase')).toHaveAttribute('aria-hidden', 'true')
       beforeAnything.resolve()
-      // Thinking, held: the block, still the tail, says so with its time; the line steps aside, so
-      // 「思考中」 is on screen once, not twice.
-      const block = page.getByTestId('thinking-block')
-      await expect(block).toHaveAttribute('data-live', 'true')
-      await expect(block.getByTestId('thinking-toggle')).toContainText(copy.thinkingLive)
+      // Thinking, held: the group, still going with the thinking as its tail, says so on its own
+      // line; the status line steps aside, so 「思考中」 is on screen once, not twice.
+      const group = page.getByTestId('step-group')
+      await expect(group).toHaveAttribute('data-state', 'running')
+      await expect(group.getByTestId('step-group-line')).toHaveText(copy.thinking)
       await expect(line).toHaveCount(0)
-      await expect(page.getByText(copy.thinking, { exact: true })).toHaveCount(0)
-      // The chevron pulses; the words hold still (at the pulse's low they did not read).
-      expect(await block.getByTestId('thinking-label').evaluate(animationOf)).toBe('none')
-      expect(await block.getByTestId('thinking-toggle').locator('svg').evaluate(animationOf)).toBe(
-        'ebb',
-      )
+      const word = page.getByText(copy.thinking, { exact: true })
+      await expect(word).toHaveCount(1)
+      // The dot pulses; the words hold still (at the pulse's low they did not read).
+      expect(await word.evaluate(animationOf)).toBe('none')
+      expect(await group.getByTestId('step-group-dot').evaluate(animationOf)).toBe('ebb')
 
       afterThinking.resolve()
       await expect(line).toHaveAttribute('data-state', 'writing')
       await expect(line).toHaveText(copy.writing)
       // The line sits under the latest turn, and is a status region for a screen reader.
       expect(await line.evaluate((el) => el.tagName)).toBe('OUTPUT')
-      // Text came after the thinking: it is no longer going, and says how long it took.
-      await expect(block).toHaveAttribute('data-live', 'false')
-      await expect(block.getByTestId('thinking-toggle')).toContainText(copy.took)
+      // Text came after the thinking: the group is no longer going, and says how long it took.
+      await expect(group).toHaveAttribute('data-state', 'done')
+      await expect(group.getByTestId('step-group-line')).toContainText(copy.took)
 
       afterText.resolve()
       await expect(page.getByTestId('assistant-text')).toHaveText(
@@ -435,8 +429,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
     }
   })
 
-  test(`the status line says 正在干活 with a running count while a task works (${locale})`, async () => {
-    const copy = STATUS[locale]
+  test(`a running group, not the status line, says it is working, and counts from 8 s (${locale})`, async () => {
     const hold = deferred()
     tree = makeFolderTree('message-craft-working', { 'notes.txt': 'alpha\n' })
     fake = await startFakeAnthropic({
@@ -457,15 +450,20 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await startTask(app, page, tree.real)
       await send(page, 'read notes.txt')
       const line = page.getByTestId('status-line')
+      // The read is done and the model has not answered: the call is a group still going, drawn as
+      // its own row, and the status line steps aside for it.
       await expect(page.getByTestId('tool-row')).toHaveCount(1)
-      await expect(line).toHaveAttribute('data-state', 'working')
-      await expect(line).toHaveText(copy.working)
-      // It counts: a second later it is not at zero.
-      await expect(line.getByTestId('status-elapsed')).toHaveText(/[1-9]/, { timeout: 5000 })
+      const group = page.getByTestId('step-group')
+      await expect(group).toHaveAttribute('data-state', 'running')
+      await expect(line).toHaveCount(0)
+      // It counts, from 8 s on: before that nothing says how long.
+      const seconds = group.getByTestId('step-group-seconds')
+      await expect(seconds).toHaveText(/^\d+(s| 秒)$/, { timeout: 15_000 })
       // A screen reader hears the words, never the counter ticking.
-      await expect(line.getByTestId('status-elapsed')).toHaveAttribute('aria-hidden', 'true')
+      await expect(seconds).toHaveAttribute('aria-hidden', 'true')
       hold.resolve()
       await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
+      await expect(group).toHaveAttribute('data-state', 'done')
       await expect(line).toHaveCount(0)
     } finally {
       await app.close()
@@ -490,7 +488,10 @@ for (const locale of ['en', 'zh-CN'] as const) {
       await allowCard(page)
       await expect.poll(() => existsSync(join(ws, 'started.txt'))).toBe(true)
       const line = page.getByTestId('status-line')
-      await expect(line).toHaveAttribute('data-state', 'working')
+      // The command runs: its group is going, and says so itself (no status line meanwhile).
+      const group = page.getByTestId('step-group')
+      await expect(group).toHaveAttribute('data-state', 'running')
+      await expect(line).toHaveCount(0)
       // Every state the line takes from here on, as drawn: the Run closes as long after the click
       // as the command's kill takes (SIGTERM, a grace, SIGKILL), which a poll could miss.
       await page.evaluate(() => {
@@ -507,12 +508,15 @@ for (const locale of ['en', 'zh-CN'] as const) {
         })
       })
       await page.getByTestId('composer-stop').click()
+      // The Run has closed once the group is done.
+      await expect(group).toHaveAttribute('data-state', 'done')
       await expect(line).toHaveCount(0)
       const seen = await page.evaluate(
         () => (window as unknown as { statusSeen: [string | null, string][] }).statusSeen,
       )
       // 02 §模型菜单与输入框「停止与发送」: what the stop did is on the failure card, 「不另加文案」. The
-      // line never says anything about stopping; it said it was working, then went.
+      // status line never says anything about stopping: it was not there while the group worked, and
+      // if it shows at all as the Run closes, it is only the working line it was before.
       expect(seen.map(([state]) => state).filter((state) => state !== 'working')).toEqual([])
     } finally {
       await app.close()
@@ -520,7 +524,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
   })
 }
 
-test('a thinking block shows a chevron that turns when it opens, and its text sits behind a rule', async () => {
+test('a thinking row shows a chevron that turns when it opens, and its text sits in the group’s box', async () => {
   fake = await startFakeAnthropic({
     replies: [
       {
@@ -537,8 +541,9 @@ test('a thinking block shows a chevron that turns when it opens, and its text si
   const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
   try {
     await send(page, 'a question')
-    const toggle = page.getByTestId('thinking-toggle')
     await expect(page.getByTestId('assistant-text')).toHaveText('Answer.')
+    await openStepGroups(page)
+    const toggle = page.getByTestId('thinking-toggle')
     const chevron = toggle.locator('svg')
     await expect(chevron).toHaveCount(1)
     // Tailwind turns it with the `rotate` property, not `transform`.
@@ -550,12 +555,11 @@ test('a thinking block shows a chevron that turns when it opens, and its text si
     await expect.poll(turn).toBe('90deg')
     const text = page.getByTestId('thinking-text')
     await expect(text).toHaveText('Short thought. Then more.')
-    const rule = await text.evaluate((el) => ({
-      width: getComputedStyle(el).borderLeftWidth,
-      indent: getComputedStyle(el).paddingLeft,
-    }))
-    expect(Number.parseFloat(rule.width)).toBeGreaterThan(0)
-    expect(Number.parseFloat(rule.indent)).toBeGreaterThan(0)
+    // The text is a row of the group's thin rounded box, which draws the rule around it.
+    const box = page.getByTestId('step-group-box')
+    await expect(box.getByTestId('thinking-text')).toHaveCount(1)
+    const border = await box.evaluate((el) => getComputedStyle(el).borderTopWidth)
+    expect(Number.parseFloat(border)).toBeGreaterThan(0)
   } finally {
     await app.close()
   }

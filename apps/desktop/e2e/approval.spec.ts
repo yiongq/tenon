@@ -4,6 +4,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { COUNT_ROUTES, routeCalls } from './helpers/navigation.js'
+import { answeredLine, openStepGroups, openToolRow, rowOf } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   callsReply,
@@ -22,8 +23,9 @@ import type { FolderTree } from './helpers/tools.js'
 
 /**
  * The minimal approval card in the real shell (spec 02 §最小审批卡; plan step 20: 旧 214, 旧 97,
- * 旧 21 e2e): a task-profile Read outside the workspace stops on a card under its own ToolRow, the
- * answer collapses it, and the collapsed line is redrawn from the Tape after a restart. Also the
+ * 旧 21 e2e): a task-profile Read outside the workspace stops on a card under the step group that
+ * holds it (stream-progress §步骤组「等你处理」), the answer leaves its line in that call's details
+ * (opened by a click), and the line is redrawn from the Tape after a restart. Also the
  * queued rows and the click guard (F6), Esc and the default focus (H3), and an allow the
  * re-judgement tightens into a block (F3).
  */
@@ -52,6 +54,8 @@ const COPY = {
     once: '只这一次',
     allowed: '已允许（只这一次）',
     hint: '发送会取消上面待批的操作。',
+    needsYou: '需要你处理',
+    notRun: (path: string) => `没执行：读取 ${path}`,
   },
   en: {
     read: (path: string) => `Read ${path}`,
@@ -62,6 +66,8 @@ const COPY = {
     once: 'Just this once',
     allowed: 'Allowed (Just this once)',
     hint: 'Sending cancels the operation waiting above.',
+    needsYou: 'Needs you',
+    notRun: (path: string) => `Not run: Read ${path}`,
   },
 } as const
 
@@ -102,29 +108,38 @@ for (const locale of ['zh-CN', 'en'] as const) {
       expect(pending.callKey).toBe(anchor)
       expect(pending.allowScope).toBe('once')
 
-      // Under the row whose callKey is the anchor — the outside read, not the one before it.
+      // The group holding the call waits: its one line says so, and the card is under it.
+      const group = page.getByTestId('step-group')
+      await expect(group).toHaveCount(1)
+      await expect(group).toHaveAttribute('data-state', 'waiting')
+      await expect(group.getByTestId('step-group-line')).toHaveText(copy.needsYou)
+      await expect(group.getByTestId('approval-card')).toHaveCount(1)
+      // Opened: both reads are rows, the one whose callKey is the anchor — the outside read, not
+      // the one before it — is the waiting one; no row holds the card (it is the group's).
+      await openStepGroups(page)
       const rows = page.getByTestId('tool-row')
       await expect(rows).toHaveCount(2)
-      const anchored = page.locator(`[data-testid="tool-row"][data-call-key="${anchor}"]`)
+      const anchored = rowOf(page, anchor)
+      await expect(rows.nth(1)).toHaveAttribute('data-call-key', anchor)
+      await expect(anchored).toHaveAttribute('data-status', 'waiting')
       await expect(anchored.getByTestId('tool-row-line')).toHaveText(copy.read(outside))
-      await expect(anchored.getByTestId('approval-card')).toHaveCount(1)
-      await expect(rows.first().getByTestId('approval-card')).toHaveCount(0)
+      await expect(rows.getByTestId('approval-card')).toHaveCount(0)
       // The workspace root sits under a link, and so does the path the model gave: the read inside
       // it ran without asking, and the card names the file by its real path.
       await expect(rows.first().getByTestId('tool-row-line')).toHaveText(copy.readDone(inside))
-      await expect(anchored.getByTestId('approval-object')).toHaveText(realOutside)
-      await expect(anchored.getByTestId('approval-reason')).toHaveText(copy.reason)
-      await expect(anchored.getByTestId('approval-undo')).toHaveText(copy.undo)
-      await expect(anchored.getByTestId('approval-allow')).toHaveText(copy.allow)
-      await expect(anchored.getByTestId('approval-scope')).toHaveCount(0)
-      await expect(anchored.getByTestId('reversibility-scale')).toHaveCount(0)
+      await expect(card.getByTestId('approval-object')).toHaveText(realOutside)
+      await expect(card.getByTestId('approval-reason')).toHaveText(copy.reason)
+      await expect(card.getByTestId('approval-undo')).toHaveText(copy.undo)
+      await expect(card.getByTestId('approval-allow')).toHaveText(copy.allow)
+      await expect(card.getByTestId('approval-scope')).toHaveCount(0)
+      await expect(card.getByTestId('reversibility-scale')).toHaveCount(0)
       // Nothing of the outside file went out yet: one request so far.
       expect(server.requests).toHaveLength(1)
 
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-      await anchored.getByTestId('approval-allow').click()
-      // One line: the result and the scope, then the path.
-      const answered = anchored.getByTestId('approval-answered')
+      await card.getByTestId('approval-allow').click()
+      // One line in the call's details: the result and the scope, then the path.
+      const answered = await answeredLine(anchored)
       await expect(answered).toHaveAttribute('data-outcome', 'allowed')
       await expect(answered).toHaveText(`${copy.allowed} · ${realOutside}`)
       await expect(page.getByTestId('approval-card')).toHaveCount(0)
@@ -139,13 +154,18 @@ for (const locale of ['zh-CN', 'en'] as const) {
     const second = await launchTenon({ userData, env: providerEnv(server.baseURL) })
     try {
       const { page } = second
-      // Restored from the Tape: the same row by its callKey, the same collapsed line.
-      const anchored = page.locator(`[data-testid="tool-row"][data-call-key="${anchor}"]`)
-      const answered = anchored.getByTestId('approval-answered')
+      // Restored from the Tape: a finished group, closed; opened, the same row by its callKey
+      // with the same answered line in its details.
+      await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'done')
+      await openStepGroups(page)
+      const anchored = rowOf(page, anchor)
+      const answered = await answeredLine(anchored)
       await expect(answered).toHaveAttribute('data-outcome', 'allowed')
       await expect(answered).toHaveText(`${copy.allowed} · ${realOutside}`)
       await expect(page.getByTestId('approval-card')).toHaveCount(0)
       await expect(page.getByTestId('approval-answered')).toHaveCount(1)
+      // The read inside the workspace never asked, so its details hold no answer.
+      await expect(await answeredLine(page.getByTestId('tool-row').first())).toHaveCount(0)
     } finally {
       await second.app.close()
     }
@@ -202,7 +222,8 @@ test('one card per requestId: a redelivery neither doubles it nor re-arms it, an
     await expect(card).toHaveAttribute('data-request-id', requestId)
     // Not a new card, so the guard a new one gets is not armed again: this click answers it.
     await card.getByTestId('approval-allow').click()
-    const answered = page.getByTestId('approval-answered')
+    // The one call, once it is no longer waiting, is a row of its own: its details hold the answer.
+    const answered = await answeredLine(page.getByTestId('tool-row'))
     await expect(answered).toHaveAttribute('data-outcome', 'allowed')
     await expect(answered).toHaveText('Allowed (Just this once)')
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Done reading.')
@@ -211,7 +232,7 @@ test('one card per requestId: a redelivery neither doubles it nor re-arms it, an
     expect(bodies).toHaveLength(2)
     expect(bodies[1]?.model).toBe(bodies[0]?.model)
 
-    // Answered: the same requestId again brings no card back, and the line stays collapsed.
+    // Answered: the same requestId again brings no card back, and the answer stays as it was.
     await redeliver(app, pending.card)
     await page.waitForTimeout(300)
     await expect(card).toHaveCount(0)
@@ -261,9 +282,13 @@ test('with a card waiting the composer warns that sending cancels it, and sendin
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Something')
     await expect(card).toHaveCount(0)
     await expect(hint).toHaveCount(0)
-    // The call closed as superseded, without a collapsed answer line.
-    const row = page.locator(`[data-testid="tool-row"][data-call-key="${callKey}"]`)
-    await expect(row.getByTestId('tool-row-closure')).toHaveText('没有执行：你发了新消息。')
+    // The call closed as superseded, and is the one call of its group: its own row, whose line
+    // says 「没执行」 (the reason, 「你发了新消息」, is the closure a lone not-run row no longer writes).
+    const row = rowOf(page, callKey)
+    await expect(row.getByTestId('tool-row-line')).toHaveText(COPY['zh-CN'].notRun(outside))
+    await expect(row.getByTestId('tool-row-closure')).toHaveCount(0)
+    // Nothing was answered: opened, its details hold no answered line.
+    await openToolRow(row)
     await expect(row.getByTestId('approval-answered')).toHaveCount(0)
     hold.resolve()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Something else.')
@@ -317,9 +342,13 @@ test('the batch’s later call waits as a queued row under the card, and a click
     await expect(queued).toHaveCount(1)
     await expect(queued).toHaveText(`${later}Queued`)
     await expect(queued.locator('button')).toHaveCount(0)
-    // The queued row under the card stands for it: no row of its own claiming it runs.
+    // The queued row under the card stands for it: the group draws no row of its own for it, so
+    // none claims it runs. Opened, the group has the one row it waits on.
+    await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'waiting')
+    await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
     await expect(rows).toHaveCount(1)
+    await expect(rows.first().getByTestId('tool-row-line')).toHaveText(`Read ${outside}`)
     await expect(page.getByText('Running…')).toHaveCount(0)
 
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
@@ -363,18 +392,27 @@ test('presentation-r1 验收 4: deny leaves one line; later calls of the batch r
     // A new card does not take the focus.
     await expect(page.getByTestId('composer-input')).toBeFocused()
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    // Keyboard focus coming into the card from its row lands on 「允许」, not on the first button
-    // Tab reaches (「拒绝」): the card is not irreversible.
+    // Keyboard focus coming into the card from the group's line above it lands on 「允许」, not on
+    // the first button Tab reaches (「拒绝」): the card is not irreversible.
     const rows = page.getByTestId('tool-row')
-    await rows.first().getByTestId('tool-row-line').focus()
+    await page.getByTestId('step-group-line').focus()
     await page.keyboard.press('Tab')
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     await page.keyboard.press('Escape')
 
-    const answered = page.getByTestId('approval-answered')
+    await expect(card).toHaveCount(0)
+    // Nothing of the batch went on: the group's one line says the first step and how many more did
+    // not run (§步骤组「做完」), and opened it has a row for each.
+    const group = page.getByTestId('step-group')
+    await expect(group).toHaveAttribute('data-state', 'done')
+    await expect(group.getByTestId('step-group-summary')).toHaveText(
+      `Not run: Read ${outside}, 1 more step not run`,
+    )
+    await openStepGroups(page)
+    // The answer is in the denied call's details.
+    const answered = await answeredLine(rows.first())
     await expect(answered).toHaveAttribute('data-outcome', 'denied')
     await expect(answered).toHaveText('Denied · this round stops here')
-    await expect(card).toHaveCount(0)
     // The one queued behind it closes with it and did not run (§最小审批卡「排队行」).
     await expect(rows).toHaveCount(2)
     await expect(rows.nth(1).getByTestId('tool-row-closure')).toHaveText('Not run')
@@ -399,11 +437,12 @@ test('presentation-r1 验收 4: deny leaves one line; later calls of the batch r
   try {
     const { page } = second
     const rows = page.getByTestId('tool-row')
+    await openStepGroups(page)
     await expect(rows).toHaveCount(2)
     await expect(rows.first().getByTestId('tool-row-closure')).toHaveCount(0)
     await expect(page.getByTestId('failure-card')).toHaveCount(0)
     await expect(rows.nth(1).getByTestId('tool-row-closure')).toHaveText('Not run')
-    await expect(page.getByTestId('approval-answered')).toHaveText('Denied · this round stops here')
+    await expect(await answeredLine(rows.first())).toHaveText('Denied · this round stops here')
   } finally {
     await second.app.close()
   }
@@ -430,8 +469,11 @@ test('presentation-r1 验收 4: a denied card is the only feedback: no closure l
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await card.getByTestId('approval-deny').click()
     await expect(page.getByTestId('failure-card')).toHaveCount(0)
-    await expect(page.getByTestId('tool-row').getByTestId('tool-row-closure')).toHaveCount(0)
-    await expect(page.getByTestId('approval-answered')).toHaveText('Denied · this round stops here')
+    // The one call is a row of its own that says it did not run, and writes no closure under it.
+    const row = page.getByTestId('tool-row')
+    await expect(row.getByTestId('tool-row-line')).toHaveText(COPY.en.notRun(outside))
+    await expect(row.getByTestId('tool-row-closure')).toHaveCount(0)
+    await expect(await answeredLine(row)).toHaveText('Denied · this round stops here')
   } finally {
     await app.close()
   }
@@ -495,7 +537,9 @@ test('presentation-r1 验收 5: a tightened re-judgement shows the same one-line
     const { page } = second
     const row = page.locator(`[data-testid="tool-row"][data-call-key="${callKey}"]`)
     await expect(row.getByTestId('blocked-notice')).toHaveText(notice)
-    // Redrawn from `approval.outcome: 'denied-on-rejudge'`: no collapsed line (不留塌行).
+    // Redrawn from `approval.outcome: 'denied-on-rejudge'`: no answered line, the row opened too
+    // (不留塌行).
+    await openToolRow(row)
     await expect(page.getByTestId('approval-answered')).toHaveCount(0)
   } finally {
     await second.app.close()
@@ -521,9 +565,14 @@ test('⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which 
   try {
     await startTask(app, page, join(folders.real, 'ws'))
     await send(page, 'read x and y')
-    const rows = page.getByTestId('tool-row')
-    const card = rows.first().getByTestId('approval-card')
+    const card = page.getByTestId('approval-card')
     await expect(card).toHaveCount(1)
+    const firstRequest = await card.getAttribute('data-request-id')
+    // The group is open for the whole test: x's row is the one before the card, and y, queued
+    // behind it, has no row until its turn.
+    await openStepGroups(page)
+    const rows = page.getByTestId('tool-row')
+    await expect(rows).toHaveCount(1)
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     // A click on the card's text focuses the card and nothing else: only focus coming in by keyboard
     // moves to the default button.
@@ -534,14 +583,17 @@ test('⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which 
     await page.keyboard.press('Tab')
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(rows.first().getByTestId('approval-answered')).toHaveAttribute(
-      'data-outcome',
-      'allowed',
-    )
+    await expect(await answeredLine(rows.first())).toHaveAttribute('data-outcome', 'allowed')
 
-    // The answer's Run read x and stopped on y's card, the next call of the same batch.
-    const next = rows.nth(1).getByTestId('approval-card')
+    // The answer's Run read x and stopped on y's card, the next call of the same batch: a new card
+    // (another requestId) under the same group, whose second row is y's, waiting.
+    const next = page.locator(
+      `[data-testid="approval-card"]:not([data-request-id="${firstRequest ?? ''}"])`,
+    )
     await expect(next).toHaveCount(1)
+    await expect(page.getByTestId('approval-card')).toHaveCount(1)
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(1)).toHaveAttribute('data-status', 'waiting')
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await rows.nth(1).getByTestId('tool-row-line').focus()
     await page.keyboard.press('Tab')
@@ -558,10 +610,7 @@ test('⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which 
     })
     await expect(next.getByTestId('approval-deny')).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(rows.nth(1).getByTestId('approval-answered')).toHaveAttribute(
-      'data-outcome',
-      'denied',
-    )
+    await expect(await answeredLine(rows.nth(1))).toHaveAttribute('data-outcome', 'denied')
     await expect(page.getByTestId('failure-card')).toHaveCount(0)
     // y never went out: the one request was the batch's own.
     expect(server.requests).toHaveLength(1)
@@ -597,7 +646,8 @@ test('presentation-r1 验收 2: the card escapes its object path without repeati
     await expect(card.getByTestId('approval-reason')).toHaveText(
       'This path or command contains invisible characters. They are marked so you can check it first.',
     )
-    // The row above it reads the same (toolSentence escapes its slot).
+    // The group's row reads the same (toolSentence escapes its slot).
+    await openStepGroups(page)
     await expect(page.getByTestId('tool-row-line')).toHaveText(COPY.en.read(shown))
   } finally {
     await app.close()
@@ -678,6 +728,7 @@ test('an allow the re-judgement tightens leaves no collapsed 「已允许」 lin
     // so a line the response makes can land after the closure: an empty look right after the
     // closure proves nothing. Look once the response has surely landed.
     await page.waitForTimeout(RESPONSE_LANDED_MS)
+    await openToolRow(page.getByTestId('tool-row'))
     await expect(page.getByTestId('approval-answered')).toHaveCount(0)
   } finally {
     await app.close()
@@ -706,14 +757,14 @@ test('a stale answer’s new card under the same row starts afresh: the old 「�
   try {
     await startTask(app, page, join(folders.real, 'ws'))
     await send(page, 'read x')
-    const row = page.getByTestId('tool-row').first()
-    const card = row.getByTestId('approval-card')
+    const line = page.getByTestId('step-group-line')
+    const card = page.getByTestId('approval-card')
     await expect(card.getByTestId('approval-object')).toHaveText(
       join(folders.real, 'outside', 'x.txt'),
     )
     const first = await card.getAttribute('data-request-id')
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    await row.getByTestId('tool-row-line').focus()
+    await line.focus()
     await page.keyboard.press('Tab')
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     // The path now resolves elsewhere: the answer's re-judgement asks again, about the new file.
@@ -731,7 +782,10 @@ test('a stale answer’s new card under the same row starts afresh: the old 「�
     await page.keyboard.press('Enter')
     await page.waitForTimeout(300)
     await expect(card).toHaveCount(1)
-    await expect(row.getByTestId('approval-answered')).toHaveCount(0)
+    // The call still waits, and nothing was answered: opened, its details hold no answered line.
+    await openStepGroups(page)
+    await expect(page.getByTestId('tool-row')).toHaveCount(1)
+    await expect(await answeredLine(page.getByTestId('tool-row'))).toHaveCount(0)
     expect(server.requests).toHaveLength(1)
   } finally {
     await app.close()

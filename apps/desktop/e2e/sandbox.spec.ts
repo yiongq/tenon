@@ -9,6 +9,7 @@ import { test, expect } from './helpers/test.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { closeSettings } from './helpers/connectors.js'
 import { PAST_CLICK_GUARD_MS } from './helpers/navigation.js'
+import { answeredLine, openStepGroups } from './helpers/steps.js'
 import {
   bashCall,
   callsReply,
@@ -253,7 +254,11 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await page.getByTestId('approval-deny').click()
       // A denied card ends the round; nothing runs and the model is not asked again.
-      await expect(page.getByTestId('approval-answered')).toHaveAttribute('data-outcome', 'denied')
+      // The one call did not run: its own row, with the answer in its details.
+      await expect(await answeredLine(page.getByTestId('tool-row'))).toHaveAttribute(
+        'data-outcome',
+        'denied',
+      )
       expect(fake.requests).toHaveLength(1)
     } finally {
       await app.close()
@@ -377,11 +382,23 @@ test('04 验收 32: 允许这条命令下次不受限制地运行一次 runs not
     // that outlived its use would bind again here and pause on a second elevated card.
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Finished.')
     expect(readFileSync(runs, 'utf8')).toBe('run\nrun\nrun\n')
+    // The first call is a group of its own (the reply's text ends it) and so its own row, whose
+    // receipt sits in it. The two calls after the resend are one group: its receipts hang under its
+    // line, one for the call that ran in the sandbox again, none for the elevated one.
+    await expect(page.getByTestId('step-group')).toHaveCount(2)
+    await expect(page.getByTestId('sandbox-notice')).toHaveCount(2)
+    await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
     await expect(rows).toHaveCount(3)
     await expect(rows.nth(0).getByTestId('sandbox-notice')).toBeVisible()
-    await expect(rows.nth(1).getByTestId('sandbox-notice')).toHaveCount(0)
-    await expect(rows.nth(2).getByTestId('sandbox-notice')).toBeVisible()
+    const receipts = page.getByTestId('step-group').nth(1).getByTestId('step-receipts')
+    await expect(receipts.getByTestId('sandbox-notice')).toHaveCount(1)
+    const elevated = await rows.nth(1).getAttribute('data-call-key')
+    const again = await rows.nth(2).getAttribute('data-call-key')
+    await expect(receipts.locator(`[data-call-key="${elevated ?? ''}"]`)).toHaveCount(0)
+    await expect(
+      receipts.locator(`[data-call-key="${again ?? ''}"]`).getByTestId('sandbox-notice'),
+    ).toBeVisible()
     expect(
       sandboxFacts(userData, 'tool/permission_decided')
         .filter((p) => p['rejudge'] === undefined)

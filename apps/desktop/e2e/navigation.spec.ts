@@ -12,6 +12,7 @@ import {
   routeCalls,
   waitingSessions,
 } from './helpers/navigation.js'
+import { answeredLine } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   callsReply,
@@ -175,8 +176,10 @@ test('paused on a card, New leaves at once; the banner’s 「回去」 makes th
     // The banner never lists the session on screen: its card is right here.
     await expect(page.getByTestId('pending-banner')).toHaveCount(0)
     await allowCard(page)
-    await expect(page.getByTestId('approval-answered')).toHaveAttribute('data-outcome', 'allowed')
-    await expect(page.getByTestId('approval-answered')).toHaveText('Allowed (Just this once)')
+    // The answer is in the one call's details, which a click opens.
+    const answered = await answeredLine(page.getByTestId('tool-row'))
+    await expect(answered).toHaveAttribute('data-outcome', 'allowed')
+    await expect(answered).toHaveText('Allowed (Just this once)')
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Resumed')
 
     // The resumed Run is not the thread's own (no adapter opened it); main says it runs, so New asks.

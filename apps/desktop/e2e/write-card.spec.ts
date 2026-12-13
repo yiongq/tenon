@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
+import { answeredLine, openStepGroups, openToolRow, rowOf } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   bashCall,
@@ -91,9 +92,10 @@ test('a Write card outlives a restart as one card, and 「允许」 then writes 
   const second = await launchTenon({ userData, env: providerEnv(server.baseURL) })
   try {
     const { page } = second
-    // The same card, once, under the same call's row.
-    const row = page.locator(`[data-testid="tool-row"][data-call-key="${callKey}"]`)
-    const card = row.getByTestId('approval-card')
+    // The same card, once, under the group that holds the call.
+    const group = page.getByTestId('step-group')
+    await expect(group).toHaveAttribute('data-state', 'waiting')
+    const card = group.getByTestId('approval-card')
     await expect(page.getByTestId('approval-card')).toHaveCount(1)
     await expect(card).toHaveAttribute('data-request-id', requestId)
     expect(contentOf(file)).toBeNull()
@@ -104,7 +106,9 @@ test('a Write card outlives a restart as one card, and 「允许」 then writes 
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Written.')
     expect(contentOf(file)).toBe('hello\n')
     await expect(page.getByTestId('approval-card')).toHaveCount(0)
-    await expect(row.getByTestId('approval-answered')).toHaveText('Allowed (This session)')
+    // Written, the one call is a row of its own, the same call by its key; the answer is in its details.
+    const row = rowOf(page, callKey)
+    await expect(await answeredLine(row)).toHaveText('Allowed (This session)')
     // The resumed request went to the paused Run's provider (this fake endpoint) and model, with the
     // Write's result in it.
     const bodies = server.requests.map((request) => request.body as { model: string })
@@ -116,7 +120,7 @@ test('a Write card outlives a restart as one card, and 「允许」 then writes 
     // The result hangs under the call the card was for: the same key, `<runId>:<requestSeq>:<i>` of
     // the paused Run, not a new row of the resumed one.
     await expect(page.getByTestId('tool-row')).toHaveCount(1)
-    await row.getByTestId('tool-row-line').click()
+    await openToolRow(row)
     await expect(row.getByTestId('tool-row-details').locator('pre').last()).toHaveText(
       `Created ${file}.`,
     )
@@ -163,33 +167,38 @@ test('two writes in one reply: the second waits as a 「排队中」 row, then b
     await expect(queued).toHaveCount(1)
     await expect(queued).toHaveText(`${b}排队中`)
     await expect(queued.locator('button')).toHaveCount(0)
+    // The group draws one row, for the call the card is on.
+    await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'waiting')
+    await openStepGroups(page)
     await expect(page.getByTestId('tool-row')).toHaveCount(1)
 
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     // b's card must be clicked inside APPROVAL_CLICK_GUARD_MS of appearing. Playwright notices a
     // new element by polling over animation frames, which sandbox-macos throttles past the whole
     // guard, so the page clicks it itself, from a MutationObserver, the moment it is inserted.
-    await page.evaluate(() => {
+    await page.evaluate((firstRequestId) => {
       const state = globalThis as unknown as { guardedClick: boolean }
       state.guardedClick = false
       new MutationObserver((_records, observer) => {
-        const allow = document
-          .querySelectorAll('[data-testid="tool-row"]')[1]
-          ?.querySelector<HTMLElement>(
-            '[data-testid="approval-card"] [data-testid="approval-allow"]',
-          )
-        if (allow === null || allow === undefined) return
+        const allow = document.querySelector<HTMLElement>(
+          `[data-testid="approval-card"]:not([data-request-id="${firstRequestId}"]) [data-testid="approval-allow"]`,
+        )
+        if (allow === null) return
         observer.disconnect()
         allow.click()
         state.guardedClick = true
       }).observe(document.body, { childList: true, subtree: true })
-    })
+    }, first.card.requestId)
     await card.getByTestId('approval-allow').click()
-    // a is written; b's card comes up under its own row, a new requestId, and the click it got on
-    // arrival is ignored.
+    // a is written; b's card comes up under the group, a new requestId, and the click it got on
+    // arrival is ignored. The group's second row is b's, waiting.
     const rows = page.getByTestId('tool-row')
-    const next = rows.nth(1).getByTestId('approval-card')
+    const next = page.locator(
+      `[data-testid="approval-card"]:not([data-request-id="${first.card.requestId}"])`,
+    )
     await expect(next).toHaveCount(1)
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(1)).toHaveAttribute('data-status', 'waiting')
     await expect
       .poll(() =>
         page.evaluate(() => (globalThis as unknown as { guardedClick: boolean }).guardedClick),
@@ -197,10 +206,9 @@ test('two writes in one reply: the second waits as a 「排队中」 row, then b
       .toBe(true)
     await page.waitForTimeout(150)
     await expect(next).toHaveCount(1)
-    await expect(next).not.toHaveAttribute('data-request-id', first.card.requestId)
     expect(contentOf(a)).toBe('A\n')
     await expect(page.getByTestId('approval-queued-row')).toHaveCount(0)
-    await expect(rows.nth(1).getByTestId('approval-answered')).toHaveCount(0)
+    await expect(await answeredLine(rows.nth(1))).toHaveCount(0)
     expect(contentOf(b)).toBeNull()
     expect(server.requests).toHaveLength(1)
 
@@ -208,7 +216,9 @@ test('two writes in one reply: the second waits as a 「排队中」 row, then b
     await next.getByTestId('approval-allow').click()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Both written.')
     expect(contentOf(b)).toBe('B\n')
-    await expect(page.getByTestId('approval-answered')).toHaveCount(2)
+    // Both calls carry their answer, in their own details (one row is open at a time).
+    await expect(await answeredLine(rows.nth(0))).toBeVisible()
+    await expect(await answeredLine(rows.nth(1))).toBeVisible()
     expect(server.requests).toHaveLength(2)
   } finally {
     await app.close()
@@ -239,13 +249,13 @@ test('two writes in one reply: denying the first turns the stacked row 「未执
 
     await expect(page.getByTestId('failure-card')).toHaveCount(0)
     await expect(card).toHaveCount(0)
+    // Neither call ran: the group is done, and opened it has a row for each.
+    await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'done')
+    await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
     await expect(rows).toHaveCount(2)
-    await expect(rows.first().getByTestId('approval-answered')).toHaveAttribute(
-      'data-outcome',
-      'denied',
-    )
     await expect(rows.nth(1).getByTestId('tool-row-closure')).toHaveText('未执行')
+    await expect(await answeredLine(rows.first())).toHaveAttribute('data-outcome', 'denied')
     await expect(page.getByTestId('approval-queued-row')).toHaveCount(0)
     expect(contentOf(a)).toBeNull()
     expect(contentOf(b)).toBeNull()
@@ -308,19 +318,24 @@ test('presentation-r1 验收 3: a workspace Write card: the path, the change col
     expect(contentOf(file)).toBeNull()
 
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    const firstRequest = await card.getAttribute('data-request-id')
     await card.getByTestId('approval-allow').click()
-    const rows = page.getByTestId('tool-row')
     // The next Write of the same file runs without a card; the Edit of it asks (the grant is
-    // Write's, for this file).
-    const edit = rows.nth(2).getByTestId('approval-card')
+    // Write's, for this file). The three calls are one group, and the new card is under it.
+    const edit = page.locator(
+      `[data-testid="approval-card"]:not([data-request-id="${firstRequest ?? ''}"])`,
+    )
     await expect(edit).toHaveCount(1)
     expect(contentOf(file)).toBe('v2\n')
+    await expect(page.getByTestId('step-group')).toHaveCount(1)
+    await openStepGroups(page)
+    const rows = page.getByTestId('tool-row')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(2)).toHaveAttribute('data-status', 'waiting')
+    await expect(rows.getByTestId('approval-card')).toHaveCount(0)
     // The tool sentence names the symlink; the receipt must retain the distinct real path (验收 4).
-    await expect(rows.first().getByTestId('approval-answered')).toHaveText(
-      `已允许（本会话） · ${file}`,
-    )
-    await expect(rows.nth(1).getByTestId('approval-answered')).toHaveCount(0)
-    await expect(rows.nth(1).getByTestId('approval-card')).toHaveCount(0)
+    await expect(await answeredLine(rows.first())).toHaveText(`已允许（本会话） · ${file}`)
+    await expect(await answeredLine(rows.nth(1))).toHaveCount(0)
     await expect(rows.nth(1).getByTestId('tool-row-closure')).toHaveCount(0)
 
     // The Edit's change: old_string and new_string, each under its label.
@@ -332,7 +347,10 @@ test('presentation-r1 验收 3: a workspace Write card: the path, the change col
     await edit.getByTestId('approval-allow').click()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Done.')
     expect(contentOf(file)).toBe('v3\n')
-    await expect(page.getByTestId('approval-answered')).toHaveCount(2)
+    // Both asked calls carry their answer; the one that ran without a card has none.
+    await expect(await answeredLine(rows.first())).toBeVisible()
+    await expect(await answeredLine(rows.nth(1))).toHaveCount(0)
+    await expect(await answeredLine(rows.nth(2))).toBeVisible()
     expect(server.requests).toHaveLength(4)
   } finally {
     await app.close()
@@ -363,10 +381,8 @@ test('presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that delete
   try {
     await startTask(app, page, ws)
     const card = page.getByTestId('approval-card')
-    const rowOf = async (): Promise<ReturnType<Page['locator']>> =>
-      page.locator(
-        `[data-testid="tool-row"][data-call-key="${(await waitingApproval(page)).callKey}"]`,
-      )
+    /** The key of the call the card now up is for. */
+    const waitingKey = async (): Promise<string> => (await waitingApproval(page)).callKey
 
     // ① ⏎ on 「允许」 denies.
     await send(page, 'delete a')
@@ -395,46 +411,53 @@ test('presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that delete
       if (await card.evaluate((element) => element.contains(document.activeElement))) break
     }
     await expect(card.getByTestId('approval-deny')).toBeFocused()
-    // From its row, before it, too.
-    const row = await rowOf()
-    await row.getByTestId('tool-row-line').focus()
+    // From the group's line, before it, too.
+    const first = await waitingKey()
+    await page.getByTestId('step-group-line').focus()
     await page.keyboard.press('Tab')
     await expect(card.getByTestId('approval-deny')).toBeFocused()
     // Moved inside the card, the focus stays on 「允许」; ⏎ there still denies.
     await page.keyboard.press('Tab')
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(row.getByTestId('approval-answered')).toHaveAttribute('data-outcome', 'denied')
+    // Denied, the call did not run: its own row (the one call of its group), with the answer in
+    // its details.
+    await expect(await answeredLine(rowOf(page, first))).toHaveAttribute('data-outcome', 'denied')
     await expect(page.getByTestId('failure-card')).toHaveCount(0)
     expect(contentOf(a)).toBe('alpha\n')
 
     // ② ⏎ on the card itself denies.
     await send(page, 'delete a, please')
     await expect(card).toHaveCount(1)
-    const second = await rowOf()
+    const second = await waitingKey()
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await card.getByTestId('approval-title').click()
     await expect(card).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(second.getByTestId('approval-answered')).toHaveAttribute('data-outcome', 'denied')
+    await expect(await answeredLine(rowOf(page, second))).toHaveAttribute('data-outcome', 'denied')
     expect(contentOf(a)).toBe('alpha\n')
     expect(server.requests).toHaveLength(2)
 
     // ③ A click on 「允许」 runs it.
     await send(page, 'delete a, really')
     await expect(card).toHaveCount(1)
-    const third = await rowOf()
+    const third = await waitingKey()
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await card.getByTestId('approval-allow').click()
-    await expect(third.getByTestId('approval-answered')).toHaveText(
-      `已允许（只这一次） · 位于 ${ws}`,
-    )
     await expect.poll(() => contentOf(a)).toBeNull()
 
-    // ④ Space on 「允许」 runs the next one.
-    const fourthRow = page.locator('[data-testid="tool-row"]', { has: card })
+    // ④ Space on 「允许」 runs the next one. Its call joins the third's group (nothing was said
+    // between them): opened, the third's row has the answer, and the fourth's row is the one the
+    // card is for.
     await expect(card).toHaveCount(1)
     await expect(card.getByTestId('approval-object')).toHaveText(`rm b.txt位于 ${ws}`)
+    const fourth = await waitingKey()
+    expect(fourth).not.toBe(third)
+    await openStepGroups(page)
+    await expect(await answeredLine(rowOf(page, third))).toHaveText(
+      `已允许（只这一次） · 位于 ${ws}`,
+    )
+    const fourthRow = rowOf(page, fourth)
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await fourthRow.getByTestId('tool-row-line').focus()
     await page.keyboard.press('Tab')
@@ -444,9 +467,7 @@ test('presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that delete
     await page.keyboard.press('Space')
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Removed.')
     expect(contentOf(b)).toBeNull()
-    await expect(page.getByTestId('approval-answered').last()).toHaveText(
-      `已允许（只这一次） · 位于 ${ws}`,
-    )
+    await expect(await answeredLine(fourthRow)).toHaveText(`已允许（只这一次） · 位于 ${ws}`)
     expect(server.requests).toHaveLength(5)
   } finally {
     await app.close()
@@ -477,6 +498,7 @@ test('a Write card writes a right-to-left override in the file name as a visible
     // a font does not draw is its escape; nothing else differs.
     expect(shown?.replaceAll('\\u{202E}', '‮')).toBe(file)
     expect(shown).not.toContain('‮')
+    await openStepGroups(page)
     await expect(page.getByTestId('tool-row-line')).toHaveText(`Write ${shown ?? ''}`)
   } finally {
     await app.close()
@@ -527,6 +549,9 @@ test('a round with a write allowed and reads after it shows one summary line, af
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await card.getByTestId('approval-allow').click()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('All')
+    // The four calls are one group across both Runs; opened, a row each.
+    await expect(page.getByTestId('step-group')).toHaveCount(1)
+    await openStepGroups(page)
     await expect(page.getByTestId('tool-row')).toHaveCount(4)
     // The second Run is still going: no summary yet.
     await expect(page.getByTestId('turn-summary')).toHaveCount(0)
@@ -624,6 +649,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await send(first.page, 'write today’s note')
       const card = first.page.getByTestId('approval-card')
       await expect(card.getByTestId('approval-object')).toHaveText(path)
+      await openStepGroups(first.page)
       await expect(first.page.getByTestId('tool-row-line')).toHaveText(
         locale === 'en'
           ? `Write ${join(folders.link, 'ws', 'notes', 'today.md')}`
@@ -632,14 +658,14 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await first.page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await card.getByTestId('approval-allow').click()
       await expect(first.page.getByTestId('assistant-text').last()).toHaveText('Written.')
-      await expect(first.page.getByTestId('approval-answered')).toHaveText(expected)
+      await expect(await answeredLine(first.page.getByTestId('tool-row'))).toHaveText(expected)
       expect(contentOf(path)).toBe('today\n')
     } finally {
       await first.app.close()
     }
     const second = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
     try {
-      await expect(second.page.getByTestId('approval-answered')).toHaveText(expected)
+      await expect(await answeredLine(second.page.getByTestId('tool-row'))).toHaveText(expected)
       await expect(second.page.getByTestId('approval-card')).toHaveCount(0)
     } finally {
       await second.app.close()

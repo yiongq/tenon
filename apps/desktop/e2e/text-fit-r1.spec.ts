@@ -10,6 +10,7 @@ import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { PAST_CLICK_GUARD_MS, newChatFromSidebar } from './helpers/navigation.js'
 import { closeSettings, connected, connectorCall, stdioConfig } from './helpers/connectors.js'
 import { createInstance } from './helpers/instances.js'
+import { answeredLine, openStepGroups, openToolRow, rowOf } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { expectSingleLineUnclipped, expectWrappedUnclipped } from './helpers/text-fit.js'
 import {
@@ -58,11 +59,11 @@ async function denyCard(page: Page): Promise<void> {
   await page.waitForTimeout(PAST_CLICK_GUARD_MS)
   await page.getByTestId('approval-deny').click()
   await expect(page.getByTestId('approval-card')).toHaveCount(0)
-  await expect(page.getByTestId('approval-answered').last()).toHaveAttribute(
-    'data-outcome',
-    'denied',
-  )
-  await fitEach(page.getByTestId('approval-answered').last())
+  // The denied call is the one call of its group, so its own row (the latest); the answer is in
+  // its details.
+  const answered = await answeredLine(page.getByTestId('tool-row').last())
+  await expect(answered).toHaveAttribute('data-outcome', 'denied')
+  await fitEach(answered)
 }
 
 /**
@@ -174,8 +175,8 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await page.getByTestId('approval-allow').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('read')
-      // The real path is content even though it sits beside the collapsed interface sentence.
-      await fitEach(page.getByTestId('approval-answered').last(), true)
+      // The real path is content even though it sits beside the interface sentence.
+      await fitEach(await answeredLine(page.getByTestId('tool-row').last()), true)
 
       await send(page, 'edit')
       await fitCard(page)
@@ -190,9 +191,9 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await page.getByTestId('approval-allow').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('edited')
-      await fitEach(page.getByTestId('approval-answered').last(), true)
-      await page.getByTestId('tool-row').last().getByTestId('tool-row-line').click()
-      await fitEach(page.getByTestId('tool-side-effects'))
+      // That row is open already (its answered line is in its details).
+      await fitEach(await answeredLine(page.getByTestId('tool-row').last()), true)
+      await fitEach(page.getByTestId('tool-side-effects').last())
       await fitEach(page.getByTestId('turn-summary').last())
 
       // The URL is denied before a fetch, so this test never contacts the web.
@@ -224,12 +225,14 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await fitCard(page)
       await fitEach(page.getByTestId('approval-server'))
       await fitEach(page.getByTestId('approval-undo'))
+      // The group waits on the card; opened, its row's sentence.
+      await openStepGroups(page)
       await fitEach(page.getByTestId('tool-row-line'), true)
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await page.getByTestId('approval-allow').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('done')
-      await fitEach(page.getByTestId('approval-answered'))
-      await page.getByTestId('tool-row-line').click()
+      // The answered line is in the one call's details, which are open as the group was.
+      await fitEach(await answeredLine(page.getByTestId('tool-row')))
       await fitEach(page.getByTestId('tool-side-effects'))
       await fitEach(page.getByTestId('turn-summary'))
     } finally {
@@ -332,6 +335,9 @@ for (const locale of ['zh-CN', 'en'] as const) {
           endReason: { code: 'step-limit', limit: 20 },
         },
       ])
+      // The fifteen calls are one group (nothing is said between them), drawn as one line; opened,
+      // a row each.
+      await openStepGroups(page)
       const summary = page.getByTestId('turn-summary').last()
       await expect(summary).toHaveText(
         locale === 'en'
@@ -342,7 +348,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       for (const key of ['write', 'command', 'online', 'connector']) {
         const row = page.locator(`[data-testid="tool-row"][data-call-key="${key}"]`)
         // oxlint-disable-next-line no-await-in-loop -- expand one real row at a time
-        await row.getByTestId('tool-row-line').click()
+        await openToolRow(row)
         // oxlint-disable-next-line no-await-in-loop -- its sentence is visible only when expanded
         await fitEach(row.getByTestId('tool-side-effects'))
       }
@@ -439,8 +445,14 @@ for (const locale of ['zh-CN', 'en'] as const) {
           },
         ),
       ])
-      await expect(page.getByTestId('approval-answered')).toHaveCount(3)
-      await fitEach(page.getByTestId('approval-answered'), true, 3)
+      // The four calls are one group; each allowed one's answered line is in its own details.
+      await openStepGroups(page)
+      for (const key of ['allowed-command', 'allowed-search', 'allowed-url']) {
+        // oxlint-disable-next-line no-await-in-loop -- one row open at a time
+        const answered = await answeredLine(rowOf(page, key))
+        // oxlint-disable-next-line no-await-in-loop -- measure the line of the row now open
+        await fitEach(answered, true)
+      }
     } finally {
       await app.close()
       await fake.close()
