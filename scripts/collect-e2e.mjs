@@ -107,6 +107,14 @@ export function scopeFor(event, pr, diff = changedFiles) {
   return touchesSpecRecords && scope !== 'docs' ? 'full' : scope
 }
 
+// Keep the workflow matrix and the independent report collection in sync.
+export function executionPlan(scope) {
+  if (scope === 'full') return { shards: [1, 2, 3, 4, 5], mac: ['unit', 'desktop'] }
+  if (scope === 'thread' || scope === 'sessions') return { shards: [1, 2, 3], mac: ['unit'] }
+  if (scope === 'docs' || scope === 'draft') return { shards: [], mac: ['unit'] }
+  throw new Error('Unexpected E2E scope')
+}
+
 export function selectedFiles(scope) {
   if (scope === 'full') return []
   if (!Object.hasOwn(groups, scope)) throw new Error('Unexpected E2E scope')
@@ -168,13 +176,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv[2] === '--plan') {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
     const scope = scopeFor(process.env.GITHUB_EVENT_NAME, event.pull_request)
+    const plan = executionPlan(scope)
     console.log('scope=' + scope)
+    console.log('shards=' + JSON.stringify(plan.shards))
+    console.log('mac=' + JSON.stringify(plan.mac))
     if (scope !== 'docs' && scope !== 'draft') console.log('filter=' + fileFilter(scope))
   } else {
     const root = 'apps/desktop/reports'
     const read = (file) => JSON.parse(readFileSync(`${root}/${file}`, 'utf8'))
-    const parts = [1, 2, 3].map((i) => read(`e2e-report-${i}/e2e.json`))
     const scope = process.env.E2E_SCOPE ?? 'full'
+    const parts = executionPlan(scope).shards.map((i) => read(`e2e-report-${i}/e2e.json`))
     const inventory = expectedReport(read('e2e-report-1/inventory.json'), scope)
     const report = collectReport(inventory, parts)
     writeFileSync(`${root}/e2e.json`, JSON.stringify(report))

@@ -11,7 +11,8 @@ on:
     - cron: '23 18 * * *' # 02:23 Singapore, on the default branch (dev).
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # Check each dev commit independently. Only a newer run of the same PR cancels earlier work.
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -87,6 +88,8 @@ jobs:
     outputs:
       scope: ${{ steps.plan.outputs.scope }}
       filter: ${{ steps.plan.outputs.filter }}
+      shards: ${{ steps.plan.outputs.shards }}
+      mac: ${{ steps.plan.outputs.mac }}
       # Never share partial, fork, nightly or release reports.
       reuse: >-
         ${{ steps.plan.outputs.scope == 'full' &&
@@ -106,11 +109,11 @@ jobs:
     env:
       REUSE_REPORTS: ${{ needs.e2e-plan.outputs.reuse }}
     if: ${{ needs.e2e-plan.outputs.scope != 'docs' && needs.e2e-plan.outputs.scope != 'draft' }}
-    name: e2e (${{ matrix.shard }}/3)
+    name: e2e (${{ matrix.shard }}/${{ strategy.job-total }})
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.e2e-plan.outputs.shards) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -127,7 +130,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: apps/desktop/reports/
-          key: e2e-pass-${{ matrix.shard }}-of-3-${{ runner.os }}-${{ steps.tree.outputs.hash }}
+          key: e2e-pass-${{ matrix.shard }}-of-${{ strategy.job-total }}-${{ runner.os }}-${{ steps.tree.outputs.hash }}
       - uses: pnpm/action-setup@v6
         if: ${{ steps.passed.outputs.cache-hit != 'true' }}
       - uses: actions/setup-node@v7
@@ -156,7 +159,7 @@ jobs:
         run: |
           args=()
           if [[ -n "$FILTER" ]]; then args+=("$FILTER"); fi
-          xvfb-run --auto-servernum pnpm --filter @tenon-app/desktop exec playwright test --shard=${{ matrix.shard }}/3 "${args[@]}"
+          xvfb-run --auto-servernum pnpm --filter @tenon-app/desktop exec playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${args[@]}"
         shell: bash
       # Compare the union with an independent, unsharded collection of the non-live suite.
       - if: ${{ steps.passed.outputs.cache-hit != 'true' && matrix.shard == 1 }}
@@ -182,7 +185,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: apps/desktop/reports/
-          key: e2e-pass-${{ matrix.shard }}-of-3-${{ runner.os }}-${{ steps.tree.outputs.hash }}
+          key: e2e-pass-${{ matrix.shard }}-of-${{ strategy.job-total }}-${{ runner.os }}-${{ steps.tree.outputs.hash }}
 
   # The sandbox black box on macOS (spec 04, acceptance 34): only the sandbox suite and the stop
   # cases; every other unit test already runs in `ci`. Spec 05 adds the restore and preview unit
@@ -193,7 +196,12 @@ jobs:
     needs: e2e-plan
     env:
       REUSE_REPORTS: ${{ needs.e2e-plan.outputs.reuse }}
-    name: sandbox-macos
+    # The matrix must finish before the existing sandbox-macos gate can pass.
+    name: sandbox-macos (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.e2e-plan.outputs.mac) }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -208,10 +216,8 @@ jobs:
         if: ${{ env.REUSE_REPORTS == 'true' }}
         uses: actions/cache/restore@v6
         with:
-          path: |
-            reports/
-            apps/desktop/reports/
-          key: sandbox-macos-pass-${{ runner.os }}-${{ steps.tree.outputs.hash }}
+          path: ${{ matrix.suite == 'unit' && 'reports/' || 'apps/desktop/reports/' }}
+          key: sandbox-macos-pass-${{ matrix.suite }}-${{ runner.os }}-${{ steps.tree.outputs.hash }}
       - uses: pnpm/action-setup@v6
         if: ${{ steps.passed.outputs.cache-hit != 'true' }}
       - uses: actions/setup-node@v7
@@ -227,13 +233,13 @@ jobs:
       # /usr/bin/git, so select a newer Xcode for the snapshot and restore tests.
       - if: ${{ steps.passed.outputs.cache-hit != 'true' }}
         run: sudo xcode-select -s /Applications/Xcode_26.3.app && /usr/bin/git --version
-      - if: ${{ steps.passed.outputs.cache-hit != 'true' }}
+      - if: ${{ matrix.suite == 'unit' && steps.passed.outputs.cache-hit != 'true' }}
         run: pnpm vitest run --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=reports/vitest-macos.json apps/desktop/test/sandbox/escape.test.ts apps/desktop/test/stop-tree.test.ts apps/desktop/test/snapshot-restore apps/desktop/test/snapshot-preview
         env:
           TENON_SANDBOX_TESTS: required
       # Keep every sandbox unit check above, including on drafts and documentation PRs.
       - name: Cache Electron binary
-        if: ${{ needs.e2e-plan.outputs.scope == 'full' && steps.passed.outputs.cache-hit != 'true' }}
+        if: ${{ matrix.suite == 'desktop' && steps.passed.outputs.cache-hit != 'true' }}
         uses: actions/cache@v6
         with:
           path: ~/Library/Caches/electron
@@ -241,40 +247,38 @@ jobs:
           restore-keys: |
             electron-${{ runner.os }}-${{ runner.arch }}-
       # The install above skips scripts, so fetch Electron's binary here.
-      - if: ${{ needs.e2e-plan.outputs.scope == 'full' && steps.passed.outputs.cache-hit != 'true' }}
+      - if: ${{ matrix.suite == 'desktop' && steps.passed.outputs.cache-hit != 'true' }}
         run: pnpm --filter @tenon-app/desktop exec install-electron
       # The runner's screen is smaller than the e2e window (1280x800); fit the window to it.
-      - if: ${{ needs.e2e-plan.outputs.scope == 'full' && steps.passed.outputs.cache-hit != 'true' }}
+      - if: ${{ matrix.suite == 'desktop' && steps.passed.outputs.cache-hit != 'true' }}
         run: system_profiler SPDisplaysDataType | grep -i resolution || true
-      - if: ${{ needs.e2e-plan.outputs.scope == 'full' && steps.passed.outputs.cache-hit != 'true' }}
+      - if: ${{ matrix.suite == 'desktop' && steps.passed.outputs.cache-hit != 'true' }}
         run: pnpm --filter @tenon-app/desktop exec playwright test e2e/restore.spec.ts e2e/write-card.spec.ts e2e/inspector-release.spec.ts e2e/approval-mode.spec.ts
         env:
           TENON_E2E_FIT_SCREEN: '1'
 
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && matrix.suite == 'unit' }}
         uses: actions/upload-artifact@v7
         with:
           name: vitest-macos-report
           path: reports/
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
 
-      - if: ${{ !cancelled() && needs.e2e-plan.outputs.scope == 'full' }}
+      - if: ${{ !cancelled() && matrix.suite == 'desktop' }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-macos-report
           path: apps/desktop/reports/
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Remember that this code passed
         if: ${{ success() && env.REUSE_REPORTS == 'true' && steps.passed.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
-          path: |
-            reports/
-            apps/desktop/reports/
-          key: sandbox-macos-pass-${{ runner.os }}-${{ steps.tree.outputs.hash }}
+          path: ${{ matrix.suite == 'unit' && 'reports/' || 'apps/desktop/reports/' }}
+          key: sandbox-macos-pass-${{ matrix.suite }}-${{ runner.os }}-${{ steps.tree.outputs.hash }}
 
   spec-check:
     name: spec-check
