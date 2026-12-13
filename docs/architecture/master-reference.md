@@ -746,7 +746,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 视觉资产 | 自己的 Logo、图标（lucide）、插画、文案 | — | 自己的进 |
 | **不做** | Claude Code 壳（`interactions.md` §8，用户明确不关心）、Claude Design 壳 | — | — |
 
-**规格已经存在**：`interactions.md` 就是 UX 规格本身，不用另写。缺的两样：(1) 每个界面到 shadcn/ui 组件的映射表；(2) 令牌值替换表。这两样在阶段 0 做基础组件时补。
+**规格已经存在**：行为说明（EV-005）就是 UX 规格本身，不用另写。缺的两样：(1) 每个界面到 shadcn/ui 组件的映射表；(2) 令牌值替换表。这两样在阶段 0 做基础组件时补。
 
 **用法边界**：fixtures 用来**看**结构和状态（打开 `fixtures/index.html` 逐个对照），不复制 class 串、不引用 `css/`；`tokens.css` 只抄键名。uxkit 整包放仓库外的私人目录。
 

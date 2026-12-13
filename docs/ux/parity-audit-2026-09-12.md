@@ -325,7 +325,7 @@ uxkit `recordings/2026-09-13/` 的 8 段视频（08 号文件损坏）补上了�
 
 ## 2026-09-28 补记：Cowork 审批行为补录
 
-本次在 Claude Desktop 的 Manual 档、仅连接专用 `probe-0928` 目录、同一测试会话内实际操作；私有素材位于 `../<private-material>/recordings/2026-09-28/`，下列时间点以该目录的 `01-approval-probes.mp4` 为准（已抽帧核准）。这份补记记录观察，不改 02 的规格与 plan。（2026-10-15 注：这次补录同样是 GPT 照步骤操作 Claude Desktop 录的，与 2026-10-01 同题对比的 B 列是同一种做法（03 读法 70）；owner 2026-10-15 定这一节与 B 列一样降为只作参考：观察留着，不作验收证据、不据它下新结论，见 [04 plan](../architecture/04-sandbox/plan.md) 的 Open。）
+本次在 Claude Desktop 的 Manual 档、仅连接专用 `probe-0928` 目录、同一测试会话内实际操作；下列时间点以私有主视频（EV-007）为准（已抽帧核准）。这份补记记录观察，不改 02 的规格与 plan。（2026-10-15 注：这次补录同样是 GPT 照步骤操作 Claude Desktop 录的，与 2026-10-01 同题对比的 B 列是同一种做法（03 读法 70）；owner 2026-10-15 定这一节与 B 列一样降为只作参考：观察留着，不作验收证据、不据它下新结论，见 [04 plan](../architecture/04-sandbox/plan.md) 的 Open。）
 
 - **A / B1 #2**：删除审批挂起时点停止，审批卡及 Allow/Deny 消失，工具请求行保留，侧栏转 Done，Progress 为空态，`tmp-1.txt` 仍在；没有停后可点的 Allow，未测试 UI 之外的旧卡答复。证据：主视频 02:10、02:20、02:50、README「A」。
 - **B / F11、H13 #1**：卡挂着时发送「先别删，告诉我 notes.md 写了什么」，新消息进入消息流但原卡保留，观察期间未处理，手动 Deny 后才读出 `hello` 并说明删除权限被拒绝。证据：主视频 03:10、03:35、04:08、README「B」；不据此推断内部队列实现。
@@ -333,6 +333,10 @@ uxkit `recordings/2026-09-13/` 的 8 段视频（08 号文件损坏）补上了�
 - **D / F6 #5**：同一轮可见两个删除权限工具请求，但一次只显示一张可回答卡；第二个工具行只能展开参数，拒绝第一张后第二张随后出现，拒绝第二张后结束，两个文件仍在。证据：主视频 07:20、07:37、07:50、README「D」；两次均针对同一文件夹，不是不同路径的独立文件级授权。
 - **E / F7 #3**：实际子 agent 的删除审批卡出现在主消息流，子任务展开为工具活动行，首页 Active 的 Review 也可展示同一审批；连续视频相隔 15 分 20 秒的画面仍显示可回答卡，未观察到超时，最后手动拒绝后结束且文件仍在。证据：主视频 08:35、08:45、09:00、23:55、24:25、README「E」。
 - **F / D7 第 2 项**：未创建账号，Cowork 设置页未见新账号默认档说明；[官方入门帮助](https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork)将 Manual 默认值限定在「新体验」，本机仍有 Chat/Cowork 和三档菜单，**新账号仍未实测**。证据：README「F」及主视频 09:30；网页帮助查阅不在 Claude 单窗口视频里。
-- **H1 / 本账号初始档与版本**：当日首页仍有 Chat/Cowork，开始测试前为 Auto；菜单为 Manually approve / Automatically approve / Skip all approvals，正式测试使用 Manual。证据：`home-cowork-auto.png`、`00b-dynamic-check.mp4`、主视频 00:05–00:08；安装包为 2.7032.0，界面提示可更新到 v2.9939.2，未执行更新，不将两者与服务端体验混同。
+- **H1 / 本账号初始档与版本**：当日首页仍有 Chat/Cowork，开始测试前为 Auto；菜单为 Manually approve / Automatically approve / Skip all approvals，正式测试使用 Manual。证据：EV-010、EV-011、主视频 00:05–00:08；安装包为 2.7032.0，界面提示可更新到 v2.9939.2，未执行更新，不将两者与服务端体验混同。
 
-B3 沿用 owner 已核对的 `recordings/2026-09-22/23-recovery-before.mp4` 与 `24-recovery-after.mp4`：正常退出重启后落在首页，任务在 Active 中显示 Permissions needed；本轮未重录退出重启。
+B3 沿用 owner 已核对的 2026-09-22 重启前录屏（EV-008）与重启后录屏（EV-009）：正常退出重启后落在首页，任务在 Active 中显示 Permissions needed；本轮未重录退出重启。
+
+## 修订
+
+- 2026-12-13 · 9 月 28 日补记中的录屏路径改用证据编号，保留原观察、时间码和适用范围 · 避免在公开仓库暴露本机资料路径 · `9a8e647b`

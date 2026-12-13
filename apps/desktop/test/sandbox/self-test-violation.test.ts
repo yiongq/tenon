@@ -326,7 +326,7 @@ describe('error-logs 验收 17: the sandbox self-test in the logs', () => {
 
   it('error-logs 验收 17: macOS spells the path with /private in front of the one the self-test wrote and it is still the self-test’s own stop', async () => {
     // What macOS says of a stopped write under its per-user temp folder: `/var` is a link to
-    // `/private/var`, and the log monitor reports the real path (<private-notebook> probes/results/step6).
+    // `/private/var`, and the log monitor reports the real path (probe EV-002).
     const started = await startDesktop('blocked', '/var/folders/zz/self_test_probe/T')
     const [id = ''] = started.ids
     expect(started.target).toMatch(

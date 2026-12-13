@@ -116,7 +116,7 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 
 ### dur / ease
 
-**行为照做，数字自己定。**`interactions.md` §0 / §5 给的是节奏与配对关系——hover / focus 走最短档、浮层与动作条出现走次短档、消失比出现快一档、Modal 与侧滑走最长的过渡档、循环类单列一档、reduced-motion 全降级——这些是行为，AGENTS.md 与 §8.5 都允许复刻。毫秒数与贝塞尔控制点**没有取包里的**：时长以 60Hz 下 5 帧（≈80ms）为一格，取 1 / 2 / 3 / 4 / 6 格；四条曲线按下面写的形状自己拟控制点，不抄现成曲线目录（Material、easings.net 那几条都没用）。
+**行为照做，数字自己定。**`EV-005` §0 / §5 给的是节奏与配对关系——hover / focus 走最短档、浮层与动作条出现走次短档、消失比出现快一档、Modal 与侧滑走最长的过渡档、循环类单列一档、reduced-motion 全降级——这些是行为，AGENTS.md 与 §8.5 都允许复刻。毫秒数与贝塞尔控制点**没有取包里的**：时长以 60Hz 下 5 帧（≈80ms）为一格，取 1 / 2 / 3 / 4 / 6 格；四条曲线按下面写的形状自己拟控制点，不抄现成曲线目录（Material、easings.net 那几条都没用）。
 
 | 键 | 值 | 算式 | 用在哪 |
 |---|---|---|---|
@@ -135,7 +135,7 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 
 配对写死在这里，组件不自己挑：hover / focus ＝ `--t-dur-fast` ＋ `--t-ease-snap`；浮层 / 菜单 / 动作条 进 ＝ `--t-dur-snap` ＋ `--t-ease-snap`、出 ＝ `--t-dur-fast` ＋ `--t-ease-snap`；折叠与侧栏 ＝ `--t-dur-base` ＋ `--t-ease-in-out`；Modal 与右面板 ＝ `--t-dur-sheet` ＋ `--t-ease-out`；循环类 ＝ `--t-dur-slow` ＋ `--t-ease-in-out`。
 
-**减动效**（`interactions.md` 要求必须复刻）：在 `@media (prefers-reduced-motion: reduce)` 与 `[data-reduce-motion]` 下把五个 `--t-dur-*` 全部重写成 `1ms`，不逐个组件写降级分支。依赖 `transitionend` 的组件改用状态驱动，别依赖事件一定触发。
+**减动效**（`EV-005` 要求必须复刻）：在 `@media (prefers-reduced-motion: reduce)` 与 `[data-reduce-motion]` 下把五个 `--t-dur-*` 全部重写成 `1ms`，不逐个组件写降级分支。依赖 `transitionend` 的组件改用状态驱动，别依赖事件一定触发。
 
 ### z
 
@@ -337,3 +337,4 @@ owner 决定离开 Claude 式的赤陶奶油，先换一组临时种子（`bg #f
 ## 修订
 
 - 2026-12-06 · §组件不许写生色：禁用清单与第 2 道拦按 `scripts/check-colors.mjs` 写全（加 `oklab(`、`color-mix(`、`black` / `white`、带透明度的调色板类、查哪些前缀、注释不查） · 原文比脚本窄，读文档的人会以为这些写法能过 · PR #135
+- 2026-12-13 · 行为说明和令牌键表的来源改用证据编号 · 避免在公开仓库暴露本机资料路径 · `9a8e647b`
