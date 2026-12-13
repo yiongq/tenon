@@ -1,0 +1,92 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>ConnectorRow</title><link rel="stylesheet" href="../../tokens.css"><style>
+*{box-sizing:border-box}html,body{margin:0}
+body{padding:16px;background:var(--t-surface-0);color:var(--t-text-primary);font:400 14px/20px var(--font-sans)}
+a{color:inherit;text-decoration:none}
+a:hover,a.is-hover{color:inherit}
+.t,.t *{box-sizing:border-box}
+.t{font:400 14px/20px var(--font-sans);color:var(--t-text-primary)}
+:where(.t button){font:inherit;color:inherit;cursor:pointer}
+:where(.t) :where(p,h1,h2,h3,ul,ol,pre,table){margin:0}
+.t svg{flex:none}
+.ib{width:var(--t-h-control-compact);height:var(--t-h-control-compact);display:grid;place-items:center;border:0;background:transparent;border-radius:var(--t-radius-control);color:var(--t-text-secondary);padding:0}
+.ib:hover,.ib.is-hover{background:var(--t-alpha-2)}
+.ib.s{width:var(--t-h-control-nested);height:var(--t-h-control-nested);border-radius:var(--t-radius-sm);color:var(--t-text-muted)}
+.r{display:flex;align-items:center;gap:var(--t-space-2);height:var(--t-h-control-row);padding:0 var(--t-space-2) 0 var(--t-space-2);border-radius:var(--t-radius-control);color:var(--t-text-primary);flex:none}
+.r:hover,.r.is-hover{background:var(--t-alpha-2)}
+.r kbd{font:400 12px/16px var(--font-sans);color:var(--t-text-muted)}
+.s{color:var(--t-text-warning)}
+.c{color:var(--t-text-muted)}
+@keyframes breath{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes shim{from{background-position:100% 0}to{background-position:-100% 0}}
+.anc{position:relative;display:inline-flex}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--t-space-1-5);height:var(--t-h-control);padding:0 var(--t-space-2-5);border-radius:var(--t-radius-control);border:1px solid transparent;font:400 14px/20px var(--font-sans);background:transparent;color:var(--t-text-primary)}
+.btn.outline{border-color:var(--t-border-default)}
+.btn.sm{height:var(--t-h-control-compact);font-size:13px;line-height:20px}
+.btn[disabled]{background:var(--t-fill-neutral);color:var(--t-text-disabled)}
+.btn kbd{font:400 12px/16px var(--font-sans);opacity:.8}
+.btn.ghost{color:var(--t-text-secondary)}
+.btn.ghost:hover,.btn.ghost.is-hover{background:var(--t-alpha-2)}
+.cni{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:var(--t-radius-sm);background:var(--t-alpha-2);font-weight:500;color:var(--t-text-primary)}
+.bico{position:relative;display:inline-flex;flex:none;color:var(--t-text-primary)}
+.bico .cni{font-size:13px;line-height:20px}
+.plr{display:flex;align-items:center;gap:var(--t-space-3);padding:var(--t-space-2-5);border-radius:var(--t-radius-control)}
+.plr .plt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.plr .pln{display:flex;align-items:center;gap:var(--t-space-1-5);font-size:14px;line-height:20px;}
+.plr .pln b{font-weight:500}
+.plr small{font-size:13px;line-height:20px;color:var(--t-text-secondary)}
+.plr small.plm{font-size:12px;line-height:16px;color:var(--t-text-muted)}
+.plr small.plm.okc{color:var(--t-text-success)}
+.plr small.plm.amb{color:var(--t-text-warning)}
+.plr small.plm.bad{color:var(--t-text-danger)}
+.okb2{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:var(--t-radius-pill);background:var(--t-fill-accent);color:var(--t-surface-0)}
+.okb2 svg{stroke:currentColor}
+@keyframes sdtpulse{from{opacity:.3}to{opacity:1}}
+.play{width:100%;height:100vh}
+.play textarea{border:0;background:none;resize:none;outline:none;color:inherit;width:100%;field-sizing:content;max-height:min(360px,50vh)}
+.play textarea::placeholder{color:var(--t-text-muted)}
+.play button.r{border:0;background:none;width:100%;text-align:left}
+.play button.r:hover,.play button.r.is-hover{background:var(--t-alpha-2)}
+.play nav button.r{font:inherit}
+.play .anc{position:relative}
+.play button:focus-visible,.play a:focus-visible,.play button.is-focus,.play a.is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .px{display:none;margin-left:var(--t-space-1)}
+.play .plo{flex:1;min-width:0;display:flex;align-items:center;gap:var(--t-space-3);border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit}
+.play .plr:hover,.play .plr.is-hover{background:var(--t-alpha-1)}
+.play .plo .plt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.play .okb2 svg{stroke:none}
+.play .btn:disabled,.play .ib:disabled{opacity:.45;cursor:not-allowed}
+.play button,.play input,.play textarea,.play .r,.play .plr{transition:background-color var(--t-dur-fast) var(--t-ease-snap),border-color var(--t-dur-fast) var(--t-ease-snap),color var(--t-dur-fast) var(--t-ease-snap),opacity var(--t-dur-fast) var(--t-ease-snap)}
+.play .btn{font-weight:400;flex:none;white-space:nowrap}
+.play .btn.outline:hover,.play .btn.outline.is-hover{background:var(--t-alpha-1)}
+.play .btn.outline:active,.play .btn.outline.is-active{background:var(--t-alpha-3)}
+.play .ib:active,.play .btn.ghost:active,.play button.r:active,.play .ib.is-active,.play .btn.ghost.is-active,.play button.r.is-active{background:var(--t-alpha-3)}
+.play .ib:active,.play .ib.is-active{color:var(--t-text-primary)}
+.play button:focus-visible,.play a:focus-visible,.play input[type=checkbox]:focus-visible,.play button.is-focus,.play a.is-focus,.play input[type=checkbox].is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .btn:disabled,.play .ib:disabled{opacity:.45;cursor:not-allowed}
+.play .btn.outline:disabled,.play .btn.ghost:disabled,.play .ib:disabled{background:none}
+.play .ib{flex:none;align-self:center}
+.play .okb2{width:16px;height:16px}
+.play .ib svg{display:block}
+@media (prefers-reduced-motion:reduce){.play *,.play *::before,.play *::after{transition-duration:0s!important;animation:none!important}}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+.play .btn.outline:disabled,.play .btn.ghost:disabled{color:var(--t-text-primary)}
+@container (max-width:447px){.t.play:not(.cz) .ccf .btn kbd,.t:not(.cz) .play .ccf .btn kbd{display:none}}
+.play .btn[aria-busy=true]{opacity:1;cursor:default}
+@keyframes breath2{from{opacity:.7;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.play .px{display:inline-flex;align-items:center;justify-content:flex-end;position:absolute;right:0;top:0;bottom:0;width:32px;margin:0;padding-right:var(--t-space-1-5);border-radius:inherit;background:linear-gradient(to right,transparent,color-mix(in srgb,var(--t-text-primary) 8%,var(--t-surface-0)) 45%);opacity:0}
+.play .btn kbd{opacity:1}
+@media (forced-colors:active){.play .btn{outline:1px solid ButtonText;outline-offset:-1px}
+.play :is(button,a,input,textarea,[tabindex]):focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}}
+
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}
+body .kp>.play{height:auto;min-height:0;width:auto;min-width:0;display:block;padding:24px;background:var(--t-surface-0);color:var(--t-text-primary);position:relative}
+.kst{display:flex;flex-direction:column;gap:20px;align-items:flex-start}.kst>*{max-width:100%}.kst>.fw{width:100%}.kst .kl{font-size:12px;line-height:16px;color:var(--t-text-muted);margin:0 0 -12px}
+body .kst .menu,body .kst .pop,body .kst .toast.toast,body .kst .etoast,body .kst .rpop,body .kst .jump,body .kst .npill,body .kst .modal{position:relative;inset:auto;transform:none;margin:0;z-index:auto}
+body .kst .modal{max-width:100%}
+body .kst .cc{max-height:none}
+.mini{display:flex;flex-direction:column;height:300px;width:100%;border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}.mini.play{height:300px;min-height:0;display:flex;flex-direction:row;width:100%;background:var(--t-surface-0)}.mini .ms{width:200px;background:var(--t-surface-2);padding:12px 8px;display:flex;flex-direction:column;gap:2px}.mini .mm{flex:1;display:flex;align-items:center;justify-content:center}.mini .greet{font-size:28px;line-height:36px}
+.one h2{font:500 20px/28px var(--font-sans);margin:0}.one p{margin:0;color:var(--t-text-secondary)}.lo+.lo{margin-top:48px}
+</style></head><body>
+<div class="kp"><div data-theme="light" class="t play"><div class="kst"><div class="fw"><div class="plr"><button type="button" class="plo"><span class="bico"><span class="cni">代</span></span><span class="plt"><span class="pln"><b><span class="sc-interp">代码仓库</span></b><span class="okb2" role="img" aria-label="已连接"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M18.063 5.674a1 1 0 0 1 .263 1.39l-7.5 11a1 1 0 0 1-1.533.143l-4.5-4.5a1 1 0 1 1 1.414-1.414l3.647 3.647 6.82-10.003a1 1 0 0 1 1.39-.263Z"></path></svg></span></span><small><span class="sc-interp">读写仓库、issue 和 PR。</span></small><small class="plm okc"><span class="sc-interp">连接器 · 远程 · 已连接</span></small></span></button><span class="anc"><button type="button" class="ib s" aria-label="更多" title="更多"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 12a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Z"></path></svg></button></span></div><div class="plr"><button type="button" class="plo"><span class="bico"><span class="cni">笔</span></span><span class="plt"><span class="pln"><b><span class="sc-interp">笔记</span></b></span><small><span class="sc-interp">读写页面和数据库。</span></small><small class="plm amb"><span class="sc-interp">连接器 · 远程 · 需要登录</span></small></span></button><button type="button" class="btn outline sm">登录</button><span class="anc"><button type="button" class="ib s" aria-label="更多" title="更多"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 12a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Z"></path></svg></button></span></div><div class="plr"><button type="button" class="plo"><span class="bico"><span class="cni" style="width: 32px; height: 32px;"><span class="sc-interp">本</span></span></span><span class="plt"><span class="pln"><b><span class="sc-interp">本机文件索引</span></b></span><small><span class="sc-interp">在本机文件夹里查找文件。</span></small><small class="plm bad"><span class="sc-interp">连接器 · 本机命令 · 出错：进程意外退出</span></small></span></button><button type="button" class="btn ghost sm">查看日志</button><button type="button" class="btn outline sm">重启</button><span class="anc"><button type="button" class="ib s" aria-label="更多" title="更多"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 12a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Z"></path></svg></button></span></div></div></div></div><div data-theme="dark" class="t dark play"><div class="kst"><div class="fw"><div class="plr"><button type="button" class="plo"><span class="bico"><span class="cni">代</span></span><span class="plt"><span class="pln"><b><span class="sc-interp">代码仓库</span></b><span class="okb2" role="img" aria-label="已连接"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M18.063 5.674a1 1 0 0 1 .263 1.39l-7.5 11a1 1 0 0 1-1.533.143l-4.5-4.5a1 1 0 1 1 1.414-1.414l3.647 3.647 6.82-10.003a1 1 0 0 1 1.39-.263Z"></path></svg></span></span><small><span class="sc-interp">读写仓库、issue 和 PR。</span></small><small class="plm okc"><span class="sc-interp">连接器 · 远程 · 已连接</span></small></span></button><span class="anc"><button type="button" class="ib s" aria-label="更多" title="更多"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 12a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Z"></path></svg></button></span></div><div class="plr"><button type="button" class="plo"><span class="bico"><span class="cni">笔</span></span><span class="plt"><span class="pln"><b><span class="sc-interp">笔记</span></b></span><small><span class="sc-interp">读写页面和数据库。</span></small><small class="plm amb"><span class="sc-interp">连接器 · 远程 · 需要登录</span></small></span></button><button type="button" class="btn outline sm">登录</button><span class="anc"><button type="button" class="ib s" aria-label="更多" title="更多"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 12a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Z"></path></svg></button></span></div><div class="plr"><button type="button" class="plo"><span class="bico"><span class="cni" style="width: 32px; height: 32px;"><span class="sc-interp">本</span></span></span><span class="plt"><span class="pln"><b><span class="sc-interp">本机文件索引</span></b></span><small><span class="sc-interp">在本机文件夹里查找文件。</span></small><small class="plm bad"><span class="sc-interp">连接器 · 本机命令 · 出错：进程意外退出</span></small></span></button><button type="button" class="btn ghost sm">查看日志</button><button type="button" class="btn outline sm">重启</button><span class="anc"><button type="button" class="ib s" aria-label="更多" title="更多"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 12a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm7 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Z"></path></svg></button></span></div></div></div></div></div>
+</body></html>

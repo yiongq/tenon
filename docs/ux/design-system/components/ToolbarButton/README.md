@@ -1,0 +1,7 @@
+# ToolbarButton
+
+输入框下面的按钮：选模型、选审批档，平时像一行普通的字。
+
+- 高 28，左右 10，字 `t-ui`、`t-text-secondary`，圆角 `t-radius-control`。
+- 指上去 `t-alpha-2`；点开菜单后一直保持这个底色，直到菜单关掉。
+- 代码里的位置：`composer/ModelMenu.tsx、ApprovalModeMenu.tsx`。

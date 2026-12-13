@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Switch</title><link rel="stylesheet" href="../../tokens.css"><style>
+*{box-sizing:border-box}html,body{margin:0}
+body{padding:16px;background:var(--t-surface-0);color:var(--t-text-primary);font:400 14px/20px var(--font-sans)}
+a{color:inherit;text-decoration:none}
+a:hover,a.is-hover{color:inherit}
+.t,.t *{box-sizing:border-box}
+.t{font:400 14px/20px var(--font-sans);color:var(--t-text-primary)}
+:where(.t button){font:inherit;color:inherit;cursor:pointer}
+:where(.t) :where(p,h1,h2,h3,ul,ol,pre,table){margin:0}
+.t svg{flex:none}
+@keyframes breath{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes shim{from{background-position:100% 0}to{background-position:-100% 0}}
+.tgl{width:32px;height:18px;border-radius:var(--t-radius-pill);border:0;background:var(--t-alpha-3,var(--t-alpha-2));position:relative;flex:none;box-shadow:inset 0 0 0 1px var(--t-border-default)}
+.tgl::after{content:'';position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:var(--t-radius-pill);background:var(--t-surface-overlay);box-shadow:var(--t-shadow-xs)}
+.tgl.on{background:var(--t-fill-accent);box-shadow:none}
+.tgl.on::after{left:17px}
+.tgl{width:36px;height:var(--t-h-control-inline)}
+.tgl::after{left:2px;top:2px;width:16px;height:16px}
+.tgl.on::after{left:18px}
+@keyframes sdtpulse{from{opacity:.3}to{opacity:1}}
+.play{width:100%;height:100vh}
+.play textarea{border:0;background:none;resize:none;outline:none;color:inherit;width:100%;field-sizing:content;max-height:min(360px,50vh)}
+.play textarea::placeholder{color:var(--t-text-muted)}
+.play button:focus-visible,.play a:focus-visible,.play button.is-focus,.play a.is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .px{display:none;margin-left:var(--t-space-1)}
+.play button,.play input,.play textarea{transition:background-color var(--t-dur-fast) var(--t-ease-snap),border-color var(--t-dur-fast) var(--t-ease-snap),color var(--t-dur-fast) var(--t-ease-snap),opacity var(--t-dur-fast) var(--t-ease-snap)}
+.play button:focus-visible,.play a:focus-visible,.play input[type=checkbox]:focus-visible,.play button.is-focus,.play a.is-focus,.play input[type=checkbox].is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .tgl:disabled{opacity:.45;cursor:not-allowed}
+.play .tgl{width:36px;height:var(--t-h-control-inline)}
+.play .tgl::after{left:2px;top:2px;width:16px;height:16px;transition:left var(--t-dur-snap) var(--t-ease-snap)}
+.play .tgl.on::after{left:18px}
+.play .tgl::before{content:"";position:absolute;inset:-4px}
+.play .tgl{background:var(--t-alpha-2);box-shadow:inset 0 0 0 1px var(--t-border-control-hover)}
+.play .tgl::after{background:var(--t-border-control-hover);box-shadow:none}
+.play .tgl.on{background:var(--t-fill-accent);box-shadow:none}
+.play .tgl.on::after{background:var(--t-text-on-accent)}
+.play .tgl:hover,.play .tgl.is-hover{background:var(--t-alpha-3)}
+.play .tgl:active,.play .tgl.is-active{background:var(--t-alpha-4)}
+.play .tgl.on:hover,.play .tgl.on.is-hover{background:var(--t-fill-accent-hover)}
+.play .tgl.on:active,.play .tgl.on.is-active{background:var(--t-fill-accent-pressed)}
+@media (prefers-reduced-motion:reduce){.play *,.play *::before,.play *::after{transition-duration:0s!important;animation:none!important}}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@container (max-width:447px){.t.play:not(.cz) .ccf .btn kbd,.t:not(.cz) .play .ccf .btn kbd{display:none}}
+@keyframes breath2{from{opacity:.7;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.play .px{display:inline-flex;align-items:center;justify-content:flex-end;position:absolute;right:0;top:0;bottom:0;width:32px;margin:0;padding-right:var(--t-space-1-5);border-radius:inherit;background:linear-gradient(to right,transparent,color-mix(in srgb,var(--t-text-primary) 8%,var(--t-surface-0)) 45%);opacity:0}
+.t.dark.play .tgl:not(.on){box-shadow:inset 0 0 0 1px var(--t-text-secondary)}
+.t.dark.play .tgl:not(.on)::after{background:var(--t-text-secondary)}
+@media (forced-colors:active){.play .tgl{outline:1px solid ButtonText;outline-offset:-1px}
+.play .tgl.on{forced-color-adjust:none!important;background:Highlight!important;color:HighlightText!important}
+.play .tgl::after{forced-color-adjust:none;background:CanvasText!important}
+.play .tgl.on::after{background:HighlightText!important}
+.play :is(button,a,input,textarea,[tabindex]):focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}}
+
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}
+body .kp>.play{height:auto;min-height:0;width:auto;min-width:0;display:block;padding:24px;background:var(--t-surface-0);color:var(--t-text-primary);position:relative}
+.kg{display:grid;align-items:center;gap:14px 12px;justify-items:start}.kg>i{font:400 12px/16px var(--font-sans);color:var(--t-text-muted);font-style:normal}.kg>.wide{justify-self:stretch}
+.mini{display:flex;flex-direction:column;height:300px;width:100%;border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}.mini.play{height:300px;min-height:0;display:flex;flex-direction:row;width:100%;background:var(--t-surface-0)}.mini .ms{width:200px;background:var(--t-surface-2);padding:12px 8px;display:flex;flex-direction:column;gap:2px}.mini .mm{flex:1;display:flex;align-items:center;justify-content:center}.mini .greet{font-size:28px;line-height:36px}
+.one h2{font:500 20px/28px var(--font-sans);margin:0}.one p{margin:0;color:var(--t-text-secondary)}.lo+.lo{margin-top:48px}
+</style></head><body>
+<div class="kp"><div data-theme="light" class="t play"><div class="kg" style="grid-template-columns:72px repeat(5,minmax(0,1fr))"><i></i><i>平时</i><i>指上去</i><i>按下</i><i>键盘选中</i><i>不能点</i><i>关</i><button type="button" class="tgl  " role="switch" aria-checked="false" aria-label="示例"></button><button type="button" class="tgl  is-hover" role="switch" aria-checked="false" aria-label="示例"></button><button type="button" class="tgl  is-active" role="switch" aria-checked="false" aria-label="示例"></button><button type="button" class="tgl  is-focus" role="switch" aria-checked="false" aria-label="示例"></button><button type="button" class="tgl  " disabled="" role="switch" aria-checked="false" aria-label="示例"></button><i>开</i><button type="button" class="tgl on " role="switch" aria-checked="true" aria-label="示例"></button><button type="button" class="tgl on is-hover" role="switch" aria-checked="true" aria-label="示例"></button><button type="button" class="tgl on is-active" role="switch" aria-checked="true" aria-label="示例"></button><button type="button" class="tgl on is-focus" role="switch" aria-checked="true" aria-label="示例"></button><button type="button" class="tgl on " disabled="" role="switch" aria-checked="true" aria-label="示例"></button></div></div><div data-theme="dark" class="t dark play"><div class="kg" style="grid-template-columns:72px repeat(5,minmax(0,1fr))"><i></i><i>平时</i><i>指上去</i><i>按下</i><i>键盘选中</i><i>不能点</i><i>关</i><button type="button" class="tgl  " role="switch" aria-checked="false" aria-label="示例"></button><button type="button" class="tgl  is-hover" role="switch" aria-checked="false" aria-label="示例"></button><button type="button" class="tgl  is-active" role="switch" aria-checked="false" aria-label="示例"></button><button type="button" class="tgl  is-focus" role="switch" aria-checked="false" aria-label="示例"></button><button type="button" class="tgl  " disabled="" role="switch" aria-checked="false" aria-label="示例"></button><i>开</i><button type="button" class="tgl on " role="switch" aria-checked="true" aria-label="示例"></button><button type="button" class="tgl on is-hover" role="switch" aria-checked="true" aria-label="示例"></button><button type="button" class="tgl on is-active" role="switch" aria-checked="true" aria-label="示例"></button><button type="button" class="tgl on is-focus" role="switch" aria-checked="true" aria-label="示例"></button><button type="button" class="tgl on " disabled="" role="switch" aria-checked="true" aria-label="示例"></button></div></div></div>
+</body></html>

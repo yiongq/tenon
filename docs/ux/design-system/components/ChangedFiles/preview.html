@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>ChangedFiles</title><link rel="stylesheet" href="../../tokens.css"><style>
+*{box-sizing:border-box}html,body{margin:0}
+body{padding:16px;background:var(--t-surface-0);color:var(--t-text-primary);font:400 14px/20px var(--font-sans)}
+a{color:inherit;text-decoration:none}
+a:hover,a.is-hover{color:inherit}
+.t,.t *{box-sizing:border-box}
+.t{font:400 14px/20px var(--font-sans);color:var(--t-text-primary)}
+:where(.t button){font:inherit;color:inherit;cursor:pointer}
+:where(.t) :where(p,h1,h2,h3,ul,ol,pre,table){margin:0}
+.t svg{flex:none}
+.grow{flex:1}
+@keyframes breath{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes shim{from{background-position:100% 0}to{background-position:-100% 0}}
+.tb{border:0;background:none;padding:0 var(--t-space-1);font:500 13px/20px var(--font-sans);color:var(--t-text-secondary);border-radius:var(--t-radius-xs)}
+.chg2{display:flex;align-items:center;gap:var(--t-space-2);padding:var(--t-space-2) var(--t-space-2) var(--t-space-2) var(--t-space-3);border:1px solid var(--t-border-default);border-radius:var(--t-radius-md);font-size:13px;line-height:20px;color:var(--t-text-secondary)}
+.chg2 .cn{color:var(--t-text-primary)}
+.chg2 .cn.mono{font-family:var(--font-mono);font-size:13px;line-height:20px}
+.chg2 .pls{color:var(--t-text-success);font-family:var(--font-mono);font-size:13px;line-height:20px}
+.chg2 .mns{color:var(--t-text-danger);font-family:var(--font-mono);font-size:13px;line-height:20px}
+.tb[disabled]{color:var(--t-text-disabled,var(--t-text-muted));opacity:.6}
+.tb kbd{margin-left:var(--t-space-1);font:400 11px/14px var(--font-sans);padding:0 var(--t-space-1);border-radius:var(--t-radius-xs);box-shadow:inset 0 0 0 1px var(--t-border-default);color:var(--t-text-muted)}
+.tb kbd+kbd{margin-left:var(--t-space-0-5)}
+.mono{font-family:var(--font-mono)}
+@keyframes sdtpulse{from{opacity:.3}to{opacity:1}}
+.play{width:100%;height:100vh}
+.play textarea{border:0;background:none;resize:none;outline:none;color:inherit;width:100%;field-sizing:content;max-height:min(360px,50vh)}
+.play textarea::placeholder{color:var(--t-text-muted)}
+.play button:focus-visible,.play a:focus-visible,.play button.is-focus,.play a.is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play button,.play input,.play textarea{transition:background-color var(--t-dur-fast) var(--t-ease-snap),border-color var(--t-dur-fast) var(--t-ease-snap),color var(--t-dur-fast) var(--t-ease-snap),opacity var(--t-dur-fast) var(--t-ease-snap)}
+.play .tb:hover,.play .tb.is-hover{color:var(--t-text-primary)}
+.play .tb:active,.play .tb.is-active{background:var(--t-alpha-2)}
+.play button:focus-visible,.play a:focus-visible,.play input[type=checkbox]:focus-visible,.play button.is-focus,.play a.is-focus,.play input[type=checkbox].is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .tb:disabled{opacity:.45;cursor:not-allowed}
+.play .tb::before{content:"";position:absolute;inset:-4px}
+.play .tb{position:relative}
+@media (prefers-reduced-motion:reduce){.play *,.play *::before,.play *::after{transition-duration:0s!important;animation:none!important}}
+.play .mono{font-size:13px;line-height:20px}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@container (max-width:447px){.t.play:not(.cz) .ccf .btn kbd,.t:not(.cz) .play .ccf .btn kbd{display:none}}
+@keyframes breath2{from{opacity:.7;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.play .chg2{border-color:var(--t-border-subtle)}
+@media (forced-colors:active){.play :is(button,a,input,textarea,[tabindex]):focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}}
+
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}
+body .kp>.play{height:auto;min-height:0;width:auto;min-width:0;display:block;padding:24px;background:var(--t-surface-0);color:var(--t-text-primary);position:relative}
+.kst{display:flex;flex-direction:column;gap:20px;align-items:flex-start}.kst>*{max-width:100%}.kst>.fw{width:100%}.kst .kl{font-size:12px;line-height:16px;color:var(--t-text-muted);margin:0 0 -12px}
+body .kst .menu,body .kst .pop,body .kst .toast.toast,body .kst .etoast,body .kst .rpop,body .kst .jump,body .kst .npill,body .kst .modal{position:relative;inset:auto;transform:none;margin:0;z-index:auto}
+body .kst .modal{max-width:100%}
+body .kst .cc{max-height:none}
+.mini{display:flex;flex-direction:column;height:300px;width:100%;border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}.mini.play{height:300px;min-height:0;display:flex;flex-direction:row;width:100%;background:var(--t-surface-0)}.mini .ms{width:200px;background:var(--t-surface-2);padding:12px 8px;display:flex;flex-direction:column;gap:2px}.mini .mm{flex:1;display:flex;align-items:center;justify-content:center}.mini .greet{font-size:28px;line-height:36px}
+.one h2{font:500 20px/28px var(--font-sans);margin:0}.one p{margin:0;color:var(--t-text-secondary)}.lo+.lo{margin-top:48px}
+</style></head><body>
+<div class="kp"><div data-theme="light" class="t play"><div class="kst"><div class="fw"><div class="chg2"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M7 2a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8.828a3 3 0 0 0-.879-2.12l-3.828-3.83A3 3 0 0 0 13.172 2H7Zm5 2H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9h-3a3 3 0 0 1-3-3V4Zm5.586 4H15a1 1 0 0 1-1-1V4.414L17.586 8Z"></path></svg><span class="cn mono"><span class="sc-interp">src/store/pick.ts</span></span><span class="pls"><span class="sc-interp">+4</span></span><span class="mns"><span class="sc-interp">−2</span></span><span class="grow"></span><button type="button" class="tb">撤销</button></div></div><p class="kl">一次改了三个</p><div class="fw"><div class="chg2"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M7 2a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8.828a3 3 0 0 0-.879-2.12l-3.828-3.83A3 3 0 0 0 13.172 2H7Zm5 2H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9h-3a3 3 0 0 1-3-3V4Zm5.586 4H15a1 1 0 0 1-1-1V4.414L17.586 8Z"></path></svg><span class="cn"><span class="sc-interp">改了 3 个文件</span></span><span class="pls"><span class="sc-interp">+9</span></span><span class="mns"><span class="sc-interp">−3</span></span><span class="grow"></span><button type="button" class="tb">撤销</button></div></div><p class="kl">撤回去了</p><div class="fw"><div class="chg2"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M7 2a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8.828a3 3 0 0 0-.879-2.12l-3.828-3.83A3 3 0 0 0 13.172 2H7Zm5 2H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9h-3a3 3 0 0 1-3-3V4Zm5.586 4H15a1 1 0 0 1-1-1V4.414L17.586 8Z"></path></svg><span class="cn mono"><span class="sc-interp">src/store/pick.ts</span></span><span class="pls"><span class="sc-interp">+4</span></span><span class="mns"><span class="sc-interp">−2</span></span><span class="grow"></span><span class="cl2">已撤销</span></div></div></div></div><div data-theme="dark" class="t dark play"><div class="kst"><div class="fw"><div class="chg2"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M7 2a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8.828a3 3 0 0 0-.879-2.12l-3.828-3.83A3 3 0 0 0 13.172 2H7Zm5 2H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9h-3a3 3 0 0 1-3-3V4Zm5.586 4H15a1 1 0 0 1-1-1V4.414L17.586 8Z"></path></svg><span class="cn mono"><span class="sc-interp">src/store/pick.ts</span></span><span class="pls"><span class="sc-interp">+4</span></span><span class="mns"><span class="sc-interp">−2</span></span><span class="grow"></span><button type="button" class="tb">撤销</button></div></div><p class="kl">一次改了三个</p><div class="fw"><div class="chg2"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M7 2a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8.828a3 3 0 0 0-.879-2.12l-3.828-3.83A3 3 0 0 0 13.172 2H7Zm5 2H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9h-3a3 3 0 0 1-3-3V4Zm5.586 4H15a1 1 0 0 1-1-1V4.414L17.586 8Z"></path></svg><span class="cn"><span class="sc-interp">改了 3 个文件</span></span><span class="pls"><span class="sc-interp">+9</span></span><span class="mns"><span class="sc-interp">−3</span></span><span class="grow"></span><button type="button" class="tb">撤销</button></div></div><p class="kl">撤回去了</p><div class="fw"><div class="chg2"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M7 2a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8.828a3 3 0 0 0-.879-2.12l-3.828-3.83A3 3 0 0 0 13.172 2H7Zm5 2H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9h-3a3 3 0 0 1-3-3V4Zm5.586 4H15a1 1 0 0 1-1-1V4.414L17.586 8Z"></path></svg><span class="cn mono"><span class="sc-interp">src/store/pick.ts</span></span><span class="pls"><span class="sc-interp">+4</span></span><span class="mns"><span class="sc-interp">−2</span></span><span class="grow"></span><span class="cl2">已撤销</span></div></div></div></div></div>
+</body></html>

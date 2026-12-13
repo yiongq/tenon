@@ -1,0 +1,10 @@
+# TextField
+
+单行输入：高 36，放在设置的一行里时高 32。
+
+- 底 `t-surface-1`，边 `t-border-control`，圆角 `t-radius-control`，左右 12。
+- 指上去边换 `t-border-control-hover`；按下和正在写时边换 `t-border-focus`，外面再加 1px 同色，看起来是 2px。
+- 填错了：边换 `t-text-danger`，下面一行 `t-micro` 写怎么改；离开输入框才检查，不边写边报错（建议值）。
+- 命令、地址、标识这类内容用等宽 `t-code-inline`。
+- 你要提供：左边或上面的名字；占位文字只举例子，不代替名字。
+- 代码里的位置：`components/ui/input.tsx`。

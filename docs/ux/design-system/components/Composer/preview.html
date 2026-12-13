@@ -1,0 +1,78 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Composer</title><link rel="stylesheet" href="../../tokens.css"><style>
+*{box-sizing:border-box}html,body{margin:0}
+body{padding:16px;background:var(--t-surface-0);color:var(--t-text-primary);font:400 14px/20px var(--font-sans)}
+a{color:inherit;text-decoration:none}
+a:hover,a.is-hover{color:inherit}
+.t,.t *{box-sizing:border-box}
+.t{font:400 14px/20px var(--font-sans);color:var(--t-text-primary)}
+:where(.t button){font:inherit;color:inherit;cursor:pointer}
+:where(.t) :where(p,h1,h2,h3,ul,ol,pre,table){margin:0}
+.t svg{flex:none}
+.ib{width:var(--t-h-control-compact);height:var(--t-h-control-compact);display:grid;place-items:center;border:0;background:transparent;border-radius:var(--t-radius-control);color:var(--t-text-secondary);padding:0}
+.ib:hover,.ib.is-hover{background:var(--t-alpha-2)}
+.r{display:flex;align-items:center;gap:var(--t-space-2);height:var(--t-h-control-row);padding:0 var(--t-space-2) 0 var(--t-space-2);border-radius:var(--t-radius-control);color:var(--t-text-primary);flex:none}
+.r:hover,.r.is-hover{background:var(--t-alpha-2)}
+.r kbd{font:400 12px/16px var(--font-sans);color:var(--t-text-muted)}
+.grow{flex:1}
+@keyframes breath{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes shim{from{background-position:100% 0}to{background-position:-100% 0}}
+.cbox{display:flex;flex-direction:column;border:1px solid var(--t-border-subtle);border-radius:var(--t-radius-box);background:var(--t-surface-1);box-shadow:var(--t-shadow-xs);padding:var(--t-space-2);position:relative}
+.cbox .line{display:flex;align-items:center;gap:var(--t-space-2);min-height:var(--t-h-control-compact)}
+.cbox .in{flex:1;min-width:0;font:400 15px/24px var(--font-sans);white-space:pre-wrap;padding:0 var(--t-space-1)}
+.ph{color:var(--t-text-muted)}
+.nbox{width:var(--t-w-composer-new);min-height:var(--t-h-composer-new);display:flex;flex-direction:column;border-radius:var(--t-radius-box);background:var(--t-surface-1);box-shadow:var(--t-shadow-sm);padding:var(--t-space-2);position:relative}
+.nbox .in{font:400 15px/24px var(--font-sans);min-height:48px;padding:var(--t-space-1-5) var(--t-space-1-5) 0;white-space:pre-wrap;flex:1}
+.nbox .line{display:flex;align-items:center;gap:var(--t-space-2);height:var(--t-h-control-compact);margin-top:var(--t-space-3)}
+.send{width:var(--t-h-control-compact);height:var(--t-h-control-compact);border-radius:var(--t-radius-control);border:0;background:var(--t-fill-accent);color:var(--t-text-on-accent);display:grid;place-items:center;padding:0;flex:none}
+a.send:hover,a.send.is-hover{color:var(--t-text-on-accent);background:var(--t-fill-accent-hover)}
+.stop{width:var(--t-h-control-compact);height:var(--t-h-control-compact);border-radius:var(--t-radius-control);border:0;background:var(--t-text-primary);color:var(--t-surface-0);display:grid;place-items:center;padding:0;flex:none}
+.anc{position:relative;display:inline-flex}
+.ring{width:28px;height:28px;display:grid;place-items:center;border:0;background:none;border-radius:var(--t-radius-control);color:var(--t-text-secondary);margin-right:var(--t-space-0-5)}
+.send[disabled]{opacity:.35}
+@keyframes sdtpulse{from{opacity:.3}to{opacity:1}}
+.play{width:100%;height:100vh}
+.play .nbox{width:100%}
+.play textarea{border:0;background:none;resize:none;outline:none;color:inherit;width:100%;field-sizing:content;max-height:min(360px,50vh)}
+.play textarea::placeholder{color:var(--t-text-muted)}
+.play button.r{border:0;background:none;width:100%;text-align:left}
+.play button.r:hover,.play button.r.is-hover{background:var(--t-alpha-2)}
+.play nav button.r{font:inherit}
+.play .anc{position:relative}
+.play button:focus-visible,.play a:focus-visible,.play button.is-focus,.play a.is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .px{display:none;margin-left:var(--t-space-1)}
+.play .ib:disabled{opacity:.45;cursor:not-allowed}
+.play button,.play input,.play textarea,.play .r{transition:background-color var(--t-dur-fast) var(--t-ease-snap),border-color var(--t-dur-fast) var(--t-ease-snap),color var(--t-dur-fast) var(--t-ease-snap),opacity var(--t-dur-fast) var(--t-ease-snap)}
+.play .send:hover,.play .send.is-hover{background:var(--t-fill-accent-hover)}
+.play .send:active,.play .send.is-active{background:var(--t-fill-accent-pressed)}
+.play .ib:active,.play button.r:active,.play .ring:active,.play .ib.is-active,.play button.r.is-active,.play .ring.is-active{background:var(--t-alpha-3)}
+.play .ring:hover,.play .ring.is-hover{background:var(--t-alpha-2)}
+.play .stop:hover,.play .stop.is-hover{background:var(--t-text-secondary)}
+.play .stop:active,.play .stop.is-active{background:var(--t-text-muted)}
+.play .ib:active,.play .ib.is-active{color:var(--t-text-primary)}
+.play button:focus-visible,.play a:focus-visible,.play input[type=checkbox]:focus-visible,.play button.is-focus,.play a.is-focus,.play input[type=checkbox].is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .ib:disabled,.play .send:disabled{opacity:.45;cursor:not-allowed}
+.play .send:disabled{background:var(--t-fill-accent);color:var(--t-text-on-accent)}
+.play .ib:disabled{background:none}
+.play .ib{flex:none;align-self:center}
+.play .stop svg,.play .ib svg{display:block}
+@media (prefers-reduced-motion:reduce){.play *,.play *::before,.play *::after{transition-duration:0s!important;animation:none!important}}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@container (max-width:447px){.t.play:not(.cz) .ccf .btn kbd,.t:not(.cz) .play .ccf .btn kbd{display:none}}
+@keyframes breath2{from{opacity:.7;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.play .px{display:inline-flex;align-items:center;justify-content:flex-end;position:absolute;right:0;top:0;bottom:0;width:32px;margin:0;padding-right:var(--t-space-1-5);border-radius:inherit;background:linear-gradient(to right,transparent,color-mix(in srgb,var(--t-text-primary) 8%,var(--t-surface-0)) 45%);opacity:0}
+.play .nbox .in{padding-left:var(--t-space-2);padding-right:var(--t-space-2)}
+@media (forced-colors:active){.play .send,.play .stop{outline:1px solid ButtonText;outline-offset:-1px}
+.play :is(button,a,input,textarea,[tabindex]):focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}}
+
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}
+body .kp>.play{height:auto;min-height:0;width:auto;min-width:0;display:block;padding:24px;background:var(--t-surface-0);color:var(--t-text-primary);position:relative}
+.kst{display:flex;flex-direction:column;gap:20px;align-items:flex-start}.kst>*{max-width:100%}.kst>.fw{width:100%}.kst .kl{font-size:12px;line-height:16px;color:var(--t-text-muted);margin:0 0 -12px}
+body .kst .menu,body .kst .pop,body .kst .toast.toast,body .kst .etoast,body .kst .rpop,body .kst .jump,body .kst .npill,body .kst .modal{position:relative;inset:auto;transform:none;margin:0;z-index:auto}
+body .kst .modal{max-width:100%}
+body .kst .cc{max-height:none}
+.mini{display:flex;flex-direction:column;height:300px;width:100%;border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}.mini.play{height:300px;min-height:0;display:flex;flex-direction:row;width:100%;background:var(--t-surface-0)}.mini .ms{width:200px;background:var(--t-surface-2);padding:12px 8px;display:flex;flex-direction:column;gap:2px}.mini .mm{flex:1;display:flex;align-items:center;justify-content:center}.mini .greet{font-size:28px;line-height:36px}
+.one h2{font:500 20px/28px var(--font-sans);margin:0}.one p{margin:0;color:var(--t-text-secondary)}.lo+.lo{margin-top:48px}
+</style></head><body>
+<div class="kp"><div data-theme="light" class="t play"><div class="kst"><p class="kl">新对话</p><div class="fw"><div style="width:100%" class="nbox"><div class="in" style="white-space: pre-wrap; box-sizing: border-box; width: 640px; padding: 6px 8px 0px; height: 48px; overflow: hidden;">我要规划一次旅行，先问我 3 个问题</div><div class="line"><span style="position: relative; display: inline-flex;"><button type="button" class="ib " aria-label="添加" title="添加"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 5a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H6a1 1 0 1 1 0-2h5V6a1 1 0 0 1 1-1Z"></path></svg></button></span><span class="grow"></span><button type="button" class="send" aria-label="发送"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C12.2652 3 12.5196 3.10536 12.7071 3.29289L19.7071 10.2929C20.0976 10.6834 20.0976 11.3166 19.7071 11.7071C19.3166 12.0976 18.6834 12.0976 18.2929 11.7071L13 6.41421V20C13 20.5523 12.5523 21 12 21C11.4477 21 11 20.5523 11 20V6.41422L5.70711 11.7071C5.31658 12.0976 4.68342 12.0976 4.29289 11.7071C3.90237 11.3166 3.90237 10.6834 4.29289 10.2929L11.2929 3.29289C11.4804 3.10536 11.7348 3 12 3Z"></path></svg></button></div></div></div><p class="kl">对话里</p><div class="fw"><div class="cbox focus"><div class="line"><span style="position: relative; display: inline-flex;"><button type="button" class="ib " aria-label="添加" title="添加"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 5a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H6a1 1 0 1 1 0-2h5V6a1 1 0 0 1 1-1Z"></path></svg></button></span><div class="in ph" style="white-space: pre-wrap; box-sizing: border-box; width: 676px; padding: 0px 4px; height: 24px; overflow: hidden;">回复…</div><span class="anc"><button type="button" class="ring" aria-label="上下文用了 9%"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"></circle><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3.96 44" transform="rotate(-90 10 10)"></circle></svg></button></span></div></div></div><p class="kl">它在干活</p><div class="fw"><div class="cbox focus"><div class="line"><span style="position: relative; display: inline-flex;"><button type="button" class="ib " aria-label="添加" title="添加"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 5a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H6a1 1 0 1 1 0-2h5V6a1 1 0 0 1 1-1Z"></path></svg></button></span><div class="in ph" style="white-space: pre-wrap; box-sizing: border-box; width: 640px; padding: 0px 4px; height: 24px; overflow: hidden;">回复…</div><span class="anc"><button type="button" class="ring" aria-label="上下文用了 9%"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"></circle><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3.96 44" transform="rotate(-90 10 10)"></circle></svg></button></span><button type="button" class="stop" aria-label="停止" title="停止"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 8C6 6.89543 6.89543 6 8 6H16C17.1046 6 18 6.89543 18 8V16C18 17.1046 17.1046 18 16 18H8C6.89543 18 6 17.1046 6 16V8Z"></path></svg></button></div></div></div></div></div><div data-theme="dark" class="t dark play"><div class="kst"><p class="kl">新对话</p><div class="fw"><div style="width:100%" class="nbox"><div class="in" style="white-space: pre-wrap; box-sizing: border-box; width: 640px; padding: 6px 8px 0px; height: 48px; overflow: hidden;">我要规划一次旅行，先问我 3 个问题</div><div class="line"><span style="position: relative; display: inline-flex;"><button type="button" class="ib " aria-label="添加" title="添加"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 5a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H6a1 1 0 1 1 0-2h5V6a1 1 0 0 1 1-1Z"></path></svg></button></span><span class="grow"></span><button type="button" class="send" aria-label="发送"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C12.2652 3 12.5196 3.10536 12.7071 3.29289L19.7071 10.2929C20.0976 10.6834 20.0976 11.3166 19.7071 11.7071C19.3166 12.0976 18.6834 12.0976 18.2929 11.7071L13 6.41421V20C13 20.5523 12.5523 21 12 21C11.4477 21 11 20.5523 11 20V6.41422L5.70711 11.7071C5.31658 12.0976 4.68342 12.0976 4.29289 11.7071C3.90237 11.3166 3.90237 10.6834 4.29289 10.2929L11.2929 3.29289C11.4804 3.10536 11.7348 3 12 3Z"></path></svg></button></div></div></div><p class="kl">对话里</p><div class="fw"><div class="cbox focus"><div class="line"><span style="position: relative; display: inline-flex;"><button type="button" class="ib " aria-label="添加" title="添加"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 5a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H6a1 1 0 1 1 0-2h5V6a1 1 0 0 1 1-1Z"></path></svg></button></span><div class="in ph" style="white-space: pre-wrap; box-sizing: border-box; width: 676px; padding: 0px 4px; height: 24px; overflow: hidden;">回复…</div><span class="anc"><button type="button" class="ring" aria-label="上下文用了 9%"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"></circle><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3.96 44" transform="rotate(-90 10 10)"></circle></svg></button></span></div></div></div><p class="kl">它在干活</p><div class="fw"><div class="cbox focus"><div class="line"><span style="position: relative; display: inline-flex;"><button type="button" class="ib " aria-label="添加" title="添加"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 5a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H6a1 1 0 1 1 0-2h5V6a1 1 0 0 1 1-1Z"></path></svg></button></span><div class="in ph" style="white-space: pre-wrap; box-sizing: border-box; width: 640px; padding: 0px 4px; height: 24px; overflow: hidden;">回复…</div><span class="anc"><button type="button" class="ring" aria-label="上下文用了 9%"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"></circle><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3.96 44" transform="rotate(-90 10 10)"></circle></svg></button></span><button type="button" class="stop" aria-label="停止" title="停止"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 8C6 6.89543 6.89543 6 8 6H16C17.1046 6 18 6.89543 18 8V16C18 17.1046 17.1046 18 16 18H8C6.89543 18 6 17.1046 6 16V8Z"></path></svg></button></div></div></div></div></div></div>
+</body></html>

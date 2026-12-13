@@ -4,11 +4,11 @@ Tenon 的交互行为对齐 Claude Desktop（信息架构、状态机、快捷�
 
 ## 先看哪份
 
-1. **设计系统**（「Tenon 设计系统」）管零件：颜色、尺寸、图标、组件和它们的规则。
-2. **原型**（「Tenon 主对话页原型」）管页面：每个画面长什么样、怎么操作。
-3. **本目录**是给代码用的文字版。尺寸、颜色、图标和上面两份不一样时，以 owner 认可过的上面两份为准，并把这里改过来；改令牌时，`apps/desktop/src/styles/tokens.css` 和 `tokens.md` 在同一个 PR 里一起改。已是 `ready` 或 `implemented` 的 spec 定过的，照核心规则第 4 条走，不因为画得不一样就变。
+1. **设计系统** 管零件：颜色、尺寸、图标、组件和它们的规则。看 [design-system](design-system/README.md)，它从 owner 的「Tenon 设计系统」导出，不手改。
+2. **原型**（「Tenon 主对话页原型」）管页面：每个画面长什么样、怎么操作。它是 owner 的私有页面，不入库；owner 的电脑上有一份导出，在 `../<private-prototype>/`，先看里面的 `README.md`。
+3. **本目录的其他文件**是给代码用的文字版。尺寸、颜色、图标和上面两份不一样时，以 owner 认可过的上面两份为准，并把这里改过来；改令牌时，`apps/desktop/src/styles/tokens.css` 和 `tokens.md` 在同一个 PR 里一起改。已是 `ready` 或 `implemented` 的 spec 定过的，照核心规则第 4 条走，不因为画得不一样就变。
 
-前两份是 owner 的私有页面，不入库；打不开就依次看 spec、任务说明、本目录和现有组件，互相矛盾或缺数值时停下来问。动界面的顺序见 [AGENTS.md](../../AGENTS.md)「How we work」。
+原型两处都看不到，就依次看 spec、任务说明、本目录和现有组件，互相矛盾或缺数值时停下来问。动界面的顺序见 [AGENTS.md](../../AGENTS.md)「How we work」。
 
 ## 规格从哪来
 
@@ -26,7 +26,7 @@ Tenon 的交互行为对齐 Claude Desktop（信息架构、状态机、快捷�
 
 ## 仓库里放什么
 
-按阶段派生出来的、用 Tenon 自己的术语写的规格：
+`design-system/` 是导出的设计系统。其余是按阶段派生出来的、用 Tenon 自己的术语写的规格：
 
 - `tokens.md` — 令牌的键名与分层（surface / text / border / fill / alpha / radius / h-control / weight / ease / dur / z，亮暗两套，壳层背景独立一层）以及 Tenon 自己的值。阶段 0。
 - `components.md` — 每个界面到 shadcn/ui 组件的映射表。阶段 0。

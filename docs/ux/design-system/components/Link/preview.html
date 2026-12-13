@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Link</title><link rel="stylesheet" href="../../tokens.css"><style>
+*{box-sizing:border-box}html,body{margin:0}
+body{padding:16px;background:var(--t-surface-0);color:var(--t-text-primary);font:400 14px/20px var(--font-sans)}
+a{color:inherit;text-decoration:none}
+a:hover,a.is-hover{color:inherit}
+.t,.t *{box-sizing:border-box}
+.t{font:400 14px/20px var(--font-sans);color:var(--t-text-primary)}
+:where(.t button){font:inherit;color:inherit;cursor:pointer}
+:where(.t) :where(p,h1,h2,h3,ul,ol,pre,table){margin:0}
+.t svg{flex:none}
+@keyframes breath{from{opacity:.35;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes shim{from{background-position:100% 0}to{background-position:-100% 0}}
+.lnk{color:var(--t-text-accent);text-decoration:underline;background:none;border:0;padding:0}
+a.lnk:hover,a.lnk.is-hover{color:var(--t-text-accent)}
+.lnk.sm{font-size:12px;line-height:16px;align-self:flex-start}
+@keyframes sdtpulse{from{opacity:.3}to{opacity:1}}
+.play{width:100%;height:100vh}
+.play textarea{border:0;background:none;resize:none;outline:none;color:inherit;width:100%;field-sizing:content;max-height:min(360px,50vh)}
+.play textarea::placeholder{color:var(--t-text-muted)}
+.play button:focus-visible,.play a:focus-visible,.play button.is-focus,.play a.is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .px{display:none;margin-left:var(--t-space-1)}
+.play button,.play input,.play textarea{transition:background-color var(--t-dur-fast) var(--t-ease-snap),border-color var(--t-dur-fast) var(--t-ease-snap),color var(--t-dur-fast) var(--t-ease-snap),opacity var(--t-dur-fast) var(--t-ease-snap)}
+.play .lnk:hover,.play .lnk.is-hover{color:var(--t-fill-accent-pressed);text-decoration-thickness:2px}
+.play .lnk:active,.play .lnk.is-active{color:var(--t-text-primary)}
+.play button:focus-visible,.play a:focus-visible,.play input[type=checkbox]:focus-visible,.play button.is-focus,.play a.is-focus,.play input[type=checkbox].is-focus{outline:2px solid var(--t-border-focus);outline-offset:1px}
+.play .lnk.sm::before{content:"";position:absolute;inset:-4px}
+.play .lnk.sm{position:relative}
+@media (prefers-reduced-motion:reduce){.play *,.play *::before,.play *::after{transition-duration:0s!important;animation:none!important}}
+.play .lnk{border-radius:var(--t-radius-xs)}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@container (max-width:447px){.t.play:not(.cz) .ccf .btn kbd,.t:not(.cz) .play .ccf .btn kbd{display:none}}
+@keyframes breath2{from{opacity:.7;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.play .px{display:inline-flex;align-items:center;justify-content:flex-end;position:absolute;right:0;top:0;bottom:0;width:32px;margin:0;padding-right:var(--t-space-1-5);border-radius:inherit;background:linear-gradient(to right,transparent,color-mix(in srgb,var(--t-text-primary) 8%,var(--t-surface-0)) 45%);opacity:0}
+@media (forced-colors:active){.play :is(button,a,input,textarea,[tabindex]):focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important}}
+
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}
+body .kp>.play{height:auto;min-height:0;width:auto;min-width:0;display:block;padding:24px;background:var(--t-surface-0);color:var(--t-text-primary);position:relative}
+.kg{display:grid;align-items:center;gap:14px 12px;justify-items:start}.kg>i{font:400 12px/16px var(--font-sans);color:var(--t-text-muted);font-style:normal}.kg>.wide{justify-self:stretch}
+.mini{display:flex;flex-direction:column;height:300px;width:100%;border:1px solid var(--t-border-subtle);border-radius:12px;overflow:hidden}.mini.play{height:300px;min-height:0;display:flex;flex-direction:row;width:100%;background:var(--t-surface-0)}.mini .ms{width:200px;background:var(--t-surface-2);padding:12px 8px;display:flex;flex-direction:column;gap:2px}.mini .mm{flex:1;display:flex;align-items:center;justify-content:center}.mini .greet{font-size:28px;line-height:36px}
+.one h2{font:500 20px/28px var(--font-sans);margin:0}.one p{margin:0;color:var(--t-text-secondary)}.lo+.lo{margin-top:48px}
+</style></head><body>
+<div class="kp"><div data-theme="light" class="t play"><div class="kg" style="grid-template-columns:72px repeat(4,minmax(0,1fr))"><i></i><i>平时</i><i>指上去</i><i>按下</i><i>键盘选中</i><i>链接</i><button class="lnk ">看看怎么设置</button><button class="lnk is-hover">看看怎么设置</button><button class="lnk is-active">看看怎么设置</button><button class="lnk is-focus">看看怎么设置</button><i>小号</i><button class="lnk sm ">显示更多</button><button class="lnk sm is-hover">显示更多</button><button class="lnk sm is-active">显示更多</button><button class="lnk sm is-focus">显示更多</button></div></div><div data-theme="dark" class="t dark play"><div class="kg" style="grid-template-columns:72px repeat(4,minmax(0,1fr))"><i></i><i>平时</i><i>指上去</i><i>按下</i><i>键盘选中</i><i>链接</i><button class="lnk ">看看怎么设置</button><button class="lnk is-hover">看看怎么设置</button><button class="lnk is-active">看看怎么设置</button><button class="lnk is-focus">看看怎么设置</button><i>小号</i><button class="lnk sm ">显示更多</button><button class="lnk sm is-hover">显示更多</button><button class="lnk sm is-active">显示更多</button><button class="lnk sm is-focus">显示更多</button></div></div></div>
+</body></html>
