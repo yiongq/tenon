@@ -794,6 +794,24 @@
     "working": "Working",
     "elapsed": " · {duration}"
   },
+  "thinkingWord": {
+    "0": "Thinking",
+    "1": "Considering",
+    "2": "Reasoning",
+    "3": "Mapping",
+    "4": "Exploring",
+    "5": "Sorting",
+    "6": "Planning",
+    "7": "Puzzling",
+    "8": "Musing",
+    "9": "Deliberating",
+    "10": "Sketching",
+    "11": "Brewing",
+    "12": "Piecing",
+    "13": "Tinkering",
+    "14": "Wondering",
+    "15": "Unpacking"
+  },
   "folder": {
     "label": "Folders",
     "dedicated": "Session folder",

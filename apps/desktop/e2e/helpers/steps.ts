@@ -5,6 +5,8 @@
  * (details, the answered line) shows only once the group and then the row are open.
  */
 import type { Locator, Page } from '@playwright/test'
+import en from '../../src/i18n/locales/en/common.json' with { type: 'json' }
+import zh from '../../src/i18n/locales/zh-CN/common.json' with { type: 'json' }
 import { expect, test } from './test.js'
 
 type Scope = Page | Locator
@@ -55,4 +57,18 @@ export function rowOf(scope: Scope, callKey: string): Locator {
  */
 export async function attachShot(page: Page, name: string): Promise<void> {
   await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+/**
+ * The rotating word (stream-progress §状态行「轮换词」): which of a locale's 16 it is is random, so a
+ * test reads it off the page and checks it is one of them, never a particular one.
+ */
+export const THINKING_WORDS = {
+  en: Object.values(en.thinkingWord),
+  'zh-CN': Object.values(zh.thinkingWord),
+} as const
+
+/** Matches exactly one of the locale's rotating words. */
+export function thinkingWordPattern(locale: 'en' | 'zh-CN'): RegExp {
+  return new RegExp(`^(${THINKING_WORDS[locale].join('|')})$`)
 }

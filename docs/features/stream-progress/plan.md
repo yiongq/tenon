@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：第 3 步代码与评审做完：三轮复审，最后一轮（log.md「审过 ffca2c6f」）通过，spec-check 拦 0。owner 已定输出里的制表符、换行照原样（验收 22 的修订放第 4 步第一个提交）；等 owner 回下面 5 条；之后对照 CI 截图与原型 3.3–3.9、4.1，勾掉第 3 步，进第 4 步状态行。
+当前：第 4 步做完（状态行与轮换词，验收 3、20 的单测与 e2e；log.md「第 4 步」）。e2e 在 CI 跑。spec 正文与代码在「审过 ffca2c6f」之后又改了，spec-check 的 review 会拦到第 10 步的评审；PR 不合并，不影响。下一步第 5 步（审批卡挪进 `ComposerSlots`）。
 需要你：下面 5 条等 owner 回话（第 4 步照做，不等）。
 1. 「需要你处理」用的 `--t-fill-warning` 令牌加在了 `src/styles/tokens.css`、`theme.css`，在 renderer 目录外。spec 规矩原文「改动只在 `apps/desktop/src/renderer/` 下（含两份 locale）」。同意就把规矩改成「…（含两份 locale 与 `src/styles` 里设计系统已有的令牌）」，记一行修订；不同意就改用已有的 text-warning 颜色，和原型、设计系统不一致。请点名回「stream-progress 规矩加令牌例外」或「不加」。
 2. 第 3 步首轮评审曾交 owner 的「卡下的排队行归第 3 步还是第 5 步」：按 plan 第 5 步原文「去掉审批的 `QueuedRows`」归了第 5 步，请过目。
@@ -21,7 +21,7 @@
 - [x] 1. 批 ready 前：派新上下文做挑刺评审（至少含测试视角，配小程序把分组边界的各种先后试一遍，放 `research/`），处置后做可测性试译；两条记录进 log.md。
 - [x] 2. 纯函数：先写验收 1、4、5、6 与验收 11 的数据部分的失败用例，再写 `lib/step-groups.ts` 的 `stepGroupsOf`、`groupSummary` 与一步的结局；`ToolPart` 加 `seenAt`；重画路径用 `threadFromRows` 的结果喂同一函数；验收 32。
 - [ ] 3. 步骤组组件：`block-registry.tsx` 的步骤位、`StepGroup` 三态（进行中、「需要你处理」、做完）与展开、一次一行、没做成的行尾红字、`uncertain` 写「可能已执行」（今天只写来源码的收口句）、思考行、回执挂在组行下；`ToolRow` 变成组里的一行，`AnsweredRow` 挪进详情，`answered` 带 `host`；验收 2、7、8、9、10、15、16、17、19、22、24、25、31。测试改动要记：`e2e/ask.spec.ts` 的 Ask 同批排队行（Ask 行仍照 02，答完后同批另成一组）。
-- [ ] 4. 状态行：等待行「小圆点 + 轮换词」、满 8 秒带秒数，轮换词的共用当前词与 8 秒换词（假时钟测试），去掉 `StatusLine` 的五句话术；减弱动效；验收 3、20。
+- [x] 4. 状态行：等待行「小圆点 + 轮换词」、满 8 秒带秒数，轮换词的共用当前词与 8 秒换词（假时钟测试），去掉 `StatusLine` 的五句话术；减弱动效；验收 3、20。
 - [ ] 5. 审批卡挪进 `ComposerSlots`：一次一张、后面的不显示、高度上限与卡内滚动、与横幅和连接提示的先后、答完后焦点回输入框；去掉审批的 `QueuedRows`（提问的照旧）；卡组件内部不动；验收 12、13、14、23、27、28、29、30。测试改动要记：`e2e/approval.spec.ts`（「the batch’s later call waits as a queued row…」）、`e2e/write-card.spec.ts`、`e2e/subagent.spec.ts` 里断言 `approval-queued-row` 的用例改断「没有排队行、只有一张卡」，各记一行。
 - [ ] 6. 结算行：`SummaryLine` 只留改动类、05 的「可还原」与命令附注（D2）；验收 18。测试改动要记：presentation-r1 验收 7 的结算行用例（读、查找、命令的数挪到组小结）。
 - [ ] 7. 文案：两份 locale 加新键（进行中、小结各类与「N 步没做成 / 没执行」各项、「失败：」「没执行：」两种开头与「还有 N 步…」、「需要你处理」、「思考」、轮换词两份各 16 个），删 `StatusLine` 旧话术键；文案覆盖测试穷举；验收 21。
@@ -34,6 +34,8 @@
 - [ ] 14. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-14（第 4 步做完）：`lib/thinking-words.ts` 的 `ThinkingWords` 是窗口唯一的轮换词，provider 在 `StepGroupsProvider` 里；等待行和组行用 `useThinkingWord`，挂载期间算在显示。`StatusLine` 只剩等待行，`lib/status-line.ts` 只剩 `waitingLineOf` 与秒数。旧话术键没删（第 7 步删）。看 CI 时留意：message-craft 停止那条现在要求一条状态行都不出现，chat-polish-thread 新加的减弱动效那条用 `emulateMedia`。下一步第 5 步。
 
 2026-12-14（第 3 步评审完）：首轮 heavy 评审（171f7ec8）1 blocker、11 major，全修：一条思考加一个调用的组收起行照那一步自己的行画（`useStepEnd`、`StepMarks`、`StepClosure` 共用），工具输出转义（`visibleBlock`，制表符与换行照原样，待 owner 点名），补齐验收 2、5、6、7、10、15、16、19、22、24、25、31 的用例，验收 19 的键盘在 e2e。第 2、3 轮复审核了修复；第 3 轮通过。log 里撤销了 14 块门禁名写错、等价或代码已搬走的突变。review 门还有两条警：本 PR 评审记录超过三条（第 2 步一条加第 3 步四条），首轮那条 blocker 的「交 owner」没有 owner 回复行（已在第 2、3 轮核为已修）。下一步：owner 的三条回话、截图对照原型、第 4 步。
 
@@ -74,6 +76,7 @@
 
 ## Open
 
+- 待 owner 定（2026-12-14）：原型等待页的动画是三个小点，spec §状态行写「动画小圆点」，代码是一个点；照原型改要点名改 spec。
 - 已定（2026-12-14）：回执的「已放行」提到消息流之上（`receipt-states.tsx`），重新登录的一闪状态不提；见 log.md 片 5。此条关闭。
 
 - 自动档提示放进档位菜单（owner 2026-12-12 定）：今天是 `ComposerBanner.tsx` 的 `approvalMode.notice.*` 说明条；本 spec 不改，归改档位菜单的那份 spec。那份落地之前，§审批卡的位置与排队「先后」里的说明条照旧。

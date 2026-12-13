@@ -1,23 +1,21 @@
 /**
- * The line under the latest turn while a Run is going (components.md `StatusLine`): which words,
- * from what the window already knows — `run.state` and the thread — and when there is no line at
- * all. No kernel event is read that does not already exist.
+ * The wait line (stream-progress §状态行「等待行」, 验收 3): a Run going and nothing of this round
+ * drawn yet → a dot and the rotating word, the seconds from 8 s on; a screen reader hears one 「思考中」
+ * that never changes. A group in progress or waiting, a thinking block, text being written: no line.
  */
 import { createElement } from 'react'
+import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
 import {
-  ELAPSED_FROM_S,
-  PHRASE_EVERY_S,
-  THINKING_PHRASES,
+  SECONDS_FROM_S,
   elapsedSeconds,
   shownSeconds,
-  statusLineOf,
-  thinkingPhrase,
+  waitingLineOf,
 } from '../src/renderer/src/lib/status-line.js'
-import type { StatusLineInput } from '../src/renderer/src/lib/status-line.js'
+import { ThinkingWords } from '../src/renderer/src/lib/thinking-words.js'
 import type { Part, ToolPart, Turn } from '../src/renderer/src/runtime/thread-model.js'
 // A literal specifier, so that `vitest related` reaches this file; the test project sets no `--jsx`,
 // so the type check does not resolve a .tsx module (as in session-basics-error-views.test.ts).
@@ -25,6 +23,8 @@ import type { Part, ToolPart, Turn } from '../src/renderer/src/runtime/thread-mo
 import { StatusLine } from '../src/renderer/src/components/thread/StatusLine.tsx'
 // @ts-expect-error TS6142: as above
 import { StepGroupsContext } from '../src/renderer/src/components/thread/StepGroup.tsx'
+// @ts-expect-error TS6142: as above
+import { ThinkingWordsContext } from '../src/renderer/src/components/thread/ThinkingWord.tsx'
 
 const scene = vi.hoisted(() => ({
   snapshot: {} as Record<string, unknown>,
@@ -58,104 +58,42 @@ const tool = (outcome: ToolPart['outcome'] = null): Part => ({
   seenAt: null,
 })
 
-function running(over: Partial<StatusLineInput> & Pick<StatusLineInput, 'turns'>): StatusLineInput {
-  return { running: true, since: NOW - 7_400, now: NOW, ...over }
-}
-
-describe('statusLineOf', () => {
-  it('says nothing while no Run is going', () => {
+describe('waitingLineOf', () => {
+  it('is off while no Run is going, a stopped one still closing included (02 停止与发送)', () => {
+    expect(waitingLineOf({ running: false, turns: [userTurn] })).toBe(false)
     expect(
-      statusLineOf({
-        running: false,
-        turns: [userTurn, turn('assistant', 'complete', text)],
-        since: null,
-        now: NOW,
-      }),
-    ).toBeNull()
+      waitingLineOf({ running: false, turns: [userTurn, turn('assistant', 'running', text)] }),
+    ).toBe(false)
   })
 
-  it('says 思考中 until something comes back: the user message is last', () => {
-    expect(statusLineOf(running({ turns: [userTurn] }))).toEqual({ kind: 'thinking' })
-    expect(statusLineOf(running({ turns: [] }))).toEqual({ kind: 'thinking' })
+  it('is on until something of this round comes back', () => {
+    expect(waitingLineOf({ running: true, turns: [] })).toBe(true)
+    expect(waitingLineOf({ running: true, turns: [userTurn] })).toBe(true)
     // A new Run (a resume, 「继续」) has not drawn its reply yet: the old complete one is not it.
     expect(
-      statusLineOf(running({ turns: [userTurn, turn('assistant', 'complete', text)] })),
-    ).toEqual({ kind: 'thinking' })
-  })
-
-  it('steps aside while a thinking block is the tail: the block says 「思考中」 itself', () => {
-    expect(
-      statusLineOf(running({ turns: [userTurn, turn('assistant', 'running', thinking)] })),
-    ).toBeNull()
-    // Once text follows the thinking, the line is back.
-    expect(
-      statusLineOf(running({ turns: [userTurn, turn('assistant', 'running', thinking, text)] })),
-    ).toEqual({ kind: 'writing' })
-  })
-
-  it('says 正在干活 while a command approved on its card runs, before the new Run has written anything', () => {
-    // The reply that asked ended when it paused; the answer started a new Run, which runs the call.
-    const asked = turn('assistant', 'complete', text, tool())
-    expect(statusLineOf(running({ turns: [userTurn, asked] }))).toEqual({
-      kind: 'working',
-      seconds: 7,
-    })
-    // Not while the call still waits on its card (a sub-agent's card keeps the Run going).
-    expect(statusLineOf(running({ turns: [userTurn, asked], waitingOn: ['run:1:0'] }))).toEqual({
-      kind: 'thinking',
-    })
-    // Settled, it is no longer work in progress.
-    const settled = turn(
-      'assistant',
-      'complete',
-      tool({ state: 'completed' } as ToolPart['outcome']),
+      waitingLineOf({ running: true, turns: [userTurn, turn('assistant', 'complete', text)] }),
+    ).toBe(true)
+    expect(waitingLineOf({ running: true, turns: [userTurn, turn('assistant', 'running')] })).toBe(
+      true,
     )
-    expect(statusLineOf(running({ turns: [userTurn, settled] }))).toEqual({ kind: 'thinking' })
   })
 
-  it('says 撰写中 while text is the latest thing', () => {
+  it.each([
+    ['a thinking block (its group says it)', thinking],
+    ['text being written', text],
+    ['a tool call (its group says it)', tool()],
+    [
+      'a settled tool call (its group goes on)',
+      tool({ state: 'completed' } as ToolPart['outcome']),
+    ],
+  ])('is off once this round has drawn %s', (_, part) => {
     expect(
-      statusLineOf(running({ turns: [userTurn, turn('assistant', 'running', thinking, text)] })),
-    ).toEqual({ kind: 'writing' })
-  })
-
-  it('says 正在干活 with the seconds since the Run began while a tool call is the latest thing', () => {
-    const calling = [userTurn, turn('assistant', 'running', text, tool())]
-    expect(statusLineOf(running({ turns: calling }))).toEqual({ kind: 'working', seconds: 7 })
-    // The model's next step after a result is still work, not thinking.
-    const answered = tool({ state: 'completed' } as ToolPart['outcome'])
-    expect(
-      statusLineOf(
-        running({ turns: [userTurn, turn('assistant', 'running', answered)], now: NOW + 3_000 }),
-      ),
-    ).toEqual({ kind: 'working', seconds: 10 })
-  })
-
-  it('counts no negative or missing seconds', () => {
-    const calling = [userTurn, turn('assistant', 'running', tool())]
-    expect(statusLineOf(running({ turns: calling, since: null }))).toEqual({
-      kind: 'working',
-      seconds: 0,
-    })
-    expect(statusLineOf(running({ turns: calling, since: NOW + 5_000 }))).toEqual({
-      kind: 'working',
-      seconds: 0,
-    })
-  })
-
-  it('says nothing once stopped, while the Run is still closing: no copy of its own (02 停止与发送)', () => {
-    expect(
-      statusLineOf({
-        running: false,
-        turns: [userTurn, turn('assistant', 'running', text)],
-        since: NOW - 4_000,
-        now: NOW,
-      }),
-    ).toBeNull()
+      waitingLineOf({ running: true, turns: [userTurn, turn('assistant', 'running', part)] }),
+    ).toBe(false)
   })
 })
 
-describe('the wait before the first word', () => {
+describe('the seconds on the wait line', () => {
   it('counts whole seconds from the start of the Run, never below zero, and none before it is heard of', () => {
     expect(elapsedSeconds(NOW - 7_400, NOW)).toBe(7)
     expect(elapsedSeconds(NOW - 999, NOW)).toBe(0)
@@ -163,80 +101,23 @@ describe('the wait before the first word', () => {
     expect(elapsedSeconds(null, NOW)).toBe(0)
   })
 
-  it('goes through the phrases a new one every 8 s, the first being the word the line always had, and starts over after the last', () => {
-    expect(PHRASE_EVERY_S).toBe(8)
-    expect(THINKING_PHRASES[0]).toBe('status.thinking')
-    expect(thinkingPhrase(0)).toBe(THINKING_PHRASES[0])
-    expect(thinkingPhrase(7)).toBe(THINKING_PHRASES[0])
-    expect(thinkingPhrase(8)).toBe(THINKING_PHRASES[1])
-    expect(thinkingPhrase(15)).toBe(THINKING_PHRASES[1])
-    expect(thinkingPhrase(16)).toBe(THINKING_PHRASES[2])
-    expect(thinkingPhrase(8 * (THINKING_PHRASES.length - 1))).toBe(THINKING_PHRASES.at(-1))
-    expect(thinkingPhrase(8 * THINKING_PHRASES.length)).toBe(THINKING_PHRASES[0])
-    expect(thinkingPhrase(8 * THINKING_PHRASES.length + 8)).toBe(THINKING_PHRASES[1])
-    // A clock that went backwards still reads a phrase.
-    expect(thinkingPhrase(-3)).toBe(THINKING_PHRASES[0])
-  })
-
-  it('has every phrase in both catalogues, all different, in plain words', async () => {
-    expect(THINKING_PHRASES.length).toBeGreaterThanOrEqual(4)
-    for (const lng of ['zh-CN', 'en'] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- two instances, built one after the other
-      const { t } = await createI18n(lng, () => {})
-      const words = THINKING_PHRASES.map((key) => t(key))
-      expect(new Set(words).size).toBe(words.length)
-      for (const word of words) expect(word).toMatch(/^\S.*…$/u)
-    }
-  })
-
-  it('shows seconds on 正在干活 from the start, on 思考中 from the fifth, and never on 撰写中', () => {
-    expect(ELAPSED_FROM_S).toBe(5)
-    expect(shownSeconds({ kind: 'working', seconds: 0 }, 0)).toBe(0)
-    expect(shownSeconds({ kind: 'working', seconds: 12 }, 12)).toBe(12)
-    expect(shownSeconds({ kind: 'thinking' }, 0)).toBeNull()
-    expect(shownSeconds({ kind: 'thinking' }, 4)).toBeNull()
-    expect(shownSeconds({ kind: 'thinking' }, 5)).toBe(5)
-    expect(shownSeconds({ kind: 'thinking' }, 72)).toBe(72)
-    expect(shownSeconds({ kind: 'writing' }, 30)).toBeNull()
+  it('shows them from 8 s on', () => {
+    expect(SECONDS_FROM_S).toBe(8)
+    expect(shownSeconds(0)).toBeNull()
+    expect(shownSeconds(7)).toBeNull()
+    expect(shownSeconds(8)).toBe(8)
+    expect(shownSeconds(72)).toBe(72)
   })
 })
 
-const statusLineHtml = async (): Promise<string> => {
-  const i18n = await createI18n('en', () => {})
-  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(StatusLine)))
-}
-
-describe('StatusLine and the one-second clock', () => {
-  const snapshot = (over: Record<string, unknown>) => {
-    scene.snapshot = { running: true, runSince: 90_000, pending: null, ...over }
-  }
-
-  beforeEach(() => {
-    scene.clockReads = 0
-  })
-
-  it('reads the clock when a line is shown', async () => {
-    snapshot({ model: { turns: [userTurn] } })
-    expect(await statusLineHtml()).toContain('data-testid="status-line"')
-    expect(scene.clockReads).toBeGreaterThan(0)
-  })
-
-  it.each([
-    ['no Run is going', { running: false, model: { turns: [userTurn] } }],
-    [
-      'a thinking block is the tail of the reply',
-      { model: { turns: [userTurn, turn('assistant', 'running', thinking)] } },
-    ],
-  ])('does not read the clock when there is no line: %s', async (_, over) => {
-    snapshot(over)
-    expect(await statusLineHtml()).toBe('')
-    expect(scene.clockReads).toBe(0)
-  })
-})
-
-const withGroups = async (state: string): Promise<string> => {
-  const i18n = await createI18n('en', () => {})
-  const groups = [{ key: 'g', firstTurnId: 'm1', steps: [], state, startedAt: null }]
+/** The line as drawn in zh-CN, its word picked by `random`, with these groups on the page. */
+async function drawn(random: () => number, groups: readonly object[] = []): Promise<string> {
+  const i18n = await createI18n('zh-CN', () => {})
+  const inner: ReactElement = createElement(
+    ThinkingWordsContext,
+    { value: new ThinkingWords(random) },
+    createElement(StatusLine),
+  )
   return renderToStaticMarkup(
     createElement(
       I18nextProvider,
@@ -244,11 +125,69 @@ const withGroups = async (state: string): Promise<string> => {
       createElement(
         StepGroupsContext,
         { value: { groups, open: { groups: new Set(), rows: new Set() }, setOpen: () => {} } },
-        createElement(StatusLine),
+        inner,
       ),
     ),
   )
 }
+const testid = (html: string, id: string): string | null =>
+  new RegExp(`data-testid="${id}"[^>]*>([^<]*)<`).exec(html)?.[1] ?? null
+
+describe('StatusLine', () => {
+  const snapshot = (over: Record<string, unknown>) => {
+    scene.snapshot = {
+      running: true,
+      runSince: NOW - 7_400,
+      pending: null,
+      model: { turns: [userTurn] },
+      ...over,
+    }
+  }
+
+  beforeEach(() => {
+    scene.clockReads = 0
+  })
+
+  it('is a status region with the dot, the window’s current word and one 「思考中」 for a screen reader', async () => {
+    snapshot({})
+    const html = await drawn(() => 3.5 / 16)
+    expect(html).toMatch(/^<output data-testid="status-line"/)
+    expect(html).toContain('animate-ebb')
+    expect(html).toContain('<span class="sr-only">思考中…</span>')
+    expect(html).toMatch(/aria-hidden="true" data-testid="status-phrase">推敲中</)
+    expect(testid(html, 'status-elapsed')).toBeNull()
+    expect(scene.clockReads).toBeGreaterThan(0)
+  })
+
+  it('writes the seconds after the word from 8 s, in minutes and seconds from 60, hidden from a screen reader', async () => {
+    snapshot({ runSince: NOW - 8_000 })
+    const at8 = await drawn(() => 0)
+    expect(at8).toMatch(/aria-hidden="true" data-testid="status-elapsed">8 秒</)
+    snapshot({ runSince: NOW - 65_000 })
+    expect(testid(await drawn(() => 0), 'status-elapsed')).toBe('1 分 5 秒')
+  })
+
+  it.each([
+    ['no Run is going', { running: false }],
+    [
+      'a thinking block is the tail of the reply',
+      { model: { turns: [userTurn, turn('assistant', 'running', thinking)] } },
+    ],
+    ['text is being written', { model: { turns: [userTurn, turn('assistant', 'running', text)] } }],
+  ])('is not there, and reads no clock, when %s', async (_, over) => {
+    snapshot(over)
+    expect(await drawn(() => 0)).toBe('')
+    expect(scene.clockReads).toBe(0)
+  })
+})
+
+const group = (state: string) => ({
+  key: 'g',
+  firstTurnId: 'm1',
+  steps: [],
+  state,
+  startedAt: null,
+})
 
 describe('stream-progress 验收 2: 组在进行中或等卡时不出状态行', () => {
   it.each(['running', 'waiting'])('leaves the progress to a %s group’s own line', async (state) => {
@@ -258,7 +197,7 @@ describe('stream-progress 验收 2: 组在进行中或等卡时不出状态行',
       pending: null,
       model: { turns: [userTurn] },
     }
-    expect(await withGroups(state)).toBe('')
-    expect(await withGroups('done')).toContain('data-testid="status-line"')
+    expect(await drawn(() => 0, [group(state)])).toBe('')
+    expect(await drawn(() => 0, [group('done')])).toContain('data-testid="status-line"')
   })
 })

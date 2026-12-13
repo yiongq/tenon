@@ -5,7 +5,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
-import { openStepGroups } from './helpers/steps.js'
+import { openStepGroups, thinkingWordPattern } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { allowCard } from './helpers/navigation.js'
 import {
@@ -341,24 +341,21 @@ const STATUS: Record<
   Locale,
   {
     thinking: string
-    writing: string
     took: string
   }
 > = {
   en: {
     thinking: 'Thinking…',
-    writing: 'Writing…',
     took: 'Thought for',
   },
   'zh-CN': {
     thinking: '思考中…',
-    writing: '撰写中…',
     took: '思考了',
   },
 }
 
 for (const locale of ['en', 'zh-CN'] as const) {
-  test(`the status line follows the Run: 思考中 before anything comes, then the thinking group alone says it, then 撰写中, then gone with the Run (${locale})`, async () => {
+  test(`stream-progress 验收 3: the wait line holds the rotating word until something comes, the thinking group goes on with the same word, and neither text nor the Run’s end has a line (${locale})`, async () => {
     const copy = STATUS[locale]
     const beforeAnything = deferred()
     const afterThinking = deferred()
@@ -388,31 +385,32 @@ for (const locale of ['en', 'zh-CN'] as const) {
     try {
       await send(page, 'a question')
       const line = page.getByTestId('status-line')
-      // Sent, and nothing back yet: the line says the model is thinking.
-      await expect(line).toHaveAttribute('data-state', 'thinking')
-      // The state word is there once for a screen reader; the phrase on screen is a separate,
-      // hidden-from-it span that changes while the model is slow to answer.
+      // Sent, and nothing back yet: the wait line, a status region under the latest turn.
+      const words = thinkingWordPattern(locale)
+      const phrase = line.getByTestId('status-phrase')
+      await expect(phrase).toHaveText(words)
+      expect(await line.evaluate((el) => el.tagName)).toBe('OUTPUT')
+      // A screen reader hears one word that holds still; the rotating word is hidden from it.
       await expect(line.locator('.sr-only')).toHaveText(copy.thinking)
-      await expect(line.getByTestId('status-phrase')).toHaveText(copy.thinking)
-      await expect(line.getByTestId('status-phrase')).toHaveAttribute('aria-hidden', 'true')
+      await expect(phrase).toHaveAttribute('aria-hidden', 'true')
+      const word = (await phrase.textContent()) ?? ''
       beforeAnything.resolve()
-      // Thinking, held: the group, still going with the thinking as its tail, says so on its own
-      // line; the status line steps aside, so 「思考中」 is on screen once, not twice.
+      // Thinking, held: the group, still going with the thinking as its tail, writes the same word on
+      // its own line (one word for the window); the wait line has gone, so it is on screen once.
       const group = page.getByTestId('step-group')
       await expect(group).toHaveAttribute('data-state', 'running')
-      await expect(group.getByTestId('step-group-line')).toHaveText(copy.thinking)
+      await expect(group.getByTestId('step-group-line')).toHaveText(word)
       await expect(line).toHaveCount(0)
-      const word = page.getByText(copy.thinking, { exact: true })
-      await expect(word).toHaveCount(1)
+      const shown = page.getByText(word, { exact: true })
+      await expect(shown).toHaveCount(1)
       // The dot pulses; the words hold still (at the pulse's low they did not read).
-      expect(await word.evaluate(animationOf)).toBe('none')
+      expect(await shown.evaluate(animationOf)).toBe('none')
       expect(await group.getByTestId('step-group-dot').evaluate(animationOf)).toBe('ebb')
 
       afterThinking.resolve()
-      await expect(line).toHaveAttribute('data-state', 'writing')
-      await expect(line).toHaveText(copy.writing)
-      // The line sits under the latest turn, and is a status region for a screen reader.
-      expect(await line.evaluate((el) => el.tagName)).toBe('OUTPUT')
+      // Text is being written: no line says so (§状态行).
+      await expect(page.getByTestId('assistant-text')).toContainText('The answer')
+      await expect(line).toHaveCount(0)
       // Text came after the thinking: the group is no longer going, and says how long it took.
       await expect(group).toHaveAttribute('data-state', 'done')
       await expect(group.getByTestId('step-group-line')).toContainText(copy.took)
@@ -499,7 +497,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
         ;(window as unknown as { statusSeen: typeof seen }).statusSeen = seen
         new MutationObserver(() => {
           const el = document.querySelector('[data-testid="status-line"]')
-          if (el !== null) seen.push([el.getAttribute('data-state'), el.textContent ?? ''])
+          if (el !== null) seen.push([el.getAttribute('data-testid'), el.textContent ?? ''])
         }).observe(document.body, {
           subtree: true,
           childList: true,
@@ -516,8 +514,8 @@ for (const locale of ['en', 'zh-CN'] as const) {
       )
       // 02 §模型菜单与输入框「停止与发送」: what the stop did is on the failure card, 「不另加文案」. The
       // status line never says anything about stopping: it was not there while the group worked, and
-      // if it shows at all as the Run closes, it is only the working line it was before.
-      expect(seen.map(([state]) => state).filter((state) => state !== 'working')).toEqual([])
+      // the wait line does not come back while the Run closes (this round has drawn its group).
+      expect(seen).toEqual([])
     } finally {
       await app.close()
     }

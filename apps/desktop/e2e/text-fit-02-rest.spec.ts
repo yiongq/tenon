@@ -7,7 +7,7 @@ import type { FakeOpenAI } from '../test/support/fake-openai.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
 import { newChatFromSidebar, repoint } from './helpers/navigation.js'
-import { openStepGroups } from './helpers/steps.js'
+import { openStepGroups, thinkingWordPattern } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { expectSingleLineUnclipped, expectWrappedUnclipped } from './helpers/text-fit.js'
 import {
@@ -346,21 +346,19 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await startTask(app, page, ws)
       await send(page, 'read the long file')
       const line = page.getByTestId('status-line')
-      // 思考中…: sent, nothing back yet.
-      await expect(line).toHaveAttribute('data-state', 'thinking')
+      // The wait line: sent, nothing back yet (a rotating word).
+      await expect(line.getByTestId('status-phrase')).toHaveText(thinkingWordPattern(locale))
       await expectSingleLineUnclipped(line)
-      // 思考中…: the thinking group, still the reply's tail, says it on its own line.
+      // The thinking group, still the reply's tail, writes the word on its own line.
       beforeAnything.resolve()
       const group = page.getByTestId('step-group')
       await expect(group).toHaveAttribute('data-state', 'running')
-      await expect(group.getByTestId('step-group-line')).toHaveText(
-        locale === 'en' ? 'Thinking…' : '思考中…',
-      )
+      await expect(group.getByTestId('step-group-line')).toHaveText(thinkingWordPattern(locale))
       await expectSingleLineUnclipped(group.getByTestId('step-group-line'))
-      // 撰写中…
+      // Text being written has no line of its own (stream-progress §状态行).
       afterThinking.resolve()
-      await expect(line).toHaveAttribute('data-state', 'writing')
-      await expectSingleLineUnclipped(line)
+      await expect(page.getByTestId('assistant-text')).toContainText('See')
+      await expect(line).toHaveCount(0)
       // The Read ran, the next step has not come back: its group is still going and says so itself
       // (the status line steps aside); Tenon's words on its row (the verb, the object may cut).
       afterText.resolve()

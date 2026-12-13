@@ -37,6 +37,7 @@ import {
   ToolStepRow,
   useStepEnd,
 } from './StepRow'
+import { ThinkingWordsProvider, useThinkingWord } from './ThinkingWord'
 import { QueuedRows, ToolRow } from './ToolRow'
 
 /**
@@ -67,7 +68,9 @@ export function StepGroupsProvider(props: { readonly children: ReactNode }): JSX
   const value = useMemo(() => ({ groups, open, setOpen }), [groups, open])
   return (
     <StepGroupsContext value={value}>
-      <ReceiptStatesProvider>{props.children}</ReceiptStatesProvider>
+      <ThinkingWordsProvider>
+        <ReceiptStatesProvider>{props.children}</ReceiptStatesProvider>
+      </ThinkingWordsProvider>
     </StepGroupsContext>
   )
 }
@@ -219,11 +222,12 @@ function GroupLine(props: { readonly group: Group; readonly open: boolean }): JS
     )
   }
   if (group.state === 'running') {
+    const pieces = actionPieces(t, group, servers)
     return (
       <>
         <Dot />
         <span className="flex min-w-0 items-center">
-          <Pieces pieces={actionPieces(t, group, servers)} />
+          {pieces === null ? <Word /> : <Pieces pieces={pieces} />}
         </span>
         <Seconds group={group} />
       </>
@@ -258,9 +262,9 @@ type Servers = ReturnType<typeof useMcp>['servers']
 
 /**
  * What the group does now: the first call still going in its latest batch; else, after a call that
- * failed, 「失败：」 with its sentence; else the word a wait shows.
+ * failed, 「失败：」 with its sentence; else null, for the window's rotating word.
  */
-function actionPieces(t: T, group: Group, servers: Servers): Piece[] {
+function actionPieces(t: T, group: Group, servers: Servers): Piece[] | null {
   const calls = group.steps.filter((step): step is ToolStep => step.kind === 'tool')
   const trailing: ToolStep[] = []
   for (const step of calls.toReversed()) {
@@ -276,7 +280,12 @@ function actionPieces(t: T, group: Group, servers: Servers): Piece[] {
       ...sentencePieces(t, last.part.name, last.part.input, servers),
     ]
   }
-  return [{ text: t('status.thinking'), param: false }]
+  return null
+}
+
+/** The rotating word, the same one the wait line writes (§状态行「轮换词」). */
+function Word(): JSX.Element {
+  return <span data-testid="step-group-word">{useThinkingWord()}</span>
 }
 
 /** A finished group's line: a lone call's sentence, the thinking's time, or the summary. */

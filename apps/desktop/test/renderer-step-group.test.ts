@@ -16,7 +16,10 @@ import { createI18n } from '../src/i18n/create-instance.js'
 import type { Step, StepGroup, StepStatus } from '../src/renderer/src/lib/step-groups.js'
 import { CLOSED, toggleGroup, toggleRow } from '../src/renderer/src/lib/step-open.js'
 import type { StepOpenState } from '../src/renderer/src/lib/step-open.js'
+import { ThinkingWords } from '../src/renderer/src/lib/thinking-words.js'
 import type { ToolPart } from '../src/renderer/src/runtime/thread-model.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import { ThinkingWordsContext } from '../src/renderer/src/components/thread/ThinkingWord.tsx'
 
 const NOW = 1_000_000
 const context = vi.hoisted(() => ({
@@ -154,7 +157,8 @@ beforeAll(async () => {
   zh = await createI18n('zh-CN', () => {})
 })
 
-function draw(g: StepGroup, open: StepOpenState = CLOSED): string {
+/** The group as drawn; the window's word is the first of the list unless `random` picks another. */
+function draw(g: StepGroup, open: StepOpenState = CLOSED, random = () => 0): string {
   return renderToStaticMarkup(
     createElement(
       I18nextProvider,
@@ -162,7 +166,11 @@ function draw(g: StepGroup, open: StepOpenState = CLOSED): string {
       createElement(
         StepGroupsContext,
         { value: { groups: [g], open, setOpen: () => undefined } },
-        createElement(StepGroupView, { group: g }),
+        createElement(
+          ThinkingWordsContext,
+          { value: new ThinkingWords(random) },
+          createElement(StepGroupView, { group: g }),
+        ),
       ),
     ),
   )
@@ -216,7 +224,23 @@ describe('stream-progress 验收 2: 进行中', () => {
       testid(draw(group('running', [read('a'), failed, thought('m1:2', 1)])), 'step-group-line'),
     ).toBe('失败：运行 pnpm test')
     const blocked = call('b', 'blocked', 'pnpm test', BLOCKED)
-    expect(testid(draw(group('running', [read('a'), blocked])), 'step-group-line')).toBe('思考中…')
+    expect(testid(draw(group('running', [read('a'), blocked])), 'step-group-line')).toBe('思考中')
+  })
+
+  it('writes the window’s current rotating word when nothing is going (stream-progress 验收 2、3)', () => {
+    const g = group('running', [read('a'), thought('m1:1', 1)])
+    expect(
+      testid(
+        draw(g, CLOSED, () => 3.5 / 16),
+        'step-group-line',
+      ),
+    ).toBe('推敲中')
+    expect(
+      testid(
+        draw(g, CLOSED, () => 15.5 / 16),
+        'step-group-line',
+      ),
+    ).toBe('细想中')
   })
 
   it('shows the seconds from 8 s exactly, counted from the group’s start before the Run’s', () => {
@@ -239,7 +263,7 @@ describe('stream-progress 验收 2: 进行中', () => {
 
   it('drops 「失败：」 once a later call has gone through', () => {
     const failed = call('a', 'failed', 'pnpm lint', view({ isError: true }))
-    expect(testid(draw(group('running', [failed, read('b')])), 'step-group-line')).toBe('思考中…')
+    expect(testid(draw(group('running', [failed, read('b')])), 'step-group-line')).toBe('思考中')
   })
 
   it('draws a lone call in progress as its own row, with the dot and the seconds', () => {

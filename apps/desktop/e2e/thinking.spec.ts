@@ -2,7 +2,7 @@ import { deferred, messageBodies, startFakeAnthropic } from '../test/support/fak
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { expect, test } from './helpers/test.js'
-import { openStepGroups } from './helpers/steps.js'
+import { openStepGroups, thinkingWordPattern } from './helpers/steps.js'
 import { providerEnv, send } from './helpers/tools.js'
 
 /**
@@ -24,13 +24,11 @@ const CASES = {
   'zh-CN': {
     chunks: ['首先读', '题。然后', '简短地', '回答。'],
     took: '思考了 2 秒',
-    waiting: '思考中…',
     label: '思考',
   },
   en: {
     chunks: ['First, read ', 'the question. ', 'Then answer ', 'it briefly.'],
     took: 'Thought for 2s',
-    waiting: 'Thinking…',
     label: 'Thinking',
   },
 } as const
@@ -61,11 +59,11 @@ for (const locale of ['zh-CN', 'en'] as const) {
       const { page } = first
       await send(page, 'a question')
       // Still streaming (the reply is held after its thinking, so the thinking is the tail of the
-      // group): the group is a line of its own, running, saying 「思考中…」; the status line steps
+      // group): the group is a line of its own, running, writing the rotating word; the status line steps
       // aside for it, so the word is on screen once.
       const group = page.getByTestId('step-group')
       await expect(group).toHaveAttribute('data-state', 'running')
-      await expect(group.getByTestId('step-group-line')).toHaveText(copy.waiting)
+      await expect(group.getByTestId('step-group-line')).toHaveText(thinkingWordPattern(locale))
       await expect(page.getByTestId('status-line')).toHaveCount(0)
       await expect(page.getByTestId('assistant-text')).toHaveCount(0)
       // Opened: one thinking row, with the time from its first delta to its last.

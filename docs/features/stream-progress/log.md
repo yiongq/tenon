@@ -1105,3 +1105,17 @@ Math.floor((endedAt - startedAt) / 1000)
 owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 「Keep them as they are」（2026-12-14，本会话，回问题「工具输出里的制表符和换行照原样吗」）。照办：输出里制表符、换行照原样，其余控制字符照旧转义；验收 22 的正文与修订记录在第 4 步第一个提交里改，由第 4 步的评审一并看（审过之后只许改 log、plan，spec 正文不能动）。
 
 - 2026-12-14 owner 定接着做第 4 步：「Go ahead with step 4」（本会话，回问题「接着做第 4 步（状态行）吗」；问题的前提是本 PR 的评审记录已超过三条）。验收 22 的修订随第 4 步第一个提交改，由第 10 步的评审一并看。
+
+## 第 4 步 · 状态行 · 2026-12-14
+
+- 做了：`lib/thinking-words.ts`（`pickWord`、`ThinkingWords`：一个窗口一个当前词，有地方显示时每 8 秒换、从开始显示时算，第二处开始显示不重新计时；都不显示时停表并预选下一个；一处走、一处来在同一次提交里时词与计时不变：停表推迟一拍，来的那处取消它）；`components/thread/ThinkingWord.tsx`（provider 挂在 `StepGroupsProvider` 里，`useThinkingWord` 挂载期间算作在显示）；`StatusLine` 只剩等待行（小圆点 + 轮换词，满 8 秒起在词后写秒数，屏读一份不变的「思考中…」），组行没在跑的步骤时写同一个词；两份 locale 加 `thinkingWord.0–15`。旧的 `status.thinking2–5`、`writing`、`working`、`elapsed` 已不再被引用，按 plan 第 7 步删。
+- 秒数写法：照原型等待页「琢磨中 12 秒」与组行现在的写法，词后空一格写秒数，不带「·」。
+- 减弱动效：两处圆点靠已有的 `.animate-ebb` 规则停；组容器与框本来没有过渡，验收 20 的 e2e 实测两者的 `transition-duration` 全是 0s。没改样式文件。
+- 原型等待页的动画是三个小点，spec §状态行写「动画小圆点」、代码今天是一个点；没改，记进 Open 请 owner 定。
+- 测试：`test/renderer-thinking-words.test.ts`（验收 3 的假时钟与注入随机源：第一个词、每次换后的词、第二处不重新计时、停表与预选、交接时词不变；验收 21 的词表），`renderer-status-line.test.ts` 改写，`renderer-step-group.test.ts` 加组行取窗口当前词一条；e2e 验收 3（chat-polish-thread 等待行换词与秒数；message-craft 等待行到组行词不变）、验收 20（chat-polish-thread 减弱动效）。本地 18 个快速突变全杀。
+- 测试改动：apps/desktop/test/renderer-status-line.test.ts · 「says 撰写中…」「says 正在干活…」两条、「steps aside while a thinking block is the tail」「goes through the phrases…」「has every phrase in both catalogues…」「shows seconds on 正在干活 from the start…」 · §状态行取代五句话术：只剩等待行，正文在写、工具在跑由组自己说，秒数满 8 秒起；话术轮换改由 renderer-thinking-words 测
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · 「says 「失败：」 with the failed call…, a blocked one does not」「drops 「失败：」 once a later call has gone through」 · 组行没在跑时写窗口当前的轮换词（§步骤组「进行中」），注入随机源取第 0 个，断言从「思考中…」改成「思考中」
+- 测试改动：apps/desktop/e2e/chat-polish-thread.spec.ts · 「waiting for the first word the line changes its phrase and counts from 5 s…」 · 改断轮换词（16 个之一、8 秒后换成另一个）、秒数满 8 秒起且不带「·」；屏读那份照旧
+- 测试改动：apps/desktop/e2e/message-craft.spec.ts · 「the status line follows the Run…」与「after 停止 the status line goes…」 · 撰写中一行取消（§状态行「正文在写时不出等待行」），改断等待行与组行同一个词；停止时原来允许看到「正在干活」一行，现在一条都不许
+- 测试改动：apps/desktop/e2e/text-fit-02-rest.spec.ts · 02 文字适配那条的「思考中…」「撰写中…」两段 · 组行改断轮换词；撰写中没有行了，那段只断等待行已消失
+- 测试改动：apps/desktop/e2e/thinking.spec.ts · 思考组进行中那段 · 组行从「思考中…」改断轮换词

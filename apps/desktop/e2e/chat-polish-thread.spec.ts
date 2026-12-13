@@ -4,7 +4,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { allowCard } from './helpers/navigation.js'
-import { attachShot, openStepGroups } from './helpers/steps.js'
+import { attachShot, openStepGroups, thinkingWordPattern } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   bashCall,
@@ -109,7 +109,7 @@ test('new text fades in while a reply is being written; a finished reply and a r
   }
 })
 
-test('waiting for the first word the line changes its phrase and counts from 5 s, and a screen reader hears the state once', async () => {
+test('stream-progress 验收 3: waiting for the first word the line writes a rotating word, a new one every 8 s, counts from 8 s, and a screen reader hears 「思考中」 once', async () => {
   const hold = deferred()
   fake = await startFakeAnthropic({
     replies: [
@@ -130,21 +130,75 @@ test('waiting for the first word the line changes its phrase and counts from 5 s
     const line = page.getByTestId('status-line')
     const phrase = line.getByTestId('status-phrase')
     const elapsed = line.getByTestId('status-elapsed')
-    await expect(line).toHaveAttribute('data-state', 'thinking')
-    await expect(phrase).toHaveText('思考中…')
+    const words = thinkingWordPattern('zh-CN')
+    await expect(phrase).toHaveText(words)
+    const first = await phrase.textContent()
     // The first seconds say nothing of time.
     await expect(elapsed).toHaveCount(0)
-    // From 5 s it counts, and the count is not for a screen reader.
-    await expect(elapsed).toHaveText(/· \d+ 秒/, { timeout: 9000 })
+    // From 8 s it counts, after the word, and the count is not for a screen reader.
+    await expect(elapsed).toHaveText(/^\d+ 秒$/, { timeout: 12_000 })
     await expect(elapsed).toHaveAttribute('aria-hidden', 'true')
-    // From 8 s the phrase is another one of ours; the state word a screen reader has stays put.
-    await expect(phrase).not.toHaveText('思考中…', { timeout: 12_000 })
-    await expect(phrase).toHaveText(/^(整理思路|仔细推敲|还在琢磨|再想一想)…$/)
+    // Every 8 s another of the 16 words, never the one before; a screen reader keeps its one word.
+    await expect(phrase).not.toHaveText(first ?? '', { timeout: 12_000 })
+    await expect(phrase).toHaveText(words)
     await expect(phrase).toHaveAttribute('aria-hidden', 'true')
     await expect(line.locator('.sr-only')).toHaveText('思考中…')
     hold.resolve()
     await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
     await expect(line).toHaveCount(0)
+  } finally {
+    await app.close()
+  }
+})
+
+test('stream-progress 验收 20: with reduced motion both dots hold still and a group opens without animating', async () => {
+  const beforeAnything = deferred()
+  const afterThinking = deferred()
+  fake = await startFakeAnthropic({
+    replies: [
+      {
+        steps: [
+          { type: 'wait', until: beforeAnything.promise },
+          { type: 'thinking', thinking: ['Weighing it up.'], signature: 'sig' },
+          { type: 'wait', until: afterThinking.promise },
+          { type: 'text', text: ['Done.'] },
+        ],
+        delayMs: 5,
+      },
+    ],
+  })
+  const userData = makeUserDataDir('chat-polish-reduced-motion')
+  seedConfig(userData, { locale: 'en' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await send(page, 'hello')
+    // The wait line's dot is there, still.
+    const dot = page.getByTestId('status-dot')
+    await expect(dot).toBeVisible()
+    expect(await dot.evaluate(animationOf)).toBe('none')
+    // So is the dot of a group in progress.
+    beforeAnything.resolve()
+    const group = page.getByTestId('step-group')
+    await expect(group).toHaveAttribute('data-state', 'running')
+    const groupDot = group.getByTestId('step-group-dot')
+    await expect(groupDot).toBeVisible()
+    expect(await groupDot.evaluate(animationOf)).toBe('none')
+    // Opened, nothing in the group animates its height or anything else.
+    await group.getByTestId('step-group-line').click()
+    const box = group.getByTestId('step-group-box')
+    await expect(box).toBeVisible()
+    for (const el of [group, box]) {
+      // oxlint-disable-next-line no-await-in-loop -- two elements, read one after the other
+      const durations = await el.evaluate((node) =>
+        getComputedStyle(node)
+          .transitionDuration.split(',')
+          .map((part) => part.trim()),
+      )
+      expect(new Set(durations)).toEqual(new Set(['0s']))
+    }
+    afterThinking.resolve()
+    await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
   } finally {
     await app.close()
   }
