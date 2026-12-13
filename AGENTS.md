@@ -2,7 +2,7 @@
 
 Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independent agent kernel. Read this file first; it is the single source of rules for any coding agent (Claude Code reads it via `CLAUDE.md`, Codex reads it directly).
 
-<!-- sdd:core v=2.12.0 tier=standard hash=20252578dc01 -->
+<!-- sdd:core v=2.13.0 tier=standard hash=20252578dc01 -->
 ## 规格驱动开发（sdd 核心）
 1. 两个文件：每个目标一个文件夹。spec.md 写做什么、怎样算做完；plan.md 是唯一的进度表；有记录时才建 log.md，只往后追加。
 2. 开工与交接：说「继续」「开工」或没有指令时，按 python3 .sdd/spec-check.py --status 选中的 spec 和步骤做，选中多份就问 owner；
@@ -43,7 +43,8 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
   - Where `docs/ux/` or section 8 of the architecture reference still has older sizes, colors or icons, the approved design wins. A drawing changes nothing that a `ready` or `implemented` spec fixes, layout and sizes included; that follows core rule 4.
   - If you cannot open them, use the spec, the task brief, then `docs/ux/` and the existing components, in that order; stop if they conflict or lack a value you need. Whoever hands out UI work quotes the needed values, the rules and the owner's approval in the brief.
   - Work with no visible change skips this. A fix that brings a screen back to its approved design skips steps 1 and 2; name the approved screen or spec section it restores.
-- UX specs live in `docs/ux/`. They are derived from a private teardown kit at `../<private-material>/` (outside this repo). You may read `../<private-material>/interactions.md` for behavior; never copy its files, class names, token values or font names into this repository.
+- UX specs live in `docs/ux/`. Use only the interaction behavior in the locally mapped document (EV-005). Never copy private files, class names, token values or font names into this repository.
+- Keep private locations and raw evidence out of tracked files, commit messages and PRs. Record conclusions and evidence IDs. Resolve `paths.interactions` and `paths.evidence` in `sdd-private.json` under the directory reported by `git rev-parse --git-common-dir`. Do not guess missing locations or expand access. Run the staged check before committing.
 
 ## Hard rules (non-negotiable)
 

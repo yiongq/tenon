@@ -361,7 +361,7 @@ test.describe('live mcp oauth · Notion', () => {
         .poll(async () => (await absentAccounts(app, accounts)).every(Boolean), { timeout: 30_000 })
         .toBe(true)
       // The passing-test fixture deletes this isolated profile. Preserve only numeric usage and
-      // non-secret observations in stdout so lead can save them under <private-notebook>/live-* and add
+      // non-secret observations in stdout so the lead can privately record them (EV-001) and add
       // the actual billed cost. Never print a request, result, token or full Tape entry.
       const usage = named(facts, 'provider/attempt_completed').map((fact) => {
         const values = fact.payload['usage'] as Record<string, unknown> | null
