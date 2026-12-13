@@ -9,21 +9,9 @@ import { pathToFileURL } from 'node:url'
 const renderer = 'apps/desktop/src/renderer/src/'
 const groups = {
   thread: {
-    components: [
-      'thread/EmptyThread',
-      'thread/ScrollToLatest',
-      'thread/ThinkingBlock',
-      'thread/StatusLine',
-    ],
-    helpers: ['greeting', 'scroll-latest', 'duration', 'first-sentence'],
-    tests: [
-      'empty-thread',
-      'greeting',
-      'scroll-latest',
-      'duration',
-      'first-sentence',
-      'status-line',
-    ],
+    components: ['thread/ScrollToLatest', 'thread/ThinkingBlock', 'thread/StatusLine'],
+    helpers: ['greeting', 'scroll-latest', 'duration'],
+    tests: ['empty-thread', 'greeting', 'scroll-latest', 'duration', 'status-line'],
     suites: [
       'empty-thread',
       'chat-polish-thread',
@@ -31,12 +19,15 @@ const groups = {
       'composer',
       'message-craft',
       'run-end',
+      'text-fit-02-rest',
+      'text-fit-03',
+      'connectors',
     ],
   },
   sessions: {
     components: ['shell/NavItem', 'shell/SessionRow', 'shell/SessionsPageRow'],
-    helpers: ['relative-time', 'session-title'],
-    tests: ['relative-time', 'session-title', 'row-click-focus'],
+    helpers: ['session-title'],
+    tests: ['session-title', 'row-click-focus'],
     suites: [
       'navigation',
       'session-basics-page',
@@ -46,6 +37,12 @@ const groups = {
       'session-basics-delete',
       'row-click-focus',
       'session-restore',
+      'shell-i18n',
+      'ux-foundation',
+      'session-basics-errors',
+      'tools',
+      'ux-craft',
+      'composer-frame',
     ],
   },
 }
