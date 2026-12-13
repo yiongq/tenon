@@ -30,7 +30,10 @@ export type ToolStep = {
   readonly status: StepStatus
 }
 
-export type Step = { readonly kind: 'thinking'; readonly part: ThinkingPart } | ToolStep
+/** A thinking step's `key` is its message id and place in it, as a group that opens with it is keyed. */
+export type Step =
+  | { readonly kind: 'thinking'; readonly part: ThinkingPart; readonly key: string }
+  | ToolStep
 
 export interface StepGroup {
   /** Its first call's key, or its first thinking's message id and place in it. */
@@ -91,7 +94,7 @@ export function stepGroupsOf(
       open.steps.push(
         part.kind === 'tool'
           ? { kind: 'tool', part, status: statuses.get(part) as StepStatus }
-          : { kind: 'thinking', part },
+          : { kind: 'thinking', part, key: `${turn.id}:${String(index)}` },
       )
     }
     // Only a live thread knows where a Run ended; its failure card hangs there.

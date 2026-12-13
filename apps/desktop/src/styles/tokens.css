@@ -119,6 +119,7 @@
   --t-fill-neutral: #d9dbd9;
   --t-fill-neutral-hover: #d0d2d0;
   --t-fill-danger: #ab363a;
+  --t-fill-warning: #a86f12;
 
   /* ---- alpha ---- */
   --t-alpha-1: rgb(21 25 26 / 0.04);
@@ -171,6 +172,7 @@
     --t-fill-neutral: #303334;
     --t-fill-neutral-hover: #393c3d;
     --t-fill-danger: #ab363a;
+    --t-fill-warning: #cca65c;
 
     --t-alpha-1: rgb(244 245 243 / 0.06);
     --t-alpha-2: rgb(244 245 243 / 0.1);
@@ -221,6 +223,7 @@
   --t-fill-neutral: #303334;
   --t-fill-neutral-hover: #393c3d;
   --t-fill-danger: #ab363a;
+  --t-fill-warning: #cca65c;
 
   --t-alpha-1: rgb(244 245 243 / 0.06);
   --t-alpha-2: rgb(244 245 243 / 0.1);

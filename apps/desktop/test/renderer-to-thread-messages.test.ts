@@ -109,6 +109,15 @@ const custom = (message: ThreadMessageLike | ThreadMessage): TurnCustom | undefi
 const runtime = (message: ThreadMessageLike): ThreadMessage =>
   fromThreadMessageLike(message, 'fallback', AUTO)
 
+/** A thinking block as the Tape stores it. */
+const stored = (thought: string) => ({
+  type: 'thinking',
+  text: thought,
+  signature: 's',
+  provider: 'p',
+  providerModel: 'm',
+})
+
 describe('toThreadMessages: parts', () => {
   it('maps text, thinking and a tool call, the call keyed by its callKey with its outcome', () => {
     const read = view('read')
@@ -394,6 +403,40 @@ describe('toThreadMessages: metadata.custom', () => {
     expect(reasoning.map((index) => thinkingKeyAt(custom(kept), kept.content, index))).toEqual(
       groups.map((group) => group.key),
     )
+  })
+
+  it('stream-progress §接口: two stored thinking blocks side by side keep a place each', () => {
+    // Live deltas join into one block; side-by-side blocks come only from a redraw.
+    const model = threadFromRows([
+      messageRowSchema.parse({
+        sessionId: SESSION,
+        messageId: 'm1',
+        orderSeq: 1,
+        role: 'assistant',
+        status: 'complete',
+        content: [stored('One.'), stored('Two.'), { type: 'text', text: 'Say.' }, stored('Three.')],
+        entryId: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      }),
+    ])
+    const [assistant] = toThreadMessages(model)
+    const kept = runtime(assistant as ThreadMessageLike)
+    const reasoning = kept.content.flatMap((part, index) =>
+      part.type === 'reasoning' ? [index] : [],
+    )
+    expect(reasoning).toHaveLength(3)
+    // Each finds its own place; the second joins the first one's group, so its place names no group
+    // and its slot draws nothing.
+    expect(reasoning.map((index) => thinkingKeyAt(custom(kept), kept.content, index))).toEqual([
+      'm1:0',
+      'm1:1',
+      'm1:3',
+    ])
+    expect(stepGroupsOf(model.turns, null, false).map((group) => group.key)).toEqual([
+      'm1:0',
+      'm1:3',
+    ])
   })
 
   it('gives a blank thinking block no timing: ThinkingBlock finds its own among the kept ones', () => {
