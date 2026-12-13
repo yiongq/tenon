@@ -215,6 +215,19 @@ describe('stream-progress 验收 2: 进行中', () => {
     expect(testid(html, 'tool-row-line')).toBe('运行 pnpm test进行中…10 秒')
     expect(html).toContain('step-group-dot')
   })
+
+  it('keeps a batch with a queued call a group, its open row open as the next one waits', () => {
+    // After 「允许」 the first call runs while the second is queued, then the second gets its card:
+    // one shape throughout, so the row opened on the first stays open (§步骤组「排队的步骤」).
+    const running = group('running', [read('a'), call('b', 'queued')], NOW)
+    const open = toggleRow(toggleGroup(CLOSED, running), running, 'a')
+    const html = draw(running, open)
+    expect(count(html, 'step-group-line')).toBe(1)
+    expect(count(html, 'tool-row')).toBe(1)
+    expect(count(html, 'tool-row-details')).toBe(1)
+    const waiting = group('waiting', [read('a'), call('b', 'waiting')])
+    expect(count(draw(waiting, open), 'tool-row-details')).toBe(1)
+  })
 })
 
 describe('stream-progress 验收 24: 等你处理', () => {

@@ -171,3 +171,11 @@ overview：界面还没接上，`docs/architecture/overview.md` 等改 implement
 - 测试改动：e2e/live-provider.spec.ts · `allowCard` · 答复行挪进详情，改等卡消失（不在 CI 跑）
 - 改测试时假设、要 CI 证实的：run-end 步数上限后续跑的调用另成一组；recovery 停止后组小结的写法；text-fit-r1 的 15 个调用同一组；sandbox 提权重跑的两步同一组
 
+
+第 3 步 PR #152 第一轮 CI（e2e 第 1、4 片红，spec-check 因第 1 片没出 inventory 跟着红；其余 15 处假设在第 2、3、5 片过了）：
+
+- 组件的错：同批两个调用、后一个排队时，画出来的只有一步，组被当成单步组画成单独一行；轮到后一个（或它出卡）又变回组行加框。形状来回换，行的开合（单步组按组记、组里按行记）跟着丢。改成和 `soleCall` 一样连排队的一起数，同批的调用从头到尾是一组。复现用例 `renderer-step-group.test.ts`「keeps a batch with a queued call a group…」，对着旧代码跑红
+- 测试的错：text-fit-02 开着两个会话，`waitingApproval` 取到的是会话 A 那张卡，页面上是会话 B，按它的 callKey 找不到行；改取本会话最后一行（同文件后两处的写法）
+- `openStepGroups` 先等线程画出一组再点，免得在组出来之前什么都不开；chat-polish 那条另等组行出来（流式时前一个调用会先单独画一下）
+- 测试改动：e2e/text-fit-02.spec.ts · presentation-r1 验收 5 · 按 callKey 找行改成取最后一行，断言没减
+- 测试改动：e2e/text-fit-r1.spec.ts · 连接器四个调用那条与「edit」那段 · 答复行挪进各行详情、一次只开一行（§步骤组「展开」），「3 条答复行同时在」的计数断言改成逐行打开再量，每行仍量单行不截；补记，第一轮漏写

@@ -204,7 +204,8 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
   try {
     await startTask(app, page, ws)
     await send(page, '读两个文件')
-    // Both calls are one group; its rows are there once it is opened.
+    // Both calls are one group (one line once the batch is in); its rows are there once it is opened.
+    await expect(page.getByTestId('step-group-line')).toHaveCount(1)
     await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
     await expect(rows).toHaveCount(2)

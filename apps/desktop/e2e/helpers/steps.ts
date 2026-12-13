@@ -1,6 +1,6 @@
 /**
  * The step groups of a thread in the real shell (stream-progress §步骤组): a group of more than one
- * drawn step, or with any thinking, or waiting on a card, is one line (`step-group-line`) that opens
+ * step (queued calls count), or with any thinking, or waiting on a card, is one line (`step-group-line`) that opens
  * a box of rows; a lone call is its own `tool-row`, opened by its own line. Everything in a row
  * (details, the answered line) shows only once the group and then the row are open.
  */
@@ -14,6 +14,8 @@ type Scope = Page | Locator
  * through `openToolRow`). A group opens with every row closed.
  */
 export async function openStepGroups(scope: Scope): Promise<void> {
+  // Called where groups are due: wait for the thread to draw one, or nothing would be opened.
+  await expect(scope.getByTestId('step-group').first()).toBeVisible()
   const closed = scope.locator('[data-testid="step-group-line"][aria-expanded="false"]')
   // One group at a time: each click changes what `closed` matches.
   // oxlint-disable-next-line no-await-in-loop -- see above

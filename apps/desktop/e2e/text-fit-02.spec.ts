@@ -5,7 +5,7 @@ import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
 import { PAST_CLICK_GUARD_MS, newChatFromSidebar } from './helpers/navigation.js'
-import { answeredLine, openStepGroups, rowOf } from './helpers/steps.js'
+import { answeredLine, openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { expectSingleLineUnclipped } from './helpers/text-fit.js'
 import {
@@ -17,7 +17,6 @@ import {
   readCall,
   send,
   startTask,
-  waitingApproval,
 } from './helpers/tools.js'
 import type { FolderTree } from './helpers/tools.js'
 
@@ -133,7 +132,6 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await send(page, 'read guarded and two')
       const card = page.getByTestId('approval-card')
       await expect(card).toHaveCount(1)
-      const waiting = await waitingApproval(page)
       const notice = page.getByTestId('blocked-notice')
       await expect(notice).toHaveAttribute('data-source', 'protected')
       // The single receipt line contains only interface words.
@@ -175,8 +173,9 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await card.getByTestId('approval-deny').click()
       // The answer is in the denied call's details: the group is done, so open it, then the row.
+      // The denied call is this session's last row (session A's card still waits elsewhere).
       await openStepGroups(page)
-      const answered = await answeredLine(rowOf(page, waiting.callKey))
+      const answered = await answeredLine(page.getByTestId('tool-row').last())
       await expect(answered).toHaveAttribute('data-outcome', 'denied')
       await expectSingleLineUnclipped(answered.locator('span').first())
       await expect(answered).toHaveText(

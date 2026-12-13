@@ -100,7 +100,9 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
   const onToggle = () => setOpen((was) => toggleGroup(was, group))
   const card = group.state === 'waiting' ? <GroupCard group={group} /> : null
   // One call and no thinking: the call's own row is the group, opened straight into its details.
-  if (steps.length === 1 && calls.length === 1 && group.state !== 'waiting') {
+  // Counted with the queued calls (as `soleCall`): a batch whose next call waits its turn stays a
+  // group, so it keeps one shape, and its open row, while its calls go one by one.
+  if (group.steps.length === 1 && calls.length === 1 && group.state !== 'waiting') {
     const step = calls[0] as ToolStep
     return (
       <div data-testid="step-group" data-state={group.state} className="flex min-w-0 flex-col">
