@@ -338,6 +338,49 @@ describe('stream-progress 组的状态与排队的步骤', () => {
     expect(statuses(d.groups(card('a'), false)[0])).toEqual(['waiting'])
   })
 
+  it('takes only the Run that broke off, not one that ended well before it', () => {
+    const d = started()
+      .apply(call('a'), closes('a', OK), done(COMPLETED))
+      .send('again')
+      .apply(says('u2'), call('b', 'Bash'), failed())
+    const groups = d.groups(null, false)
+    expect(groups.at(-1)?.state).toBe('done')
+    expect(statuses(groups.at(-1))).toEqual(['uncertain'])
+  })
+
+  it('keeps a call the broken Run left as one that may have run when the next Run waits on another card', () => {
+    const d = started().apply(call('a', 'Bash'), failed(), call('z', 'Bash'), done(PAUSED))
+    const groups = d.groups(card('z'), false)
+    expect(groups.map((group) => group.state)).toEqual(['done', 'waiting'])
+    expect(groups.map(statuses)).toEqual([['uncertain'], ['waiting']])
+  })
+
+  it('keeps a redrawn group with only a queued call in progress, with no summary', () => {
+    const rows = [
+      row({
+        content: [
+          request('t0', 'Read', { file_path: '/a' }),
+          { type: 'text', text: 'and then' },
+          {
+            type: 'thinking',
+            text: 'hm',
+            signature: 's',
+            provider: 'anthropic',
+            providerModel: 'claude-x',
+          },
+          request('t1', 'Bash', { command: 'x' }),
+        ],
+        calls: [
+          { callKey: 'a', outcome: null },
+          { callKey: 'b', outcome: null },
+        ],
+      }),
+    ]
+    const groups = stepGroupsOf(threadFromRows(rows).turns, null, false)
+    expect(groups.map((group) => group.state)).toEqual(['running', 'running'])
+    expect(groupSummary(groups[1] as StepGroup)).toEqual([])
+  })
+
   it('queues what is behind the first open call of a batch, and only that', () => {
     const d = started().apply(call('a'), call('b', 'Bash'), call('c', 'Bash'), call('d', 'Bash'))
     expect(statuses(d.groups()[0])).toEqual(['running', 'queued', 'queued', 'queued'])

@@ -118,7 +118,9 @@ function stateOf(steps: readonly Step[], latest: boolean): StepGroup['state'] {
   const calls = steps.filter((step) => step.kind === 'tool')
   if (calls.some((step) => step.status === 'waiting')) return 'waiting'
   // An open call keeps the group going with no Run: it paused, and its card is not read back yet.
-  return latest || calls.some((step) => step.status === 'running') ? 'running' : 'done'
+  // A queued call is open too, even when a redraw puts it in a group of its own.
+  const open = calls.some((step) => step.status === 'running' || step.status === 'queued')
+  return latest || open ? 'running' : 'done'
 }
 
 /**
