@@ -1103,3 +1103,5 @@ Math.floor((endedAt - startedAt) / 1000)
 - [既有] 本地 `spec-check` 在 ffca2c6f 上有 22 条拦，全是 review 门：要等本轮评审记录，且第 1 轮记录里有些条目在 log 的旧记录上没写处置；修复代码本身没有触发新的拦；CI 的 `spec-check` job 红是同一原因（对照 spec 视角报；安全也写 `spec-check` 红是 review 门禁在拦，靠新的评审记录解开） · 证据：ffca2c6f 上本地跑 spec-check；b4137728 上 ci job 退出码 127（安全、突变：runner 上 `bwrap: command not found`、packages.microsoft.com 返回 403，属基础设施），ffca2c6f 上 ci 已过
 
 owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 「Keep them as they are」（2026-12-14，本会话，回问题「工具输出里的制表符和换行照原样吗」）。照办：输出里制表符、换行照原样，其余控制字符照旧转义；验收 22 的正文与修订记录在第 4 步第一个提交里改，由第 4 步的评审一并看（审过之后只许改 log、plan，spec 正文不能动）。
+
+- 2026-12-14 owner 定接着做第 4 步：「Go ahead with step 4」（本会话，回问题「接着做第 4 步（状态行）吗」；问题的前提是本 PR 的评审记录已超过三条）。验收 22 的修订随第 4 步第一个提交改，由第 10 步的评审一并看。

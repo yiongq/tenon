@@ -3,12 +3,12 @@
 ## 当前 / 需要你
 
 当前：第 3 步代码与评审做完：三轮复审，最后一轮（log.md「审过 ffca2c6f」）通过，spec-check 拦 0。owner 已定输出里的制表符、换行照原样（验收 22 的修订放第 4 步第一个提交）；等 owner 回下面 5 条；之后对照 CI 截图与原型 3.3–3.9、4.1，勾掉第 3 步，进第 4 步状态行。
-需要你：下面 5 条等 owner 回话。
+需要你：下面 5 条等 owner 回话（第 4 步照做，不等）。
 1. 「需要你处理」用的 `--t-fill-warning` 令牌加在了 `src/styles/tokens.css`、`theme.css`，在 renderer 目录外。spec 规矩原文「改动只在 `apps/desktop/src/renderer/` 下（含两份 locale）」。同意就把规矩改成「…（含两份 locale 与 `src/styles` 里设计系统已有的令牌）」，记一行修订；不同意就改用已有的 text-warning 颜色，和原型、设计系统不一致。请点名回「stream-progress 规矩加令牌例外」或「不加」。
 2. 第 3 步首轮评审曾交 owner 的「卡下的排队行归第 3 步还是第 5 步」：按 plan 第 5 步原文「去掉审批的 `QueuedRows`」归了第 5 步，请过目。
 3. 进行中那一行的写法。原型写「正在运行 pnpm test 12 秒」，spec §步骤组「进行中」写「运行 pnpm test · 12 秒」，用哪个。只动文案。
-4. 评审已超过三轮：本 PR 里第 2 步 1 条、第 3 步 4 条评审记录。规矩是超过三轮就停下由你定，我先不进第 4 步。接着做就回「stream-progress 接着做第 4 步」。
-5. 首轮评审的 blocker「一条思考加一个调用的组，收起行漏写结局和撤不回」在 4f444fae 修了，第 2、3 轮都核过；那条记录里它的处置是交 owner，要你回一句才能合，回「stream-progress 首轮 blocker 知道了」即可。
+4. 首轮评审的 blocker「一条思考加一个调用的组，收起行漏写结局和撤不回」在 4f444fae 修了，第 2、3 轮都核过；那条记录里它的处置是交 owner，要你回一句才能合，回「stream-progress 首轮 blocker 知道了」即可。
+5. 验收 22 的修订（工具输出里的制表符、换行照原样）按你在问题框点的「Keep them as they are」记了；规矩要回复点名这份 spec，请补一句「stream-progress 验收 22 输出的制表符换行照原样」。
 
 ## 开工前读
 
