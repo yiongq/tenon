@@ -193,3 +193,821 @@ overview：界面还没接上，`docs/architecture/overview.md` 等改 implement
 - 测试改动：apps/desktop/test/renderer-tool-row.test.ts · 05 验收 47 · 红字按 `step.status`（§步骤组「一步的结局」「只带 observed 违规的沙箱回执不改结局」），「回执压掉标记」只对被拦下的调用成立，改用 `source: 'sandbox'` 断；另加一条：只带回执而失败的仍写「没做成」
 - 测试改动：apps/desktop/test/renderer-tool-row.test.ts · presentation-r1 验收 5（四种拦截码与 sandbox） · 回执挂在组行下（§步骤组「回执挂在组行下」），改画收着的单步组再断回执，断言内容没变
 - 测试改动：apps/desktop/test/renderer-sandbox.test.ts、renderer-presentation-fit.test.ts · 画 `ToolRow` 的各 1 条 · 改画组，断言原样
+
+## 评审 · 2026-12-14 · 审过 171f7ec8
+结论：不通过    评审：对照 spec（Opus）、安全（Opus）、突变（Opus），汇总评审 Opus 5.5（claude-opus-5-5）；增量：只看 a23e2a38..171f7ec8；不开自动合并：结论不通过，有处置写「交 owner」的 blocker，本仓库 PR 由 owner 合并
+突变：三个视角共出 69 个（对照 spec M41–M60 20 个，安全 M61–M78 18 个，突变 M81–M112 31 个；视角之间有不少是同一改法），test 门禁首跑存活：对照 spec 18 个、安全 13 个、突变 23 个；其中判等价的 6 个（M52 没登记、M67、M89、M103、M106、M107），读 e2e 断言判会被 e2e 拦的 13 个（没实跑）；其余存活的作者还没补测试，见下面各条；登记 67 块（M52、M74、M93 没登记），编号没有撞，不改号
+发现：
+- [blocker] 一条思考加一个工具调用的组，收起行漏写结局和「撤不回」（对照 spec、安全、突变三个视角都报了；突变视角的说法是「收起行没测到」）。对照 spec：违反 §步骤组「做完」：只有一个工具调用的组「有没有思考都算」，被拦下、已停止的行句后要带收口句，行尾「撤不回」也在（验收 6）；出问题的代码：`StepGroup.tsx` 的 `donePieces` 对单步组只在 not-run 和 uncertain 时加字，`GroupLine` 只给 failed 加红字。安全：§步骤组「做完」写明「只有一个工具调用的组（有没有思考都算）」：被拦下、已停止的照旧带收口句或回执，行尾的「撤不回」也在；但 `StepGroup.tsx` → `GroupLine` / `donePieces` 在有思考时只出那一步的行句，不出收口句、也不出撤不回标记，`tool-effect-marker` 为 0；只有没思考、单独画成一行的调用才对。突变（验收 6、17）：M91 删掉 `donePieces` 里 `not-run` 那个分支，收起行只剩「运行 pnpm test」，「没执行：」漏了；M92 行尾红字退回旧的「completed 且 isError」定义；这两个分支只有「思考加一个调用」的组走得到，而 renderer-step-group 的单步组用例都没带思考。定级：三个视角都指向定级表 blocker 行「小结把没做成、被拦下、已停止、未执行、可能已执行写成做成或漏写」，按这一行定 blocker（对照 spec、安全定 blocker，突变按存活突变的底线定 major）；对照 spec 与安全都注明：若 owner 认为这一行不算「小结」，按「违反验收 6、§做完」降为 major；安全另注：漏画撤不回违反验收 6，至少 major · 证据：对照 spec 的复现探针（renderer-step-group.test.ts 的夹具）：[思考 2 秒, Bash `aborted`+`stopped`] 收起文字是「运行 pnpm test」，同一调用单独成组时是「运行 pnpm test已停止。」；[思考, 撤不回的 Bash] 收起是「运行了 curl -X POST x」，没有 `tool-effect-marker`，单独成组时有；M60（把红字去掉）也存活，说明这条路径没有测试。安全的失败探针（在 `renderer-step-group.test.ts` 末尾追加，用它的 `group`、`thought`、`call`、`view`、`draw`、`text`、`count`）：`draw(group('done',[thought('m1:0',2), call('a','stopped','pnpm test', view({state:'aborted',source:'stopped',isError:true}))]))` 的文字实得「运行 pnpm test」，去掉思考后实得「运行 pnpm test已停止。」；换成被取代的子任务 Agent 调用（`aborted` 加 `superseded`），实得「把子任务交给 agent：look」，没有「已停止」；一个 `reversibility:'irreversible'` 的完成调用带思考时标记数为 0，单独一行时为 1；存活突变 M64、M65、M66：这条路径上「没执行：」、「可能已执行」和行尾红字三个分支都没有测试覆盖。突变：M91 真全量存活，M92 在 59 文件里存活 · 交 owner（对照 spec 原写「交 owner。验收 6 不在本段列出的验收里，但这段代码是本段新写的」；安全原写「应修，由作者修」；突变原写「待处置：补「思考 + 被拒命令」「思考 + 超时」两例」）
+- [major] 验收 15、19、25、31 没有用例点名（CI trace 警告）（对照 spec、安全、突变三个视角都报了）。对照 spec：验收矩阵里写的用例名，比如「stream-progress 验收 15: 答完卡消失」，在仓库里都不存在；验收 19 完全没有测试：没有一条测试在组行或步骤行上按 Tab、Enter、Space，也没有查焦点看得见，e2e 只用 `.focus()`，所以 M58（`tabIndex={-1}`）在单元和 e2e 都存活；验收 15：行收着时没有断言「没有塌行」，M51 存活；验收 25、31：行为已由别的名字覆盖（recovery.spec、subagent.spec 第 109 行、step-groups 单元的验收 5），只差点名。安全：第 3 步范围内的验收 15、19、25、31 没有任何测试点名。突变：验收 19 键盘开合没有任何测试，依据定级表 major「键盘到不了组或行」；另在建议里写：验收 15、31 没有点名 stream-progress 的测试，实际靠 approval.spec 的卡消失断言、subagent.spec 的答复行和 presentation-r1 单测覆盖（M101 被杀），验收矩阵里第 15、19、25、31 条写的测试名在仓库里不存在，另外验收 2 矩阵的门禁写的是 `test`，但「不出状态行」那一半只有 e2e 在测（M90）。定级：对照 spec、安全定 major，突变的验收 19 定 major、点名那一半定建议；验收 19 按定级表 major 行「键盘到不了组或行」，点名缺失表里没有对应的行，取两边里高的 major · 证据：对照 spec：M58、M51 存活；安全：CI 的 spec-check 日志「警 trace … 验收 3、12、13、14、15、18、19、20、21、23、25、27、28、29、30、31 没有用例点名」，对测试和 e2e 的 grep 结果一致；突变：M102 把组行的 `onClick` 改成 `onMouseDown`，Enter 和 Space 就开合不了，真全量存活，e2e 只对组行做 `.focus()` 再按 Tab，从没在组行或步骤行上按 Enter 或 Space · 待处置：对照 spec 原写「补测试、补点名」；安全原写「应补测试点名」；突变原写「补 e2e，在组行和步骤行上各按一次 Enter、一次 Space」
+- [major] 展开后各行的收口句分支没有测试（对照 spec、安全、突变三个视角都报了；对照 spec 的一条建议并入）。对照 spec：M56：删掉 `closureKeyOf` 的 uncertain 分支，多步组里那一行就不再写「可能已执行」，违反验收 5「展开后每一行的收口句与组行说的结局一致（uncertain 一例）」，也涉及验收 25，单元和 e2e 都存活；建议：M59：被取代的子任务那次 Agent 调用写「已停止。」的分支没有测试（验收 29，后续步骤）。安全：去掉 `uncertain` 那一条（M76），那一行就不写「可能已执行」；去掉被取代子任务写「已停止」的那一条（M78），那一行就改说「没执行：你发了新消息」一类，而 spec 要求写「已停止。」；去掉 `not-run` 加 `stopped` 写「未执行」的那一条（M77），那一行就说「已停止」；三个都在全量单元下存活，M76、M78 在 e2e 里也找不到断言；违反验收 5、25、29 里「行的收口句与组行一致」。突变：验收 25，展开后各行的收口句没测到：M99：`not-run` 加 `app-exit` 的行写「Tenon 关闭时停下了。」，组行却写「没执行」；M100：多步组里 `uncertain` 加 `stopped` 的行写「已停止。」，组行写「可能已执行」；现有测试只测了单独一步的 `uncertain`，走的是 `alone` 分支，不出收口句。定级：按定级表 major 行「小结数字与展开的行对不上」定 major（安全、突变引的就是这一行；对照 spec 的 M59 那条原定建议） · 证据：M56、M76、M100 是同一改法，对照 spec 称单元和 e2e 都存活，安全称全量单元存活，突变称真全量存活；M77、M78 全量单元存活（安全）；M59 与 M78 是同一改法；M99 真全量存活（突变） · 待处置：对照 spec 原写「补用例」；安全原写「应补测试」；突变原写「在多步组里补这两种行的收口句断言」
+- [major] 存活的突变让验收 2 不再成立，验收 2 的进行中行有 4 处没测到（对照 spec、突变两个视角报的，定级相同）。对照 spec：三个都是正常改代码会写出来的，e2e 也拦不住：M41：8000 毫秒边界写成 `<=`，正好 8 秒时不出秒数（spec：≥8000 毫秒算满 8 秒）；M42：startedAt 和 runSince 先后写反，测试里 runSince 恒为 null，所以拦不住；M43：一步在跑、后面一步排队时，组行写「思考中…」而不是当前动作。突变（依据定级底线，违反验收）：M96：秒数起点先取 `runSince`，一个 Run 里的第二组会从 Run 开始算起；M108：在跑的一步后面跟着排队步骤时，组行写轮换词，不写当前动作；M82：失败之后下一步已经做成，组行仍写「失败：」；M81：已用正好 8000 ms 时不出秒数 · 证据：M41 与 M81、M42 与 M96、M43 与 M108 是同一改法；M82、M96、M108 真全量存活，M81 在 59 文件里存活；e2e message-craft 只用单步组、用正则等秒数出现，抓不到这几处 · 待处置：对照 spec 原写「补用例」；突变原写「补参数化单测，覆盖「startedAt 和 runSince 不同」「[在跑, 排队]」「[失败, 做成, 思考]」「恰好 8000 ms」」
+- [major] 验收 7 的参数段颜色与行间分隔线没有断言（对照 spec、突变两个视角报的）。对照 spec：M45：参数段改成和前缀同色仍全绿，违反一直要成立的规矩「小结里…字色不同」和验收 7「动词与对象两种颜色」，测试的正则 `class="min-w-0 truncate[^"]*"` 没断颜色。突变：验收 7 的「行间分隔线」「动词与对象两种颜色」都没有断言，按定级表这类观感问题只算建议，但它写进了验收，按底线是 major。定级：定级表「建议：间距、颜色、动画节奏等观感」一行对得上，但这两样写进了验收 7 和规矩，按底线「违反验收或规矩至少 major」定 major；对照 spec 另在建议里把 M46（行间分隔线）算观感，见下面 M51、M46 那条 · 证据：M45 与 M85 是同一改法，对照 spec 跑全绿，突变在 59 文件里存活；M84 删掉行间的 `border-t` 在 59 文件里存活；e2e ux-craft 只量行距 · 待处置：对照 spec 原写「补断言」；突变原写「在单测或 e2e 里断这两样的 class 或计算后的样式」
+- [major] 验收 24 的单测是空心的（对照 spec、突变两个视角报的）。对照 spec（建议）：验收 24 的单元断言 `not.toContain('rm -rf dist')` 是空心的，只因为 mock 的 `model.turns: []`，`QueuedRows` 返回 null 才成立；GroupCard 仍在卡下画「排队中」行，e2e（approval/write-card/subagent）也在断言它存在，这属第 5 步范围，第 5 步要同时改掉这个夹具。突变：renderer-step-group「draws no row for a queued call, open or closed, and the card once」里，mock 的快照 `model.turns` 是 `[]`，所以卡下面的 `QueuedRows` 永远画不出来，`not.toContain('rm -rf dist')` 怎么改都过；真应用里卡下面照样画出排队行。定级：对照 spec 定建议，突变定 major；表里没有对应的行，取两边里高的 major · 证据：对照 spec：把 turns 填上之后，这条断言失败，实际画面是「需要你处理运行 rm -rf buildrm -rf dist排队中…」；突变：e2e approval.spec「the batch’s later call waits as a queued row under the card」断言排队行存在，CI 是绿的 · 交 owner 定，卡下的「排队中」行算不算第 3 步「不画成行」的范围；如果归第 5 步，这条单测就不该声称已经做到
+- [major] 违反 spec 一直要成立的规矩「改动只在 `apps/desktop/src/renderer/` 下（含两份 locale）」（对照 spec、突变两个视角报的，定级相同）。对照 spec：这个令牌设计系统里本来就有，实质没问题，是规矩字面要么放宽要么点名例外。突变：这两个文件都在 renderer 目录外；这个令牌在设计系统导出 `docs/ux/design-system/tokens.css` 里本来就有，内容没问题，是字面越界 · 证据：本段改了 `apps/desktop/src/styles/tokens.css`、`apps/desktop/src/styles/theme.css`（加 `--t-fill-warning`），还有 `docs/ux/tokens.md` · 交 owner（对照 spec 原写「交 owner」；突变原写「交 owner，改规矩的措辞，或者确认这样可以」）
+- [major] 验收 16「网址接卡上的主机」只测到了 store；快照新加的 `answeredHosts` 对显示没有任何影响（安全、突变两个视角报的同一处，结论相反，都定 major）。安全：删掉 `StepRow.tsx` 传给 `AnsweredRow` 的 `host`（M70）后，全量单元全绿：渲染测试把 `answeredHosts` 一律模拟成空 Map，`session-store.test.ts` 只断言 store 里存了；按定级表 major「授权信息在详情里缺项」。突变（问题 D）：M89（不把它传给 `AnsweredRow`）和 M103（改用 `callKey` 当键）都是等价突变；它是实现中以「澄清 · 行为不变」写进 spec §接口的新快照字段，但哪条验收都没要求它；dev 上 `ToolRow` 已经有同样多余的本地 state。对照 spec 也把 M52 判为在可达输入上等价（卡上的 `facts.host` 由 kernel 的 `hostOfUrl(url)` 得出，和渲染端从网址算出的结果相同），没登记。M70 与 M89 是同一改法：安全判存活、缺测试，突变判等价、字段多余，汇总不裁定 · 证据：安全：存活突变 M70；突变：kernel `reversibility.ts` 里 `facts.host` 是 `hostOfUrl(args.url)`，`batch.ts` 里卡的 `target.url` 就是 `input.url`，渲染端兜底用的 `hostOfUrl(target.url)` 对任何合法 URL 算出同一个主机 · 交 owner（安全原写「应补测试」；突变原写「交 owner，或者删掉」）
+- [major] 一个调用单独等卡时，组行不是「需要你处理」。去掉单步分支里的 `group.state !== 'waiting'`（M61）后，那一行写「运行 X」，没有琥珀圆点，但卡还在。验收 1 里「[AskUserQuestion, 命令] 答完后命令另成一组，出卡时是需要你处理」正是这种单步组。e2e 只在两步组上断言了 `needsYou`（安全视角报的）。对照 spec 把同一改法 M54 列在「单元存活、e2e 会红」的建议里（approval.spec「stale-card」对单步组的 `step-group-line` 调 focus），和安全对 e2e 的判断相反，两边都没实跑 e2e。定级：安全定 major，对照 spec 那条是建议；表里没有对应的行，取两边里高的 major · 证据：存活突变 M61（与 M54 是同一改法） · 待处置：安全原写「应补测试」
+- [major] 验收 10 只测了组做完的状态。改成只在做完时画回执（M75）后，测试仍全绿。组在进行中或等卡时被拦的回执就不显示了，按定级表 blocker 行「带按钮的回执…看不见」。单元只覆盖了做完的组和无按钮的 policy 回执；inspector-release.spec 在等卡的组上只断言 `blocked-receipt` 个数为 0（安全视角报的） · 证据：存活突变 M75 · 待处置：安全原写「应补测试」
+- [major] 验收 22 要求「输入与输出同一规则」，但工具输出里的控制字符没有转义。`ToolRow.tsx` → `ToolDetails` 只给 Agent 的输出套了 `visible()`，其余工具的 `outcome.output` 原样交给 `ClampedPre`。这段代码在 dev 14879c9 上一样，但验收 22 是这一步的验收，所以按本次发现报，不归既有问题。不是「当标记或链接渲染」，按「违反验收」底线定 major（安全视角报的） · 证据：探针，展开一行，输出为 `'ok ‮txt.exe'`，HTML 里有原始的 U+202E，没有 `\u{202E}`；双向控制字符能把文件名倒着显示，伪装成别的东西 · 待处置：安全原写「应修」
+- [major] 验收 22「计数总看得见」只测了片段的 class，没测外层，依据定级底线（突变视角报的） · 证据：M86 去掉 `step-group-summary` 外层 span 的 `min-w-0`，参数段就截不动，计数会被挤出去；真全量存活，也没有 e2e 去量组小结的宽度 · 待处置：补一条 e2e，用 2000 字符的命令，量计数在可见区内
+- [建议] 去掉 `ReceiptStatesProvider` 的突变存活（对照 spec、突变两个视角报的，都定建议）。对照 spec：M50：去掉 `ReceiptStatesProvider` 在所有测试下都存活；单步被拦、点了「允许这一次」，组随后长成多步（或上方加载了更早的消息）时，「已放行」会丢；验收原文没写这个场景，所以只算建议。突变：M88：去掉 `ReceiptStatesProvider` 后在 59 文件里存活；它的测试直接注入 `ReceiptStatesContext`，没走 `StepGroupsProvider` 的接线；会出问题的场景：单步组被沙箱拦下、点过放行，之后组又长出新步骤，回执重新挂载，按钮又回来了；验收原文没写这种情形 · 证据：存活突变 M50（与 M88 是同一改法） · 不修：只算建议
+- [建议] 单元测试没覆盖「重新登录」按钮挂在组行下：删掉 `StepReceipts` 里的 `loginServerId` 条件（M63），全量单元全绿，只有 e2e 的 connector-oauth.spec 会拦（推断）（安全视角报的；对照 spec 的 M49、突变的 M87 是同一改法，也判 e2e 会拦） · 证据：存活突变 M63 · 不修：只算建议
+- [建议] M47：「一次一行」的单元测试是后开上面那行，所以一个不收起别行的 `toggleRow` 能过。e2e text-fit-r1 自上而下开三行，会红。建议补一条自上而下的单元用例（对照 spec 视角报的；突变的 M83 是同一改法，读 approval.spec 判 e2e 会拦） · 证据：存活突变 M47 · 不修：只算建议
+- [建议] M44、M49、M54、M55、M57 在单元存活、e2e 会红；验收矩阵把它们的层写成「集成/test」，与实际不符（对照 spec 视角报的；M54 与安全的 M61 是同一改法，安全判 e2e 拦不住，见上面单调用等卡一条；M55 与 M77 是同一改法，并入收口句一条；M44 与突变的 M90 是同一改法） · 证据：对照 spec 静态读 e2e：M44 message-craft `expect(line).toHaveCount(0)`；M49 connector-oauth、text-fit-03 断言 `tool-relogin` 可见；M54 approval.spec「stale-card」对单步组的 `step-group-line` 调 focus；M55 recovery.spec 断言收口句是「Not run」；M57 subagent.spec 点 `approval-change-toggle` · 不修：只算建议
+- [建议] M51 是凑出来的写法，M46（行间分隔线）只是观感问题，都只算建议（对照 spec 视角报的；M46 与突变的 M84 相近，分隔线已并入验收 7 那条按底线定 major） · 证据：存活突变 M51、M46 · 不修：只算建议
+- [建议] 沙箱回执「已放行」状态的作用域缺测试：把作用域写成常量 `'sandbox'`（M68）后相关测试全绿，几个调用的「在沙箱外重跑」会共用同一个状态。这是构造出来的写法（安全视角报的） · 证据：M68 相关测试存活 · 不修：只算建议
+- [建议] M112：思考行不足 1 秒时写「思考了 0 秒」，在 59 文件里存活。和组那一级「不足 1 秒写 1」不一致（突变视角报的） · 证据：存活突变 M112 · 不修：只算建议
+- [建议] M111：`GroupCard` 给子任务卡传了父会话的 `input`，在 59 文件里存活。卡内容归验收 23 和第 5 步；dev 的 `ToolRow` 是同一写法，突变视角没在 dev 上实跑（突变视角报的） · 证据：存活突变 M111 · 不修：只算建议
+- [建议] e2e ux-craft 把行距从「正好 8px」放宽到「0 到 24px、两处相等」，24 这个数 spec 里没有，作者自己也说了。可以收紧成行距为 0、并且分隔线在（突变视角报的） · 无证据 · 不修：只算建议
+
+突变块（三个视角原样追加）：
+
+### 突变 M41 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+if (since === null || now - since < SHOW_SECONDS_FROM_MS) return null
+```
+改成：
+```
+if (since === null || now - since <= SHOW_SECONDS_FROM_MS) return null
+```
+
+### 突变 M42 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+const since = props.group.startedAt ?? runSince
+```
+改成：
+```
+const since = runSince ?? props.group.startedAt
+```
+
+### 突变 M43 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+if (step.status !== 'running' && step.status !== 'queued') break
+```
+改成：
+```
+if (step.status !== 'running') break
+```
+
+### 突变 M44 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StatusLine.tsx
+原文：
+```
+  if (groups.some((group) => group.state !== 'done')) return null
+```
+改成：
+```
+```
+
+### 突变 M45 · stream-progress 验收 7 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+            className="min-w-0 truncate text-text-primary"
+```
+改成：
+```
+            className="min-w-0 truncate text-text-muted"
+```
+
+### 突变 M46 · stream-progress 验收 7 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+index > 0 && 'border-t border-border-subtle',
+```
+改成：
+```
+index > 0 && 'border-border-subtle',
+```
+
+### 突变 M47 · stream-progress 验收 8 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/step-open.ts
+原文：
+```
+  const was = state.rows.has(row)
+  const rows = new Set([...state.rows].filter((key) => !keys.has(key)))
+```
+改成：
+```
+  const was = state.rows.has(row)
+  const rows = new Set([...state.rows].filter((key) => key !== row))
+```
+
+### 突变 M48 · stream-progress 验收 9 · 门禁 test
+文件：apps/desktop/src/renderer/src/runtime/to-thread-messages.ts
+测试：apps/desktop/test/renderer-to-thread-messages.test.ts
+原文：
+```
+const place = content.slice(0, index).filter((part) => part.type === 'reasoning').length
+```
+改成：
+```
+const place = content.slice(0, index + 1).filter((part) => part.type === 'reasoning').length
+```
+
+### 突变 M49 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+if (outcome.sandbox === undefined && !blocked && !effect?.loginServerId) return []
+```
+改成：
+```
+if (outcome.sandbox === undefined && !blocked) return []
+```
+
+### 突变 M50 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+<ReceiptStatesProvider>{props.children}</ReceiptStatesProvider>
+```
+改成：
+```
+{props.children}
+```
+
+### 突变 M51 · stream-progress 验收 15 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+      {props.open ? (
+        <div className="unfold">
+```
+改成：
+```
+      {props.open || answered !== null ? (
+        <div className="unfold">
+```
+
+### 突变 M53 · stream-progress 验收 17 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+    if (answered?.outcome === 'denied') return null
+```
+改成：
+```
+```
+
+### 突变 M54 · stream-progress 验收 24 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+if (group.steps.length === 1 && calls.length === 1 && group.state !== 'waiting') {
+```
+改成：
+```
+if (group.steps.length === 1 && calls.length === 1) {
+```
+
+### 突变 M55 · stream-progress 验收 25 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+  if (step.status === 'not-run' && (outcome.source === 'stopped' || outcome.source === 'app-exit'))
+    return 'confirm.notRun'
+```
+改成：
+```
+```
+
+### 突变 M56 · stream-progress 验收 5 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+  if (step.status === 'uncertain') return 'step.uncertain'
+```
+改成：
+```
+```
+
+### 突变 M57 · stream-progress 验收 31 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+toolName={own ? step.part.name : (snapshot.pendingCall?.name ?? '')}
+```
+改成：
+```
+toolName={step.part.name}
+```
+
+### 突变 M58 · stream-progress 验收 19 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+        data-testid="step-group-line"
+        aria-expanded={open}
+```
+改成：
+```
+        data-testid="step-group-line"
+        tabIndex={-1}
+        aria-expanded={open}
+```
+
+### 突变 M59 · stream-progress 验收 29 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+  if (step.status === 'stopped' && outcome.source === 'superseded') return 'closure.stopped'
+```
+改成：
+```
+```
+
+### 突变 M60 · stream-progress 验收 6 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+  const failed = soleCall(group)?.status === 'failed'
+```
+改成：
+```
+  const failed = false
+```
+
+### 突变 M61 · stream-progress 验收 24 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+if (group.steps.length === 1 && calls.length === 1 && group.state !== 'waiting') {
+```
+改成：
+```
+if (group.steps.length === 1 && calls.length === 1) {
+```
+
+### 突变 M62 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+          receipts={<StepReceipts steps={calls} />}
+```
+改成：
+```
+```
+
+### 突变 M63 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+if (outcome.sandbox === undefined && !blocked && !effect?.loginServerId) return []
+```
+改成：
+```
+if (outcome.sandbox === undefined && !blocked) return []
+```
+
+### 突变 M64 · stream-progress 验收 6 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+    if (sole.status === 'not-run')
+      return [{ text: t('step.lead.not-run'), param: false }, ...sentence]
+```
+改成：
+```
+```
+
+### 突变 M65 · stream-progress 验收 6 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+    if (sole.status === 'uncertain')
+      return [...sentence, { text: ` ${t('step.uncertain')}`, param: false }]
+```
+改成：
+```
+```
+
+### 突变 M66 · stream-progress 验收 6 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+      {failed ? <span className="shrink-0 text-text-danger">{t('tool.did.failed')}</span> : null}
+```
+改成：
+```
+```
+
+### 突变 M67 · stream-progress 验收 16 · 门禁 test（等价）
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+new Map(this.#snapshot.answeredHosts).set(pending.anchorCallKey, host)
+```
+改成：
+```
+new Map(this.#snapshot.answeredHosts).set(pending.callKey, host)
+```
+
+### 突变 M68 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/ToolRow.tsx
+原文：
+```
+useReleaseStates(`sandbox:${props.callKey}`)
+```
+改成：
+```
+useReleaseStates('sandbox')
+```
+
+### 突变 M69 · stream-progress 验收 16 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+  if (kept !== undefined) return kept
+  const approval = outcome?.approval
+```
+改成：
+```
+  if (kept !== undefined) return kept
+  const approval = outcome?.approval
+  if (outcome !== null) return null
+```
+
+### 突变 M70 · stream-progress 验收 16 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+                host={snapshot.answeredHosts.get(callKey)}
+```
+改成：
+```
+```
+
+### 突变 M71 · stream-progress 验收 31 · 门禁 test:e2e
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+candidate.kind === 'tool' && candidate.part.callKey === pending.anchorCallKey,
+```
+改成：
+```
+candidate.kind === 'tool' && candidate.part.callKey === pending.callKey,
+```
+
+### 突变 M72 · stream-progress 验收 9 · 门禁 test
+文件：apps/desktop/src/renderer/src/runtime/to-thread-messages.ts
+测试：apps/desktop/test/renderer-to-thread-messages.test.ts
+原文：
+```
+const place = content.slice(0, index).filter((part) => part.type === 'reasoning').length
+```
+改成：
+```
+const place = content.slice(0, index + 1).filter((part) => part.type === 'reasoning').length
+```
+
+### 突变 M73 · stream-progress 验收 22 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/step-words.ts
+测试：apps/desktop/test/renderer-step-words.test.ts
+原文：
+```
+typeof value === 'string' && slot !== 'count' ? standIn(value) : value
+```
+改成：
+```
+typeof value === 'string' && slot === 'command' ? standIn(value) : value
+```
+
+### 突变 M75 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+      <StepReceipts steps={calls} />
+      {open ? (
+```
+改成：
+```
+      {group.state === 'done' ? <StepReceipts steps={calls} /> : null}
+      {open ? (
+```
+
+### 突变 M76 · stream-progress 验收 25 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+  if (step.status === 'uncertain') return 'step.uncertain'
+```
+改成：
+```
+```
+
+### 突变 M77 · stream-progress 验收 25 · 门禁 test:e2e
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+  if (step.status === 'not-run' && (outcome.source === 'stopped' || outcome.source === 'app-exit'))
+    return 'confirm.notRun'
+```
+改成：
+```
+```
+
+### 突变 M78 · stream-progress 验收 29 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+  if (step.status === 'stopped' && outcome.source === 'superseded') return 'closure.stopped'
+```
+改成：
+```
+```
+
+### 突变 M81 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+if (since === null || now - since < SHOW_SECONDS_FROM_MS) return null
+```
+改成：
+```
+if (since === null || now - since <= SHOW_SECONDS_FROM_MS) return null
+```
+（存活，59 文件）
+
+### 突变 M82 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+const last = calls.at(-1)
+  if (last?.status === 'failed') {
+```
+改成：
+```
+const last = calls.findLast((step) => step.status === 'failed')
+  if (last?.status === 'failed') {
+```
+（存活，真全量）
+
+### 突变 M83 · stream-progress 验收 8 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/step-open.ts
+原文：
+```
+const was = state.rows.has(row)
+  const rows = new Set([...state.rows].filter((key) => !keys.has(key)))
+```
+改成：
+```
+const was = state.rows.has(row)
+  const rows = new Set([...state.rows].filter((key) => key !== row))
+```
+（单测存活；读 e2e 判断会被检出：approval.spec「⏎ on 「允许」…」先开第一行、再对第二行调 `answeredLine`，详情不会出现。未实跑）
+
+### 突变 M84 · stream-progress 验收 7 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+                  index > 0 && 'border-t border-border-subtle',
+```
+改成：
+```
+```
+（删掉这一行；存活，59 文件）
+
+### 突变 M85 · stream-progress 验收 7 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+className="min-w-0 truncate text-text-primary"
+```
+改成：
+```
+className="min-w-0 truncate text-text-muted"
+```
+（存活，59 文件）
+
+### 突变 M86 · stream-progress 验收 22 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+<span data-testid="step-group-summary" className="flex min-w-0 items-center">
+```
+改成：
+```
+<span data-testid="step-group-summary" className="flex items-center">
+```
+（存活，真全量）
+
+### 突变 M87 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+if (outcome.sandbox === undefined && !blocked && !effect?.loginServerId) return []
+```
+改成：
+```
+if (outcome.sandbox === undefined && !blocked) return []
+```
+（单测存活；读 e2e 判断会被 text-fit-03 检出，它断言 `tool-relogin` 可见。未实跑）
+
+### 突变 M88 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+<ReceiptStatesProvider>{props.children}</ReceiptStatesProvider>
+```
+改成：
+```
+{props.children}
+```
+（存活，59 文件）
+
+### 突变 M89 · stream-progress 验收 16 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+                toolName={name}
+                host={snapshot.answeredHosts.get(callKey)}
+```
+改成：
+```
+                toolName={name}
+```
+（等价：卡上的 host 恒等于从 URL 算出的 host）
+
+### 突变 M90 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StatusLine.tsx
+原文：
+```
+  if (groups.some((group) => group.state !== 'done')) return null
+```
+改成：
+```
+```
+（删掉这一行；单测存活；读 e2e 判断会被 message-craft 检出，它断言 `status-line` 数量为 0。未实跑）
+
+### 突变 M91 · stream-progress 验收 17 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+    if (sole.status === 'not-run')
+      return [{ text: t('step.lead.not-run'), param: false }, ...sentence]
+```
+改成：
+```
+```
+（删掉这两行；存活，真全量）
+
+### 突变 M92 · stream-progress 验收 6 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+const failed = soleCall(group)?.status === 'failed'
+```
+改成：
+```
+const failed = soleCall(group)?.part.outcome?.isError === true && soleCall(group)?.part.outcome?.state === 'completed'
+```
+（存活，59 文件）
+
+### 突变 M94 · stream-progress 验收 17 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+    if (outcome.approval === undefined) return 'confirm.notRun'
+```
+改成：
+```
+```
+
+### 突变 M95 · stream-progress 验收 17 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+    if (answered?.outcome === 'denied') return null
+```
+改成：
+```
+```
+
+### 突变 M96 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+const since = props.group.startedAt ?? runSince
+```
+改成：
+```
+const since = runSince ?? props.group.startedAt
+```
+（存活，真全量）
+
+### 突变 M97 · stream-progress 验收 9 · 门禁 test
+文件：apps/desktop/src/renderer/src/runtime/to-thread-messages.ts
+测试：apps/desktop/test/renderer-to-thread-messages.test.ts
+原文：
+```
+const place = content.slice(0, index).filter((part) => part.type === 'reasoning').length
+```
+改成：
+```
+const place = content.slice(0, index).length
+```
+
+### 突变 M98 · stream-progress 验收 8 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+const pieces = sentencePieces(t, name, input, servers, status === 'done')
+```
+改成：
+```
+const pieces = sentencePieces(t, name, input, servers, outcome !== null)
+```
+
+### 突变 M99 · stream-progress 验收 25 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+if (step.status === 'not-run' && (outcome.source === 'stopped' || outcome.source === 'app-exit'))
+```
+改成：
+```
+if (step.status === 'not-run' && outcome.source === 'stopped')
+```
+（存活，真全量）
+
+### 突变 M100 · stream-progress 验收 25 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+  if (step.status === 'uncertain') return 'step.uncertain'
+```
+改成：
+```
+```
+（存活，真全量）
+
+### 突变 M101 · stream-progress 验收 31 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+  const kept = answered.get(callKey)
+  if (kept !== undefined) return kept
+```
+改成：
+```
+```
+
+### 突变 M102 · stream-progress 验收 19 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+        onClick={onToggle}
+```
+改成：
+```
+        onMouseDown={onToggle}
+```
+（存活，真全量；e2e 也不按 Enter 或 Space）
+
+### 突变 M103 · stream-progress 验收 16 · 门禁 test
+文件：apps/desktop/src/renderer/src/runtime/session-store.ts
+原文：
+```
+? new Map(this.#snapshot.answeredHosts).set(pending.anchorCallKey, host)
+```
+改成：
+```
+? new Map(this.#snapshot.answeredHosts).set(pending.callKey, host)
+```
+（等价，理由同 M89）
+
+### 突变 M104 · stream-progress 验收 16 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+  const answered = answeredOf(snapshot.answered, callKey, outcome)
+  const status = step.status
+```
+改成：
+```
+  const answered = answeredOf(snapshot.answered, callKey, null)
+  const status = step.status
+```
+
+### 突变 M105 · stream-progress 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+      <StepReceipts steps={calls} />
+      {open ? (
+```
+改成：
+```
+      {open ? null : <StepReceipts steps={calls} />}
+      {open ? (
+```
+
+### 突变 M106 · stream-progress 验收 24 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+  const card = group.state === 'waiting' ? <GroupCard group={group} /> : null
+```
+改成：
+```
+  const card = group.state !== 'done' ? <GroupCard group={group} /> : null
+```
+（等价：卡挂的那一步只要在组里且还没有 outcome，组就是 waiting）
+
+### 突变 M107 · stream-progress 验收 24 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/step-open.ts
+原文：
+```
+  return group.steps.filter((step) => step.kind !== 'tool' || step.status !== 'queued')
+```
+改成：
+```
+  return group.steps.filter((step) => step.kind !== 'tool' || step.status !== 'queued' || step.part.outcome !== null)
+```
+（等价：`statusesOf` 只把 outcome 为 null 的调用记成 queued）
+
+### 突变 M108 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+if (step.status !== 'running' && step.status !== 'queued') break
+```
+改成：
+```
+if (step.status !== 'running') break
+```
+（存活，真全量）
+
+### 突变 M109 · stream-progress 验收 8 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+        {status === 'failed' ? (
+          <span data-testid="tool-effect-marker" className="shrink-0 text-text-danger">
+```
+改成：
+```
+        {toolMarker(outcome) === 'failed' ? (
+          <span data-testid="tool-effect-marker" className="shrink-0 text-text-danger">
+```
+
+### 突变 M110 · stream-progress 验收 9 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/block-registry.tsx
+原文（两处一起改）：
+```
+import { StepThinkingSlot, StepToolSlot } from './StepGroup'
+```
+```
+  Reasoning: StepThinkingSlot,
+```
+改成：
+```
+import { StepThinkingSlot, StepToolSlot } from './StepGroup'
+import { ThinkingBlock } from './ThinkingBlock'
+```
+```
+  Reasoning: ThinkingBlock,
+```
+（单测存活；读 e2e 判断会被 thinking.spec 检出，它断言思考组的 `step-group-line`。未实跑）
+
+### 突变 M111 · stream-progress 验收 31 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+原文：
+```
+        input={own ? step.part.input : (snapshot.pendingCall?.input ?? {})}
+```
+改成：
+```
+        input={step.part.input}
+```
+（存活，59 文件）
+
+### 突变 M112 · stream-progress 验收 9 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+原文：
+```
+Math.max(1, Math.floor((endedAt - startedAt) / 1000))
+```
+改成：
+```
+Math.floor((endedAt - startedAt) / 1000)
+```
+（存活，59 文件）
