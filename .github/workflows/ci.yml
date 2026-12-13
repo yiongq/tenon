@@ -4,7 +4,7 @@ on:
   pull_request:
     # Drafts cannot merge. Start E2E and mutation checks when marked ready.
     # Recompute the scope if a PR is retargeted to main or its title requests a full run.
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   push:
     branches: [main, dev]
   schedule:
@@ -335,10 +335,10 @@ jobs:
       - if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
         run: python3 .sdd/spec-check.py --mutants
 
-  # The single required status check. A skipped job counts as passing on GitHub,
-  # so require success except for an explicitly classified docs-only PR.
+  # Never publish the required check for a partial run, even if the PR becomes
+  # ready on the same commit. Skipping a job named ci-ok would count as passing.
   ci-ok:
-    name: ci-ok
+    name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'draft-ok' || 'ci-ok' }}
     runs-on: ubuntu-latest
     needs: [e2e-plan, ci, e2e, sandbox-macos, spec-check, mutants]
     if: ${{ always() }}
@@ -352,20 +352,19 @@ jobs:
           SANDBOX_MACOS_RESULT: ${{ needs.sandbox-macos.result }}
           SPEC_CHECK_RESULT: ${{ needs.spec-check.result }}
           MUTANTS_RESULT: ${{ needs.mutants.result }}
-          DRAFT: ${{ github.event.pull_request.draft }}
+          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
         run: |
           echo "ci=$CI_RESULT e2e=$E2E_RESULT sandbox-macos=$SANDBOX_MACOS_RESULT spec-check=$SPEC_CHECK_RESULT mutants=$MUTANTS_RESULT"
           [ "$CI_RESULT" = "success" ] || exit 1
           [ "$PLAN_RESULT" = "success" ] || exit 1
           echo "E2E scope: $SCOPE"
-          case "$SCOPE" in
-            full) [ "$E2E_RESULT" = success ] || exit 1 ;;
-            thread|sessions) [ "$BASE" = dev ] && [ "$E2E_RESULT" = success ] || exit 1 ;;
-            docs) [ "$BASE" = dev ] && [ "$E2E_RESULT" = skipped ] || exit 1 ;;
+          case "$DRAFT:$SCOPE" in
+            true:draft) [ "$E2E_RESULT" = skipped ] || exit 1 ;;
+            false:full) [ "$E2E_RESULT" = success ] || exit 1 ;;
+            false:thread|false:sessions) [ "$BASE" = dev ] && [ "$E2E_RESULT" = success ] || exit 1 ;;
+            false:docs) [ "$BASE" = dev ] && [ "$E2E_RESULT" = skipped ] || exit 1 ;;
             *) exit 1 ;;
           esac
           [ "$SANDBOX_MACOS_RESULT" = "success" ] || exit 1
           [ "$SPEC_CHECK_RESULT" = "success" ] || exit 1
           [ "$MUTANTS_RESULT" = "success" ] || exit 1
-          # A draft has not run its mutants, so it never gets a green ci-ok to merge on later.
-          [ "$DRAFT" != "true" ] || { echo "draft: mutants not run"; exit 1; }
