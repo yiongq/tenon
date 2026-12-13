@@ -1011,3 +1011,10 @@ Math.max(1, Math.floor((endedAt - startedAt) / 1000))
 Math.floor((endedAt - startedAt) / 1000)
 ```
 （存活，59 文件）
+
+## 第 3 步首轮评审的处置 · 2026-12-14
+
+- 修复：4f444fae（一条思考加一个调用的组，收起行照那一步自己的行画：结局、红字、撤不回、收口句，`useStepEnd`、`StepMarks`、`StepClosure` 从 `ToolStepRow` 搬出共用；工具输出转义；补用例），a41c2284（补剩下突变的用例），b4137728（复审查出的退化：工具输出改用 `visibleBlock`，制表符与换行照原样，其余控制字符照旧画成 `\u{XXXX}`；Agent 的输出照旧 `visible()`），f756a5ac（复审建议：组展开时组行不再重复画那一步的收口句与标记）。
+- 处置清单与撤销突变的请求交复审核对，见下一条评审记录。
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · stream-progress 验收 24「draws no row for a queued call, open or closed, and the card once」 · 原来断整段 HTML 不含第二条命令，因 mock 的 `turns` 为空才成立（空心）；改为只断卡上方的组本身：卡下的排队行按 plan 第 5 步「去掉审批的 `QueuedRows`」归第 5 步
+- 输出里的制表符与换行不转义：验收 22 举的是零宽与双向控制字符，输入的换行在 `visible()` 里也不转义；171f7ec8 之前的输出完全不转义，e2e tools.spec「both as plain text」断言输出带原样制表符，ux-craft 的路径折行靠空白切词。owner 若要制表符也画成 `\u{0009}`，再改，这两条 e2e 跟着改。
