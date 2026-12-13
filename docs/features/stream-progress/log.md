@@ -147,3 +147,13 @@ overview：界面还没接上，`docs/architecture/overview.md` 等改 implement
 - 思考块按它在 assistant-ui 保留下来的内容里排第几个查组 key（`TurnCustom.thinkingKeys`、`thinkingKeyAt`），不按文字找；用例过真转换，前面有空白思考与空白正文、两块思考文字相同
 - 测试改动：apps/desktop/test/renderer-to-thread-messages.test.ts · 「carries each thinking block’s timing in order, and null timings for a replayed one」 · `custom` 多了 `thinkingKeys`，期望值补上这个字段，断言没减
 
+第 3 步，片 2、片 3（325b3b5a、4db00d1e、fa5095ed）：
+
+- 片 2：`lib/step-words.ts` 把小结与行句变成字，参数、连接器显示名、工具原名各成一段（`sentencePieces` 用行自己的 `toolSentence`，值换成占位再切开，字不会和行走样）；文案键 `step.*` 两份 locale 加齐。用例 `renderer-step-words.test.ts` 24 条，先红后绿
+- 设计系统有 `t-fill-warning`（只画「在等你」的点和边），应用的令牌表没誊进来；照设计系统的值补进 `tokens.css` 三块、`theme.css` 与 `docs/ux/tokens.md`，令牌测试过
+- 思考步骤带自己的 key（`消息 id:下标`，和以它开头的组同一写法），行的开合按它记；转换用例补一条存盘里两段思考相邻的（live 的 delta 会并成一段，只有重画会相邻），第二段的位置不是组 key，那一位不画
+- 开合状态 `lib/step-open.ts`：放在消息流之上，按组里任一步的 key 记，上翻换了组 key 仍开着；开组时每行都收着；一次一行。用例 7 条
+- 组件 `StepGroup.tsx`（上层状态、两个步骤位、组行、卡）与 `StepRow.tsx`（工具行、思考行、回执）；`ToolRow.tsx` 只剩 AskUserQuestion 那条路径，抽出 `ToolDetails`、`ReloginButton` 共用；`StatusLine` 在有组进行中或等你时不画。用例 `renderer-step-group.test.ts` 15 条（验收 2、7、8、9、10、17、22、24 的静态部分与只有一个调用的组）
+- 参数段用纯文本加 `title`，不用 `PathText`：`PathText` 把路径拆成可换行的块，截断时出不来省略号；设计系统 ToolRow 写「放不下用省略号，指上去读到全名」
+- 没做、留给后面的：轮换词先用固定的「思考中…」（第 4、7 步）；审批的排队行仍在卡下（第 5 步删，验收 24「不写个数」那半条不勾）；回执「已放行」仍是回执组件自己的状态，组开合不卸载所以不丢，上翻载入更早一页让组换到别的消息里重挂时会丢（记进 plan 的 Open）；`renderer-tool-row`、`renderer-presentation-fit`、`renderer-sandbox`、`renderer-06-receipts` 里直接画 `ToolRow` 的用例，测的是现在只给 AskUserQuestion 用的那条路径，要挪到组里的行上再算覆盖；没对照原型看真画面（「需要你处理」原型是带淡底的小签，这里先是点加琥珀字），跨消息的组后面那条消息只剩空壳，留没留空隙也没看
+
