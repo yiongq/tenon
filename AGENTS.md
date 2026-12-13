@@ -2,12 +2,13 @@
 
 Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independent agent kernel. Read this file first; it is the single source of rules for any coding agent (Claude Code reads it via `CLAUDE.md`, Codex reads it directly).
 
-<!-- sdd:core v=2.11.0 tier=standard hash=892fa90eaabb -->
+<!-- sdd:core v=2.12.0 tier=standard hash=20252578dc01 -->
 ## 规格驱动开发（sdd 核心）
 1. 两个文件：每个目标一个文件夹。spec.md 写做什么、怎样算做完；plan.md 是唯一的进度表；有记录时才建 log.md，只往后追加。
 2. 开工与交接：说「继续」「开工」或没有指令时，按 python3 .sdd/spec-check.py --status 选中的 spec 和步骤做，选中多份就问 owner；
    先核对分支、提交、相关 PR 和对应 CI，查不到就标未核实。执行授权、验收结果和状态批准分开核对。
-   默认现场走查。仅本规则生效后新建的非 heavy 规格，owner 在 ready 前明确同意的低风险场景可按细则异步回看。见 skill 的 references/walkthrough.md，细则不可用时仍走现场。
+   默认确认选档、现场走查。仅新建非 heavy 规格的低风险场景，按 ready 前点名授权或项目事先批准的回看规则异步验收。
+   项目可分别启用低风险自动选档和默认回看。见 skill 的 references/modes/spec.md 与 references/walkthrough.md，依据不全保持默认。
    动手前说清挑了哪份、哪一步。停下前重写 plan 的「当前」和「交接」。plan 只剩「owner 验收」时，停下等，不自己改 Status。
 3. 状态与批准：draft → ready → implemented，或 superseded。改成 ready、implemented 只由 owner 定，
    并在页头记 Approved: 状态 · 日期 · 「逐字原话」· 出处；原话要点名这份 spec，泛泛的同意不算（approval 检查会拦）。
@@ -23,6 +24,12 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 8. 独立评审：说做完或合并之前，在新上下文里评审一遍，带证据的问题按细则分类处置。
 细则：docs/spec-driven-dev.md（standard 起）；没有时见 skill 的 references/core.md。
 <!-- /sdd:core -->
+
+## Project defaults
+
+- 2026-12-13 起，本规则合入 dev 后，Tenon 启用「低风险自动选档」「低风险默认回看」。owner 原话「Tenon、Mortise 启用低风险自动选档和默认回看，仅限生效后新建且符合规则的低风险规格」（2026-12-13 Codex 对话，第 3 项授权回复）。
+- 仅限授权仍有效且完整覆盖的新规格。按流程「低风险默认规则」只自选 lite 或 standard 并说明理由。仅可复现、无敏感副作用且证据完整的低风险场景默认回看，ready 前列明验收号、引用授权并告知 owner。仍由 owner 逐项验收、点名批准状态，执行授权另核。旧规格、heavy 和更严格的项目约定照旧。Tape 和提示层等额外升档条件照旧。
+- `pnpm check` already queues the entire check. Do not wrap it again or call its internal `check:steps` directly. For all local unit tests use `python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2`. The existing `--run test` replay gate also queues and excludes sandbox tests. For builds and approved desktop runs use `--run build` and `--run test:e2e`. Queue other heavy foreground commands with `python3 .sdd/spec-check.py --local-heavy -- <command> [args...]`. Keep existing Electron, sandbox and live restrictions. Direct commands outside these entry points do not queue.
 
 ## How we work
 
@@ -55,7 +62,7 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 - While the owner is using this Mac, run Electron e2e in CI or under xvfb in a Lima VM; launch it locally only when the owner asks.
 - Always pass `--maxWorkers=2` to Vitest; run at most one Electron instance at a time.
 - Tell the owner before reading the keychain (macOS may prompt). Read a live key only for the command that uses it; never put it in `.env.local`, shell profiles or logs.
-- In a new worktree, run `pnpm install --frozen-lockfile && pnpm build` before tsc.
+- In a new worktree, run `pnpm install --frozen-lockfile && python3 .sdd/spec-check.py --run build` before tsc.
 - Leave historical mutation replay and old-code validation to CI. Local runs of either are blocked by `ci_only_replay`. Check the exact PR commit after review for the full results. Only verify new mutations and the relevant fixes locally.
 - Linux CI runs the non-live Electron tests on three separate runners with one worker each. Each shard caches its own report. The combined report must match the complete test inventory.
 - Batch pushes to a PR branch: each push cancels its previous e2e run.
