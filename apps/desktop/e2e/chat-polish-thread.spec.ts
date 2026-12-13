@@ -49,6 +49,11 @@ function colourOf(locator: Locator): Promise<string> {
   return locator.evaluate((el) => getComputedStyle(el).color)
 }
 
+/** Serialised into the page: focused from the keyboard, with a ring drawn. */
+function ringed(el: Element): boolean {
+  return el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'
+}
+
 async function heightOf(locator: Locator): Promise<number> {
   const box = await locator.boundingBox()
   if (box === null) throw new Error('the element has no box')
@@ -248,6 +253,47 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
     await page.getByTestId('step-group-line').click()
     await expect(page.getByTestId('step-group-box')).toHaveCount(0)
     await attachShot(page, 'step-group-done')
+  } finally {
+    await app.close()
+  }
+})
+
+test('stream-progress 验收 19: 键盘开合组与行，焦点看得见', async () => {
+  tree = makeFolderTree('chat-polish-keys', { 'ws/a.txt': 'alpha\n', 'ws/b.txt': 'beta\n' })
+  const ws = join(tree.real, 'ws')
+  fake = await startFakeAnthropic({
+    replies: [
+      callsReply(readCall('toolu_a', join(ws, 'a.txt')), readCall('toolu_b', join(ws, 'b.txt'))),
+      textReply('Done.'),
+    ],
+  })
+  const userData = makeUserDataDir('chat-polish-keys')
+  seedConfig(userData, { locale: 'zh-CN' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await startTask(app, page, ws)
+    await send(page, '读两个文件')
+    await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
+    const line = page.getByTestId('step-group-line')
+    // In the Tab order, not only focusable from code.
+    expect(await line.evaluate((el) => (el as HTMLElement).tabIndex)).toBe(0)
+    await line.focus()
+    // Enter and Space open and close the group, as a button does.
+    await page.keyboard.press('Enter')
+    await expect(line).toHaveAttribute('aria-expanded', 'true')
+    expect(await line.evaluate(ringed)).toBe(true)
+    await page.keyboard.press('Space')
+    await expect(line).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Enter')
+    // Tab reaches the first row; the same keys open and close it.
+    await page.keyboard.press('Tab')
+    const row = page.getByTestId('tool-row-line').first()
+    await expect(row).toBeFocused()
+    expect(await row.evaluate(ringed)).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('tool-row-details')).toHaveCount(1)
+    await page.keyboard.press('Space')
+    await expect(page.getByTestId('tool-row-details')).toHaveCount(0)
   } finally {
     await app.close()
   }

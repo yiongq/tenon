@@ -102,6 +102,67 @@ export function closureKeyOf(step: ToolStep, answered: Answered | null): string 
   return `closure.${outcome.source}`
 }
 
+/**
+ * How a call's line ends and what is said under it, the same for its row and for the line of a group
+ * it is the one call of (§步骤组「做完」): its effect, the answered card, whether it is marked
+ * irreversible, and its closure line. `alone`: the line says not-run and may-have-run itself, so
+ * those have no closure line.
+ */
+export function useStepEnd(step: ToolStep, alone: boolean) {
+  const snapshot = useSessionSnapshot()
+  const rounds = useSnapshotRounds()
+  const { callKey, name, outcome } = step.part
+  const saved = callSnapshot(rounds.data?.rounds ?? [], callKey)
+  const effect = toolRowEffect(outcome, name, saved?.canRestore === true)
+  const answered = answeredOf(snapshot.answered, callKey, outcome)
+  const said = alone && (step.status === 'not-run' || step.status === 'uncertain')
+  return {
+    effect,
+    answered,
+    irreversible: effect?.marker === true && toolMarker(outcome) !== 'failed',
+    closure: said ? null : closureKeyOf(step, answered),
+  }
+}
+
+/** The line's end: red 「没做成」 for a call that failed, the irreversible mark (05). */
+export function StepMarks(props: {
+  readonly step: ToolStep
+  readonly irreversible: boolean
+}): JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <>
+      {props.step.status === 'failed' ? (
+        <span data-testid="tool-effect-marker" className="shrink-0 text-text-danger">
+          {t('tool.did.failed')}
+        </span>
+      ) : null}
+      {props.irreversible ? (
+        <Tooltip>
+          <TooltipTrigger render={<span />} data-testid="tool-effect-marker" className="shrink-0">
+            <AlertTriangle aria-hidden className="inline size-3 text-text-muted" />
+            <span className="sr-only">{t('tool.did.irreversible')}</span>
+          </TooltipTrigger>
+          <TooltipContent className="w-max max-w-none whitespace-nowrap [&>[data-slot=tooltip-arrow]]:hidden">
+            {t('tool.did.irreversible')}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+    </>
+  )
+}
+
+/** The closure line under a call's line (未执行, 已停止。…). */
+export function StepClosure(props: { readonly closure: string | null }): JSX.Element | null {
+  const { t } = useTranslation()
+  if (props.closure === null) return null
+  return (
+    <p data-testid="tool-row-closure" className="text-micro text-text-muted">
+      {t(props.closure as never)}
+    </p>
+  )
+}
+
 export function ToolStepRow(props: {
   readonly step: ToolStep
   readonly open: boolean
@@ -117,17 +178,12 @@ export function ToolStepRow(props: {
   const { t } = useTranslation()
   const snapshot = useSessionSnapshot()
   const { servers } = useMcp()
-  const rounds = useSnapshotRounds()
   const { step } = props
   const { callKey, name, input, outcome } = step.part
-  const saved = callSnapshot(rounds.data?.rounds ?? [], callKey)
-  const effect = toolRowEffect(outcome, name, saved?.canRestore === true)
-  const answered = answeredOf(snapshot.answered, callKey, outcome)
+  const { effect, answered, irreversible, closure } = useStepEnd(step, props.alone === true)
   const status = step.status
   const pieces = sentencePieces(t, name, input, servers, status === 'done')
   const notRunLead = props.alone === true && status === 'not-run'
-  const closure = notRunLead ? null : closureKeyOf(step, answered)
-  const irreversible = effect?.marker === true && toolMarker(outcome) !== 'failed'
   return (
     <div
       data-testid="tool-row"
@@ -149,22 +205,7 @@ export function ToolStepRow(props: {
         <span className={cn('flex min-w-0 items-center', status === 'running' && 'glint-text')}>
           <Pieces pieces={pieces} />
         </span>
-        {status === 'failed' ? (
-          <span data-testid="tool-effect-marker" className="shrink-0 text-text-danger">
-            {t('tool.did.failed')}
-          </span>
-        ) : null}
-        {irreversible ? (
-          <Tooltip>
-            <TooltipTrigger render={<span />} data-testid="tool-effect-marker" className="shrink-0">
-              <AlertTriangle aria-hidden className="inline size-3 text-text-muted" />
-              <span className="sr-only">{t('tool.did.irreversible')}</span>
-            </TooltipTrigger>
-            <TooltipContent className="w-max max-w-none whitespace-nowrap [&>[data-slot=tooltip-arrow]]:hidden">
-              {t('tool.did.irreversible')}
-            </TooltipContent>
-          </Tooltip>
-        ) : null}
+        <StepMarks step={step} irreversible={irreversible} />
         {props.alone === true && status === 'uncertain' ? (
           <span className="shrink-0 text-text-muted">{t('step.uncertain')}</span>
         ) : null}
@@ -179,11 +220,7 @@ export function ToolStepRow(props: {
           )}
         />
       </button>
-      {closure === null || (props.alone === true && status === 'uncertain') ? null : (
-        <p data-testid="tool-row-closure" className="text-micro text-text-muted">
-          {t(closure as never)}
-        </p>
-      )}
+      <StepClosure closure={closure} />
       {props.receipts}
       {props.open ? (
         <div className="unfold">

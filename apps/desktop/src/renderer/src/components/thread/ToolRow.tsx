@@ -271,18 +271,15 @@ export function ToolDetails(props: {
             className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
             testId="tool-row-output"
             paths="absolute"
-            // A handoff whose reply was cut (`preview`): the start of the sub-agent's reply the
-            // Tape kept, not the model's English note about the file (H9). One spilled only by
-            // its call lines kept the reply whole and shows its output like any tool's.
-            text={
-              props.toolName === 'Agent'
-                ? visible(
-                    outcome.handoff?.preview === undefined
-                      ? outcome.output
-                      : outcome.handoff.finalReply,
-                  )
-                : outcome.output
-            }
+            // Under the same rule as the input (验收 22): hidden characters written out. A handoff
+            // whose reply was cut (`preview`): the start of the sub-agent's reply the Tape kept,
+            // not the model's English note about the file (H9). One spilled only by its call
+            // lines kept the reply whole and shows its output like any tool's.
+            text={visible(
+              props.toolName === 'Agent' && outcome.handoff?.preview !== undefined
+                ? outcome.handoff.finalReply
+                : outcome.output,
+            )}
           />
           {outcome.handoff?.preview === undefined ? null : (
             <p data-testid="tool-row-preview" className="text-micro text-text-muted">

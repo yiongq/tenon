@@ -1,5 +1,5 @@
 /**
- * A step group as drawn (stream-progress §步骤组; 验收 2, 7, 8, 9, 10, 17, 22, 24): its line in each
+ * A step group as drawn (stream-progress §步骤组; 验收 2, 5, 6, 7, 8, 9, 10, 15, 16, 17, 22, 24, 25): its line in each
  * state, its rows when open, the receipts under it and the card a waiting step holds. Static markup
  * with the real translations; which group and row are open is set through the thread's context,
  * and clicking is e2e's.
@@ -21,7 +21,10 @@ import type { ToolPart } from '../src/renderer/src/runtime/thread-model.js'
 const NOW = 1_000_000
 const context = vi.hoisted(() => ({
   pending: null as unknown,
+  pendingCall: null as unknown,
   runSince: null as number | null,
+  answered: new Map<string, unknown>(),
+  answeredHosts: new Map<string, string>(),
 }))
 
 function passthrough({ children }: { children?: ReactNode }) {
@@ -46,12 +49,12 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   useSessionStore: () => ({ sessionId: 'session-1' }),
   useSessionSnapshot: () => ({
     pending: context.pending,
-    pendingCall: null,
+    pendingCall: context.pendingCall,
     pendingSince: 0,
     runSince: context.runSince,
     facts: { profile: 'cowork' },
-    answered: new Map(),
-    answeredHosts: new Map(),
+    answered: context.answered,
+    answeredHosts: context.answeredHosts,
     asked: new Map(),
     model: { turns: [] },
   }),
@@ -63,7 +66,12 @@ vi.mock('../src/renderer/src/runtime/SnapshotProvider', () => ({
 vi.mock('../src/renderer/src/runtime/clock', () => ({ useSecondNow: () => NOW }))
 vi.mock('../src/renderer/src/components/thread/ApprovalCard', async (original) => ({
   ...(await original<object>()),
-  ApprovalCard: () => createElement('div', { 'data-testid': 'approval-card' }),
+  ApprovalCard: (props: { readonly toolName: string; readonly input: object }) =>
+    createElement('div', {
+      'data-testid': 'approval-card',
+      'data-tool': props.toolName,
+      'data-input': JSON.stringify(props.input),
+    }),
 }))
 
 // A path tsc does not follow: it builds tests without JSX.
@@ -180,6 +188,8 @@ function testid(html: string, id: string): string | null {
   }
   return null
 }
+/** Spaces aside: a gap drawn by the layout in one place is a space in the text in another. */
+const flat = (value: string | null) => (value ?? '').replaceAll(/\s+/g, '')
 const count = (html: string, id: string): number => html.split(`data-testid="${id}"`).length - 1
 
 describe('stream-progress 验收 2: 进行中', () => {
@@ -207,6 +217,29 @@ describe('stream-progress 验收 2: 进行中', () => {
     ).toBe('失败：运行 pnpm test')
     const blocked = call('b', 'blocked', 'pnpm test', BLOCKED)
     expect(testid(draw(group('running', [read('a'), blocked])), 'step-group-line')).toBe('思考中…')
+  })
+
+  it('shows the seconds from 8 s exactly, counted from the group’s start before the Run’s', () => {
+    expect(
+      testid(
+        draw(group('running', [read('a'), call('b', 'running')], NOW - 8_000)),
+        'step-group-seconds',
+      ),
+    ).toBe('8 秒')
+    context.runSince = NOW - 30_000
+    const html = draw(group('running', [read('a'), call('b', 'running')], NOW - 9_000))
+    context.runSince = null
+    expect(testid(html, 'step-group-seconds')).toBe('9 秒')
+  })
+
+  it('says the call going now when calls of its batch wait their turn after it', () => {
+    const g = group('running', [read('a'), call('b', 'running'), call('c', 'queued', 'pnpm lint')])
+    expect(testid(draw(g), 'step-group-line')).toBe('运行 pnpm test')
+  })
+
+  it('drops 「失败：」 once a later call has gone through', () => {
+    const failed = call('a', 'failed', 'pnpm lint', view({ isError: true }))
+    expect(testid(draw(group('running', [failed, read('b')])), 'step-group-line')).toBe('思考中…')
   })
 
   it('draws a lone call in progress as its own row, with the dot and the seconds', () => {
@@ -245,6 +278,12 @@ describe('stream-progress 验收 24: 等你处理', () => {
     expect(html).not.toContain('step-group-seconds')
   })
 
+  it('reads 「需要你处理」 for a lone call that waits on its card too', () => {
+    const html = draw(group('waiting', [call('a', 'waiting')]))
+    expect(testid(html, 'step-group-line')).toBe('需要你处理')
+    expect(count(html, 'tool-row')).toBe(0)
+  })
+
   it('draws no row for a queued call, open or closed, and the card once', () => {
     context.pending = {
       waitKind: 'approval',
@@ -255,7 +294,12 @@ describe('stream-progress 验收 24: 等你处理', () => {
     const html = draw(waiting, toggleGroup(CLOSED, waiting))
     context.pending = null
     expect(count(html, 'tool-row')).toBe(1)
-    expect(text(html)).not.toContain('rm -rf dist')
+    // The group itself, above its card: the queued rows the card still lists under it go in step 5
+    // (plan 第 5 步「去掉审批的 QueuedRows」).
+    const above = text(html.slice(0, html.indexOf('data-testid="approval-card"')))
+    expect(above).toContain('rm -rf build')
+    expect(above).not.toContain('rm -rf dist')
+    expect(above).not.toContain('rm -rf out')
     expect(count(html, 'approval-card')).toBe(1)
   })
 })
@@ -385,5 +429,223 @@ describe('stream-progress §步骤组: 回执的放行状态在消息流之上',
     expect(text(drawn(kept, 'a'))).toContain('已放行')
     expect(drawn(kept, 'a')).toMatch(/data-testid="receipt-allow-once"[^>]*disabled/)
     expect(text(drawn(kept, 'b'))).toContain('允许这一次')
+  })
+})
+
+describe('stream-progress 验收 6: 一条思考加一个调用的组，收起行同那一步自己的行', () => {
+  const ending = (state: string, source: string | null, over = {}) =>
+    view({ state: state as never, source: source as never, isError: true, ...over })
+  const cases: [string, Step][] = [
+    ['stopped', call('a', 'stopped', 'pnpm test', ending('aborted', 'stopped'))],
+    ['not run', call('a', 'not-run', 'pnpm test', ending('not-run', 'user-rejected'))],
+    ['may have run', call('a', 'uncertain', 'pnpm test', ending('aborted', 'stopped'))],
+    ['timed out', call('a', 'failed', 'pnpm test', ending('aborted', 'timed-out'))],
+    ['failed', call('a', 'failed', 'pnpm test', view({ isError: true }))],
+    ['irreversible', call('a', 'done', 'curl -X POST x', view({ reversibility: 'irreversible' }))],
+    ['subtask cut', call('a', 'stopped', 'pnpm test', ending('aborted', 'superseded'))],
+  ]
+
+  it.each(cases)(
+    '%s: the same words, end marks and closure line as the call drawn alone',
+    (_, step) => {
+      const alone = draw(group('done', [step]))
+      const withThinking = draw(group('done', [thought('m1:0', 2), step]))
+      expect(count(withThinking, 'step-group-line')).toBe(1)
+      expect(flat(testid(withThinking, 'step-group-line'))).toBe(
+        flat(testid(alone, 'tool-row-line')),
+      )
+      expect(count(withThinking, 'tool-effect-marker')).toBe(count(alone, 'tool-effect-marker'))
+      expect(testid(withThinking, 'tool-row-closure')).toBe(testid(alone, 'tool-row-closure'))
+    },
+  )
+
+  it('ends a call that failed in red and marks one that cannot be undone', () => {
+    const failed = draw(group('done', [thought('m1:0', 2), (cases[3] as [string, Step])[1]]))
+    expect(failed).toMatch(
+      /data-testid="tool-effect-marker" class="shrink-0 text-text-danger">没做成</,
+    )
+    const marked = draw(group('done', [thought('m1:0', 2), (cases[5] as [string, Step])[1]]))
+    expect(count(marked, 'tool-effect-marker')).toBe(1)
+    const stopped = draw(group('done', [thought('m1:0', 2), (cases[0] as [string, Step])[1]]))
+    expect(testid(stopped, 'tool-row-closure')).toBe(zh.t('closure.stopped'))
+  })
+})
+
+describe('stream-progress 验收 5、25: 展开后每一行的收口句与组行说的结局一致', () => {
+  const ended = (state: string, source: string) =>
+    view({ state: state as never, source: source as never, isError: true })
+  const g = group('done', [
+    read('a'),
+    call('b', 'not-run', 'pnpm b', ended('not-run', 'stopped')),
+    call('c', 'not-run', 'pnpm c', ended('not-run', 'app-exit')),
+    call('d', 'uncertain', 'pnpm d', ended('aborted', 'stopped')),
+    call('e', 'stopped', 'pnpm e', ended('aborted', 'superseded')),
+  ])
+
+  it('says not run, may have run and stopped under the rows the summary counts so', () => {
+    const html = draw(g, toggleGroup(CLOSED, g))
+    const closures = [...html.matchAll(/data-testid="tool-row-closure"[^>]*>(.*?)<\/p>/g)].map(
+      (m) => text(m[1] as string),
+    )
+    expect(closures).toEqual([
+      zh.t('confirm.notRun'),
+      zh.t('confirm.notRun'),
+      zh.t('step.uncertain'),
+      zh.t('closure.stopped'),
+    ])
+    expect(testid(html, 'step-group-summary')).toContain('1 步可能已执行')
+  })
+})
+
+describe('stream-progress 验收 7: 行间分隔线，动词与对象两种颜色', () => {
+  it('rules a line between rows, and draws the object in the text colour, the verb muted', () => {
+    const g = group('done', [read('a'), read('b'), call('c', 'done')])
+    const html = draw(g, toggleGroup(CLOSED, g))
+    expect(html.split('border-t border-border-subtle').length - 1).toBe(2)
+    const row = html.slice(html.indexOf('data-testid="tool-row"'))
+    expect(row).toMatch(/class="shrink-0 whitespace-pre text-text-muted">读取了 </)
+    expect(row).toMatch(
+      /data-param="true" title="[^"]*" class="min-w-0 truncate text-text-primary"/,
+    )
+  })
+
+  it('lets the summary shrink, so the object is cut before the count', () => {
+    expect(draw(group('done', [read('a'), call('b', 'done')]))).toMatch(
+      /data-testid="step-group-summary" class="[^"]*\bmin-w-0\b/,
+    )
+  })
+})
+
+describe('stream-progress 验收 10: 进行中与等卡时回执也在', () => {
+  it('keeps a blocked step’s receipt under the line while the group runs or waits', () => {
+    const blocked = call('b', 'blocked', 'curl one', BLOCKED)
+    for (const g of [
+      group('running', [read('a'), blocked, call('c', 'running')]),
+      group('waiting', [read('a'), blocked, call('c', 'waiting')]),
+    ]) {
+      expect(count(draw(g), 'blocked-notice')).toBe(1)
+    }
+  })
+})
+
+describe('stream-progress 验收 15、16、31: 答完的卡在行的详情里', () => {
+  const allowed = {
+    outcome: 'allowed',
+    scope: 'once',
+    target: { type: 'url', url: 'https://docs.example/a' },
+    subtask: false,
+  }
+  const fetch: Step = {
+    kind: 'tool',
+    part: {
+      kind: 'tool',
+      callKey: 'f',
+      name: 'WebFetch',
+      input: { url: 'https://docs.example/a' },
+      outcome: OK,
+      run: 1,
+      seenAt: null,
+    },
+    status: 'done',
+  }
+  const g = group('done', [read('a'), fetch])
+
+  it('shows nothing of the answer while the row is closed: no row collapses into a stub', () => {
+    context.answered = new Map([['f', allowed]])
+    const html = draw(g, toggleGroup(CLOSED, g))
+    context.answered = new Map()
+    expect(count(html, 'approval-answered')).toBe(0)
+    expect(count(html, 'tool-row-details')).toBe(0)
+  })
+
+  it('names the host the card showed when the row is open', () => {
+    context.answered = new Map([['f', allowed]])
+    context.answeredHosts = new Map([['f', 'card.example']])
+    const html = draw(g, toggleRow(toggleGroup(CLOSED, g), g, 'f'))
+    context.answered = new Map()
+    context.answeredHosts = new Map()
+    expect(testid(html, 'approval-answered')).toContain('card.example')
+  })
+
+  it('says a subtask’s answer under the parent’s Agent call, with what it was for', () => {
+    const agent: Step = {
+      kind: 'tool',
+      part: {
+        kind: 'tool',
+        callKey: 'g',
+        name: 'Agent',
+        input: { description: 'look', prompt: 'look' },
+        outcome: OK,
+        run: 1,
+        seenAt: null,
+      },
+      status: 'done',
+    }
+    const parent = group('done', [read('a'), agent])
+    context.answered = new Map([
+      [
+        'g',
+        { ...allowed, scope: 'session', target: { type: 'path', path: '/w/a.txt' }, subtask: true },
+      ],
+    ])
+    const html = draw(parent, toggleRow(toggleGroup(CLOSED, parent), parent, 'g'))
+    context.answered = new Map()
+    expect(testid(html, 'approval-answered')).toBe('已允许（本次子任务）/w/a.txt')
+  })
+})
+
+describe('stream-progress 验收 9: 思考行', () => {
+  it('writes under a second as 1 second', () => {
+    const g = group('done', [thought('m1:0', 0.4), read('a')])
+    expect(testid(draw(g, toggleGroup(CLOSED, g)), 'thinking-row')).toBe('思考了 1 秒')
+  })
+})
+
+describe('stream-progress 验收 31: 子会话转上来的卡挂在父会话那次 Agent 调用上', () => {
+  it('asks about the subtask’s own call, not the parent’s Agent call', () => {
+    const agent: Step = {
+      kind: 'tool',
+      part: {
+        kind: 'tool',
+        callKey: 'g',
+        name: 'Agent',
+        input: { description: 'look', prompt: 'look' },
+        outcome: null,
+        run: 1,
+        seenAt: null,
+      },
+      status: 'waiting',
+    }
+    context.pending = {
+      waitKind: 'approval',
+      anchorCallKey: 'g',
+      callKey: 'child:1',
+      card: { sessionId: 'child-session', requestId: 'r2' },
+    }
+    context.pendingCall = { name: 'Bash', input: { command: 'ls -la' } }
+    const html = draw(group('waiting', [read('a'), agent]))
+    context.pending = null
+    context.pendingCall = null
+    expect(html).toMatch(/data-testid="approval-card" data-tool="Bash"/)
+    expect(html).toContain('data-input="{&quot;command&quot;:&quot;ls -la&quot;}"')
+  })
+})
+
+describe('stream-progress 验收 10: 连接器要重新登录时，按钮挂在组行下', () => {
+  it('offers to sign in again under the line of a group with an unauthorized connector call', () => {
+    const denied: Step = {
+      kind: 'tool',
+      part: {
+        kind: 'tool',
+        callKey: 'n',
+        name: 'notes__echo',
+        input: {},
+        outcome: view({ effect: 'blocked', state: 'not-run', source: 'connector-unauthorized' }),
+        run: 1,
+        seenAt: null,
+      },
+      status: 'failed',
+    }
+    expect(count(draw(group('done', [read('a'), denied])), 'tool-relogin')).toBe(1)
   })
 })

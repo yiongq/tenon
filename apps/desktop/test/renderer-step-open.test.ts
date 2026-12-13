@@ -66,6 +66,12 @@ describe('stream-progress 验收 8: 一次只开一行', () => {
     expect(openRowOf(toggleRow(one, g, 'a'), g)).toBeNull()
   })
 
+  it('keeps one row open when they are opened from the top down', () => {
+    const down = toggleRow(toggleRow(toggleGroup(CLOSED, g), g, 'm1:0'), g, 'a')
+    expect([...down.rows]).toEqual(['a'])
+    expect([...toggleRow(down, g, 'b').rows]).toEqual(['b'])
+  })
+
   it('shows every row closed, the failed one too, each time the group opens', () => {
     const opened = toggleGroup(CLOSED, g)
     expect(openRowOf(opened, g)).toBeNull()

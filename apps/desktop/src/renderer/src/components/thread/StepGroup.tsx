@@ -28,7 +28,15 @@ import { thinkingKeyAt } from '@/runtime/to-thread-messages'
 import type { TurnCustom } from '@/runtime/to-thread-messages'
 import { ApprovalCard } from './ApprovalCard'
 import { ReceiptStatesProvider } from './receipt-states'
-import { Pieces, StepReceipts, ThinkingStepRow, ToolStepRow } from './StepRow'
+import {
+  Pieces,
+  StepClosure,
+  StepMarks,
+  StepReceipts,
+  ThinkingStepRow,
+  ToolStepRow,
+  useStepEnd,
+} from './StepRow'
 import { QueuedRows, ToolRow } from './ToolRow'
 
 /**
@@ -143,6 +151,9 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
           )}
         />
       </button>
+      {group.state === 'done' && soleCall(group) !== null ? (
+        <SoleClosure step={soleCall(group) as ToolStep} />
+      ) : null}
       <StepReceipts steps={calls} />
       {open ? (
         <div
@@ -218,16 +229,27 @@ function GroupLine(props: { readonly group: Group }): JSX.Element {
       </>
     )
   }
-  // A lone call that failed ends in red, as its row does (05).
-  const failed = soleCall(group)?.status === 'failed'
+  const sole = soleCall(group)
   return (
     <>
       <span data-testid="step-group-summary" className="flex min-w-0 items-center">
         <Pieces pieces={donePieces(t, group, servers)} />
       </span>
-      {failed ? <span className="shrink-0 text-text-danger">{t('tool.did.failed')}</span> : null}
+      {sole === null ? null : <SoleMarks step={sole} />}
     </>
   )
+}
+
+/** A group of one call and its thinking ends its line as that call's row does (05). */
+function SoleMarks(props: { readonly step: ToolStep }): JSX.Element {
+  const { irreversible } = useStepEnd(props.step, true)
+  return <StepMarks step={props.step} irreversible={irreversible} />
+}
+
+/** …and says under it what that row says: blocked and stopped keep their closure line. */
+function SoleClosure(props: { readonly step: ToolStep }): JSX.Element {
+  const { closure } = useStepEnd(props.step, true)
+  return <StepClosure closure={closure} />
 }
 
 type T = TFunction

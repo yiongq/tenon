@@ -23,6 +23,8 @@ import type { Part, ToolPart, Turn } from '../src/renderer/src/runtime/thread-mo
 // so the type check does not resolve a .tsx module (as in session-basics-error-views.test.ts).
 // @ts-expect-error TS6142: the module is only rendered, never type-checked from here
 import { StatusLine } from '../src/renderer/src/components/thread/StatusLine.tsx'
+// @ts-expect-error TS6142: as above
+import { StepGroupsContext } from '../src/renderer/src/components/thread/StepGroup.tsx'
 
 const scene = vi.hoisted(() => ({
   snapshot: {} as Record<string, unknown>,
@@ -229,5 +231,34 @@ describe('StatusLine and the one-second clock', () => {
     snapshot(over)
     expect(await statusLineHtml()).toBe('')
     expect(scene.clockReads).toBe(0)
+  })
+})
+
+const withGroups = async (state: string): Promise<string> => {
+  const i18n = await createI18n('en', () => {})
+  const groups = [{ key: 'g', firstTurnId: 'm1', steps: [], state, startedAt: null }]
+  return renderToStaticMarkup(
+    createElement(
+      I18nextProvider,
+      { i18n },
+      createElement(
+        StepGroupsContext,
+        { value: { groups, open: { groups: new Set(), rows: new Set() }, setOpen: () => {} } },
+        createElement(StatusLine),
+      ),
+    ),
+  )
+}
+
+describe('stream-progress 验收 2: 组在进行中或等卡时不出状态行', () => {
+  it.each(['running', 'waiting'])('leaves the progress to a %s group’s own line', async (state) => {
+    scene.snapshot = {
+      running: true,
+      runSince: 90_000,
+      pending: null,
+      model: { turns: [userTurn] },
+    }
+    expect(await withGroups(state)).toBe('')
+    expect(await withGroups('done')).toContain('data-testid="status-line"')
   })
 })
