@@ -18,7 +18,8 @@ import {
   withSentText,
 } from '../src/renderer/src/runtime/thread-model.js'
 import type { ThreadModel } from '../src/renderer/src/runtime/thread-model.js'
-import { toThreadMessages } from '../src/renderer/src/runtime/to-thread-messages.js'
+import { thinkingKeyAt, toThreadMessages } from '../src/renderer/src/runtime/to-thread-messages.js'
+import { stepGroupsOf } from '../src/renderer/src/lib/step-groups.js'
 import type { TurnCustom } from '../src/renderer/src/runtime/to-thread-messages.js'
 
 const SESSION = '0f1e2d3c-4b5a-4697-8899-aabbccddeeff'
@@ -369,7 +370,30 @@ describe('toThreadMessages: metadata.custom', () => {
     expect(custom(replayed as ThreadMessageLike)).toEqual({
       turnId: 'm1',
       thinking: [{ startedAt: null, endedAt: null }],
+      thinkingKeys: ['m1:0'],
     })
+  })
+
+  it('stream-progress §接口: a kept thinking part finds its step group by its place, not its text', () => {
+    // assistant-ui drops a blank reasoning part, so its index in the content assistant-ui keeps is
+    // not its index in the turn; two blocks with the same words must still find their own group.
+    const model = thread(
+      thinking('  '),
+      text(' '),
+      thinking('Same.'),
+      text('Say.'),
+      thinking('Same.'),
+    )
+    const [, assistant] = toThreadMessages(model)
+    const kept = runtime(assistant as ThreadMessageLike)
+    const groups = stepGroupsOf(model.turns, null, false)
+    const reasoning = kept.content.flatMap((part, index) =>
+      part.type === 'reasoning' ? [index] : [],
+    )
+    expect(reasoning).toHaveLength(2)
+    expect(reasoning.map((index) => thinkingKeyAt(custom(kept), kept.content, index))).toEqual(
+      groups.map((group) => group.key),
+    )
   })
 
   it('gives a blank thinking block no timing: ThinkingBlock finds its own among the kept ones', () => {

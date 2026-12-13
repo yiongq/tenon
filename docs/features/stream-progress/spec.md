@@ -95,7 +95,7 @@ export function thoughtSeconds(group: StepGroup): number | null // 各条思考�
 ```
 
 - `runtime/thread-model.ts`：`ToolPart` 加渲染端字段 `seenAt: number | null`，`applyEvent` 收到 `tool-call` 时填 `ctx.now`，`threadFromRows` 填 null；不进契约。
-- `runtime/session-store.ts`：`answered` 的条目加 `host`（网址卡答复时卡上的 `facts.host`），取代 `ToolRow` 里的本地 `answeredHost`；不进契约。
+- `runtime/session-store.ts`：快照加 `answeredHosts`（网址卡答复时卡上的 `facts.host`，按 `anchorCallKey`；那一步自己的 outcome 到了、`answered` 那一条删掉后仍在），取代 `ToolRow` 里的本地 `answeredHost`；不进契约。
 - 渲染在哪一层：`block-registry.tsx` 的 `Reasoning` 与 `tools.Fallback` 换成一个步骤位：这一部分是某组第一步时画整个 `StepGroup`；是 AskUserQuestion 的调用时照 02 画它的行（不进组）；否则什么都不画。所以跨消息的组整体画在 `firstTurnId` 那条消息里，后面那几条消息只剩自己的正文。`Message.tsx` 的失败卡、结算行与操作栏仍挂在原来那条消息上（Run 结束的那条，历史结算行照 `snapshot.rounds` 的 `endMessageId`）。
 
 实现位置：apps/desktop/src/renderer/src/lib/step-groups.ts → stepGroupsOf
@@ -311,3 +311,4 @@ export function thoughtSeconds(group: StepGroup): number | null // 各条思考�
 - 2026-12-12 · §接口、§步骤组「组的状态」 · 实现第 2 步时的澄清：提问之后、以 `paused` 以外的码结束的 Run 之后，前面那一组算做完（分组本来就在那里断开，括注漏写，照字面点「继续」后旧组会又动起来）；接口补两个取数函数（单步组的那一步、思考秒数，验收 6 要用） · d93419e1
 - 2026-12-12 · §给你看的一页、§接口、§步骤组「组的状态」「一步的结局」、验收 5、11 · 第 2 步评审查出的两处，owner 定「都按推荐」：Run 意外中断、没写收口的步骤写「可能已执行」，不再一直动；两种回复形状 live 与重画分组不同，写进验收 11 的例外 · 124edab3
 - 2026-12-13 · 修订记录 · 历史改写后，上面两行的提交号换成新号，内容不变 · 本次提交
+- 2026-12-13 · §接口 · 实现第 3 步时的澄清：网址卡的主机不放在 `answered` 的条目上（那一条在调用自己的 outcome 到时就删），放在快照的 `answeredHosts`，行为不变 · 本次提交

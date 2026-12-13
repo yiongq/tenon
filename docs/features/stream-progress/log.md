@@ -139,3 +139,11 @@ spec-check 另报的「敏感词『变现』」是误报：第 118 行的原文�
 
 overview：界面还没接上，`docs/architecture/overview.md` 等改 implemented 的那个 PR 再看。
 
+## 实施 · 2026-12-13
+
+第 3 步，片 1（store 与思考块的位置）。先写用例、对着旧代码跑红，再改。
+
+- spec §接口 写「`answered` 的条目加 `host`」；`answered` 那一条在调用自己的 outcome 到时就删（主机也跟着没了），所以主机记在快照另一张表 `answeredHosts`，按同一个 key，outcome 到了也不删。只是内部字段放在哪，不进契约，spec 修订记录记一行
+- 思考块按它在 assistant-ui 保留下来的内容里排第几个查组 key（`TurnCustom.thinkingKeys`、`thinkingKeyAt`），不按文字找；用例过真转换，前面有空白思考与空白正文、两块思考文字相同
+- 测试改动：apps/desktop/test/renderer-to-thread-messages.test.ts · 「carries each thinking block’s timing in order, and null timings for a replayed one」 · `custom` 多了 `thinkingKeys`，期望值补上这个字段，断言没减
+

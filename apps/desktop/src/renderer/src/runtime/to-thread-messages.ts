@@ -1,7 +1,7 @@
 import type { Round } from '../lib/snapshots'
 import type { ThreadMessageLike } from '@assistant-ui/react'
 import { retryable, summaryBefore, summarizeCalls } from './thread-model'
-import type { RunEnd, ThinkingPart, ThreadModel, Turn, TurnSummary } from './thread-model'
+import type { RunEnd, ThreadModel, Turn, TurnSummary } from './thread-model'
 
 /**
  * The model as assistant-ui draws it. What assistant-ui has no part for — the failure card, the
@@ -18,6 +18,25 @@ export interface TurnCustom {
     readonly startedAt: number | null
     readonly endedAt: number | null
   }>
+  /**
+   * Each kept thinking part's place in the turn, in the form a step group's key takes
+   * (`<turn id>:<index in turn.parts>`), one per reasoning part assistant-ui keeps, in order.
+   */
+  readonly thinkingKeys?: readonly string[]
+}
+
+/**
+ * The key a reasoning part goes by in the step groups (stream-progress §接口), from its index in the
+ * content assistant-ui kept: by how many reasoning parts come before it, never by its words, as two
+ * blocks may say the same.
+ */
+export function thinkingKeyAt(
+  custom: TurnCustom | undefined,
+  content: ReadonlyArray<{ readonly type: string }>,
+  index: number,
+): string | null {
+  const place = content.slice(0, index).filter((part) => part.type === 'reasoning').length
+  return custom?.thinkingKeys?.[place] ?? null
 }
 
 export function toThreadMessages(
@@ -66,9 +85,11 @@ function toMessage(
 ): ThreadMessageLike {
   // One timing per reasoning part assistant-ui keeps: it drops a blank one (fromThreadMessageLike),
   // and ThinkingBlock finds its timing by its place among the kept ones.
-  const thinking = turn.parts
-    .filter((part): part is ThinkingPart => part.kind === 'thinking' && part.text.trim() !== '')
-    .map((part) => ({ startedAt: part.startedAt, endedAt: part.endedAt }))
+  const kept = turn.parts.flatMap((part, at) =>
+    part.kind === 'thinking' && part.text.trim() !== '' ? [{ part, at }] : [],
+  )
+  const thinking = kept.map(({ part }) => ({ startedAt: part.startedAt, endedAt: part.endedAt }))
+  const thinkingKeys = kept.map(({ at }) => `${turn.id}:${String(at)}`)
   const custom: TurnCustom = {
     turnId: turn.id,
     ...(historicalSummary === undefined ? {} : { historicalSummary }),
@@ -80,7 +101,7 @@ function toMessage(
           return summary === null ? {} : { summary }
         })()),
     ...(turn.end === undefined ? {} : { retryable: retryable(turns, index) }),
-    ...(thinking.length === 0 ? {} : { thinking }),
+    ...(thinking.length === 0 ? {} : { thinking, thinkingKeys }),
   }
   const content = turn.parts.map((part) => {
     switch (part.kind) {
