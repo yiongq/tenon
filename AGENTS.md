@@ -78,6 +78,12 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 - Batch pushes to a PR branch: each push cancels its previous e2e run.
 - Once the module under test exists, import it statically in its tests. `vitest related` cannot follow a dynamic import whose path is built at run time, and `--mutants` then falls back to the full gate for that mutant.
 
+## Code health trial
+
+- After staging, read the advisory output in the existing lint hook and PR checks. Run `python3 .sdd/code-health/check.py --staged` to recheck it. See `.sdd/code-health/limits.json` for source and test thresholds. For a review-level finding, explain the split or why keeping the code together is clearer. Avoid unrelated refactors.
+- Check the weekly duplication report when working on affected code. Confirm shared behavior before extracting anything. Review noise and cost two weeks after adoption. Never turn warnings into failures automatically.
+- Keep external resource locations and raw material out of tracked files, commit messages, logs and PRs. Follow local access instructions. If a required mapping is missing, pause only the dependent step and do not guess paths.
+
 ## Working with more than one agent
 
 Claude Code is the primary developer of this repository; Codex is optional and, when used, gets self-contained tasks from Claude Code. No agent remembers another's session, so everything that matters lives in files:
