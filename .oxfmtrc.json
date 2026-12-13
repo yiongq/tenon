@@ -27,6 +27,7 @@
     "**/test-results/**",
     "**/*.snap",
     "**/*.md",
+    "docs/ux/design-system/**/*.html",
     "pnpm-lock.yaml"
   ]
 }
