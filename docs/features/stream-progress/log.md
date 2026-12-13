@@ -1101,3 +1101,5 @@ Math.floor((endedAt - startedAt) / 1000)
 既有问题：
 - [既有] CI 的 `mutants` job 红，报「spec-check 环境错误：突变 M67 登记的门禁「test（等价）」没配」，退出 2（对照 spec、突变两个视角报，合成一条；安全在 CI 现状里也记了同一句，认作既有）；这处登记是 e008dc3a（第 1 轮评审记录）写进 log.md 的，不是这次修复造成的，会一直挡 `ci-ok`；已由第 2 轮记录（52361485）里的「撤销突变 M67」行解决：spec-check `--mutants`（`.sdd/spec-check.py` 的 `mode_mutants`）先用 `log.revoked()` 滤掉撤销的块，再逐块查门禁名，撤销的 M67 不会再报「门禁没配」；这一点是读代码得出的，52361485 之后的 CI run 还没见到 · 证据：a41c2284 的 run 49150492113（job 151196022323）和 ffca2c6f 的 run 49153707931 是同一个错
 - [既有] 本地 `spec-check` 在 ffca2c6f 上有 22 条拦，全是 review 门：要等本轮评审记录，且第 1 轮记录里有些条目在 log 的旧记录上没写处置；修复代码本身没有触发新的拦；CI 的 `spec-check` job 红是同一原因（对照 spec 视角报；安全也写 `spec-check` 红是 review 门禁在拦，靠新的评审记录解开） · 证据：ffca2c6f 上本地跑 spec-check；b4137728 上 ci job 退出码 127（安全、突变：runner 上 `bwrap: command not found`、packages.microsoft.com 返回 403，属基础设施），ffca2c6f 上 ci 已过
+
+owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 「Keep them as they are」（2026-12-14，本会话，回问题「工具输出里的制表符和换行照原样吗」）。照办：输出里制表符、换行照原样，其余控制字符照旧转义；验收 22 的正文与修订记录在第 4 步第一个提交里改，由第 4 步的评审一并看（审过之后只许改 log、plan，spec 正文不能动）。
