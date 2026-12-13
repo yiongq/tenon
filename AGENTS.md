@@ -36,7 +36,8 @@ Tenon is a desktop agent workbench (Electron + TypeScript) with a host-independe
 - Substantial work — a new module, a cross-module change, a data migration, a public contract — starts from `docs/architecture/<goal>/spec.md` (a user-visible feature: `docs/features/<goal>/spec.md`). Read it before writing code. Do not invent architecture the spec does not describe; if the spec is insufficient, stop and say exactly what is missing.
 - Changes after `implemented` follow core rule 4; the scope of presentation-only clause replacement is defined in the project additions in `docs/spec-driven-dev.md`.
 - Documentation starts at `docs/README.md`; the roadmap is [the sdd stage table](docs/architecture/master-reference.md#阶段表). The architecture reference is `docs/architecture/master-reference.md`; the current architecture overview is `docs/architecture/overview.md`. Project decisions live in `docs/adr/`; mechanism-level reference notes in `docs/reference/`; process details in `docs/spec-driven-dev.md`.
-- UX specs live in `docs/ux/`. They are derived from a private teardown kit at `../<private-material>/` (outside this repo). You may read `../<private-material>/interactions.md` for behavior; never copy its files, class names, token values or font names into this repository.
+- UX specs live in `docs/ux/`. Use only the interaction behavior in the locally mapped document (EV-005). Never copy private files, class names, token values or font names into this repository.
+- Keep private locations and raw evidence out of tracked files, commit messages and PRs. Record conclusions and evidence IDs. Resolve `paths.interactions` and `paths.evidence` in `sdd-private.json` under the directory reported by `git rev-parse --git-common-dir`. Do not guess missing locations or expand access. Run the staged check before committing.
 
 ## Hard rules (non-negotiable)
 

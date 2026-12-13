@@ -1,4 +1,5 @@
 {
+  "public_paths": true,
   "target_branch": "dev",
   "ci_only_replay": true,
   "local_heavy_gates": ["test", "build", "test:e2e"],
@@ -94,7 +95,6 @@
   "modules": {
     "replace": true,
     "notes": {
-      "path": "",
       "sensitive": ["定价", "营收", "变现"]
     }
   },
