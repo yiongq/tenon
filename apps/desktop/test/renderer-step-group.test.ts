@@ -340,6 +340,16 @@ describe('stream-progress 验收 7、8、9: 展开、一次一行、思考行', 
     expect(details).not.toContain('\u202E')
   })
 
+  it('keeps the tabs and line breaks that lay an output out, and its paths', () => {
+    const lines = call('c', 'done', 'ls', view({ output: '1\tok\n2\t/home/u/ws/docs/plan.md\n' }))
+    const h = group('done', [read('a'), lines])
+    const html = draw(h, toggleRow(toggleGroup(CLOSED, h), h, 'c'))
+    expect(testid(html, 'tool-row-output')).toContain('1\tok\n2\t')
+    expect(testid(html, 'tool-row-output')).not.toContain('\\u{0009}')
+    expect(testid(html, 'tool-row-output')).not.toContain('⏎')
+    expect(html).toContain('data-slot="path-text"')
+  })
+
   it('opens a thinking row into its text', () => {
     expect(draw(g, toggleRow(toggleGroup(CLOSED, g), g, 'm1:0'))).toContain('First sentence')
   })
