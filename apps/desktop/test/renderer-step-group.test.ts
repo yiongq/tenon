@@ -234,6 +234,18 @@ describe('stream-progress 验收 2: 进行中', () => {
     )
   })
 
+  it('writes the seconds after 「失败：」 with a 「·」 and after the rotating word without one, as the wait line', () => {
+    const failed = call('b', 'failed', 'pnpm test', view({ isError: true }))
+    const after = draw(group('running', [read('a'), failed], NOW - 12_000))
+    expect(testid(after, 'step-group-line')).toBe('失败：运行 pnpm test· 12 秒')
+    const word = draw(
+      group('running', [read('a'), thought('m1:1', 1)], NOW - 12_000),
+      CLOSED,
+      () => 3.5 / 16,
+    )
+    expect(testid(word, 'step-group-seconds')).toBe('12 秒')
+  })
+
   it('writes the window’s current rotating word when nothing is going (stream-progress 验收 2、3)', () => {
     const g = group('running', [read('a'), thought('m1:1', 1)])
     expect(

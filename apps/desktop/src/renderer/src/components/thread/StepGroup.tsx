@@ -126,7 +126,7 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
           onToggle={onToggle}
           alone
           lead={group.state === 'running' ? <Dot /> : null}
-          trail={group.state === 'running' ? <Seconds group={group} /> : null}
+          trail={group.state === 'running' ? <Seconds group={group} dot /> : null}
           receipts={<StepReceipts steps={calls} />}
         />
       </div>
@@ -225,7 +225,7 @@ function GroupLine(props: { readonly group: Group; readonly open: boolean }): JS
         <span className="flex min-w-0 items-center">
           {pieces === null ? <Word /> : <Pieces pieces={pieces} />}
         </span>
-        <Seconds group={group} />
+        <Seconds group={group} dot={pieces !== null} />
       </>
     )
   }
@@ -341,8 +341,12 @@ function Dot(): JSX.Element {
   )
 }
 
-/** 「· N 秒」 since the group's first step showed in this Run, from 8 on; not read out. */
-function Seconds(props: { readonly group: Group }): JSX.Element | null {
+/**
+ * Seconds since the group's first step showed in this Run, from 8 on; not read out. After an
+ * action 「运行 X · 12 秒」 (stream-progress §给你看的一页); after the rotating word as the wait line
+ * writes it, 「琢磨中 12 秒」, so the word hands over unchanged (§状态行「等待行」).
+ */
+function Seconds(props: { readonly group: Group; readonly dot: boolean }): JSX.Element | null {
   const { t } = useTranslation()
   const { runSince } = useSessionSnapshot()
   const now = useSecondNow()
@@ -350,7 +354,9 @@ function Seconds(props: { readonly group: Group }): JSX.Element | null {
   if (since === null || now - since < SHOW_SECONDS_FROM_MS) return null
   return (
     <span aria-hidden data-testid="step-group-seconds" className="shrink-0 text-text-muted">
-      {t('step.elapsed', { duration: formatDuration(t, Math.floor((now - since) / 1000)) })}
+      {props.dot
+        ? t('step.elapsed', { duration: formatDuration(t, Math.floor((now - since) / 1000)) })
+        : formatDuration(t, Math.floor((now - since) / 1000))}
     </span>
   )
 }
