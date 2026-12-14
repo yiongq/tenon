@@ -65,7 +65,7 @@ export function sentencePieces(
   return pieces
 }
 
-const DONE_KEY: Readonly<Record<StepKind, string>> = {
+export const DONE_KEY: Readonly<Record<StepKind, string>> = {
   read: 'summary.read',
   search: 'summary.search',
   edit: 'step.done.edit',

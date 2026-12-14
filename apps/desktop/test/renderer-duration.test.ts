@@ -41,15 +41,12 @@ describe('formatDuration', () => {
     expect(errors).toEqual([])
   })
 
-  it('is what the thinking block and the status line say from a minute on', () => {
+  it('is what the thinking block says from a minute on', () => {
     expect(t.en('thinking.took', { duration: formatDuration(t.en, 65) })).toBe('Thought for 1m 5s')
     expect(t['zh-CN']('thinking.took', { duration: formatDuration(t['zh-CN'], 65) })).toBe(
       '思考了 1 分 5 秒',
     )
     expect(t.en('thinking.live', { duration: formatDuration(t.en, 9) })).toBe('Thinking · 9s')
-    expect(t['zh-CN']('status.elapsed', { duration: formatDuration(t['zh-CN'], 72) })).toBe(
-      ' · 1 分 12 秒',
-    )
     expect(errors).toEqual([])
   })
 })

@@ -1152,3 +1152,9 @@ owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 
 - 测试改动：apps/desktop/e2e/text-fit-02-rest.spec.ts · 「presentation-r1 验收 10: …the round’s line…」 · 那一轮只读：结算行的文字与单行不截断两条改断没有结算行（标题里的「the round’s line」没改，指的已是不存在的行，第 13 步清理时一并看）
 - 测试改动：apps/desktop/e2e/text-fit-r1.spec.ts · 「presentation-r1 验收 13: connector sentence, card and expanded consequence fit…」 · 只调连接器的轮没有结算行：结算行的适配检查改断没有
 - 测试改动：apps/desktop/e2e/text-fit-r1.spec.ts · 「…six summary counts and failure groups fit…」改名「…the settlement line and failure groups fit…」 · 六类计数的长文字改断只写「改了 1 个文件」；六类计数的适配改由同一用例里新加的组小结适配检查（收起时那一行，允许折行、不许截断）
+
+## 第 7 步 · 文案 · 2026-12-14
+
+- 做了：新键（`step.*` 的完成、类别、开头、「还有 N 步」、各结局、「需要你处理」「可能已执行」，`thinkingWord.0–15`）在第 2–4 步已随功能加进两份 locale，这一步没再加键。删 `status` 下的旧话术 `thinking2–5`、`writing`、`working`、`elapsed`，只留屏读与思考块用的 `status.thinking`。`lib/step-groups.ts` 的 `KINDS`、`NOT_DONE` 与 `lib/step-words.ts` 的 `DONE_KEY` 改成导出，供覆盖测试从源头取值。
+- 测试：新 `test/stream-progress-copy.test.ts`（验收 21：按 `KINDS`、`NOT_DONE`、`DONE_KEY` 与轮换词键穷举，两份 locale 直接读原始词条，都有、不空、带数的格式化后有数；`step`、`thinkingWord` 两组中英文都不含「模型」「沙箱」「inspector」/ model、sandbox；轮换词各 16 个、不重复；`status` 只剩 `thinking`）。本地 4 个快速突变（加禁词、轮换词重复、结局词条置空、去掉计数）全杀。
+- 测试改动：apps/desktop/test/renderer-duration.test.ts · 「is what the thinking block and the status line say from a minute on」改名「is what the thinking block says from a minute on」 · `status.elapsed` 删了（§状态行取代五句话术，秒数改由 `formatDuration` 直接写在词后），删去它那一条断言；思考块两条不变

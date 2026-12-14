@@ -785,14 +785,7 @@
     "imageNotAvailable": "图片无法显示"
   },
   "status": {
-    "thinking": "思考中…",
-    "thinking2": "整理思路…",
-    "thinking3": "仔细推敲…",
-    "thinking4": "还在琢磨…",
-    "thinking5": "再想一想…",
-    "writing": "撰写中…",
-    "working": "正在干活",
-    "elapsed": " · {duration}"
+    "thinking": "思考中…"
   },
   "thinkingWord": {
     "0": "思考中",

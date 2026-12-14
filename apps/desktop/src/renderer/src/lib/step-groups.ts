@@ -199,7 +199,7 @@ function closedStatus(outcome: ToolOutcomeViewContract): StepStatus {
 }
 
 /** The kinds in the order a summary lists them; by the tool's name alone, never its annotations. */
-const KINDS = [
+export const KINDS = [
   'read',
   'search',
   'edit',
@@ -218,7 +218,7 @@ function kindOf(part: ToolPart): StepKind {
 }
 
 /** The steps that did not go through, in the order a summary lists them. */
-const NOT_DONE = ['failed', 'blocked', 'stopped', 'not-run', 'uncertain'] as const
+export const NOT_DONE = ['failed', 'blocked', 'stopped', 'not-run', 'uncertain'] as const
 
 /**
  * A finished group's line, item by item: what was done by kind; the step it opens with (`lead`:

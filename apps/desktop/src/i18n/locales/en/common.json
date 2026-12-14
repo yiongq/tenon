@@ -785,14 +785,7 @@
     "imageNotAvailable": "Image not available"
   },
   "status": {
-    "thinking": "Thinking…",
-    "thinking2": "Gathering thoughts…",
-    "thinking3": "Working it through…",
-    "thinking4": "Still thinking…",
-    "thinking5": "Thinking it over…",
-    "writing": "Writing…",
-    "working": "Working",
-    "elapsed": " · {duration}"
+    "thinking": "Thinking…"
   },
   "thinkingWord": {
     "0": "Thinking",
