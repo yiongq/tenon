@@ -230,11 +230,20 @@ function GroupLine(props: { readonly group: Group; readonly open: boolean }): JS
     )
   }
   const sole = soleCall(group)
+  const pieces = donePieces(t, group, servers)
   return (
     <>
-      <span data-testid="step-group-summary" className="flex min-w-0 items-center">
-        <Pieces pieces={donePieces(t, group, servers)} />
-      </span>
+      {pieces.some((piece) => piece.param) ? (
+        <span data-testid="step-group-summary" className="flex min-w-0 items-center">
+          <Pieces pieces={pieces} />
+        </span>
+      ) : (
+        // Counts alone: no object to cut first (§步骤组「做完」), so a summary too long for one line
+        // wraps rather than lose its last counts.
+        <span data-testid="step-group-summary" className="min-w-0">
+          {pieces.map((piece) => piece.text).join('')}
+        </span>
+      )}
       {/* Closed only: open, the call's own row in the box says it. */}
       {sole === null || props.open ? null : <SoleMarks step={sole} />}
     </>

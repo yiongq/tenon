@@ -110,7 +110,7 @@ test('stream-progress 验收 12、27: at 800×520 a 2000-character command and a
     await expect(page.getByTestId('composer-card').getByTestId('approval-card')).toBeInViewport()
     // The group the call is in says it waits; the card is not in it.
     await expect(page.getByTestId('step-group').last()).toHaveAttribute('data-state', 'waiting')
-    await expect(page.getByTestId('thread').getByTestId('approval-card')).toHaveCount(0)
+    await expect(page.getByTestId('thread-viewport').getByTestId('approval-card')).toHaveCount(0)
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await page.getByTestId('approval-deny').click()
     await expect(page.getByTestId('approval-card')).toHaveCount(0)

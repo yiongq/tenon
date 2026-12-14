@@ -1163,3 +1163,10 @@ owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 
 
 - 做了：新 `e2e/redraw-groups.spec.ts`（验收 11）：一段任务会话，第一轮一组跨三条回复（读工作区文件、读外部文件经卡允许、读配置目录旁的文件被拦），正文后第二轮一组两次读；live 画完时把每组的状态、组行文字、组下回执、展开后各行句、各行详情里的授权行与结算行记下，重启后由 `session.messages` 重画再取一遍，要求完全相同。场景避开 spec 列出的各项例外（思考秒数、「继续」、调用正文调用、Run 中断、子任务、对话会话）。验收 12 的长卡、卡位置已在第 5 步 `e2e/composer-card.spec.ts`。
 - 只在 CI 跑，本机不起 Electron。
+
+## CI 修复 · e4288b4b · 2026-12-14
+
+- CI run 49190839296（e4288b4b，第 4–8 步第一次完整跑 e2e）：e2e 1/5、5/5 红，spec-check 红（review 门，预期）；ci、sandbox-macos 与其余 e2e 分片过。
+- approval.spec「⏎ on 「允许」 allows…」：第 5 步加的「答完焦点在输入框」断言放在点开行（`answeredLine`）之后，点开把焦点挪走了，是测试写错。改成按完 ⏎ 立刻断焦点、新卡出现后再断一次，之后才点开行。
+- composer-card.spec 验收 12：`thread` 这个 testid 包着输入框区域，用它断「消息流里没有卡」必然找到卡，是测试写错；改用 `thread-viewport`。
+- text-fit-r1「…the settlement line and failure groups fit…」（第 6 步新加的组小结适配检查）：组小结「Read 2 files, … Used connectors 1 time, 7 steps blocked」在 1280 宽下被截 208px，后面的计数看不见，是实现问题：小结的每段都 `shrink-0 whitespace-pre`，没有参数可截时整行只能溢出。改：小结里没有参数段时，整段按普通文字折行（`StepGroup` 的 `GroupLine`）；有参数段时照旧一行、只截参数。spec §步骤组「做完」只写了「一行放不下时只截参数那一段，后面的计数总看得见」，没写没参数时怎么办，这里按「计数总看得见」澄清，记进 plan Open 请 owner 过目。单测 renderer-step-group 加「只有计数的小结折行、不截」一条（先红后绿）。

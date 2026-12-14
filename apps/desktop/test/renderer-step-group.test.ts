@@ -577,6 +577,15 @@ describe('stream-progress 验收 7: 行间分隔线，动词与对象两种颜�
     )
   })
 
+  it('wraps a summary of counts alone instead of cutting it: with no object there is nothing to cut', () => {
+    const html = draw(group('done', [read('a'), read('b'), call('c', 'done')]))
+    const summary = /<span data-testid="step-group-summary"( class="[^"]*")?>([^<]*)<\/span>/.exec(
+      html,
+    )
+    expect(summary?.[2]).toBe('读了 2 个文件，运行了 1 条命令')
+    expect(summary?.[1] ?? '').not.toMatch(/\bflex\b|whitespace-pre|truncate/)
+  })
+
   it('lets the summary shrink, so the object is cut before the count', () => {
     expect(draw(group('done', [read('a'), call('b', 'done')]))).toMatch(
       /data-testid="step-group-summary" class="[^"]*\bmin-w-0\b/,

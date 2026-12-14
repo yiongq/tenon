@@ -587,7 +587,8 @@ test('⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which 
     await tabIntoCardFromComposer(page, card)
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(await answeredLine(rows.first())).toHaveAttribute('data-outcome', 'allowed')
+    // ⏎ on 「允许」 put the focus in the message box (stream-progress 验收 28).
+    await expect(page.getByTestId('composer-input')).toBeFocused()
 
     // The answer's Run read x and stopped on y's card, the next call of the same batch: a new card
     // (another requestId) in the same place, and the group's second row is y's, waiting.
@@ -596,11 +597,11 @@ test('⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which 
     )
     await expect(next).toHaveCount(1)
     await expect(page.getByTestId('approval-card')).toHaveCount(1)
+    // The new card did not take the focus either (验收 28).
+    await expect(page.getByTestId('composer-input')).toBeFocused()
+    await expect(await answeredLine(rows.first())).toHaveAttribute('data-outcome', 'allowed')
     await expect(rows).toHaveCount(2)
     await expect(rows.nth(1)).toHaveAttribute('data-status', 'waiting')
-    // ⏎ on 「允许」 put the focus in the message box, and the new card did not take it
-    // (stream-progress 验收 28).
-    await expect(page.getByTestId('composer-input')).toBeFocused()
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await tabIntoCardFromComposer(page, next)
     await expect(next.getByTestId('approval-allow')).toBeFocused()
