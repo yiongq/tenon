@@ -72,7 +72,6 @@ function pending(card: SentenceCard): PendingCard {
   }
 }
 
-// As in renderer-connectors: load TSX through Vite, outside the Node-only typecheck project.
 async function render(card: SentenceCard, i18n = zh, value = pending(card)): Promise<string> {
   const { ApprovalCard } = componentModule
   return renderToStaticMarkup(

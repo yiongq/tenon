@@ -389,7 +389,6 @@ it('presentation-r1 验收 4 / presentation-r1 不变量 3: an allowed main-sess
       }
     }
     // A live card uses its own host fact, even when it differs from the parsed URL.
-    // oxlint-disable-next-line no-await-in-loop -- both locale catalogues
     const { AnsweredRow } = componentModule
     const target = { type: 'url', url: 'https://аpple.com/x' } as const
     const html = renderToStaticMarkup(

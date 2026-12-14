@@ -83,7 +83,7 @@ vi.mock('../src/renderer/src/components/thread/ApprovalCard', async (original) =
     }),
 }))
 
-// A path tsc does not follow: it builds tests without JSX.
+// The test project builds without JSX, so the import above is untyped; these are its types.
 const { StepGroup: StepGroupView, StepGroupsContext } = stepGroupModule as {
   readonly StepGroup: (props: { readonly group: StepGroup }) => ReactElement | null
   readonly StepGroupsContext: Context<unknown>
