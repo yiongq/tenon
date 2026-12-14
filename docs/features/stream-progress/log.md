@@ -2182,3 +2182,11 @@ owner 原话（2026-12-15，Claude Code 对话）：「stream-progress：规矩�
 - 先红后绿：`renderer-step-group.test.ts` 改成断言「· N 秒」后，「验收 2: 进行中」下的 4 个用例先跑红，改代码后转绿；新加的「失败：」带秒数那条断言，在旧代码上也是红的。
 - 测试改动：apps/desktop/test/renderer-step-group.test.ts · 验收 2 的三个用例与「draws a lone call in progress…」 · 期望值加「· 」，比原来更严，没有放宽；另新加一个用例，断言「失败：」那行带「·」、轮换词那行不带。
 - 测试改动：apps/desktop/e2e/message-craft.spec.ts · 进行中组行的秒数用例 · 正则改成必须以「· 」开头，比原来更严，没有放宽。
+
+## 评审 · 2026-12-15 · 审过 6f08bb24
+结论：通过    评审：独立评审 Opus 5.5（claude-opus-5-5），新上下文，只读；范围：6ca47671..6f08bb24（6a55e8f9 加「·」，6f08bb24 收窄到写动作的行并重写更正条目）；不开自动合并：本仓库 PR 由 owner 合并
+突变：本次改动不登记新突变块，也不需要。新分支的三种改法都已被单测杀掉：组行 `dot` 恒为 true（即 6a55e8f9 的代码）让新用例「writes the seconds after 「失败：」 with a 「·」…」变红；恒为 false（即 6ca47671 的代码）让验收 2 下 5 条变红；单步行去掉 `dot` 让「draws a lone call in progress…」变红
+发现：
+- [建议] 文案 `step.elapsed` 是 `"· {duration}"`，「·」左边的空隙来自组行与单步行按钮的 flex `gap-1.5`，右边是一个文字空格，两侧宽度可能不对称；需要对照 §给你看的一页的「运行 pnpm test · 12 秒」在真机上看一眼 · 证据：`apps/desktop/src/i18n/locales/{en,zh-CN}/common.json` 的 `step.elapsed`；`StepGroup.tsx` 组行按钮 `gap-1.5`，`StepRow.tsx` 的 `tool-row-line` 也是 `gap-1.5`；单测里 textContent 是「运行 pnpm test· 12 秒」（间距不在文字里） · 交 owner：真机对照示意图时看间距，要调再改
+- [建议] e2e 只走单步行（`message-craft.spec.ts` 进行中秒数用例，正则 `^· \d+(s| 秒)$`），合并前看 CI 上 en、zh-CN 两次都过；轮换词行不带「·」由等待行的 e2e（`chat-polish-thread.spec.ts` 的 `^\d+ 秒$`）与新单测守 · 证据：e2e 本机没跑（仓库规矩） · 不修：断言本身对，只需在 CI 上确认通过
+- 已核（无问题）：spec 没有一处说不要「·」；§步骤组「进行中」和验收 2 只写「加秒数」，「·」出自 §给你看的一页与页头 owner 原话。轮换词行跟着等待行不带「·」，交接时词与写法都不变，符合验收 3，也和走查场景 1 第 2 站 owner 答「对，继续」的样子一致。秒数仍在 `aria-hidden` 的 span 里，屏读不变；`formatDuration` 的其他调用处（`thinking.took`、`thinking.live`、`StatusLine` 的 `WaitingLine`）没动；英文读作 "Run pnpm test · 12s"，与已有的 "Thinking · 9s" 一致；`copy-coverage`、`stream-progress-copy` 全绿。更正条目所说属实：6ca47671 的 `Seconds` 不带「·」、e2e 断言了不带「·」；用新测试套旧代码（vite load 钩子替换 `StepGroup.tsx`，不改文件）实测 6ca47671 红 5 条（验收 2 下原有 4 条加新用例），6a55e8f9 红 1 条（新用例），6f08bb24 的 `renderer-step-group.test.ts` 47 条全绿 · 证据：`git diff 6ca47671..6f08bb24`；`TENON_SANDBOX_TESTS=skip pnpm -s vitest run test/renderer-step-group.test.ts --maxWorkers=2`
