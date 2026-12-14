@@ -17,7 +17,10 @@ const scene = vi.hoisted(() => ({
   servers: [] as unknown[],
   respond: [] as string[],
   focused: 0,
-  card: null as null | { onRespond: (decision: 'allow' | 'deny') => void },
+  card: null as null | {
+    since: number | null
+    onRespond: (decision: 'allow' | 'deny') => void
+  },
 }))
 vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   useSessionStore: () => ({
@@ -45,6 +48,7 @@ vi.mock('../src/renderer/src/components/thread/ApprovalCard', async (original) =
   ApprovalCard: (props: {
     readonly toolName: string
     readonly input: object
+    readonly since: number | null
     readonly onRespond: (decision: 'allow' | 'deny') => void
   }) => {
     scene.card = props
@@ -121,7 +125,7 @@ describe('stream-progress 验收 12: 卡在输入框正上方，高度有上限'
       /data-testid="composer-card" class="[^"]*max-h-\[50vh\][^"]*overflow-y-auto/,
     )
     expect(html).toMatch(
-      /data-testid="composer-card" class="[^"]*\[&amp;&gt;fieldset&gt;\*:last-child\]:sticky/,
+      /data-testid="composer-card" class="[^"]*\[&amp;&gt;fieldset&gt;\*:last-child\]:sticky \[&amp;&gt;fieldset&gt;\*:last-child\]:bottom-0 /,
     )
   })
 
@@ -135,6 +139,14 @@ describe('stream-progress 验收 12: 卡在输入框正上方，高度有上限'
     // Until the subtask's call is known, there is nothing to show.
     snapshot({ pending: waitingOn('child:1', 'child-session', 'a') })
     expect(count(draw(), 'approval-card')).toBe(0)
+  })
+})
+
+describe('stream-progress 验收 14: 换卡防抖', () => {
+  it('counts the card’s click guard from when this card showed, not from some fixed time', () => {
+    snapshot({ pending: waitingOn('a'), pendingSince: 1234 })
+    draw()
+    expect(scene.card?.since).toBe(1234)
   })
 })
 

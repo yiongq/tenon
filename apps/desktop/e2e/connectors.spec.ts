@@ -116,7 +116,7 @@ test('03 验收 28: two sessions share the same live process PID', async () => {
   }
 })
 
-test('presentation-r1 验收 1: new-tool review affects next table; changed frozen definition shows card and consequence (03 验收 38/39/45)', async () => {
+test('presentation-r1 验收 1 / stream-progress 验收 23: new-tool review affects next table; changed frozen definition shows card and consequence (03 验收 38/39/45)', async () => {
   const fake = await startFakeAnthropic({
     replies: [
       callsReply(connectorCall('toolu_add', 'add-tool')),

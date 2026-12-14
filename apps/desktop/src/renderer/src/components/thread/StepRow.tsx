@@ -37,26 +37,49 @@ import {
  * Tenon's words muted and kept whole; a value from the call in the text colour, cut with an ellipsis
  * first and read in full on hover (design system ToolRow).
  */
-export function Pieces(props: { readonly pieces: readonly Piece[] }): JSX.Element {
+export function Pieces(props: {
+  readonly pieces: readonly Piece[]
+  /**
+   * In a wrapping line (a group's summary): the words after the last object go whole to a line of
+   * their own when they do not fit beside it, and wrap there, so they are never cut; the object
+   * takes the rest of the first line and is cut there alone.
+   */
+  readonly wrapTail?: boolean
+}): JSX.Element {
   // Keyed by where each piece starts in the sentence: the same for the same sentence.
   const keyed = props.pieces.map((piece, index) => ({
     piece,
     key: props.pieces.slice(0, index).reduce((sum, before) => sum + before.text.length, 0),
   }))
+  const lastParam = props.pieces.findLastIndex((piece) => piece.param)
   return (
     <>
-      {keyed.map(({ piece, key }) => {
-        return piece.param ? (
+      {keyed.map(({ piece, key }, index) => {
+        if (piece.param) {
+          return (
+            <span
+              key={key}
+              data-param
+              title={piece.text}
+              className={cn(
+                'min-w-0 truncate text-text-primary',
+                props.wrapTail === true && 'max-w-max grow basis-0',
+              )}
+            >
+              {piece.text}
+            </span>
+          )
+        }
+        const tail = props.wrapTail === true && index > lastParam
+        return (
           <span
             key={key}
-            data-param
-            title={piece.text}
-            className="min-w-0 truncate text-text-primary"
+            className={
+              tail
+                ? 'max-w-full shrink-0 whitespace-pre-wrap text-text-muted'
+                : 'shrink-0 whitespace-pre text-text-muted'
+            }
           >
-            {piece.text}
-          </span>
-        ) : (
-          <span key={key} className="shrink-0 whitespace-pre text-text-muted">
             {piece.text}
           </span>
         )

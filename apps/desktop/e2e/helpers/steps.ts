@@ -88,3 +88,15 @@ export async function tabIntoCardFromComposer(page: Page, card: Locator): Promis
   }
   throw new Error('Shift+Tab from the message box never reached the card')
 }
+
+/** Focuses `start`, before the card in the page, and Tabs forward until the focus is in the card. */
+export async function tabIntoCardFromBefore(start: Locator, card: Locator): Promise<void> {
+  await start.focus()
+  for (let step = 0; step < 30; step += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one key at a time, until focus is in the card
+    await start.page().keyboard.press('Tab')
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    if (await card.evaluate((element) => element.contains(document.activeElement))) return
+  }
+  throw new Error('Tab from before the card never reached it')
+}

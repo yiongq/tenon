@@ -399,7 +399,12 @@ for (const locale of ['en', 'zh-CN'] as const) {
       // its own line (one word for the window); the wait line has gone, so it is on screen once.
       const group = page.getByTestId('step-group')
       await expect(group).toHaveAttribute('data-state', 'running')
-      await expect(group.getByTestId('step-group-line')).toHaveText(word)
+      await expect(group.getByTestId('step-group-word')).toHaveText(word)
+      // …and, like the wait line, reads one fixed word with the rotating one hidden (§步骤组「进行中」).
+      await expect(group.getByTestId('step-group-line').locator('.sr-only')).toHaveText(
+        copy.thinking,
+      )
+      await expect(group.getByTestId('step-group-word')).toHaveAttribute('aria-hidden', 'true')
       await expect(line).toHaveCount(0)
       const shown = page.getByText(word, { exact: true })
       await expect(shown).toHaveCount(1)

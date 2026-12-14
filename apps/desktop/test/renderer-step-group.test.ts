@@ -224,7 +224,9 @@ describe('stream-progress 验收 2: 进行中', () => {
       testid(draw(group('running', [read('a'), failed, thought('m1:2', 1)])), 'step-group-line'),
     ).toBe('失败：运行 pnpm test')
     const blocked = call('b', 'blocked', 'pnpm test', BLOCKED)
-    expect(testid(draw(group('running', [read('a'), blocked])), 'step-group-line')).toBe('思考中')
+    expect(testid(draw(group('running', [read('a'), blocked])), 'step-group-line')).toBe(
+      '思考中…思考中',
+    )
   })
 
   it('writes the window’s current rotating word when nothing is going (stream-progress 验收 2、3)', () => {
@@ -232,15 +234,22 @@ describe('stream-progress 验收 2: 进行中', () => {
     expect(
       testid(
         draw(g, CLOSED, () => 3.5 / 16),
-        'step-group-line',
+        'step-group-word',
       ),
     ).toBe('推敲中')
     expect(
       testid(
         draw(g, CLOSED, () => 15.5 / 16),
-        'step-group-line',
+        'step-group-word',
       ),
     ).toBe('细想中')
+  })
+
+  it('reads one fixed status word for the rotating one, which is hidden from the reader (stream-progress §步骤组「进行中」)', () => {
+    const html = draw(group('running', [read('a'), thought('m1:1', 1)]), CLOSED, () => 3.5 / 16)
+    const line = html.slice(html.indexOf('data-testid="step-group-line"'))
+    expect(line).toMatch(/<span class="sr-only">思考中…<\/span>/)
+    expect(line).toMatch(/<span aria-hidden="true" data-testid="step-group-word">推敲中<\/span>/)
   })
 
   it('shows the seconds from 8 s exactly, counted from the group’s start before the Run’s', () => {
@@ -263,7 +272,9 @@ describe('stream-progress 验收 2: 进行中', () => {
 
   it('drops 「失败：」 once a later call has gone through', () => {
     const failed = call('a', 'failed', 'pnpm lint', view({ isError: true }))
-    expect(testid(draw(group('running', [failed, read('b')])), 'step-group-line')).toBe('思考中')
+    expect(testid(draw(group('running', [failed, read('b')])), 'step-group-line')).toBe(
+      '思考中…思考中',
+    )
   })
 
   it('draws a lone call in progress as its own row, with the dot and the seconds', () => {
@@ -420,7 +431,9 @@ describe('stream-progress 验收 17、22: 小结的字与不可信文本', () =>
     expect(html).not.toContain('<b>x</b>')
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;')
     expect(html).toMatch(/data-param="true" title="[^"]*" class="min-w-0 truncate[^"]*"/)
-    expect(html).toMatch(/class="shrink-0 whitespace-pre text-text-muted">，1 步没执行</)
+    expect(html).toMatch(
+      /class="max-w-full shrink-0 whitespace-pre-wrap text-text-muted">，1 步没执行</,
+    )
   })
 })
 
@@ -584,6 +597,32 @@ describe('stream-progress 验收 7: 行间分隔线，动词与对象两种颜�
     )
     expect(summary?.[2]).toBe('读了 2 个文件，运行了 1 条命令')
     expect(summary?.[1] ?? '').not.toMatch(/\bflex\b|whitespace-pre|truncate/)
+  })
+
+  it('puts the counts after the object on a line of their own when they do not fit beside it, never cutting them (stream-progress 验收 22)', () => {
+    const failed = (key: string, command: string) =>
+      call(key, 'failed', command, view({ isError: true }))
+    const html = draw(
+      group('done', [
+        failed('a', 'pnpm test'),
+        failed('b', 'pnpm lint'),
+        call('c', 'blocked', 'curl x', BLOCKED),
+      ]),
+    )
+    const summary = html.slice(html.indexOf('data-testid="step-group-summary"'))
+    expect(summary).toMatch(
+      /^data-testid="step-group-summary" class="flex min-w-0 flex-wrap items-center">/,
+    )
+    // The object takes what is left of the first line and is cut there alone…
+    expect(summary).toMatch(
+      /<span data-param="true" title="pnpm test" class="min-w-0 truncate text-text-primary max-w-max grow basis-0">pnpm test<\/span>/,
+    )
+    // …and the counts after it keep whole, wrapping only if one line is too short for them.
+    expect(summary).toMatch(
+      /<span class="max-w-full shrink-0 whitespace-pre-wrap text-text-muted">，还有 1 步没做成，1 步被拦下<\/span>/,
+    )
+    // A tool row's sentence is not a summary: its words still never wrap.
+    expect(html).not.toMatch(/data-testid="tool-row"[\s\S]*whitespace-pre-wrap/)
   })
 
   it('lets the summary shrink, so the object is cut before the count', () => {

@@ -9,6 +9,7 @@ import {
   openStepGroups,
   openToolRow,
   rowOf,
+  tabIntoCardFromBefore,
   tabIntoCardFromComposer,
 } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
@@ -375,7 +376,7 @@ test('stream-progress 验收 13: the batch’s later call waits unseen, one card
   }
 })
 
-test('presentation-r1 验收 4: deny leaves one line; later calls of the batch read 未执行; restart redraws the same line for a main-session card', async () => {
+test('presentation-r1 验收 4, stream-progress 验收 23: deny leaves one line; later calls of the batch read 未执行; restart redraws the same line for a main-session card', async () => {
   const folders = makeFolderTree('deny', { 'ws/y.txt': 'yankee\n', 'outside/x.txt': 'x-ray\n' })
   tree = folders
   const outside = join(folders.real, 'outside', 'x.txt')
@@ -399,8 +400,11 @@ test('presentation-r1 验收 4: deny leaves one line; later calls of the batch r
     // A new card does not take the focus.
     await expect(page.getByTestId('composer-input')).toBeFocused()
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    // Keyboard focus coming into the card lands on 「允许」 (the card is not irreversible).
+    // Keyboard focus coming into the card lands on 「允许」 (the card is not irreversible): from the
+    // group's line before it, where Tab reaches 「拒绝」 first, and from the message box after it.
     const rows = page.getByTestId('tool-row')
+    await tabIntoCardFromBefore(page.getByTestId('step-group-line').last(), card)
+    await expect(card.getByTestId('approval-allow')).toBeFocused()
     await tabIntoCardFromComposer(page, card)
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     await page.keyboard.press('Escape')
@@ -551,7 +555,7 @@ test('presentation-r1 验收 5: a tightened re-judgement shows the same one-line
   }
 })
 
-test('⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which denies (§最小审批卡, H3)', async () => {
+test('stream-progress 验收 23: ⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which denies (§最小审批卡, H3)', async () => {
   const folders = makeFolderTree('enter-keys', {
     'ws/a.txt': 'alpha\n',
     'outside/x.txt': 'x-ray\n',

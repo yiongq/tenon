@@ -85,8 +85,8 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
   const blocked =
     outcome !== null &&
     (outcome.sandbox !== undefined || (outcome.source !== null && BLOCK_CODES.has(outcome.source)))
-  // A later call of the batch while a card waits: it is the queued row under that card, not a row
-  // of its own saying it runs (§最小审批卡「排队行」).
+  // A later call of the batch while a card waits is not drawn at all, not even as a row saying it
+  // runs (stream-progress §审批卡的位置与排队「后面的」).
   if (outcome === null && queuedBehindCard(snapshot, callKey)) return null
   // A call a deny closed without a card of its own «did not run»; the one denied says so itself.
   const closureKey =

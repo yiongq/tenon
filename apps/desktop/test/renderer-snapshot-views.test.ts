@@ -343,6 +343,8 @@ it('stream-progress 验收 18: the line writes only what changed, the restore li
   expect(render(commands, { canRestore: false, commandsWithoutSnapshot: true })).toBe(
     '命令的改动可能无法还原',
   )
+  // Only commands, under a tree snapshot that caught what they changed: the link alone, no lead dot.
+  expect(render(commands)).toBe('可还原')
   // None of the three: no line, however much was read, searched or run.
   expect(render({ ...all, write: 0 }, { canRestore: false })).toBeNull()
 })

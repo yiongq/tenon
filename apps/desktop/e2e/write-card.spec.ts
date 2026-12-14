@@ -9,6 +9,7 @@ import {
   openStepGroups,
   openToolRow,
   rowOf,
+  tabIntoCardFromBefore,
   tabIntoCardFromComposer,
 } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
@@ -365,7 +366,7 @@ test('presentation-r1 验收 3: a workspace Write card: the path, the change col
   }
 })
 
-test('presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that deletes a file asks on an irreversible card: ⏎ anywhere in it denies, only a click or Space on 「允许」 runs it, just this once (旧 216, acceptance 36)', async () => {
+test('presentation-r1 验收 3 / presentation-r1 不变量 1 / stream-progress 验收 23: a Bash that deletes a file asks on an irreversible card: ⏎ anywhere in it denies, only a click or Space on 「允许」 runs it, just this once (旧 216, acceptance 36)', async () => {
   test.setTimeout(120_000)
   const folders = makeFolderTree('irreversible', { 'ws/a.txt': 'alpha\n', 'ws/b.txt': 'beta\n' })
   tree = folders
@@ -413,6 +414,9 @@ test('presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that delete
     // Focus coming into the card from the message box under it reaches 「允许」 first, and lands
     // on 「拒绝」.
     await tabIntoCardFromComposer(page, card)
+    await expect(card.getByTestId('approval-deny')).toBeFocused()
+    // From the group's line, before it, too: Tab reaches 「拒绝」 first and it stays there.
+    await tabIntoCardFromBefore(page.getByTestId('step-group-line').last(), card)
     await expect(card.getByTestId('approval-deny')).toBeFocused()
     const first = await waitingKey()
     // Moved inside the card, the focus stays on 「允许」; ⏎ there still denies.

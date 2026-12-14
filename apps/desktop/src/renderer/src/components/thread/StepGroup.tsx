@@ -234,8 +234,8 @@ function GroupLine(props: { readonly group: Group; readonly open: boolean }): JS
   return (
     <>
       {pieces.some((piece) => piece.param) ? (
-        <span data-testid="step-group-summary" className="flex min-w-0 items-center">
-          <Pieces pieces={pieces} />
+        <span data-testid="step-group-summary" className="flex min-w-0 flex-wrap items-center">
+          <Pieces pieces={pieces} wrapTail />
         </span>
       ) : (
         // Counts alone: no object to cut first (§步骤组「做完」), so a summary too long for one line
@@ -290,7 +290,17 @@ function actionPieces(t: T, group: Group, servers: Servers): Piece[] | null {
 
 /** The rotating word, the same one the wait line writes (§状态行「轮换词」). */
 function Word(): JSX.Element {
-  return <span data-testid="step-group-word">{useThinkingWord()}</span>
+  const { t } = useTranslation()
+  const word = useThinkingWord()
+  // The reader gets one fixed word, as the wait line does; the rotating one is only drawn.
+  return (
+    <>
+      <span className="sr-only">{t('status.thinking')}</span>
+      <span aria-hidden data-testid="step-group-word">
+        {word}
+      </span>
+    </>
+  )
 }
 
 /** A finished group's line: a lone call's sentence, the thinking's time, or the summary. */

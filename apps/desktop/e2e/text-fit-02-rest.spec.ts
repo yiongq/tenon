@@ -351,7 +351,7 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       beforeAnything.resolve()
       const group = page.getByTestId('step-group')
       await expect(group).toHaveAttribute('data-state', 'running')
-      await expect(group.getByTestId('step-group-line')).toHaveText(thinkingWordPattern(locale))
+      await expect(group.getByTestId('step-group-word')).toHaveText(thinkingWordPattern(locale))
       await expectSingleLineUnclipped(group.getByTestId('step-group-line'))
       // Text being written has no line of its own (stream-progress §状态行).
       afterThinking.resolve()

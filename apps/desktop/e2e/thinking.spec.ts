@@ -63,7 +63,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       // aside for it, so the word is on screen once.
       const group = page.getByTestId('step-group')
       await expect(group).toHaveAttribute('data-state', 'running')
-      await expect(group.getByTestId('step-group-line')).toHaveText(thinkingWordPattern(locale))
+      await expect(group.getByTestId('step-group-word')).toHaveText(thinkingWordPattern(locale))
       await expect(page.getByTestId('status-line')).toHaveCount(0)
       await expect(page.getByTestId('assistant-text')).toHaveCount(0)
       // Opened: one thinking row, with the time from its first delta to its last.

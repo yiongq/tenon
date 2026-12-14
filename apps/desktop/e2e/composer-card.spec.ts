@@ -49,10 +49,19 @@ async function cardFits(page: Page): Promise<void> {
     const row = card.lastElementChild as HTMLElement
     const content = row.previousElementSibling as HTMLElement
     const input = document.querySelector('[data-testid="composer-input"]') as HTMLElement
+    // As the card first shows, scrolled to its top, the content runs past the box and the buttons
+    // still answer: the row holds at the box's foot whatever the card's height.
+    element.scrollTop = 0
+    const overflows = element.scrollHeight > element.clientHeight + 1
+    const allowAtTop = hit(card.querySelector('[data-testid="approval-allow"]'))
+    const denyAtTop = hit(card.querySelector('[data-testid="approval-deny"]'))
     // Scrolled to its end, the content's last block is above the button row, inside the box.
     element.scrollTop = element.scrollHeight
     const outer = element.getBoundingClientRect()
     return {
+      overflows,
+      allowAtTop,
+      denyAtTop,
       allow: hit(card.querySelector('[data-testid="approval-allow"]')),
       deny: hit(card.querySelector('[data-testid="approval-deny"]')),
       height: outer.height,
@@ -65,6 +74,9 @@ async function cardFits(page: Page): Promise<void> {
       first: element.previousElementSibling === null,
     }
   })
+  expect(fit.overflows).toBe(true)
+  expect(fit.allowAtTop).toBe(true)
+  expect(fit.denyAtTop).toBe(true)
   expect(fit.allow).toBe(true)
   expect(fit.deny).toBe(true)
   expect(fit.height).toBeLessThanOrEqual(fit.window / 2 + 1)

@@ -19,7 +19,7 @@ import {
 } from './helpers/tools.js'
 
 /** Parent Agent row -> forwarded child approval -> restart/deny -> next child approval -> handoff. */
-test('presentation-r1 验收 4: a subtask card keeps its object when collapsed (live); its handoff survives restart', async () => {
+test('presentation-r1 验收 4 / stream-progress 验收 23: a subtask card keeps its object when collapsed (live); its handoff survives restart', async () => {
   test.setTimeout(90_000)
   const folders = makeFolderTree('subagent', { 'ws/context.txt': 'parent context' })
   const deniedPath = join(folders.real, 'ws', 'denied.txt')

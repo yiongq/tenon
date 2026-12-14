@@ -60,6 +60,20 @@ export class ThinkingWords {
   }
 
   /**
+   * A place that shows the word and hears it change, for `useSyncExternalStore`: subscribed, it counts
+   * as shown; the function returned undoes both. React calls it on mount and the undo on unmount, so
+   * a place cannot stay counted after it has gone.
+   */
+  readonly watch = (listener: () => void): (() => void) => {
+    const leave = this.subscribe(listener)
+    const release = this.show()
+    return () => {
+      leave()
+      release()
+    }
+  }
+
+  /**
    * One more place shows the word; the function returned says it no longer does. A place that goes as
    * another comes, in one commit (the wait line giving way to a group), leaves the word and its count
    * as they were: the stop waits a tick and the newcomer calls it off.

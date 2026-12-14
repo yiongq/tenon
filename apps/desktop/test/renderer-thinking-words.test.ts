@@ -72,6 +72,26 @@ describe('ThinkingWords', () => {
     expect(words.word()).toBe(8)
   })
 
+  it('counts a place that watches it, as the window’s hook does, as showing it until it stops watching (stream-progress 验收 3)', () => {
+    const words = new ThinkingWords(slots(1, 6, 8, 3))
+    const heard = vi.fn<() => void>()
+    const unwatch = words.watch(heard)
+    vi.advanceTimersByTime(8000)
+    expect(words.word()).toBe(6)
+    expect(heard).toHaveBeenCalledTimes(1)
+    unwatch()
+    vi.advanceTimersByTime(24_000)
+    // Gone: it held still, with the next word picked as it went, and nobody heard of it.
+    expect(words.word()).toBe(8)
+    expect(heard).toHaveBeenCalledTimes(1)
+    // Back: the picked word first, and the 8 s count from now.
+    words.watch(heard)
+    vi.advanceTimersByTime(7999)
+    expect(words.word()).toBe(8)
+    vi.advanceTimersByTime(1)
+    expect(words.word()).toBe(3)
+  })
+
   it('does not start the 8 s again when a second place starts showing it', () => {
     const words = new ThinkingWords(slots(1, 6))
     words.show()
