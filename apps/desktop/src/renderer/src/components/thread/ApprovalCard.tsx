@@ -72,8 +72,8 @@ function visibleFacts(facts: Readonly<Record<string, string>>): Record<string, s
 }
 
 /**
- * The minimal approval card (spec 02 §最小审批卡; H3, F6, D10, E4): under the tool row it belongs to,
- * never pinned above the composer. A new card takes no focus; focus that comes to it from outside
+ * The minimal approval card (spec 02 §最小审批卡; H3, F6, D10, E4), one at a time above the composer
+ * (stream-progress §审批卡的位置与排队, `ComposerSlots`). A new card takes no focus; focus that comes to it from outside
  * lands on its default button — 「允许」, or 「拒绝」 on an irreversible card. There ⏎ anywhere in the
  * card is 「拒绝」 and only a click (or Space on 「允许」) allows; on any other card ⏎ allows from the
  * card or 「允许」, and on another button does that button's own thing.

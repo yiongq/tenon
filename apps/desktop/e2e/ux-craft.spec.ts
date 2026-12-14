@@ -9,6 +9,7 @@ import { contrastOf } from './helpers/contrast.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
 import { newChatFromSidebar } from './helpers/navigation.js'
+import { openStepGroups, openToolRow } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { expectSingleLineUnclipped, expectWrappedUnclipped } from './helpers/text-fit.js'
 import {
@@ -80,11 +81,14 @@ async function composerBox(page: Page) {
   return box
 }
 
-test('the transcript has one rhythm: 8px between a task’s calls whichever Run they came from, no empty block', async () => {
+test('the transcript has one rhythm: a task’s calls whichever Run they came from are the rows of one group with no hole between them, no empty block', async () => {
   const { app, page } = await taskWaitingOnAWrite('en')
   try {
     await send(page, 'tidy this project')
     await expect(page.getByTestId('approval-card')).toHaveCount(1)
+    // Two Runs of reads and the Write waiting on its card are one group; opened, a row each.
+    await expect(page.getByTestId('step-group')).toHaveCount(1)
+    await openStepGroups(page)
     await expect(page.getByTestId('tool-row')).toHaveCount(3)
     const rhythm = await page.evaluate(() => {
       // oxlint-disable-next-line unicorn/consistent-function-scoping -- serialised into the page
@@ -99,10 +103,17 @@ test('the transcript has one rhythm: 8px between a task’s calls whichever Run 
         messages: document.querySelectorAll('[data-testid="assistant-message"]').length,
       }
     })
-    // Two assistant messages (two Runs), yet the gap between their calls is the gap inside one.
+    // Two assistant messages (two Runs), yet the calls of both are rows of one box: the gap between
+    // two rows is the same inside it (a few pixels around a divider), never a hole as the
+    // 90px ones were.
     expect(rhythm.messages).toBe(2)
     expect(rhythm.empty).toBe(0)
-    for (const gap of rhythm.rowGaps) expect(Math.abs(gap - 8)).toBeLessThan(1)
+    expect(rhythm.rowGaps).toHaveLength(2)
+    for (const gap of rhythm.rowGaps) {
+      expect(gap).toBeGreaterThanOrEqual(0)
+      expect(gap).toBeLessThan(24)
+    }
+    expect(Math.abs(rhythm.rowGaps[0]! - rhythm.rowGaps[1]!)).toBeLessThan(1)
     // Between the user's message and the reply: the container's 24px step.
     expect(Math.abs(rhythm.userToAssistant - 24)).toBeLessThan(1)
   } finally {
@@ -110,12 +121,16 @@ test('the transcript has one rhythm: 8px between a task’s calls whichever Run 
   }
 })
 
-test('a path breaks only after a slash: in the row, on the card and in the reason; the card’s toggle says both ways', async () => {
+test('a path breaks only after a slash: in a row’s opened input, on the card and in the reason; the card’s toggle says both ways', async () => {
   const { app, page } = await taskWaitingOnAWrite('en')
   try {
     await send(page, 'tidy this project')
     const card = page.getByTestId('approval-card')
     await expect(card).toHaveCount(1)
+    // A row's own sentence cuts its object with an ellipsis (§步骤组「做完」), so the call's input,
+    // opened on the waiting Write row, is where its path is drawn in full.
+    await openStepGroups(page)
+    await openToolRow(page.getByTestId('tool-row').last())
     // The characters are the path, whatever the markup around them.
     await expect(card.getByTestId('approval-object')).toHaveText(
       join(tree!.real, 'a-long-named-project', 'another-long-folder-name', 'docs', 'plan.md'),
@@ -212,8 +227,10 @@ test('a call’s input and the failure card’s list of what was done break path
       `Read ${join(ws, 'a.txt')}`,
       `Read ${join(ws, 'a-second-long-folder-name', 'a.txt')}`,
     ])
+    // The two reads are one group, closed; opened, the first row's input.
+    await openStepGroups(page)
     const row = page.getByTestId('tool-row').first()
-    await row.getByTestId('tool-row-line').click()
+    await openToolRow(row)
     const input = row.getByTestId('tool-row-details').locator('pre').first()
     await expect(input).toContainText('another-long-folder-name')
     // Input is 12px, as output is.
@@ -584,8 +601,10 @@ test('tool output that does not fit fades out and offers 「展开全部」 with
     await startTask(app, page, ws)
     await send(page, 'read the long file')
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Read it.')
+    // The two reads are one group, closed; opened, a row each, one open at a time.
+    await openStepGroups(page)
     const row = page.getByTestId('tool-row').first()
-    await row.getByTestId('tool-row-line').click()
+    await openToolRow(row)
     await expect(row.getByTestId('tool-row-details')).toBeVisible()
     const output = row.getByTestId('tool-row-details').locator('pre').last()
     const toggle = row.getByTestId('clamp-toggle')
@@ -617,7 +636,7 @@ test('tool output that does not fit fades out and offers 「展开全部」 with
 
     // The one wide line is counted as the lines it wraps to, not as one.
     const wide = page.getByTestId('tool-row').nth(1)
-    await wide.getByTestId('tool-row-line').click()
+    await openToolRow(wide)
     const count = Number(
       /\((\d+) lines\)/.exec((await wide.getByTestId('clamp-toggle').textContent()) ?? '')?.[1],
     )

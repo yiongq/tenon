@@ -61,7 +61,11 @@ export function toolRowEffect(
   }
 }
 
-/** A sandbox receipt already explains failure; never stack an extra marker on it. */
+/**
+ * A sandbox receipt already explains failure; never stack an extra marker on it. A step row's red
+ * 「没做成」 follows the step's ending instead (stream-progress §步骤组「一步的结局」); there this only
+ * keeps the irreversible mark off a failed call.
+ */
 export function toolMarker(outcome: ToolOutcomeViewContract | null) {
   if (outcome === null || outcome.sandbox !== undefined) return null
   if (outcome.state === 'completed' && outcome.isError === true) return 'failed' as const

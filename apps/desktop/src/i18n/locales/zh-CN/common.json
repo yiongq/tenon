@@ -785,14 +785,25 @@
     "imageNotAvailable": "图片无法显示"
   },
   "status": {
-    "thinking": "思考中…",
-    "thinking2": "整理思路…",
-    "thinking3": "仔细推敲…",
-    "thinking4": "还在琢磨…",
-    "thinking5": "再想一想…",
-    "writing": "撰写中…",
-    "working": "正在干活",
-    "elapsed": " · {duration}"
+    "thinking": "思考中…"
+  },
+  "thinkingWord": {
+    "0": "思考中",
+    "1": "琢磨中",
+    "2": "掂量中",
+    "3": "推敲中",
+    "4": "斟酌中",
+    "5": "梳理中",
+    "6": "盘算中",
+    "7": "构思中",
+    "8": "揣摩中",
+    "9": "拆解中",
+    "10": "权衡中",
+    "11": "酝酿中",
+    "12": "推演中",
+    "13": "比对中",
+    "14": "理清中",
+    "15": "细想中"
   },
   "folder": {
     "label": "文件夹",
@@ -1226,5 +1237,41 @@
       "title": "这次没有日志",
       "body": "Tenon 启动时没能打开日志文件夹，所以这一次运行没有日志。"
     }
+  },
+  "step": {
+    "separator": "，",
+    "kindSeparator": "、",
+    "done": {
+      "edit": "改了文件",
+      "delete": "删了文件",
+      "agent": "交给子任务 {count} 次"
+    },
+    "lead": {
+      "failed": "失败：",
+      "not-run": "没执行："
+    },
+    "more": {
+      "failed": "还有 {count} 步没做成",
+      "not-run": "还有 {count} 步没执行"
+    },
+    "kind": {
+      "read": "读文件",
+      "search": "查找",
+      "edit": "改文件",
+      "delete": "删文件",
+      "command": "运行命令",
+      "network": "联网",
+      "connector": "连接器",
+      "agent": "子任务"
+    },
+    "outcome": {
+      "failed": "{count} 步没做成",
+      "blocked": "{count} 步被拦下",
+      "stopped": "{count} 步已停止",
+      "not-run": "{count} 步没执行",
+      "uncertain": "{count} 步可能已执行"
+    },
+    "needsYou": "需要你处理",
+    "uncertain": "可能已执行"
   }
 }

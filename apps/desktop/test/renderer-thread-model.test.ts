@@ -225,6 +225,7 @@ describe('threadFromRows', () => {
         input: { file_path: '/a' },
         outcome: read,
         run: null,
+        seenAt: null,
       },
       {
         kind: 'tool',
@@ -233,6 +234,7 @@ describe('threadFromRows', () => {
         input: { pattern: 'p' },
         outcome: null,
         run: null,
+        seenAt: null,
       },
       { kind: 'text', text: 'second' },
     ])
@@ -505,6 +507,7 @@ describe('applyEvent: tool calls and outcomes', () => {
         input: { file_path: '/a' },
         outcome: null,
         run: 0,
+        seenAt: 1_020,
       },
       {
         kind: 'tool',
@@ -513,6 +516,7 @@ describe('applyEvent: tool calls and outcomes', () => {
         input: { file_path: '/b' },
         outcome: null,
         run: 0,
+        seenAt: 1_030,
       },
     ])
     // The next Run's calls carry the next Run's number.
@@ -1236,6 +1240,7 @@ describe('summaryBefore (TurnSummaryLine)', () => {
       input: {},
       outcome: view('read'),
       run: 0,
+      seenAt: null,
     }
     const write: Part = { ...read, callKey: 'r2:1:0', name: 'Write', outcome: view('write') }
     const turns = [
@@ -1358,7 +1363,7 @@ async function summaryText(
   ).replace(/<[^>]*>/g, '')
 }
 
-it('presentation-r1 验收 7: counts by kind — Read a.txt ×3, Edit b.txt ×2, Bash ×2, WebFetch ×1, a subtask’s Write — reads 读了 1 个文件 · 改了 2 个文件 · 运行了 2 条命令 · 联网 1 次', async () => {
+it('presentation-r1 验收 7: counts by kind — Read a.txt ×3, Edit b.txt ×2, Bash ×2, WebFetch ×1, a subtask’s Write — and the line reads 改了 2 个文件 (stream-progress 验收 18)', async () => {
   const calls: SummaryCall[] = [
     ...Array.from({ length: 3 }, () => ({ name: 'Read', path: 'a.txt' })),
     ...Array.from({ length: 2 }, () => ({ name: 'Edit', path: 'b.txt' })),
@@ -1394,15 +1399,12 @@ it('presentation-r1 验收 7: counts by kind — Read a.txt ×3, Edit b.txt ×2,
     online: 1,
     connector: 0,
   })
-  expect(await summaryText(summary!)).toBe(
-    '读了 1 个文件 · 改了 2 个文件 · 运行了 2 条命令 · 联网 1 次',
-  )
-  expect(await summaryText(summary!, 'en')).toBe(
-    'Read 1 file · Changed 2 files · Ran 2 commands · Went online 1 time',
-  )
+  // The line writes only what changed, the subtask's write included; the rest is each group's.
+  expect(await summaryText(summary!)).toBe('改了 2 个文件')
+  expect(await summaryText(summary!, 'en')).toBe('Changed 2 files')
 })
 
-it('presentation-r1 验收 7: no zero part; a blocked or unsent call is not counted; Bash is never 对外发送', async () => {
+it('presentation-r1 验收 7: no zero part; a blocked or unsent call is not counted; Bash is never 对外发送; with nothing changed there is no line (stream-progress 验收 18)', async () => {
   const model = threadFromRows(
     summaryRows([
       { name: 'Bash' },
@@ -1425,7 +1427,7 @@ it('presentation-r1 验收 7: no zero part; a blocked or unsent call is not coun
     online: 0,
     connector: 0,
   })
-  expect(await summaryText(summary)).toBe('运行了 1 条命令')
+  expect(await summaryText(summary)).toBe('')
   const other = threadFromRows(
     summaryRows([
       { name: 'Glob' },
@@ -1434,9 +1436,8 @@ it('presentation-r1 验收 7: no zero part; a blocked or unsent call is not coun
       { name: 'WebSearch', outcome: view('external', 'aborted') },
     ]),
   )
-  expect(await summaryText(summaryBefore(other.turns, 0)!)).toBe(
-    '查找 2 次 · 联网 1 次 · 用了连接器 1 次',
-  )
+  expect(summaryBefore(other.turns, 0)).toMatchObject({ search: 2, online: 1, connector: 1 })
+  expect(await summaryText(summaryBefore(other.turns, 0)!)).toBe('')
 })
 
 it('presentation-r1 验收 7: live calls count only outcome.isError false without reading message rows', () => {

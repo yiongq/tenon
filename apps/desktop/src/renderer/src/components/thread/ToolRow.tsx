@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { needsProxyWarning } from '@/lib/sandbox-settings'
 import { toolDone, toolMarker, toolRowEffect } from '@/lib/tool-row-effect'
 import { useState } from 'react'
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoryOf } from '@/lib/approval-keys'
 import { cn } from '@/lib/utils'
@@ -21,14 +21,16 @@ import { toolObject, toolSentence, toolSlotValue } from '@/lib/tool-sentence'
 import { unaskedReason } from '@/lib/decision-copy'
 import { tx } from '@/lib/tx'
 import { hostOfUrl } from '@/lib/url-host'
-import { visible } from '@/lib/visible'
+import { visible, visibleBlock } from '@/lib/visible'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import type { Answered, SessionSnapshot } from '@/runtime/session-store'
-import { ApprovalCard, ObjectLine, scopeKey } from './ApprovalCard'
+import { ObjectLine, scopeKey } from './ApprovalCard'
 import { AskSummaryCard } from './AskSummaryCard'
+import { useReleaseState, useReleaseStates } from './receipt-states'
+import type { ReleaseState } from './receipt-states'
 
 /** The four block codes (§原因码表): they get a `BlockedNotice`, not a closure line. */
-const BLOCK_CODES: ReadonlySet<string> = new Set([
+export const BLOCK_CODES: ReadonlySet<string> = new Set([
   'policy',
   'user-disabled',
   'protected',
@@ -46,18 +48,12 @@ const BLOCK_CODES: ReadonlySet<string> = new Set([
  */
 export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
   const { t } = useTranslation()
-  const store = useSessionStore()
   const snapshot = useSessionSnapshot()
   const { servers } = useMcp()
   const [open, setOpen] = useState(false)
-  const [loginBusy, setLoginBusy] = useState(false)
-  const [loginError, setLoginError] = useState<string | null>(null)
-  // Keep the live card's host when answering; persisted answers derive it from the URL.
-  const [answeredHost, setAnsweredHost] = useState<string | undefined>(undefined)
   const callKey = props.toolCallId
   const input = (props.args ?? {}) as Readonly<Record<string, unknown>>
   const outcome = (props.result ?? null) as ToolOutcomeViewContract | null
-  const why = open ? unaskedReason(outcome) : null
   const rounds = useSnapshotRounds()
   const saved = callSnapshot(rounds.data?.rounds ?? [], callKey)
   const effect = toolRowEffect(outcome, props.toolName, saved?.canRestore === true)
@@ -89,8 +85,8 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
   const blocked =
     outcome !== null &&
     (outcome.sandbox !== undefined || (outcome.source !== null && BLOCK_CODES.has(outcome.source)))
-  // A later call of the batch while a card waits: it is the queued row under that card, not a row
-  // of its own saying it runs (§最小审批卡「排队行」).
+  // A later call of the batch while a card waits is not drawn at all, not even as a row saying it
+  // runs (stream-progress §审批卡的位置与排队「后面的」).
   if (outcome === null && queuedBehindCard(snapshot, callKey)) return null
   // A call a deny closed without a card of its own «did not run»; the one denied says so itself.
   const closureKey =
@@ -154,25 +150,7 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
           {t(closureKey as never)}
         </p>
       ) : null}
-      {effect?.loginServerId ? (
-        <div>
-          <Button
-            data-testid="tool-relogin"
-            variant="outline"
-            size="sm"
-            disabled={loginBusy}
-            onClick={() => {
-              setLoginBusy(true)
-              void mcpAction(invokeRoute(window.tenon, mcpLogin, { id: effect.loginServerId! }))
-                .then(setLoginError)
-                .finally(() => setLoginBusy(false))
-            }}
-          >
-            {t('mcp.relogin')}
-          </Button>
-          {loginError ? <p role="alert">{t(`mcp.error.${loginError}` as never)}</p> : null}
-        </div>
-      ) : null}
+      {effect?.loginServerId ? <ReloginButton serverId={effect.loginServerId} /> : null}
       {outcome?.sandbox !== undefined ? (
         <SandboxNotice
           key={callKey}
@@ -191,70 +169,13 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
       ) : null}
       {open ? (
         <div className="unfold">
-          <div className="flex flex-col gap-1" data-testid="tool-row-details">
-            {why === null ? null : (
-              <p data-testid="tool-row-why" className="text-micro text-text-secondary">
-                <span className="text-text-muted">{t('tool.whyUnasked')}</span>
-                {t('summary.separator')}
-                {tx(t, why.key, why.facts)}
-              </p>
-            )}
-            <p className="text-micro text-text-muted">{t('tool.input')}</p>
-            <ClampedPre
-              className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
-              paths
-              // Each argument escaped on its own, so the newline between two of them is a plain
-              // line break and only a newline inside one shows the mark (E4).
-              text={Object.entries(input)
-                .map(
-                  ([key, value]) =>
-                    `${key}: ${visible(typeof value === 'string' ? value : JSON.stringify(value))}`,
-                )
-                .join('\n')}
-            />
-            {/* A call that never ran has no output: what its result holds is the kernel's note to the
-              model, in English, which the closure line above already says in the interface's words. */}
-            {outcome === null || outcome.state === 'not-run' ? null : (
-              <>
-                <p className="text-micro text-text-muted">{t('tool.output')}</p>
-                <ClampedPre
-                  className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
-                  testId="tool-row-output"
-                  paths="absolute"
-                  // A handoff whose reply was cut (`preview`): the start of the sub-agent's reply the
-                  // Tape kept, not the model's English note about the file (H9). One spilled only by
-                  // its call lines kept the reply whole and shows its output like any tool's.
-                  text={
-                    props.toolName === 'Agent'
-                      ? visible(
-                          outcome.handoff?.preview === undefined
-                            ? outcome.output
-                            : outcome.handoff.finalReply,
-                        )
-                      : outcome.output
-                  }
-                />
-                {outcome.handoff?.preview === undefined ? null : (
-                  <p data-testid="tool-row-preview" className="text-micro text-text-muted">
-                    {t(
-                      outcome.handoff.preview === 'spilled' ? 'preview.spilled' : 'preview.unsaved',
-                    )}
-                  </p>
-                )}
-              </>
-            )}
-            {saved === null ? null : (
-              <p data-testid="tool-snapshot" className="text-micro text-text-muted">
-                {t('snapshot.number', { id: visible(saved.snapshotId) })}
-              </p>
-            )}
-            {effect?.didKey ? (
-              <p data-testid="tool-side-effects" className="text-micro text-text-secondary">
-                {t(effect.didKey)}
-                {effect.undoKey === null ? null : ` · ${t(effect.undoKey)}`}
-              </p>
-            ) : null}
-          </div>
+          <ToolDetails
+            callKey={callKey}
+            toolName={props.toolName}
+            input={input}
+            outcome={outcome}
+            effect={effect}
+          />
         </div>
       ) : null}
       {answered === null ? null : (
@@ -262,39 +183,123 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
           answered={answered}
           input={input}
           toolName={props.toolName}
-          host={answeredHost}
+          host={snapshot.answeredHosts.get(callKey)}
         />
       )}
       {summary === null ? null : <AskSummaryCard summary={summary} />}
       {asking ? <QueuedRows callKey={callKey} /> : null}
-      {pending === null ||
-      (pending.card.sessionId !== store.sessionId && snapshot.pendingCall === null) ? null : (
+    </div>
+  )
+}
+
+/**
+ * A call's details, opened: why it was not asked, its input and output as plain text, its snapshot,
+ * what kind of thing it did, and below them whatever the caller adds (the answered card's facts).
+ */
+export function ToolDetails(props: {
+  readonly callKey: string
+  readonly toolName: string
+  readonly input: Readonly<Record<string, unknown>>
+  readonly outcome: ToolOutcomeViewContract | null
+  readonly effect: ReturnType<typeof toolRowEffect>
+  readonly children?: ReactNode
+}): JSX.Element {
+  const { t } = useTranslation()
+  const { input, outcome, effect } = props
+  const why = unaskedReason(outcome)
+  const rounds = useSnapshotRounds()
+  const saved = callSnapshot(rounds.data?.rounds ?? [], props.callKey)
+  return (
+    <div className="flex flex-col gap-1" data-testid="tool-row-details">
+      {why === null ? null : (
+        <p data-testid="tool-row-why" className="text-micro text-text-secondary">
+          <span className="text-text-muted">{t('tool.whyUnasked')}</span>
+          {t('summary.separator')}
+          {tx(t, why.key, why.facts)}
+        </p>
+      )}
+      <p className="text-micro text-text-muted">{t('tool.input')}</p>
+      <ClampedPre
+        className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
+        paths
+        // Each argument escaped on its own, so the newline between two of them is a plain
+        // line break and only a newline inside one shows the mark (E4).
+        text={Object.entries(input)
+          .map(
+            ([key, value]) =>
+              `${key}: ${visible(typeof value === 'string' ? value : JSON.stringify(value))}`,
+          )
+          .join('\n')}
+      />
+      {/* A call that never ran has no output: what its result holds is the kernel's note to the
+        model, in English, which the closure line above already says in the interface's words. */}
+      {outcome === null || outcome.state === 'not-run' ? null : (
         <>
-          {/* A new requestId is a new card (§最小审批卡「数据」): it mounts afresh, with no focus or
-              expanded change carried over from the card it replaced. */}
-          <ApprovalCard
-            key={pending.card.requestId}
-            pending={pending}
-            since={snapshot.pendingSince}
-            toolName={
-              pending.card.sessionId === store.sessionId
-                ? props.toolName
-                : (snapshot.pendingCall?.name ?? '')
+          <p className="text-micro text-text-muted">{t('tool.output')}</p>
+          <ClampedPre
+            className="rounded-sm bg-surface-1 p-2 font-mono text-micro text-text-primary"
+            testId="tool-row-output"
+            paths="absolute"
+            // Hidden characters written out, as in the input (验收 22); a tool's tabs and line
+            // breaks lay its output out and stay. A handoff whose reply was cut (`preview`): the
+            // start of the sub-agent's reply the Tape kept, not the model's English note about the
+            // file (H9). One spilled only by its call lines kept the reply whole and shows its
+            // output like any tool's.
+            text={
+              props.toolName === 'Agent'
+                ? visible(
+                    outcome.handoff?.preview === undefined
+                      ? outcome.output
+                      : outcome.handoff.finalReply,
+                  )
+                : visibleBlock(outcome.output)
             }
-            input={
-              pending.card.sessionId === store.sessionId
-                ? input
-                : (snapshot.pendingCall?.input ?? {})
-            }
-            onRespond={(decision) => {
-              const host = pending.card.facts['host']
-              setAnsweredHost(typeof host === 'string' ? host : undefined)
-              void store.respond(decision)
-            }}
           />
-          <QueuedRows callKey={pending.anchorCallKey} />
+          {outcome.handoff?.preview === undefined ? null : (
+            <p data-testid="tool-row-preview" className="text-micro text-text-muted">
+              {t(outcome.handoff.preview === 'spilled' ? 'preview.spilled' : 'preview.unsaved')}
+            </p>
+          )}
         </>
       )}
+      {saved === null ? null : (
+        <p data-testid="tool-snapshot" className="text-micro text-text-muted">
+          {t('snapshot.number', { id: visible(saved.snapshotId) })}
+        </p>
+      )}
+      {effect?.didKey ? (
+        <p data-testid="tool-side-effects" className="text-micro text-text-secondary">
+          {t(effect.didKey)}
+          {effect.undoKey === null ? null : ` · ${t(effect.undoKey)}`}
+        </p>
+      ) : null}
+      {props.children}
+    </div>
+  )
+}
+
+/** 「重新登录」 under a connector call its server refused for want of a login. */
+export function ReloginButton(props: { readonly serverId: string }): JSX.Element {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <div>
+      <Button
+        data-testid="tool-relogin"
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true)
+          void mcpAction(invokeRoute(window.tenon, mcpLogin, { id: props.serverId }))
+            .then(setError)
+            .finally(() => setBusy(false))
+        }}
+      >
+        {t('mcp.relogin')}
+      </Button>
+      {error ? <p role="alert">{t(`mcp.error.${error}` as never)}</p> : null}
     </div>
   )
 }
@@ -320,8 +325,6 @@ function queuedBehindCard(snapshot: SessionSnapshot, callKey: string): boolean {
 type SandboxOutcome = NonNullable<ToolOutcomeViewContract['sandbox']>
 type Violation = SandboxOutcome['violations'][number]
 type ReleaseAction = 'allow-domain' | 'allow-path' | 'rerun-unsandboxed'
-type ReleaseState = 'busy' | 'released' | 'stale' | 'not-found' | 'refused' | 'failed'
-
 /** Only recorded classifications decide the copy; a path never implies read, write or credentials. */
 function violationWhy(violation: Violation): string {
   if (violation.kind === 'fs') {
@@ -348,7 +351,7 @@ export function SandboxNotice(props: {
 }): JSX.Element {
   const { t } = useTranslation()
   const store = useSessionStore()
-  const [states, setStates] = useState(new Map<string, ReleaseState>())
+  const [stateOf, setState] = useReleaseStates(`sandbox:${props.callKey}`)
   const { violations, more, anyProtected } = props.sandbox
   const objects = violations.filter((violation) => violation.target !== null)
   const unknown = violations.length - objects.length
@@ -368,7 +371,7 @@ export function SandboxNotice(props: {
   const hintOnly = violations.every((v) => v.observed) && exitedZero
 
   async function release(action: ReleaseAction, target: string | null, key: string) {
-    setStates((was) => new Map(was).set(key, 'busy'))
+    setState(key, 'busy')
     let state: ReleaseState
     try {
       const result = await invokeRoute(window.tenon, sandboxRelease, {
@@ -385,12 +388,12 @@ export function SandboxNotice(props: {
     } catch {
       state = 'failed'
     }
-    setStates((was) => new Map(was).set(key, state))
+    setState(key, state)
   }
 
   function actionButton(action: ReleaseAction, target: string | null): JSX.Element {
     const key = JSON.stringify([action, target])
-    const state = states.get(key)
+    const state = stateOf(key)
     return (
       <div
         key={key}
@@ -511,7 +514,7 @@ export function BlockedNotice(props: {
 export function InspectorRelease(props: { readonly callKey: string }): JSX.Element {
   const { t } = useTranslation()
   const store = useSessionStore()
-  const [state, setState] = useState<ReleaseState | undefined>(undefined)
+  const [state, setState] = useReleaseState(`inspector:${props.callKey}`)
 
   async function release() {
     setState('busy')
@@ -612,10 +615,11 @@ export function AnsweredRow(props: {
 }
 
 /**
- * The batch's later calls, one queued row each, under the card or the waiting question's row; they
+ * The batch's later calls, one queued row each, under the waiting question's row (an approval card
+ * shows none: stream-progress §审批卡的位置与排队「后面的」); they
  * cannot be answered (F6).
  */
-function QueuedRows(props: { readonly callKey: string }): JSX.Element | null {
+export function QueuedRows(props: { readonly callKey: string }): JSX.Element | null {
   const { t } = useTranslation()
   const snapshot = useSessionSnapshot()
   const turn = snapshot.model.turns.find((candidate) =>

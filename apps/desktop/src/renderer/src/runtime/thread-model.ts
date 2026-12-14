@@ -40,6 +40,8 @@ export interface ToolPart {
   readonly outcome: ToolOutcomeViewContract | null
   /** The live Run it arrived in (`RunTrack.seq`); null for a stored row. */
   readonly run: number | null
+  /** When this window heard of the call (the event carries no time); null for a stored row. */
+  readonly seenAt: number | null
 }
 
 export type Part = TextPart | ThinkingPart | ToolPart
@@ -130,6 +132,7 @@ export function threadFromRows(rows: readonly MessageRowContract[]): ThreadModel
             input: block.input,
             outcome: known?.outcome ?? null,
             run: null,
+            seenAt: null,
           })
         }
       }
@@ -347,6 +350,7 @@ function toolCall(
     input: event.input,
     outcome: null,
     run: drafted.model.run.seq,
+    seenAt: ctx.now,
   }
   turns[drafted.index] = { ...turn, parts: [...turn.parts, part] }
   // The calls are announced once the reply is on the Tape: the draft stays open for the batch's
@@ -554,6 +558,18 @@ export function summarizeCalls(
   counts.write = writePaths.size
   counts.delete = deletePaths.size
   return Object.values(counts).every((value) => value === 0) ? null : counts
+}
+
+/**
+ * What the settlement line writes of a round's counts: only what changed, files changed then deleted
+ * (stream-progress §结算行; D2). Reads, searches, commands, going online and connectors are each
+ * group's summary; none of them alone makes a line. Null when nothing changed.
+ */
+export function changesOf(
+  summary: TurnSummary | null,
+): Readonly<Pick<TurnSummary, 'write' | 'delete'>> | null {
+  if (summary === null || (summary.write === 0 && summary.delete === 0)) return null
+  return { write: summary.write, delete: summary.delete }
 }
 
 /**

@@ -18,3 +18,16 @@ export function visible(text: string): string {
     )
     .replaceAll('\n', `${NEWLINE_MARK}\n`)
 }
+
+/**
+ * A call's output as its details show it (stream-progress 验收 22): the same characters written out,
+ * but a tab and a line break, which lay out a block of output, kept as they are, with no mark.
+ */
+const HIDDEN_IN_BLOCK = /(?![\n\t])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
+
+export function visibleBlock(text: string): string {
+  return text.replaceAll(
+    HIDDEN_IN_BLOCK,
+    (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}}`,
+  )
+}

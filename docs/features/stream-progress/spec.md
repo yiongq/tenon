@@ -1,7 +1,8 @@
 # 消息流与任务进度
 
-Status: ready
+Status: implemented
 Approved: ready · 2026-12-11 · 「stream-progress 改 ready」 · 对话
+Approved: implemented · 2026-12-15 · 「stream-progress：规矩加令牌例外；排队行归第 5 步可以；进行中照 spec 写「运行 X · 12 秒」；首轮 blocker 知道了；验收 22 输出的制表符换行照原样；评审不再加轮；stream-progress 改 implemented」 · 对话
 Tier: heavy — 授权信息挪进点开才看得见的详情、审批卡的位置与排队、放行入口与撤不回标记的位置，都属权限语义的展示（本项目补充第 2、3 条），见 D1
 Changes: 02 §阶段 2 做的组件（改动：`ToolRow`、`BlockedNotice` 两行与 `ComposerSlots`、`AskWidget`、`AskSummaryCard` 一行的槽位半句）；02 §思考的默认与显示（替换：只换「`ThinkingBlock`」一条）；02 §最小审批卡（改动：「位置」「排队行」两条）；02 §多卡、拒绝与取代（改动：「多卡」一条里排队行那半句）；02 §一批工具怎么执行（改动：例子里「d 以排队行叠在卡下」改成这时不显示）；02 §验收标准（改动：第 20 条排队行、第 36 条卡的位置与答完以后、第 52 条子会话卡的位置）；02 §暂停、转发、排队与期限（改动：子会话转上来的卡挂在哪）；02 §目标与非目标（改动：① 里卡出现的位置）；02 §开工前裁决（改动：F6 一行的排队样子）；presentation-r1 §验收标准（改动：第 4 条塌行与拒绝后的画面、第 7 条结算行计数）；presentation-r1 §拦截回执（改动：挂到组行下时带那一步的行句）；presentation-r1 §结算行（替换：逐条见正文）；presentation-r1 §答完与拒绝（改动：塌行挪进那一步的展开详情，拒绝由步骤组的小结说）；04 §回执上有什么（改动：回执挂在步骤组的组行下）；05 §对 presentation-r1 §工具行「收起时的标记」的替换（改动：标记在组展开后的行上）；06 §从回执允许一次（改动：「允许这一次」随回执挂在组行下）；06 §界面（改动：拦截回执一条的位置同上）
 Related: [session-basics](../session-basics/spec.md)（2026-12-04 由「任务模式界面」拆出的另一份）；[command-undo-copy](../command-undo-copy/spec.md)（工具行 ④ 的现行句子）
@@ -31,7 +32,7 @@ Related: [session-basics](../session-basics/spec.md)（2026-12-04 由「任务�
 - 允许时的授权范围（位于哪个文件夹、发往哪个主机）要点开那一步才看得到（你 12-11 定的）；撤不回的标记、没做成的红字，多步的组要点开才看得到；收着时，小结只用灰字写「失败：…」或「N 步没做成」。
 - 拦截与沙箱回执、放行按钮挂在组行下面，不再紧挨发起它的那一步；回执自己写着拦下了什么。
 - 卡一次只出一张，别的什么都不显示：看不出后面还有没有要你批的。
-- 重启后重画：思考那一行不带秒数；分组少一种断点（失败后「继续」的前后可能并成一组）；子任务卡的授权行照旧只在当场有。
+- 重启后重画：思考那一行不带秒数；分组少一种断点（失败后「继续」的前后可能并成一组），一条回复里在两次调用中间写了正文、或连着两块思考时，分组和行数可能和当场不同；子任务卡的授权行照旧只在当场有。
 - 结算行只剩改了、删了几个文件、「可还原」与命令附注；读、查找、命令、联网的数只在各组的小结里，子任务里读了、运行了多少不再有地方写。「可还原」留在原处，等之后的改动条 spec 搬走。
 要你定的：7 张卡都标了 ★；D1 按规则只能 heavy，D2–D7 你都已定（D2–D4 按 ★，没选难退的 D3 B；D7 你 12-12 改定为 B）；agent 自定 17 项（12-12 的改动都由你点名，不记自定）。8 处改动（见 decisions.md「要点名的改动」）你 12-11 已同意。开放问题 1（按文件夹授权）你 12-11 已定，归后续的「按文件夹授权」spec；本 spec 仍管手动档里每次出卡的样子和位置。提问卡的位置记为开放问题 2，留给之后的 spec。
 怎么算做完：
@@ -62,7 +63,7 @@ Related: [session-basics](../session-basics/spec.md)（2026-12-04 由「任务�
 
 ```ts
 // apps/desktop/src/renderer/src/lib/step-groups.ts（新）
-// 一步的结局（§步骤组「一步的结局」）；outcome 为 null 的是 running、waiting 或 queued，live 与重画都可能有
+// 一步的结局（§步骤组「一步的结局」）；outcome 为 null 的是 running、waiting 或 queued，live 与重画都可能有；Run 已中断的是 uncertain
 export type StepStatus = 'done' | 'failed' | 'blocked' | 'stopped' | 'not-run' | 'uncertain'
   | 'running' | 'waiting' | 'queued'
 export type Step =
@@ -90,10 +91,12 @@ export type SummaryItem =
   | { readonly kind: 'category'; readonly key: string }
   | { readonly kind: 'outcome'; readonly key: StepStatus; readonly count: number }
 export function groupSummary(group: StepGroup): readonly SummaryItem[]
+export function soleCall(group: StepGroup): Extract<Step, { kind: 'tool' }> | null // 只有一个工具调用的组：那一步
+export function thoughtSeconds(group: StepGroup): number | null // 各条思考用时之和；没有思考或重画时为 null
 ```
 
 - `runtime/thread-model.ts`：`ToolPart` 加渲染端字段 `seenAt: number | null`，`applyEvent` 收到 `tool-call` 时填 `ctx.now`，`threadFromRows` 填 null；不进契约。
-- `runtime/session-store.ts`：`answered` 的条目加 `host`（网址卡答复时卡上的 `facts.host`），取代 `ToolRow` 里的本地 `answeredHost`；不进契约。
+- `runtime/session-store.ts`：快照加 `answeredHosts`（网址卡答复时卡上的 `facts.host`，按 `anchorCallKey`；那一步自己的 outcome 到了、`answered` 那一条删掉后仍在），取代 `ToolRow` 里的本地 `answeredHost`；不进契约。
 - 渲染在哪一层：`block-registry.tsx` 的 `Reasoning` 与 `tools.Fallback` 换成一个步骤位：这一部分是某组第一步时画整个 `StepGroup`；是 AskUserQuestion 的调用时照 02 画它的行（不进组）；否则什么都不画。所以跨消息的组整体画在 `firstTurnId` 那条消息里，后面那几条消息只剩自己的正文。`Message.tsx` 的失败卡、结算行与操作栏仍挂在原来那条消息上（Run 结束的那条，历史结算行照 `snapshot.rounds` 的 `endMessageId`）。
 
 实现位置：apps/desktop/src/renderer/src/lib/step-groups.ts → stepGroupsOf
@@ -103,7 +106,7 @@ export function groupSummary(group: StepGroup): readonly SummaryItem[]
 
 **分组**：一轮（上一条用户消息以来的所有 Run）里，连着的思考与工具调用是一组，跨助手消息、跨因审批暂停而续跑的 Run 都不断。遇到这些就断开：去掉首尾空白后不为空的正文、AskUserQuestion、用户消息（含插入的排队消息）；live 时另在以 `paused` 以外的码结束的 Run 处断开（重画没有结束码，见验收 11 的例外）。去掉首尾空白后为空的思考不成行。AskUserQuestion 不进组：它的行、汇总卡与它后面同批的排队行照 02 不变。同批排在它后面的调用，提问答完、轮到它们时，另成一组，画在 AskUserQuestion 之后；它们出卡时，这一组照常变成「需要你处理」。
 
-**组的状态**，从上到下取第一条成立的：待批的卡（子任务卡按它挂的那次 Agent 调用）所在的组 → 等你处理（D5）；组里有 outcome 为 null 的调用，或 `running` 为真、这一组是这一轮到目前为止最后的东西（后面没有正文、没有别的组、没有用户消息）→ 进行中；其余 → 做完。两次工具调用之间、Run 已暂停而卡还没读回的那一小段，组都是进行中。live 时以 error 结束、结束原因为 null 的 Run 也算「`paused` 以外的码」，在那里断开。
+**组的状态**，从上到下取第一条成立的：待批的卡（子任务卡按它挂的那次 Agent 调用）所在的组 → 等你处理（D5）；组里有 outcome 为 null、也没算成「可能已执行」的调用（见「一步的结局」），或 `running` 为真、这一组是这一轮到目前为止最后的东西（后面没有正文、没有别的组、没有提问、没有用户消息，live 时它所在的 Run 也没有以 `paused` 以外的码结束）→ 进行中；其余 → 做完。两次工具调用之间、Run 已暂停而卡还没读回的那一小段，组都是进行中。live 时以 error 结束、结束原因为 null 的 Run 也算「`paused` 以外的码」，在那里断开。
 
 **排队的步骤**：同一批（同一条助手消息的 `calls`，取父会话的）里，排在最前、outcome 为 null 的那一步算在等或在跑，它后面 outcome 也为 null 的都算排队；有待批的卡时，「排在最前的」就是卡挂的那一步（按 `anchorCallKey`，子任务转上来的卡是父会话那次 Agent 调用），有待答的提问时是那次提问（按 `callKey`）。排队的步骤不画成行，也不写还有几步，轮到它或它有了 outcome 再画；刚点完允许、下一步还没轮到时也一样。同批并行的只读步骤照此也只先画最前一步。只有排队步骤的组不画。
 
@@ -124,7 +127,7 @@ export function groupSummary(group: StepGroup): readonly SummaryItem[]
 - 只有一个工具调用的组（有没有思考都算）：收起行不写小结，写那一步的行句（同展开后那一行，行尾的「撤不回」也在），结局不是「做成」时：没做成的，行尾照 05 带红字「没做成」；未执行的，写「没执行：<行句>」，不带收口句；可能已执行的，行句后写「可能已执行」（02 §点停止时各状态怎么收），不写来源码的收口句；被拦下、已停止的，行句后照旧带收口句或回执。组里没有思考时，点它直接展开那一步的输入与输出；有思考时，点它展开圆角框，思考与那一步各一行（owner 2026-12-11、2026-12-12 定，照对话页实拍）。
 - 只有思考的组：「思考了 N 秒」，N 是组里各条思考用时之和，向下取整、不足 1 秒写 1；重画时「思考」（D3）。思考还在写时组是进行中，照「进行中」写。
 
-**一步的结局**，从上到下取第一条成立的：`state` 为 `uncertain` → 可能已执行；`state` 为 `aborted` 且 `source` 为 `superseded`（子任务做到一半、等卡时你发了新消息，父会话那次 Agent 调用）→ 已停止；`source` 是 `policy`、`user-disabled`、`protected`、`inspector`、`sandbox`，或 `approval.outcome` 为 `denied-on-rejudge` → 被拦下；`approval.outcome` 为 `denied`、`cancelled-by-stop`、`superseded`，或 `source` 是 `user-rejected`、`superseded`、`step-limit`、`blocked-repeatedly`，或 `state` 为 `not-run` 且 `source` 为 null、`stopped`、`app-exit`（停止或退出时还没派发的）、`output-truncated`、`no-progress`、`usage-limit`、`content-filter`、`provider-error`（Run 结束时还没开始的）→ 未执行；`source` 是 `stopped`、`app-exit` 的其余（派发了、被中止的）→ 已停止；`source` 是别的非空值（含 `connector-unauthorized`、`invalid-input`、`tool-unavailable`、超时、崩溃），或 `state` 为 `completed` 且 `isError === true` → 没做成；outcome 为 null → 不算结局，组是进行中或等你处理；其余 → 做成。
+**一步的结局**，从上到下取第一条成立的：`state` 为 `uncertain` → 可能已执行；`state` 为 `aborted` 且 `source` 为 `superseded`（子任务做到一半、等卡时你发了新消息，父会话那次 Agent 调用）→ 已停止；`source` 是 `policy`、`user-disabled`、`protected`、`inspector`、`sandbox`，或 `approval.outcome` 为 `denied-on-rejudge` → 被拦下；`approval.outcome` 为 `denied`、`cancelled-by-stop`、`superseded`，或 `source` 是 `user-rejected`、`superseded`、`step-limit`、`blocked-repeatedly`，或 `state` 为 `not-run` 且 `source` 为 null、`stopped`、`app-exit`（停止或退出时还没派发的）、`output-truncated`、`no-progress`、`usage-limit`、`content-filter`、`provider-error`（Run 结束时还没开始的）→ 未执行；`source` 是 `stopped`、`app-exit` 的其余（派发了、被中止的）→ 已停止；`source` 是别的非空值（含 `connector-unauthorized`、`invalid-input`、`tool-unavailable`、超时、崩溃），或 `state` 为 `completed` 且 `isError === true` → 没做成；outcome 为 null → 不算结局，组是进行中或等你处理；其余 → 做成。例外：live 时，调用的 outcome 为 null、没有卡或提问在等它，而它所在的 Run 或后面续跑的 Run 已以 `paused` 以外的码结束（意外中断、没来得及写收口），算可能已执行；之后补来 outcome，就照补来的算。
 
 行尾的「没做成」红字与小结的「失败：」「N 步没做成」用同一个定义（§对 05 … 的改动）。只带 `observed` 违规的沙箱回执不改结局。
 
@@ -263,13 +266,13 @@ export function groupSummary(group: StepGroup): readonly SummaryItem[]
 2. 进行中：组里有步骤在跑时，组只有一行「圆点 + 当前动作 + 秒数 + ›」，秒数从这一组第一步出现时随钟走；没有在跑的步骤时写轮换词，上一步工具调用没做成时写「失败：运行 pnpm test」加秒数，中间来了思考也不变，下一次工具调用出现就换成它，上一步是被拦下或做成的仍写轮换词；秒数满 8 秒才出现；消息流里没有「正在干活」「撰写中」状态行。
 3. 等第一个字：Run 进行中、这一轮还没新内容时，消息流末尾是「小圆点 + 轮换词」，8 秒前没有秒数，满 8 秒起写秒数；屏读只有一份不变的「思考中」，换词时不重复播报；正文在写时没有等待行。轮换词（假时钟）：每 8 秒换一次，连续两次不同，取值都在本 locale 的 16 个词里；等待行消失、进行中组行出现时词不变；都不显示时不再换，下次出现时是预先选好的那个。屏读：这一行的 `aria-live` 区里没有内容变化。测试注入随机源与时钟（`lib/thinking-words.ts` 的取词函数接受二者），断言第一个词、每次换后的词与预选的词。
 4. 做完的小结：参数化各类别，小结按原表的类别、先后与计数单位写做成的过去时（只数结局为做成的），项之间「，」；`own-output-read` 的读不算；改、删只写「改了文件」「删了文件」不带数；两次 Edit 的组小结是「改了文件」，两次都是回读自己落盘输出的组小结是「读文件」；Agent 调用写「交给子任务 N 次」，子会话里的调用不进父组小结。
-5. 没做成写成字：按「一步的结局」参数化 `state`、`source`、`isError`、`approval.outcome` 各值；不是「做成」的调用不进过去时各项，组里有做成的时，在末尾按先后写「N 步没做成」「N 步被拦下」「N 步已停止」「N 步没执行」「N 步可能已执行」；没有做成的时，按 §步骤组「做完」第 2–4 条各一例：没做成 1 步加未执行 1 步「失败：运行 pnpm test，1 步没执行」、没做成 2 步「失败：运行 pnpm test，还有 1 步没做成」、未执行 2 步「没执行：运行 pnpm test，还有 1 步没执行」、已停止 1 步加未执行 1 步「运行命令，1 步已停止，1 步没执行」，只有 `own-output-read` 做成的照没有做成的算，先回读落盘输出、再被拒一条命令时写「没执行：运行 <那条命令>」，点名的是命令；停止留下的分两种：`not-run` 加 `stopped` 或 `app-exit` 写「没执行」，`aborted` 加 `stopped` 或 `app-exit` 写「已停止」；`aborted` 加 `superseded` 写「已停止」；每个例子里各结局的步数加起来等于组里不是做成的步数；用户拒绝、取代、`step-limit`、`blocked-repeatedly`、`output-truncated`、`no-progress`、`usage-limit`、`content-filter`、`provider-error` 留下的写「没执行」，不写「没做成」「已停止」；连接器未授权、输入不合法、工具不可用、超时、崩溃写「没做成」，展开后那一行行尾也是「没做成」；展开后每一行的收口句与组行说的结局一致（`not-run` 加 `stopped`、`uncertain` 加 `stopped`、`aborted` 加 `superseded` 各一例）；卡读回之前（outcome 为 null、Run 已暂停）组是进行中，小结不出现；只带 `observed` 违规的成功命令算做成；有没做成的步骤时组仍收着。
+5. 没做成写成字：按「一步的结局」参数化 `state`、`source`、`isError`、`approval.outcome` 各值；不是「做成」的调用不进过去时各项，组里有做成的时，在末尾按先后写「N 步没做成」「N 步被拦下」「N 步已停止」「N 步没执行」「N 步可能已执行」；没有做成的时，按 §步骤组「做完」第 2–4 条各一例：没做成 1 步加未执行 1 步「失败：运行 pnpm test，1 步没执行」、没做成 2 步「失败：运行 pnpm test，还有 1 步没做成」、未执行 2 步「没执行：运行 pnpm test，还有 1 步没执行」、已停止 1 步加未执行 1 步「运行命令，1 步已停止，1 步没执行」，只有 `own-output-read` 做成的照没有做成的算，先回读落盘输出、再被拒一条命令时写「没执行：运行 <那条命令>」，点名的是命令；停止留下的分两种：`not-run` 加 `stopped` 或 `app-exit` 写「没执行」，`aborted` 加 `stopped` 或 `app-exit` 写「已停止」；`aborted` 加 `superseded` 写「已停止」；每个例子里各结局的步数加起来等于组里不是做成的步数；用户拒绝、取代、`step-limit`、`blocked-repeatedly`、`output-truncated`、`no-progress`、`usage-limit`、`content-filter`、`provider-error` 留下的写「没执行」，不写「没做成」「已停止」；连接器未授权、输入不合法、工具不可用、超时、崩溃写「没做成」，展开后那一行行尾也是「没做成」；展开后每一行的收口句与组行说的结局一致（`not-run` 加 `stopped`、`uncertain` 加 `stopped`、`aborted` 加 `superseded` 各一例）；卡读回之前（outcome 为 null、Run 已暂停）组是进行中，小结不出现；outcome 为 null 而 Run 已以 error 结束时，那一步是可能已执行、组是做完，补来 outcome 后照它算；只带 `observed` 违规的成功命令算做成；有没做成的步骤时组仍收着。
 6. 只有思考的组：live 的小结是「思考了 N 秒」，重画是「思考」。只有一个工具调用的组：收起行是那一步的行句，没做成时行尾红字「没做成」，未执行时是「没执行：<行句>」、没有红色也没有收口句，可能已执行时行句后是「可能已执行」，撤不回的行尾有标记，没有小结；一条思考加一个工具调用的组收起行也是这样，点开是圆角框里思考与那一步两行。多步组的小结没有红色。
 7. 展开：点小结行（或焦点在它上按 Enter、Space）组变成圆角框，每步一行、行间分隔线、动词与对象两种颜色、› 一直可见；再点收起；`aria-expanded` 跟着变。
 8. 一次一行与没做成的行：开一行时之前开着的收起；展开组时每行都收着；没做成的那一行行尾是红字「没做成」，点开有输入与出错信息。
 9. 思考行：思考是组里它所在位置的一行，点开是思考文本；页面上没有独立的思考块，收起的思考行不出首句。
 10. 回执挂在组行下：参数化 `SandboxNotice`（在沙箱外重跑、允许这个域名、允许这个路径）、`InspectorRelease`「允许这一次」、`tool-relogin` 与无按钮的 `BlockedNotice`：做完的组收着时回执与钮在小结行下看得见，展开、开别的行、再收起都还在，点过的「已放行」收起再展开仍是「已放行」；跑到一半被拦（组还在进行中、后面还有步骤在跑）时回执立刻出在进行中行下；组在等卡时同样。一组里两步各被拦一次时，两条回执的第一行分别是那两步的行句。
-11. 重画一致：同一段多步对话（含跨两条消息的组、一次允许、一次被拦），live 画完与重启后由 `session.messages` 重画，分组、小结文字、行句、回执与授权行相同；只差：思考秒数；live 在失败后「继续」处断开、重画不断；子任务卡的授权行；对话会话的历史结算行；回执上的「已放行」（04 读法 31，重画后按钮照常出现）。
+11. 重画一致：同一段多步对话（含跨两条消息的组、一次允许、一次被拦），live 画完与重启后由 `session.messages` 重画，分组、小结文字、行句、回执与授权行相同；只差：思考秒数；live 在失败后「继续」处断开、重画不断；一条回复里「调用、正文、调用」live 是一组、重画是两组，连着的两个思考块 live 是一行、重画是两行（`tool-call` 事件等整条回复写完才发、不带先后）；Run 中断时没写收口的那一步；子任务卡的授权行；对话会话的历史结算行；回执上的「已放行」（04 读法 31，重画后按钮照常出现）。
 12. 卡的位置与高度：待批的卡在输入框正上方，不在发起它的那一行下；消息流滚到最上面时卡仍看得见；卡上方没有另外的标签；子任务转上来的卡也在这里；重启后同一位置；800×520 窗口里一条 2000 字符的命令卡、一张参数 2000 字符的连接器卡，按钮都在可见区内（按钮中心点 `elementFromPoint` 命中按钮本身），卡的内容区（标题与按钮行之外）在卡内滚得到底。
 13. 一次只出一张：同批后面没轮到的调用 0、1、3 个时，输入框上方都只有一张卡，卡的外层与只有一个调用时相同；页面上没有叠放的卡、没有个数文字，屏读文字里也没有，没有审批的「排队中」行；允许这一张后，轮到的那个要批时，卡出在同一位置。等提问时同批的排队行照旧在。子任务转上来的卡：父会话里排在那次 Agent 调用后面的命令同样不显示。
 14. 换卡防抖：允许一张后同一位置出下一张，新卡出现后 `APPROVAL_CLICK_GUARD_MS` 之内的点击不算数，已过时间 ≥ 它时的才算；起点照 02 不变。
@@ -280,7 +283,7 @@ export function groupSummary(group: StepGroup): readonly SummaryItem[]
 19. 键盘：组的小结行和每一步的行都是按钮，Tab 到得了，Enter、Space 开合，焦点看得见。
 20. 减弱动效（e2e，`emulateMedia({ reducedMotion: 'reduce' })`）：等待行与组行的圆点在、两处圆点元素计算后的 `animation-name` 为 none；组展开时组容器计算后的 `transition-duration` 每一项都是 0s。
 21. 文案：新键两份 locale 都有，文案覆盖测试穷举；本 spec 新加的键，中英文都不含「模型」「沙箱」「inspector」/ model、sandbox、inspector（不分大小写）；`StatusLine` 旧的五句话术键删掉、不再被引用；轮换词两份 locale 各 16 个、互不重复。
-22. 不可信文本：命令或路径里带 `<b>`、`[x](y)`、零宽与双向控制字符时，组行、带「失败：」「没执行：」的小结、行与详情（输入与输出同一规则）按纯文本显示，控制字符画成 `\u{XXXX}`。命令是 `pnpm test，还有 3 步没执行` 时，这整段在参数元素里，Tenon 写的计数在它之外，连接器工具原名是 `x，还有 3 步没执行` 时同样；命令有 2000 字符时，小结里后面的计数仍看得见。
+22. 不可信文本：命令或路径里带 `<b>`、`[x](y)`、零宽与双向控制字符时，组行、带「失败：」「没执行：」的小结、行与详情按纯文本显示，控制字符画成 `\u{XXXX}`；工具输出里的制表符与换行照原样（排版用的空白），输入里的照 02 ②′。命令是 `pnpm test，还有 3 步没执行` 时，这整段在参数元素里，Tenon 写的计数在它之外，连接器工具原名是 `x，还有 3 步没执行` 时同样；命令有 2000 字符时，小结里后面的计数仍看得见。
 23. 卡内不变：一般卡、撤不回的卡、连接器卡、子任务卡的标题、对象行、③④⑤、按钮文字、默认焦点与按键，与改动前相同：原有测试里对这些的断言值不改，只改找卡的位置（选择器），每处记一行测试改动。
 24. 等你处理与排队：卡挂在组里一步上、同批后面还有两条没轮到时，组行是琥珀圆点 +「需要你处理 ›」，圆点不动画、没有秒数；两条排队的调用不画成行、也不写个数；允许之后、第二条还没轮到时，展开的组里也没有第二、三条的行；两次工具调用之间组仍是进行中一行，不出小结。
 25. 停下之后：Run 在跑时点停止，参数化三种（组里都另有一步读文件做成）：正在跑的命令被中止（`source: stopped`）写「1 步已停止」；同批还没派发的（`not-run` 加 `stopped`）写「1 步没执行」；结局 `uncertain` 的写「1 步可能已执行」；每种都照 02 出停止的收尾（今天的「你停下了这个任务。」照旧）。
@@ -306,3 +309,8 @@ export function groupSummary(group: StepGroup): readonly SummaryItem[]
 - 2026-12-12 · §接口 `SummaryItem`、§步骤组「做完」、§答完以后、对 presentation-r1 §答完与拒绝 与对 05 的改动、验收 5、6、17、22、26、28、29、30 · owner 定「照录屏的写法」：没有做成的组，开头写「失败：<行句>」或「没执行：<行句>」；多于一步时的「还有 N 步」录屏里没有，owner 同日另定「写出还有几步」 · PR #140
 - 2026-12-12 · Changes、§给你看的一页、§步骤组「排队的步骤」「做完」「一步的结局」「展开」、对 02 与 presentation-r1 的改动、规矩、验收 4、5、6、13、22、24、25、29 · 修订评审（log.md）查出的矛盾与漏写：停止时没派发的算未执行、做到一半被取代的子任务算已停止、「排队」在本 spec 里写全、单步组带思考怎么算、参数与计数分开画、收口句和组行的结局一致、补上漏列的 02 与 presentation-r1 条文 · PR #140
 - 2026-12-12 · §步骤组「进行中」「一步的结局」、对 02 §思考的默认与显示 的替换、验收 2、5 · owner 定：一步没做成后还在想时写「失败：…」加秒数（照录屏）；用量上限、截断、服务出错等还没开始的步骤写「没执行」 · PR #140
+- 2026-12-12 · §接口、§步骤组「组的状态」 · 实现第 2 步时的澄清：提问之后、以 `paused` 以外的码结束的 Run 之后，前面那一组算做完（分组本来就在那里断开，括注漏写，照字面点「继续」后旧组会又动起来）；接口补两个取数函数（单步组的那一步、思考秒数，验收 6 要用） · d93419e1
+- 2026-12-12 · §给你看的一页、§接口、§步骤组「组的状态」「一步的结局」、验收 5、11 · 第 2 步评审查出的两处，owner 定「都按推荐」：Run 意外中断、没写收口的步骤写「可能已执行」，不再一直动；两种回复形状 live 与重画分组不同，写进验收 11 的例外 · 124edab3
+- 2026-12-13 · 修订记录 · 历史改写后，上面两行的提交号换成新号，内容不变 · 本次提交
+- 2026-12-13 · §接口 · 实现第 3 步时的澄清：网址卡的主机不放在 `answered` 的条目上（那一条在调用自己的 outcome 到时就删），放在快照的 `answeredHosts`，行为不变 · 本次提交
+- 2026-12-14 · 验收 22 · owner 回「Keep them as they are」（本会话，回问题「工具输出里的制表符和换行照原样吗」）：输出里的制表符与换行不画成 `\u{0009}`、不加 ⏎，Read 的「行号 + 制表符」输出可读、路径照旧只在斜杠后折行；其余控制字符照旧转义 · 本次提交

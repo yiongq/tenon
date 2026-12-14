@@ -220,6 +220,7 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 | `--t-fill-neutral` | `#d9dbd9` | N12 | `#303334` | D12 | 次要按钮 / IconButton 底 |
 | `--t-fill-neutral-hover` | `#d0d2d0` | N16 | `#393c3d` | D16 | 次要按钮 hover |
 | `--t-fill-danger` | `#ab363a` | HSL(358, 52%, 44%) | `#ab363a` | 同 | 破坏性按钮实心底 |
+| `--t-fill-warning` | `#a86f12` | HSL(37, 81%, 36%) | `#cca65c` | 同 `--t-text-warning` 暗色 | 只画「在等你」的点和边，不写字（设计系统 §语义） |
 
 ### alpha
 
@@ -338,3 +339,4 @@ owner 决定离开 Claude 式的赤陶奶油，先换一组临时种子（`bg #f
 
 - 2026-12-06 · §组件不许写生色：禁用清单与第 2 道拦按 `scripts/check-colors.mjs` 写全（加 `oklab(`、`color-mix(`、`black` / `white`、带透明度的调色板类、查哪些前缀、注释不查） · 原文比脚本窄，读文档的人会以为这些写法能过 · PR #135
 - 2026-12-13 · 行为说明和令牌键表的来源改用证据编号 · 避免在公开仓库暴露本机资料路径 · `9a8e647b`
+- 2026-12-13 · fill 表加 `--t-fill-warning` · 设计系统已有、应用没誊进来，stream-progress 的「需要你处理」圆点要用 · 本次提交

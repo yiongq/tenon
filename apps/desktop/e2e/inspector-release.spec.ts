@@ -4,6 +4,7 @@ import { startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { allowCard } from './helpers/navigation.js'
+import { answeredLine } from './helpers/steps.js'
 import { named, tapeFacts } from './helpers/tape.js'
 import { expect, test } from './helpers/test.js'
 import {
@@ -97,9 +98,11 @@ test('06 验收 27: a blocked command is allowed once from its receipt and then 
     await expect(page.getByTestId('approval-card')).toHaveCount(0)
 
     await send(page, 'retry the identical command')
-    await expect(rows).toHaveCount(2)
-    const retried = rows.nth(1)
-    const card = retried.getByTestId('approval-card')
+    // The retried call waits on a card: its group is a line saying so (no row drawn until it is
+    // opened), the card above the composer.
+    const retried = page.getByTestId('step-group').nth(1)
+    await expect(retried).toHaveAttribute('data-state', 'waiting')
+    const card = page.getByTestId('composer-card').getByTestId('approval-card')
     await expect(card).toBeVisible()
     await expect(page.getByTestId('approval-card')).toHaveCount(1)
     const pending = await waitingApproval(page)
@@ -117,10 +120,9 @@ test('06 验收 27: a blocked command is allowed once from its receipt and then 
 
     await allowCard(page)
     await expect(page.getByTestId('approval-card')).toHaveCount(0)
-    await expect(retried.getByTestId('approval-answered')).toHaveAttribute(
-      'data-outcome',
-      'allowed',
-    )
+    // Done, the retried call is a lone row of its own, whose details hold the answered line.
+    await expect(rows).toHaveCount(2)
+    await expect(await answeredLine(rows.nth(1))).toHaveAttribute('data-outcome', 'allowed')
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Command finished.')
     await expect(page.getByTestId('composer-stop')).toHaveCount(0)
     expect(readFileSync(output, 'utf8')).toBe(printed)

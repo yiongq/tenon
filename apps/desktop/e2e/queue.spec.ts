@@ -265,9 +265,12 @@ test('while a card waits, Cmd/Ctrl+Enter is a plain send: the card is superseded
     await page.keyboard.press(SEND_NOW_KEY)
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Instead.')
     await expect(page.getByTestId('approval-card')).toHaveCount(0)
-    await expect(page.getByTestId('tool-row-closure')).toHaveText(
-      'Not run: you sent a new message instead.',
+    // The one call of its group closed as not run: its row's line says so (a lone not-run row has
+    // no closure line, so the reason 「you sent a new message instead」 is no longer written).
+    await expect(page.getByTestId('tool-row-line')).toHaveText(
+      `Not run: Read ${join(folders.real, 'outside', 'b.txt')}`,
     )
+    await expect(page.getByTestId('tool-row-closure')).toHaveCount(0)
     expect(await routeCalls(app, 'chat.send')).toBe(2)
     expect(await routeCalls(app, 'chat.sendNow')).toBe(0)
     const bodies = messageBodies(server)

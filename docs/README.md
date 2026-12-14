@@ -21,7 +21,7 @@
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
 - [row-click-focus](features/row-click-focus/spec.md) · implemented · 用鼠标点一行会话打开它之后，键盘焦点落在输入框，可以直接打字。 · 需要你：无。
 - [session-basics](features/session-basics/spec.md) · implemented · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：无。
-- [stream-progress](features/stream-progress/spec.md) · ready · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次只出一张，答完就消失。 · 需要你：暂无。下一步是第 2 步（纯函数，先写失败用例）。
+- [stream-progress](features/stream-progress/spec.md) · ready · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次只出一张，答完就消失。 · 需要你：进行中那一行的写法。原型写「正在运行 pnpm test 12 秒」，spec §步骤组「进行中」写「运行 pnpm …
 - [third-party-licenses](features/third-party-licenses/spec.md) · implemented · 两个安装包各带一份第三方许可证汇总，列出包里每个别人写的组件和它的许可证全文；许可证不在允许清单里、或手写补充漏了项，构建就失败。发 0.1.1，清掉「挡上线… · 需要你：无。
 
 ## 被改过的节

@@ -785,14 +785,25 @@
     "imageNotAvailable": "Image not available"
   },
   "status": {
-    "thinking": "Thinking…",
-    "thinking2": "Gathering thoughts…",
-    "thinking3": "Working it through…",
-    "thinking4": "Still thinking…",
-    "thinking5": "Thinking it over…",
-    "writing": "Writing…",
-    "working": "Working",
-    "elapsed": " · {duration}"
+    "thinking": "Thinking…"
+  },
+  "thinkingWord": {
+    "0": "Thinking",
+    "1": "Considering",
+    "2": "Reasoning",
+    "3": "Mapping",
+    "4": "Exploring",
+    "5": "Sorting",
+    "6": "Planning",
+    "7": "Puzzling",
+    "8": "Musing",
+    "9": "Deliberating",
+    "10": "Sketching",
+    "11": "Brewing",
+    "12": "Piecing",
+    "13": "Tinkering",
+    "14": "Wondering",
+    "15": "Unpacking"
   },
   "folder": {
     "label": "Folders",
@@ -1226,5 +1237,41 @@
       "title": "No log for this run",
       "body": "Tenon could not open its log folder when it started, so this run has no log."
     }
+  },
+  "step": {
+    "separator": ", ",
+    "kindSeparator": ", ",
+    "done": {
+      "edit": "Changed files",
+      "delete": "Deleted files",
+      "agent": "Handed to a subtask {count, plural, one {# time} other {# times}}"
+    },
+    "lead": {
+      "failed": "Failed: ",
+      "not-run": "Not run: "
+    },
+    "more": {
+      "failed": "{count, plural, one {# more step} other {# more steps}} failed",
+      "not-run": "{count, plural, one {# more step} other {# more steps}} not run"
+    },
+    "kind": {
+      "read": "Read files",
+      "search": "Search",
+      "edit": "Edit files",
+      "delete": "Delete files",
+      "command": "Run commands",
+      "network": "Go online",
+      "connector": "Connectors",
+      "agent": "Subtasks"
+    },
+    "outcome": {
+      "failed": "{count, plural, one {# step} other {# steps}} failed",
+      "blocked": "{count, plural, one {# step} other {# steps}} blocked",
+      "stopped": "{count, plural, one {# step} other {# steps}} stopped",
+      "not-run": "{count, plural, one {# step} other {# steps}} not run",
+      "uncertain": "{count, plural, one {# step} other {# steps}} may have run"
+    },
+    "needsYou": "Needs you",
+    "uncertain": "May have run"
   }
 }

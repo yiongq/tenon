@@ -5,6 +5,7 @@ import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
 import { PAST_CLICK_GUARD_MS, newChatFromSidebar } from './helpers/navigation.js'
+import { answeredLine, attachShot, openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { expectSingleLineUnclipped } from './helpers/text-fit.js'
 import {
@@ -126,11 +127,12 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await expectSingleLineUnclipped(banner)
       await expectSingleLineUnclipped(page.getByTestId('pending-banner-go'))
 
-      // Session B: a blocked call, then a card of its own.
+      // Session B: a blocked call, then a card of its own; the receipt hangs under the group's line.
       await startTask(app, page, ws)
       await send(page, 'read guarded and two')
       const card = page.getByTestId('approval-card')
       await expect(card).toHaveCount(1)
+      await attachShot(page, `step-group-waiting-${locale}`)
       const notice = page.getByTestId('blocked-notice')
       await expect(notice).toHaveAttribute('data-source', 'protected')
       // The single receipt line contains only interface words.
@@ -171,7 +173,10 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       // Declined: the single collapsed feedback line.
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await card.getByTestId('approval-deny').click()
-      const answered = page.getByTestId('approval-answered')
+      // The answer is in the denied call's details: the group is done, so open it, then the row.
+      // The denied call is this session's last row (session A's card still waits elsewhere).
+      await openStepGroups(page)
+      const answered = await answeredLine(page.getByTestId('tool-row').last())
       await expect(answered).toHaveAttribute('data-outcome', 'denied')
       await expectSingleLineUnclipped(answered.locator('span').first())
       await expect(answered).toHaveText(
@@ -242,7 +247,7 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await card.getByTestId('approval-deny').click()
       await expect(page.getByTestId('failure-card')).toHaveCount(0)
-      await expectSingleLineUnclipped(page.getByTestId('approval-answered').last())
+      await expectSingleLineUnclipped(await answeredLine(page.getByTestId('tool-row').last()))
 
       // An irreversible card: its own sentence, 「拒绝 ⏎ Esc」 and 「允许（只这一次）」. Denied, nothing runs.
       await send(page, 'delete a')
@@ -260,7 +265,7 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await card.getByTestId('approval-deny').click()
       await expect(page.getByTestId('failure-card')).toHaveCount(0)
-      await expectSingleLineUnclipped(page.getByTestId('approval-answered').last())
+      await expectSingleLineUnclipped(await answeredLine(page.getByTestId('tool-row').last()))
     } finally {
       await app.close()
     }

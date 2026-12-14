@@ -3,10 +3,10 @@ import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { i18n as I18n } from 'i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type * as React from 'react'
 import type { SandboxView, ToolOutcomeViewContract } from '@tenon-app/contracts'
 import { sandboxReasonCodeSchema } from '@tenon-app/contracts'
 import { createI18n } from '../src/i18n/create-instance.js'
+import type { StepGroup } from '../src/renderer/src/lib/step-groups.js'
 import { SETTINGS_PANES, SETTINGS_SECTIONS } from '../src/renderer/src/lib/settings-sections.js'
 import {
   needsProxyWarning,
@@ -386,27 +386,23 @@ type Outcome = ToolOutcomeViewContract
 type Sandbox = NonNullable<Outcome['sandbox']>
 type Violation = Sandbox['violations'][number]
 let receiptStates = new Map<string, string>()
-vi.mock('react', async (original) => {
-  const actual = await original<typeof React>()
-  return {
-    ...actual,
-    useState: (initial: unknown) =>
-      initial instanceof Map
-        ? [
-            receiptStates,
-            (update: (was: Map<string, string>) => Map<string, string>) => {
-              receiptStates = update(receiptStates)
-            },
-          ]
-        : actual.useState(initial),
-  }
-})
+// Called as a function, the receipt gets its release states from the test, not from a provider.
+vi.mock('../src/renderer/src/components/thread/receipt-states', () => ({
+  useReleaseStates: () =>
+    [
+      (key: string) => receiptStates.get(key),
+      (key: string, state: string) => {
+        receiptStates = new Map(receiptStates).set(key, state)
+      },
+    ] as const,
+}))
 vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   useSessionStore: () => ({ sessionId: 'session-1' }),
   useSessionSnapshot: () => ({
     pending: null,
     facts: { profile: 'cowork' },
     answered: new Map(),
+    answeredHosts: new Map(),
     asked: new Map(),
   }),
 }))
@@ -634,27 +630,47 @@ describe('04 receipts', () => {
   })
 
   it('04 验收 31: a receipt with a sandbox member renders neither blocked.<source> nor blocked.told; an observed-only call never looks up blocked.null', async () => {
-    const { ToolRow } = await import(rowPath)
+    // The receipt hangs under the group line (stream-progress §回执挂在组行下), so the group is
+    // drawn closed: a lone call, its row is the group.
+    const groupPath = '../src/renderer/src/components/thread/StepGroup.tsx'
+    const { StepGroup: StepGroupView } = (await import(groupPath)) as {
+      readonly StepGroup: (props: { readonly group: StepGroup }) => ReactElement | null
+    }
     const { createElement } = await import('react')
     for (const source of ['policy', 'sandbox', null] as const) {
-      const markup = html(
-        createElement(ToolRow, {
-          toolCallId: 'run:1:0',
-          toolName: 'Bash',
-          args: {},
-          result: {
-            effect: 'blocked',
-            state: 'completed',
-            source,
-            output: 'ok',
-            sandbox: {
-              violations: [{ ...domainViolation, observed: true }],
-              more: 0,
-              anyProtected: false,
+      const group: StepGroup = {
+        key: 'run:1:0',
+        firstTurnId: 'm1',
+        state: 'done',
+        startedAt: null,
+        steps: [
+          {
+            kind: 'tool',
+            status: source === null ? 'done' : 'blocked',
+            part: {
+              kind: 'tool',
+              callKey: 'run:1:0',
+              name: 'Bash',
+              input: {},
+              outcome: {
+                effect: 'blocked',
+                state: 'completed',
+                source,
+                output: 'ok',
+                sandbox: {
+                  violations: [{ ...domainViolation, observed: true }],
+                  more: 0,
+                  anyProtected: false,
+                },
+              },
+              run: null,
+              seenAt: null,
             },
           },
-        }),
-      )
+        ],
+      }
+      const markup = html(createElement(StepGroupView, { group }))
+      expect(markup).toContain('data-testid="step-receipts"')
       expect(markup).toContain('data-testid="sandbox-notice"')
       expect(markup).not.toContain('data-testid="blocked-notice"')
       expect(markup).not.toContain('data-testid="tool-row-closure"')

@@ -7,6 +7,7 @@ import type { FakeOpenAI } from '../test/support/fake-openai.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
 import { newChatFromSidebar, repoint } from './helpers/navigation.js'
+import { openStepGroups, thinkingWordPattern } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { expectSingleLineUnclipped, expectWrappedUnclipped } from './helpers/text-fit.js'
 import {
@@ -159,6 +160,8 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
         await expectSingleLineUnclipped(widget.getByTestId(part))
       }
       await expectSingleLineUnclipped(page.getByTestId('composer-input'))
+      // The thinking is a group of its own (the question ends it); opened, its row's label.
+      await openStepGroups(page)
       await expectSingleLineUnclipped(
         page.getByTestId('thinking-toggle').locator(':scope > span').first(),
       )
@@ -171,13 +174,11 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       }
       await widget.getByTestId('ask-skip').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('Noted.')
-      // The summary's 「无偏好」 twice, and the round's one summary line (the Read ran).
+      // The summary's 「无偏好」 twice; the round only read, so it has no settlement line
+      // (stream-progress 验收 18).
       await expect(page.getByTestId('ask-summary-mark')).toHaveCount(2)
       await expectSingleLineUnclipped(page.getByTestId('ask-summary-mark'), 2)
-      await expect(page.getByTestId('turn-summary')).toHaveText(
-        locale === 'zh-CN' ? '读了 1 个文件' : 'Read 1 file',
-      )
-      await expectSingleLineUnclipped(page.getByTestId('turn-summary'))
+      await expect(page.getByTestId('turn-summary')).toHaveCount(0)
 
       // Round 2: a typed reply, under 「你直接回复：」.
       await send(page, 'ask me again')
@@ -188,7 +189,8 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await expect(typed).toHaveText('the blue one')
       await expectSingleLineUnclipped(typed.locator('xpath=preceding-sibling::span'))
 
-      // Round 3: stopped while it waits — 「未作答」, and the Read's closure line.
+      // Round 3: stopped while it waits — 「未作答」, and the Read's 「没执行」 (its row, the one call
+      // of its group, opens its line with those words; a lone not-run row has no closure line).
       await send(page, 'ask once more')
       await expect(widget).toBeVisible()
       await page.getByTestId('composer-stop').click()
@@ -196,9 +198,9 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       const marks = page.getByTestId('ask-summary-mark')
       await expect(marks).toHaveCount(3)
       await expectSingleLineUnclipped(marks.last())
-      const closure = page.getByTestId('tool-row-closure')
-      await expect(closure.last()).toBeVisible()
-      await expectSingleLineUnclipped(closure)
+      const stopped = page.getByTestId('tool-row').last().getByTestId('tool-row-line')
+      await expect(stopped).toContainText(locale === 'zh-CN' ? '没执行：' : 'Not run:')
+      await expectSingleLineUnclipped(stopped.locator(':scope > span').first())
       expect(server.requests).toHaveLength(5)
 
       // The model menu's confirmation before history leaves this computer: a chat on Ollama, then
@@ -342,26 +344,28 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await startTask(app, page, ws)
       await send(page, 'read the long file')
       const line = page.getByTestId('status-line')
-      // 思考中…: sent, nothing back yet.
-      await expect(line).toHaveAttribute('data-state', 'thinking')
+      // The wait line: sent, nothing back yet (a rotating word).
+      await expect(line.getByTestId('status-phrase')).toHaveText(thinkingWordPattern(locale))
       await expectSingleLineUnclipped(line)
-      // 思考中 · N 秒: the thinking block, still the reply's tail, says it with its time.
+      // The thinking group, still the reply's tail, writes the word on its own line.
       beforeAnything.resolve()
-      const block = page.getByTestId('thinking-block')
-      await expect(block).toHaveAttribute('data-live', 'true')
-      await expect(block.getByTestId('thinking-label')).toHaveText(
-        locale === 'en' ? /^Thinking · \d+s$/ : /^思考中 · \d+ 秒$/,
-      )
-      await expectSingleLineUnclipped(block.getByTestId('thinking-label'))
-      // 撰写中…
+      const group = page.getByTestId('step-group')
+      await expect(group).toHaveAttribute('data-state', 'running')
+      await expect(group.getByTestId('step-group-word')).toHaveText(thinkingWordPattern(locale))
+      await expectSingleLineUnclipped(group.getByTestId('step-group-line'))
+      // Text being written has no line of its own (stream-progress §状态行).
       afterThinking.resolve()
-      await expect(line).toHaveAttribute('data-state', 'writing')
-      await expectSingleLineUnclipped(line)
-      // 正在干活 · N 秒: the Read ran, the next step has not come back.
+      await expect(page.getByTestId('assistant-text')).toContainText('See')
+      await expect(line).toHaveCount(0)
+      // The Read ran, the next step has not come back: its group is still going and says so itself
+      // (the status line steps aside); Tenon's words on its row (the verb, the object may cut).
       afterText.resolve()
-      await expect(line).toHaveAttribute('data-state', 'working')
-      await expect(line.getByTestId('status-elapsed')).toBeVisible()
-      await expectSingleLineUnclipped(line)
+      const reading = page.getByTestId('step-group').last()
+      await expect(reading).toHaveAttribute('data-state', 'running')
+      await expect(line).toHaveCount(0)
+      await expectSingleLineUnclipped(
+        reading.locator('[data-testid="tool-row-line"] span.whitespace-pre'),
+      )
       afterTool.resolve()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('Read it.')
       await expect(line).toHaveCount(0)

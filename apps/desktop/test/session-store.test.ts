@@ -476,6 +476,66 @@ describe('the approval card', () => {
     detach()
   })
 
+  it('stream-progress 验收 16: keeps the host a URL card showed past the call’s own outcome', async () => {
+    // §接口: the answer's line in the step's details joins the host the card showed, not one taken
+    // from the URL again; the collapse itself goes when the outcome names the answer, the host stays.
+    const fake = fakeBridge()
+    const url: PendingCard = {
+      ...card(R1),
+      card: {
+        ...card(R1).card,
+        kind: 'network',
+        reason: 'network',
+        facts: { host: 'xn--bcher-kva.example', toolName: 'WebFetch' },
+        target: { type: 'url', url: 'https://bücher.example/a' },
+      },
+    } as PendingCard
+    let current: PendingCard | null = url
+    fake.handle(approvalCurrent, () => current)
+    fake.handle(approvalRespond, () => {
+      current = null
+      return { status: 'applied' as const }
+    })
+    const store = new SessionStore(SESSION, fake.bridge, [])
+    const detach = store.attach()
+    fake.emit(confirmRequestEvent, url.card)
+    await settle()
+    await store.respond('allow')
+    expect(store.getSnapshot().answeredHosts.get(CALL)).toBe('xn--bcher-kva.example')
+    fake.emit(chatEvent, {
+      type: 'tool-outcome',
+      sessionId: SESSION,
+      callKey: CALL,
+      providerToolCallId: 'toolu_1',
+      effect: 'external',
+      state: 'completed',
+      source: null,
+      output: 'ok',
+      approval: { outcome: 'allowed', scope: 'once', target: url.card.target },
+    })
+    expect(store.getSnapshot().answered.has(CALL)).toBe(false)
+    expect(store.getSnapshot().answeredHosts.get(CALL)).toBe('xn--bcher-kva.example')
+    detach()
+  })
+
+  it('stream-progress 验收 16: a card with no host records none', async () => {
+    const fake = fakeBridge()
+    let current: PendingCard | null = card(R1)
+    fake.handle(approvalCurrent, () => current)
+    fake.handle(approvalRespond, () => {
+      current = null
+      return { status: 'applied' as const }
+    })
+    const store = new SessionStore(SESSION, fake.bridge, [])
+    const detach = store.attach()
+    fake.emit(confirmRequestEvent, card(R1).card)
+    await settle()
+    await store.respond('allow')
+    expect(store.getSnapshot().answered.get(CALL)).toMatchObject({ outcome: 'allowed' })
+    expect(store.getSnapshot().answeredHosts.size).toBe(0)
+    detach()
+  })
+
   it('shows the new card when the answer was stale', async () => {
     // §答复与投递: `stale` — the call still waits, on another card; the interface switches to it
     // by `approval.current`, and nothing collapses.

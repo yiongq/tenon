@@ -3,8 +3,9 @@ import { dirname, join } from 'node:path'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
-import { expect, test } from './helpers/test.js'
 import { routeCalls } from './helpers/navigation.js'
+import { openStepGroups } from './helpers/steps.js'
+import { expect, test } from './helpers/test.js'
 import {
   bashCall,
   callsReply,
@@ -245,7 +246,7 @@ test('presentation-r1 验收 10: turning the toggle on opens the popover with ea
   }
 })
 
-test('a round with one approval shows one summary line, only once its last Run ends, counting both Runs (旧 222)', async () => {
+test('a round with one approval that only reads shows no summary line; its group counts both Runs (旧 222, stream-progress 验收 18)', async () => {
   const folders = makeFolderTree('summary', {
     'ws/a.txt': 'alpha\n',
     'ws/b.txt': 'beta\n',
@@ -291,19 +292,19 @@ test('a round with one approval shows one summary line, only once its last Run e
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await card.getByTestId('approval-allow').click()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('All')
+    // The four reads are one group across both Runs (a pause does not end it); opened, a row each.
+    await expect(page.getByTestId('step-group')).toHaveCount(1)
+    await openStepGroups(page)
     await expect(page.getByTestId('tool-row')).toHaveCount(4)
     // The second Run is still going: no summary yet.
     await expect(page.getByTestId('turn-summary')).toHaveCount(0)
 
     hold.resolve()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('All read.')
-    const summary = page.getByTestId('turn-summary')
-    await expect(summary).toHaveCount(1)
-    // Four reads over both Runs, nothing changed, nothing sent out — under the round's last reply.
-    await expect(summary).toHaveText('Read 4 files')
-    await expect(
-      page.getByTestId('assistant-message').last().getByTestId('turn-summary'),
-    ).toHaveCount(1)
+    // Four reads over both Runs, counted on the group's line; nothing changed, so no settlement
+    // line (stream-progress 验收 18).
+    await expect(page.getByTestId('step-group-summary')).toHaveText('Read 4 files')
+    await expect(page.getByTestId('turn-summary')).toHaveCount(0)
     await expect(page.getByTestId('failure-card')).toHaveCount(0)
     expect(server.requests).toHaveLength(3)
   } finally {
@@ -403,10 +404,14 @@ test('presentation-r1 验收 6: only an irreversible row carries the marker, wit
     await expect(marker.locator('.sr-only')).toHaveText("Can't be undone")
     const line = await page.getByTestId('tool-row-line').boundingBox()
     const box = await marker.boundingBox()
-    // The row's last item is the chevron (still, until the pointer is on the row); the marker sits
-    // one gap before it.
+    // The line's last item is the chevron (always drawn); the marker sits one gap before it.
     const chevron = await page.getByTestId('tool-row-chevron').boundingBox()
-    expect(Math.abs(line!.x + line!.width - (chevron!.x + chevron!.width))).toBeLessThan(1)
+    expect(
+      await page
+        .getByTestId('tool-row-line')
+        .evaluate((el) => el.lastElementChild?.getAttribute('data-testid')),
+    ).toBe('tool-row-chevron')
+    expect(chevron!.x + chevron!.width).toBeLessThanOrEqual(line!.x + line!.width + 1)
     expect(chevron!.x - (box!.x + box!.width)).toBeGreaterThanOrEqual(0)
     expect(chevron!.x - (box!.x + box!.width)).toBeLessThanOrEqual(8.5)
     await marker.hover()

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
+import { answeredLine, openStepGroups, openToolRow, rowOf } from './helpers/steps.js'
 import { named, tapeFacts } from './helpers/tape.js'
 import { expect, test } from './helpers/test.js'
 import {
@@ -18,7 +19,7 @@ import {
 } from './helpers/tools.js'
 
 /** Parent Agent row -> forwarded child approval -> restart/deny -> next child approval -> handoff. */
-test('presentation-r1 验收 4: a subtask card keeps its object when collapsed (live); its handoff survives restart', async () => {
+test('presentation-r1 验收 4 / stream-progress 验收 23: a subtask card keeps its object when collapsed (live); its handoff survives restart', async () => {
   test.setTimeout(90_000)
   const folders = makeFolderTree('subagent', { 'ws/context.txt': 'parent context' })
   const deniedPath = join(folders.real, 'ws', 'denied.txt')
@@ -56,10 +57,20 @@ test('presentation-r1 验收 4: a subtask card keeps its object when collapsed (
       anchor = pending.anchorCallKey
       firstRequest = pending.card.requestId
       expect(pending.callKey).not.toBe(anchor)
-      const parent = first.page.locator(`[data-testid="tool-row"][data-call-key="${anchor}"]`)
+      // The Agent call is the one waiting; the Read behind it is queued, so the group draws one row.
+      // The card is above the composer, like any (stream-progress 验收 12、13); the queued Read shows
+      // nowhere.
+      const group = first.page.getByTestId('step-group')
+      await expect(group).toHaveAttribute('data-state', 'waiting')
+      await openStepGroups(first.page)
+      const parent = rowOf(first.page, anchor)
       await expect(parent.getByTestId('tool-row-line')).toContainText('Prepare project notes')
-      await expect(parent.getByTestId('approval-card')).toBeVisible()
-      await expect(parent.getByTestId('approval-queued-row')).toHaveCount(1)
+      await expect(first.page.getByTestId('tool-row')).toHaveCount(1)
+      await expect(
+        first.page.getByTestId('composer-card').getByTestId('approval-card'),
+      ).toBeVisible()
+      await expect(group.getByTestId('approval-card')).toHaveCount(0)
+      await expect(first.page.getByTestId('approval-queued-row')).toHaveCount(0)
       await card.getByTestId('approval-change-toggle').click()
       await expect(card.getByTestId('approval-change-text')).toHaveText('declined child content')
       expect(fake.requests).toHaveLength(2)
@@ -73,8 +84,11 @@ test('presentation-r1 验收 4: a subtask card keeps its object when collapsed (
       const card = page.getByTestId('approval-card')
       await expect(card).toBeVisible()
       expect((await waitingApproval(page)).card.requestId).toBe(firstRequest)
-      const parent = page.locator(`[data-testid="tool-row"][data-call-key="${anchor}"]`)
-      await expect(parent.getByTestId('approval-card')).toBeVisible()
+      await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'waiting')
+      // After a restart, in the same place.
+      await expect(page.getByTestId('composer-card').getByTestId('approval-card')).toBeVisible()
+      await openStepGroups(page)
+      const parent = rowOf(page, anchor)
       await card.getByTestId('approval-change-toggle').click()
       await expect(card.getByTestId('approval-change-text')).toHaveText('declined child content')
       await page.waitForTimeout(600)
@@ -87,20 +101,17 @@ test('presentation-r1 验收 4: a subtask card keeps its object when collapsed (
       await expect(card.getByTestId('approval-change-text')).toHaveText('approved child content')
       expect(existsSync(deniedPath)).toBe(false)
       expect(fake.requests).toHaveLength(3)
-      await expect(parent.getByTestId('approval-answered')).toHaveText(`Denied${deniedPath}`)
-      await expect(parent.getByTestId('approval-answered')).not.toContainText(
-        'this round stops here',
-      )
+      // The answer is in the Agent call's details, which a click opens.
+      const denied = await answeredLine(parent)
+      await expect(denied).toHaveText(`Denied${deniedPath}`)
+      await expect(denied).not.toContainText('this round stops here')
       await page.waitForTimeout(600)
       await card.getByTestId('approval-allow').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText(
         'Parent received the handoff.',
       )
       expect(readFileSync(allowedPath, 'utf8')).toBe('approved child content')
-      await expect(parent.getByTestId('approval-answered')).toHaveText(
-        `Allowed (This subtask)${allowedPath}`,
-      )
-      await parent.getByTestId('tool-row-line').click()
+      await expect(await answeredLine(parent)).toHaveText(`Allowed (This subtask)${allowedPath}`)
       await expect(parent.getByTestId('tool-row-details')).toContainText(prompt)
       await expect(parent.getByTestId('tool-row-details')).toContainText(
         'Child handoff with control \\u{202E} marker.',
@@ -112,9 +123,11 @@ test('presentation-r1 验收 4: a subtask card keeps its object when collapsed (
 
     const third = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
     try {
-      const parent = third.page.locator(`[data-testid="tool-row"][data-call-key="${anchor}"]`)
+      // The Agent call and the Read after it are one finished group, closed: opened, the Agent row.
+      await openStepGroups(third.page)
+      const parent = rowOf(third.page, anchor)
       await expect(parent).toBeVisible()
-      await parent.getByTestId('tool-row-line').click()
+      await openToolRow(parent)
       await expect(parent.getByTestId('tool-row-details')).toContainText(prompt)
       await expect(parent.getByTestId('tool-row-details')).toContainText(
         'Child handoff with control \\u{202E} marker.',
@@ -192,7 +205,7 @@ test('a long handoff shows only its start when expanded, and says where the full
   }
 })
 
-test('presentation-r1 验收 7: a subtask’s Write is counted with the parent’s reads in one settlement line', async () => {
+test('presentation-r1 验收 7: a subtask’s Write is counted on the parent’s settlement line (stream-progress 验收 18)', async () => {
   const folders = makeFolderTree('subagent-summary', { 'ws/a.txt': 'context' })
   const ws = join(folders.real, 'ws')
   const file = join(ws, 'a.txt')
@@ -230,9 +243,7 @@ test('presentation-r1 验收 7: a subtask’s Write is counted with the parent�
       await card.getByTestId('approval-allow').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('Parent finished.')
       // 05 验收 33: the child's snapshotted Write makes the parent's round restorable.
-      await expect(page.getByTestId('turn-summary')).toHaveText(
-        '读了 1 个文件 · 改了 1 个文件 · 可还原',
-      )
+      await expect(page.getByTestId('turn-summary')).toHaveText('改了 1 个文件 · 可还原')
       expect(readFileSync(output, 'utf8')).toBe('child note')
       expect(fake.unscripted).toBe(0)
     } finally {

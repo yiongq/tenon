@@ -96,6 +96,12 @@ export interface SessionSnapshot {
   /** Keyed by the row the card hung under (`anchorCallKey`), where the collapsed line shows. */
   readonly answered: ReadonlyMap<string, Answered>
   /**
+   * The host a URL card showed when this window answered it, by the same key; kept once the call's
+   * own outcome has made the collapse above unneeded, as the outcome carries the URL, not the card's
+   * host (stream-progress §答完以后).
+   */
+  readonly answeredHosts: ReadonlyMap<string, string>
+  /**
    * A question this window answered, by its call's key: the summary card's data until the call's
    * own outcome brings it (`tool-outcome`'s `question`; open question 18).
    */
@@ -220,6 +226,7 @@ export class SessionStore {
       pending: null,
       pendingSince: 0,
       answered: new Map(),
+      answeredHosts: new Map(),
       asked: new Map(),
       resumable: false,
       facts: null,
@@ -772,7 +779,12 @@ export class SessionStore {
           subtask: pending.callKey !== pending.anchorCallKey,
         })
       }
-      this.#set({ answered: collapsed, pending: null, pendingSince: 0 })
+      const host = pending.card.facts['host']
+      const hosts =
+        typeof host === 'string' && pending.card.target.type === 'url'
+          ? new Map(this.#snapshot.answeredHosts).set(pending.anchorCallKey, host)
+          : this.#snapshot.answeredHosts
+      this.#set({ answered: collapsed, answeredHosts: hosts, pending: null, pendingSince: 0 })
     }
     // `stale` shows the new card; anything else re-reads what waits.
     await this.refreshPending()

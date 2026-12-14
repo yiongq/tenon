@@ -4,6 +4,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { allowCard } from './helpers/navigation.js'
+import { attachShot, openStepGroups, thinkingWordPattern } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   bashCall,
@@ -46,6 +47,11 @@ function opacityOf(locator: Locator): Promise<string> {
 
 function colourOf(locator: Locator): Promise<string> {
   return locator.evaluate((el) => getComputedStyle(el).color)
+}
+
+/** Serialised into the page: focused from the keyboard, with a ring drawn. */
+function ringed(el: Element): boolean {
+  return el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'
 }
 
 async function heightOf(locator: Locator): Promise<number> {
@@ -103,7 +109,7 @@ test('new text fades in while a reply is being written; a finished reply and a r
   }
 })
 
-test('waiting for the first word the line changes its phrase and counts from 5 s, and a screen reader hears the state once', async () => {
+test('stream-progress 验收 3: waiting for the first word the line writes a rotating word, a new one every 8 s, counts from 8 s, and a screen reader hears 「思考中」 once', async () => {
   const hold = deferred()
   fake = await startFakeAnthropic({
     replies: [
@@ -124,21 +130,75 @@ test('waiting for the first word the line changes its phrase and counts from 5 s
     const line = page.getByTestId('status-line')
     const phrase = line.getByTestId('status-phrase')
     const elapsed = line.getByTestId('status-elapsed')
-    await expect(line).toHaveAttribute('data-state', 'thinking')
-    await expect(phrase).toHaveText('思考中…')
+    const words = thinkingWordPattern('zh-CN')
+    await expect(phrase).toHaveText(words)
+    const first = await phrase.textContent()
     // The first seconds say nothing of time.
     await expect(elapsed).toHaveCount(0)
-    // From 5 s it counts, and the count is not for a screen reader.
-    await expect(elapsed).toHaveText(/· \d+ 秒/, { timeout: 9000 })
+    // From 8 s it counts, after the word, and the count is not for a screen reader.
+    await expect(elapsed).toHaveText(/^\d+ 秒$/, { timeout: 12_000 })
     await expect(elapsed).toHaveAttribute('aria-hidden', 'true')
-    // From 8 s the phrase is another one of ours; the state word a screen reader has stays put.
-    await expect(phrase).not.toHaveText('思考中…', { timeout: 12_000 })
-    await expect(phrase).toHaveText(/^(整理思路|仔细推敲|还在琢磨|再想一想)…$/)
+    // Every 8 s another of the 16 words, never the one before; a screen reader keeps its one word.
+    await expect(phrase).not.toHaveText(first ?? '', { timeout: 12_000 })
+    await expect(phrase).toHaveText(words)
     await expect(phrase).toHaveAttribute('aria-hidden', 'true')
     await expect(line.locator('.sr-only')).toHaveText('思考中…')
     hold.resolve()
     await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
     await expect(line).toHaveCount(0)
+  } finally {
+    await app.close()
+  }
+})
+
+test('stream-progress 验收 20: with reduced motion both dots hold still and a group opens without animating', async () => {
+  const beforeAnything = deferred()
+  const afterThinking = deferred()
+  fake = await startFakeAnthropic({
+    replies: [
+      {
+        steps: [
+          { type: 'wait', until: beforeAnything.promise },
+          { type: 'thinking', thinking: ['Weighing it up.'], signature: 'sig' },
+          { type: 'wait', until: afterThinking.promise },
+          { type: 'text', text: ['Done.'] },
+        ],
+        delayMs: 5,
+      },
+    ],
+  })
+  const userData = makeUserDataDir('chat-polish-reduced-motion')
+  seedConfig(userData, { locale: 'en' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await send(page, 'hello')
+    // The wait line's dot is there, still.
+    const dot = page.getByTestId('status-dot')
+    await expect(dot).toBeVisible()
+    expect(await dot.evaluate(animationOf)).toBe('none')
+    // So is the dot of a group in progress.
+    beforeAnything.resolve()
+    const group = page.getByTestId('step-group')
+    await expect(group).toHaveAttribute('data-state', 'running')
+    const groupDot = group.getByTestId('step-group-dot')
+    await expect(groupDot).toBeVisible()
+    expect(await groupDot.evaluate(animationOf)).toBe('none')
+    // Opened, nothing in the group animates its height or anything else.
+    await group.getByTestId('step-group-line').click()
+    const box = group.getByTestId('step-group-box')
+    await expect(box).toBeVisible()
+    for (const el of [group, box]) {
+      // oxlint-disable-next-line no-await-in-loop -- two elements, read one after the other
+      const durations = await el.evaluate((node) =>
+        getComputedStyle(node)
+          .transitionDuration.split(',')
+          .map((part) => part.trim()),
+      )
+      expect(new Set(durations)).toEqual(new Set(['0s']))
+    }
+    afterThinking.resolve()
+    await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
   } finally {
     await app.close()
   }
@@ -157,9 +217,13 @@ test('a running tool row glints and has no 「进行中…」 on screen; a stopp
     await send(page, 'run it')
     await allowCard(page)
     const line = page.getByTestId('tool-row-line')
-    const label = line.locator(':scope > span').first()
+    // The sentence's own span: the in-progress dot comes before it in the line.
+    const label = line.locator(':scope > span').filter({ hasText: 'sleep 30' })
     await expect(label).toContainText('sleep 30')
-    await expect(page.getByTestId('status-line')).toHaveAttribute('data-state', 'working')
+    // One call and nothing else, so the call's own row is the group, running: the status line
+    // steps aside while a group works (§状态行).
+    await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'running')
+    await expect(page.getByTestId('status-line')).toHaveCount(0)
     // The sentence itself sweeps with light; the words 「Running…」 are there for a screen reader only.
     expect(await label.evaluate(animationOf)).toBe('glint')
     const said = line.locator('.sr-only').filter({ hasText: 'Running…' })
@@ -199,6 +263,10 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
   try {
     await startTask(app, page, ws)
     await send(page, '读两个文件')
+    // Both calls are one group (one line once the batch is in); its rows are there once it is opened.
+    await expect(page.getByTestId('step-group-line')).toHaveCount(1)
+    await attachShot(page, 'step-group-running')
+    await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
     await expect(rows).toHaveCount(2)
     const ok = rows.first()
@@ -210,19 +278,21 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
     ).toBe('none')
     // The one that did not go through is not 「读取了」, and says no more than before.
     await expect(missing.getByTestId('tool-row-line')).toHaveText(/^读取 .*missing\.txt/)
+    // A call that did not go through ends its line in red words, not an icon (§步骤组「展开」).
+    await expect(missing.getByTestId('tool-effect-marker')).toHaveText('没做成')
+    await expect(ok.getByTestId('tool-effect-marker')).toHaveCount(0)
 
-    // The chevron: not there until the pointer, or the keyboard, is on the row.
+    // The chevron: always there, with the pointer away and with it (or the keyboard) on the row.
     const line = ok.getByTestId('tool-row-line')
     const chevron = ok.getByTestId('tool-row-chevron')
     await page.mouse.move(2, 2)
-    expect(await opacityOf(chevron)).toBe('0')
+    expect(await opacityOf(chevron)).toBe('1')
     await line.hover()
-    await expect.poll(() => opacityOf(chevron)).toBe('1')
+    expect(await opacityOf(chevron)).toBe('1')
     await page.mouse.move(2, 2)
-    await expect.poll(() => opacityOf(chevron)).toBe('0')
     await page.keyboard.press('Shift')
     await line.focus()
-    await expect.poll(() => opacityOf(chevron)).toBe('1')
+    expect(await opacityOf(chevron)).toBe('1')
 
     // Opening it: the chevron turns, and the details come in over a short unfold, not at once.
     await line.click()
@@ -230,8 +300,54 @@ test('a finished tool row says what it did, a failed one keeps its words, the ch
     await expect(details).toBeVisible()
     expect(await details.locator('xpath=..').evaluate(animationOf)).toBe('unfold')
     await expect.poll(() => chevron.evaluate((el) => getComputedStyle(el).rotate)).toBe('90deg')
+    await attachShot(page, 'step-group-open-row')
     hold.resolve()
     await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
+    // Done, closed again: the summary line.
+    await page.getByTestId('step-group-line').click()
+    await expect(page.getByTestId('step-group-box')).toHaveCount(0)
+    await attachShot(page, 'step-group-done')
+  } finally {
+    await app.close()
+  }
+})
+
+test('stream-progress 验收 19: 键盘开合组与行，焦点看得见', async () => {
+  tree = makeFolderTree('chat-polish-keys', { 'ws/a.txt': 'alpha\n', 'ws/b.txt': 'beta\n' })
+  const ws = join(tree.real, 'ws')
+  fake = await startFakeAnthropic({
+    replies: [
+      callsReply(readCall('toolu_a', join(ws, 'a.txt')), readCall('toolu_b', join(ws, 'b.txt'))),
+      textReply('Done.'),
+    ],
+  })
+  const userData = makeUserDataDir('chat-polish-keys')
+  seedConfig(userData, { locale: 'zh-CN' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await startTask(app, page, ws)
+    await send(page, '读两个文件')
+    await expect(page.getByTestId('assistant-text')).toHaveText('Done.')
+    const line = page.getByTestId('step-group-line')
+    // In the Tab order, not only focusable from code.
+    expect(await line.evaluate((el) => (el as HTMLElement).tabIndex)).toBe(0)
+    await line.focus()
+    // Enter and Space open and close the group, as a button does.
+    await page.keyboard.press('Enter')
+    await expect(line).toHaveAttribute('aria-expanded', 'true')
+    expect(await line.evaluate(ringed)).toBe(true)
+    await page.keyboard.press('Space')
+    await expect(line).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Enter')
+    // Tab reaches the first row; the same keys open and close it.
+    await page.keyboard.press('Tab')
+    const row = page.getByTestId('tool-row-line').first()
+    await expect(row).toBeFocused()
+    expect(await row.evaluate(ringed)).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('tool-row-details')).toHaveCount(1)
+    await page.keyboard.press('Space')
+    await expect(page.getByTestId('tool-row-details')).toHaveCount(0)
   } finally {
     await app.close()
   }
@@ -325,6 +441,8 @@ test('the open text of a thinking block is Markdown, muted, without images, and 
   try {
     await send(page, 'think about it')
     await expect(page.getByTestId('assistant-text')).toHaveText('Answer.')
+    // The thinking is a group of its own: opened, one row whose text opens on a click.
+    await openStepGroups(page)
     await page.getByTestId('thinking-toggle').click()
     const text = page.getByTestId('thinking-text')
     await expect(text.locator('[data-streamdown="strong"]')).toHaveText('Plan')

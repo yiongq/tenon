@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { deferred, messageBodies, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic, ScriptedReply } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
+import { openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   callsReply,
@@ -111,12 +112,17 @@ test('the step limit ends the Run on 「继续」, which opens a new Run countin
       `读取 ${file} ×100`,
     )
     await expect(effects.locator('p').last()).toHaveText('1 个调用确定没发生。')
-    await expect(page.getByTestId('turn-summary')).toHaveText('读了 1 个文件')
+    // Nothing changed: no settlement line; the read is in the group's line below.
+    await expect(page.getByTestId('turn-summary')).toHaveCount(0)
     const action = card.getByTestId('failure-action')
     await expect(action).toHaveAttribute('data-action', 'continue')
     await expect(action).toHaveText('继续')
     expect(server.requests).toHaveLength(STEP_LIMIT + 1)
-    // The 101st call never ran: its row says why.
+    // The 101st call never ran: the round's calls are one group (no text between them) whose line
+    // counts the files read (by path: one) and the step that did not run, and whose last row says why.
+    await expect(page.getByTestId('step-group')).toHaveCount(1)
+    await expect(page.getByTestId('step-group-summary')).toHaveText('读了 1 个文件，1 步没执行')
+    await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
     await expect(rows).toHaveCount(STEP_LIMIT + 1)
     await expect(rows.last().getByTestId('tool-row-closure')).toHaveText(
@@ -139,19 +145,18 @@ test('the step limit ends the Run on 「继续」, which opens a new Run countin
     expect(tail?.role).toBe('user')
     expect(lastText(tail)).toBe(CONTINUATION['step-limit'])
     await expect(page.getByTestId('user-message')).toHaveCount(1)
-    // Counted from 0 again: the continued Run's call ran instead of closing on the limit.
+    // Counted from 0 again: the continued Run's call ran instead of closing on the limit. The Run
+    // that ended on the limit ended its group, so this call is a group of its own: one lone row.
+    await expect(page.getByTestId('step-group')).toHaveCount(2)
     await expect(rows).toHaveCount(STEP_LIMIT + 2)
     await expect(rows.last().getByTestId('tool-row-closure')).toHaveCount(0)
     // The continued Run's call went through, so the sentence is the past one.
     await expect(rows.last().getByTestId('tool-row-line')).toHaveText(`读取了 ${file}`)
-    // The continued Run has ended: the step-limit card stays, its 「继续」 goes, and the round keeps
-    // one summary line, now under its last Run.
+    // The continued Run has ended: the step-limit card stays, its 「继续」 goes; the round read and
+    // changed nothing, so it has no settlement line (stream-progress 验收 18).
     await expect(card).toHaveAttribute('data-code', 'step-limit')
     await expect(card.getByTestId('failure-action')).toHaveCount(0)
-    await expect(page.getByTestId('turn-summary')).toHaveText('读了 1 个文件')
-    await expect(
-      page.getByTestId('assistant-message').last().getByTestId('turn-summary'),
-    ).toHaveCount(1)
+    await expect(page.getByTestId('turn-summary')).toHaveCount(0)
     expect(server.unscripted).toBe(0)
   } finally {
     await app.close()

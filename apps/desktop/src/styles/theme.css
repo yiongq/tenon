@@ -109,6 +109,7 @@
   --color-fill-neutral: var(--t-fill-neutral);
   --color-fill-neutral-hover: var(--t-fill-neutral-hover);
   --color-fill-danger: var(--t-fill-danger);
+  --color-fill-warning: var(--t-fill-warning);
 
   --color-alpha-1: var(--t-alpha-1);
   --color-alpha-2: var(--t-alpha-2);

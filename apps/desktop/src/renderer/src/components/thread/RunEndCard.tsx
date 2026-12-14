@@ -21,6 +21,7 @@ import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import { useConversation } from '@/runtime/conversation'
 import type { SessionSnapshot } from '@/runtime/session-store'
 import type { ChatErrorCode, ToolPart, Turn } from '@/runtime/thread-model'
+import { changesOf } from '@/runtime/thread-model'
 import type { TurnCustom } from '@/runtime/to-thread-messages'
 
 // The table itself (§失败卡与结束原因) is lib/end-card.ts, where a node test can reach it.
@@ -193,23 +194,24 @@ export function SummaryLine(props: {
   const { data } = useSnapshotRounds()
   const round = roundForRun(data?.rounds ?? [], props.runId ?? null)
   const notes = restoreNotes(round)
+  const changes = changesOf(props.summary)
   const renderSummary = (link: ReactNode) => {
-    if (props.summary === null && notes.link === null && !notes.command) return null
+    if (changes === null && notes.link === null && !notes.command) return null
     return (
       <p data-testid="turn-summary" className="font-sans text-micro text-text-muted">
-        {Object.entries(props.summary ?? {})
+        {Object.entries(changes ?? {})
           .filter(([, count]) => count > 0)
           .map(([kind, count]) => tx(t, `summary.${kind}`, { count }))
           .join(t('summary.separator'))}
         {notes.link === null || round === undefined ? null : (
           <>
-            {props.summary === null ? null : t('summary.separator')}
+            {changes === null ? null : t('summary.separator')}
             {link}
           </>
         )}
         {notes.command ? (
           <>
-            {props.summary === null && notes.link === null ? null : t('summary.separator')}
+            {changes === null && notes.link === null ? null : t('summary.separator')}
             {t('snapshot.command')}
           </>
         ) : null}
