@@ -341,7 +341,7 @@ function Dot(): JSX.Element {
   )
 }
 
-/** Seconds since the group's first step showed in this Run, from 8 on; not read out. */
+/** 「· N 秒」 since the group's first step showed in this Run, from 8 on; not read out. */
 function Seconds(props: { readonly group: Group }): JSX.Element | null {
   const { t } = useTranslation()
   const { runSince } = useSessionSnapshot()
@@ -350,7 +350,7 @@ function Seconds(props: { readonly group: Group }): JSX.Element | null {
   if (since === null || now - since < SHOW_SECONDS_FROM_MS) return null
   return (
     <span aria-hidden data-testid="step-group-seconds" className="shrink-0 text-text-muted">
-      {formatDuration(t, Math.floor((now - since) / 1000))}
+      {t('step.elapsed', { duration: formatDuration(t, Math.floor((now - since) / 1000)) })}
     </span>
   )
 }

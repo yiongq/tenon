@@ -1272,6 +1272,7 @@
       "uncertain": "{count, plural, one {# step} other {# steps}} may have run"
     },
     "needsYou": "Needs you",
+    "elapsed": "· {duration}",
     "uncertain": "May have run"
   }
 }

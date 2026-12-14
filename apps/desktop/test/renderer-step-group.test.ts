@@ -209,7 +209,7 @@ describe('stream-progress 验收 2: 进行中', () => {
   it('says the call going now, with the seconds since the group began from 8 on', () => {
     const g = group('running', [read('a'), call('b', 'running')], NOW - 12_000)
     const html = draw(g)
-    expect(testid(html, 'step-group-line')).toBe('运行 pnpm test12 秒')
+    expect(testid(html, 'step-group-line')).toBe('运行 pnpm test· 12 秒')
     expect(html).toContain('animate-ebb')
     expect(count(html, 'tool-row')).toBe(0)
     const early = draw(group('running', [read('a'), call('b', 'running')], NOW - 7_999))
@@ -220,7 +220,7 @@ describe('stream-progress 验收 2: 进行中', () => {
     context.runSince = NOW - 9_000
     const html = draw(group('running', [read('a'), call('b', 'running')], null))
     context.runSince = null
-    expect(testid(html, 'step-group-seconds')).toBe('9 秒')
+    expect(testid(html, 'step-group-seconds')).toBe('· 9 秒')
   })
 
   it('says 「失败：」 with the failed call until the next call comes, a blocked one does not', () => {
@@ -263,11 +263,11 @@ describe('stream-progress 验收 2: 进行中', () => {
         draw(group('running', [read('a'), call('b', 'running')], NOW - 8_000)),
         'step-group-seconds',
       ),
-    ).toBe('8 秒')
+    ).toBe('· 8 秒')
     context.runSince = NOW - 30_000
     const html = draw(group('running', [read('a'), call('b', 'running')], NOW - 9_000))
     context.runSince = null
-    expect(testid(html, 'step-group-seconds')).toBe('9 秒')
+    expect(testid(html, 'step-group-seconds')).toBe('· 9 秒')
   })
 
   it('says the call going now when calls of its batch wait their turn after it', () => {
@@ -285,7 +285,7 @@ describe('stream-progress 验收 2: 进行中', () => {
   it('draws a lone call in progress as its own row, with the dot and the seconds', () => {
     const html = draw(group('running', [call('a', 'running')], NOW - 10_000))
     expect(count(html, 'step-group-line')).toBe(0)
-    expect(testid(html, 'tool-row-line')).toBe('运行 pnpm test进行中…10 秒')
+    expect(testid(html, 'tool-row-line')).toBe('运行 pnpm test进行中…· 10 秒')
     expect(html).toContain('step-group-dot')
   })
 

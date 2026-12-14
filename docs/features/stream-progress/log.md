@@ -2169,3 +2169,12 @@ owner 原话（2026-12-15，Claude Code 对话）：「stream-progress：规矩�
 7. Status：owner 批 implemented，页头记 Approved。
 
 - owner 回复：一条思考加一个工具调用的组，收起行漏写结局和「撤不回」 · 「首轮 blocker 知道了」
+
+## 更正 · 2026-12-15 · 进行中秒数前的「·」
+
+上面「owner 回复 · 2026-12-15」第 3 条写「代码就是这样，不改」，这句记错了。当时代码（`StepGroup.tsx` 的 `Seconds`）在秒数前没有「·」，e2e 还断言了不带「·」。2026-12-15 的原型对照发现了这处不一致，这里改正，spec 正文不动。
+
+- 改法：组行和单步行的进行中秒数写成「· 12 秒」/ "· 12s"，新文案键 `step.elapsed`。照 spec §一页示意图和例子「运行 pnpm test · 12 秒」，以及 owner 原话「进行中照 spec 写『运行 X · 12 秒』」。等第一个字的等待行照旧不带「·」：spec §状态行「等待行」没有写「·」，原型写的是「琢磨中 12 秒」。
+- 先红后绿：`renderer-step-group.test.ts` 改断「· N 秒」后，「验收 2: 进行中」下 3 个用例先跑红，改代码后转绿。
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · 验收 2 的三个用例与「draws a lone call in progress…」 · 期望值加「· 」，是收紧，没有放宽。
+- 测试改动：apps/desktop/e2e/message-craft.spec.ts · 进行中组行的秒数用例 · 正则改成要求以「· 」开头，是收紧，没有放宽。
