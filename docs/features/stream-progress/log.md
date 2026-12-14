@@ -2095,3 +2095,4 @@ return approval !== undefined && approval.outcome === 'allowed'
 ## 第 10 步收尾 · 2026-12-14
 
 - 复审第 2 轮（审过 78ca443e）通过，记录见上。之后按两条建议补了：renderer-step-group「puts the counts after the object on a line of their own…」里「工具行不折行」那句原来是空断言（收着的组里没有 tool-row），改成把同一组展开后断三行 tool-row 都没有 `whitespace-pre-wrap`；本机把 `Pieces` 非参数段的类改成 `whitespace-pre-wrap`，这条变红。plan 矩阵 23 行「点名的四条」改「五条」。
+- 撤回上一条里对测试文件的改动：审过 78ca443e 之后只许改 log.md、plan.md（spec-check review 检查拦下）。renderer-step-group 的那句空断言照复审记录「不修：只算建议」留着，等下一次有代码改动、要再评审时一起改；plan 矩阵的「五条」保留。
