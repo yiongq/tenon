@@ -246,7 +246,7 @@ test('presentation-r1 验收 10: turning the toggle on opens the popover with ea
   }
 })
 
-test('a round with one approval shows one summary line, only once its last Run ends, counting both Runs (旧 222)', async () => {
+test('a round with one approval that only reads shows no summary line; its group counts both Runs (旧 222, stream-progress 验收 18)', async () => {
   const folders = makeFolderTree('summary', {
     'ws/a.txt': 'alpha\n',
     'ws/b.txt': 'beta\n',
@@ -301,13 +301,10 @@ test('a round with one approval shows one summary line, only once its last Run e
 
     hold.resolve()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('All read.')
-    const summary = page.getByTestId('turn-summary')
-    await expect(summary).toHaveCount(1)
-    // Four reads over both Runs, nothing changed, nothing sent out — under the round's last reply.
-    await expect(summary).toHaveText('Read 4 files')
-    await expect(
-      page.getByTestId('assistant-message').last().getByTestId('turn-summary'),
-    ).toHaveCount(1)
+    // Four reads over both Runs, counted on the group's line; nothing changed, so no settlement
+    // line (stream-progress 验收 18).
+    await expect(page.getByTestId('step-group-summary')).toHaveText('Read 4 files')
+    await expect(page.getByTestId('turn-summary')).toHaveCount(0)
     await expect(page.getByTestId('failure-card')).toHaveCount(0)
     expect(server.requests).toHaveLength(3)
   } finally {

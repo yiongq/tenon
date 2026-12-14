@@ -561,6 +561,18 @@ export function summarizeCalls(
 }
 
 /**
+ * What the settlement line writes of a round's counts: only what changed, files changed then deleted
+ * (stream-progress §结算行; D2). Reads, searches, commands, going online and connectors are each
+ * group's summary; none of them alone makes a line. Null when nothing changed.
+ */
+export function changesOf(
+  summary: TurnSummary | null,
+): Readonly<Pick<TurnSummary, 'write' | 'delete'>> | null {
+  if (summary === null || (summary.write === 0 && summary.delete === 0)) return null
+  return { write: summary.write, delete: summary.delete }
+}
+
+/**
  * Whether 「重试」 may resend the user's message (§失败卡与结束原因): the kernel named one — a user
  * message opened the Run and none of its calls went out.
  */

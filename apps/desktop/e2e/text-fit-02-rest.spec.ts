@@ -174,13 +174,11 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       }
       await widget.getByTestId('ask-skip').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('Noted.')
-      // The summary's 「无偏好」 twice, and the round's one summary line (the Read ran).
+      // The summary's 「无偏好」 twice; the round only read, so it has no settlement line
+      // (stream-progress 验收 18).
       await expect(page.getByTestId('ask-summary-mark')).toHaveCount(2)
       await expectSingleLineUnclipped(page.getByTestId('ask-summary-mark'), 2)
-      await expect(page.getByTestId('turn-summary')).toHaveText(
-        locale === 'zh-CN' ? '读了 1 个文件' : 'Read 1 file',
-      )
-      await expectSingleLineUnclipped(page.getByTestId('turn-summary'))
+      await expect(page.getByTestId('turn-summary')).toHaveCount(0)
 
       // Round 2: a typed reply, under 「你直接回复：」.
       await send(page, 'ask me again')

@@ -205,7 +205,7 @@ test('a long handoff shows only its start when expanded, and says where the full
   }
 })
 
-test('presentation-r1 验收 7: a subtask’s Write is counted with the parent’s reads in one settlement line', async () => {
+test('presentation-r1 验收 7: a subtask’s Write is counted on the parent’s settlement line (stream-progress 验收 18)', async () => {
   const folders = makeFolderTree('subagent-summary', { 'ws/a.txt': 'context' })
   const ws = join(folders.real, 'ws')
   const file = join(ws, 'a.txt')
@@ -243,9 +243,7 @@ test('presentation-r1 验收 7: a subtask’s Write is counted with the parent�
       await card.getByTestId('approval-allow').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('Parent finished.')
       // 05 验收 33: the child's snapshotted Write makes the parent's round restorable.
-      await expect(page.getByTestId('turn-summary')).toHaveText(
-        '读了 1 个文件 · 改了 1 个文件 · 可还原',
-      )
+      await expect(page.getByTestId('turn-summary')).toHaveText('改了 1 个文件 · 可还原')
       expect(readFileSync(output, 'utf8')).toBe('child note')
       expect(fake.unscripted).toBe(0)
     } finally {

@@ -234,14 +234,15 @@ for (const locale of ['zh-CN', 'en'] as const) {
       // The answered line is in the one call's details, which are open as the group was.
       await fitEach(await answeredLine(page.getByTestId('tool-row')))
       await fitEach(page.getByTestId('tool-side-effects'))
-      await fitEach(page.getByTestId('turn-summary'))
+      // A connector call changes no file: no settlement line (stream-progress 验收 18).
+      await expect(page.getByTestId('turn-summary')).toHaveCount(0)
     } finally {
       await app.close()
       await fake.close()
     }
   })
 
-  test(`presentation-r1 验收 13: block receipts, row consequences, irreversible tooltip, six summary counts and failure groups fit at 1280x800 in ${locale}`, async () => {
+  test(`presentation-r1 验收 13: block receipts, row consequences, irreversible tooltip, the settlement line and failure groups fit at 1280x800 in ${locale}`, async () => {
     const fake = await startFakeAnthropic({ chunks: ['ready'], delayMs: 5 })
     const tree = makeFolderTree(`fit-r1-outcomes-${locale}`, { 'ws/a.txt': 'a' })
     const userData = makeUserDataDir(`fit-r1-outcomes-${locale}`)
@@ -335,15 +336,14 @@ for (const locale of ['zh-CN', 'en'] as const) {
           endReason: { code: 'step-limit', limit: 20 },
         },
       ])
-      // The fifteen calls are one group (nothing is said between them), drawn as one line; opened,
-      // a row each.
+      // The fifteen calls are one group (nothing is said between them), drawn as one line whose
+      // summary now carries the six kinds' counts (stream-progress 验收 18); opened, a row each.
+      await fitEach(page.getByTestId('step-group-summary').last(), true)
       await openStepGroups(page)
       const summary = page.getByTestId('turn-summary').last()
-      await expect(summary).toHaveText(
-        locale === 'en'
-          ? 'Read 2 files · Searched files 1 time · Changed 1 file · Ran 1 command · Went online 1 time · Used connectors 1 time'
-          : '读了 2 个文件 · 查找 1 次 · 改了 1 个文件 · 运行了 1 条命令 · 联网 1 次 · 用了连接器 1 次',
-      )
+      // Only the change is on the line; the reads, search, command, web and connector calls are
+      // the group's (stream-progress 验收 18).
+      await expect(summary).toHaveText(locale === 'en' ? 'Changed 1 file' : '改了 1 个文件')
       await fitEach(summary)
       for (const key of ['write', 'command', 'online', 'connector']) {
         const row = page.locator(`[data-testid="tool-row"][data-call-key="${key}"]`)

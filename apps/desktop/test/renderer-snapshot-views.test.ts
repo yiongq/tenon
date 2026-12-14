@@ -297,3 +297,52 @@ it.each(['zh-CN', 'en'] as const)(
     }
   },
 )
+
+/** The settlement line's own text, as read: tags out, the restore link's label in. */
+function summaryLine(html: string): string | null {
+  const match = /<p data-testid="turn-summary"[^>]*>(.*?)<\/p>/s.exec(html)
+  return match === null ? null : match[1]!.replace(/<[^>]*>/g, '')
+}
+
+it('stream-progress 验收 18: the line writes only what changed, the restore link and the command note; reads, searches and commands are left to the groups', async () => {
+  const { RunEndCard } = await import(component)
+  const i18n = await createI18n('zh-CN', () => {})
+  const round = {
+    roundRunId: 'root',
+    runIds: ['root'],
+    endMessageId: null,
+    calls: [],
+    canRestore: true,
+    incompleteCoverage: false,
+    commandsWithoutSnapshot: false,
+  }
+  const render = (summary: TurnCustom['summary'], over: Partial<typeof round> = {}) => {
+    state.custom = {
+      turnId: 'end',
+      end: { runId: 'root', endReason: { code: 'completed' }, errorCode: null, retryOf: null },
+      ...(summary === undefined ? {} : { summary }),
+    }
+    state.data = {
+      ok: true,
+      status: 'tree',
+      incompleteRestores: [],
+      rounds: [{ ...round, ...over }],
+    }
+    return summaryLine(
+      renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(RunEndCard))),
+    )
+  }
+  const all = { read: 2, search: 1, write: 1, delete: 0, command: 3, online: 1, connector: 1 }
+  // Reads, searches, commands and one changed file: the line has the change and the restore link.
+  expect(render(all)).toBe('改了 1 个文件 · 可还原')
+  expect(render({ ...all, delete: 2 })).toBe('改了 1 个文件 · 删了 2 个文件 · 可还原')
+  // A delete alone still makes a line.
+  expect(render({ ...all, write: 0, delete: 1 }, { canRestore: false })).toBe('删了 1 个文件')
+  // Only commands, with no tree snapshot: the note alone.
+  const commands = { read: 0, search: 0, write: 0, delete: 0, command: 2, online: 0, connector: 0 }
+  expect(render(commands, { canRestore: false, commandsWithoutSnapshot: true })).toBe(
+    '命令的改动可能无法还原',
+  )
+  // None of the three: no line, however much was read, searched or run.
+  expect(render({ ...all, write: 0 }, { canRestore: false })).toBeNull()
+})

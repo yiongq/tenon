@@ -1138,3 +1138,17 @@ owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 
 - 测试改动：apps/desktop/e2e/write-card.spec.ts · 「presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that deletes a file…」 · 进卡路径改用 helper；删去「从组行 Tab 进卡也落在拒绝」这一条（卡不在组行之后了，那条路径不再存在），从输入框进卡落在拒绝的断言保留
 - 测试改动：apps/desktop/e2e/subagent.spec.ts · 「presentation-r1 验收 4: a subtask card keeps its object when collapsed…」 · 组里的卡和排队行 1 改断卡在 `composer-card` 里、组里 0 张、没有排队行（验收 12、13）；重启后同样在 `composer-card` 里
 - 测试改动：apps/desktop/e2e/inspector-release.spec.ts · 「06 验收 27: a blocked command is allowed once from its receipt…」 · 卡从重试那组里找改成从 `composer-card` 里找
+
+## 第 6 步 · 结算行只写改动 · 2026-12-14
+
+- 做了：`runtime/thread-model.ts` 加 `changesOf`（一轮的计数只取改文件、删文件，两样都是 0 时为空）；`RunEndCard` 的 `SummaryLine` 只写这两样，后面照旧接 05 的「可还原」与「命令的改动可能无法还原」，三样都没有时不出。`summarizeCalls` 的计数没改（数据来源保留，子会话照旧并进来），读、查找、命令、联网、连接器只在组小结里写（第 2、3 步已做）。
+- 测试：`test/renderer-snapshot-views.test.ts` 加验收 18（有读、查找、命令和一次改文件时只写「改了 1 个文件 · 可还原」；改加删；只删；只跑命令没快照只写命令附注；三样都没有时不出）。本地 5 个快速突变，「只删时不出」那个先存活，补「只删也出」一条后杀死。
+- 测试改动：apps/desktop/test/renderer-thread-model.test.ts · 「presentation-r1 验收 7: counts by kind…」改名「…and the line reads 改了 2 个文件 (stream-progress 验收 18)」 · 计数断言不变；结算行文字从「读了 1 个文件 · 改了 2 个文件 · 运行了 2 条命令 · 联网 1 次」改成只写改动「改了 2 个文件」（两种语言）
+- 测试改动：apps/desktop/test/renderer-thread-model.test.ts · 「presentation-r1 验收 7: no zero part…」改名加「with nothing changed there is no line」 · 只有命令、只有查找联网连接器的两轮，计数断言保留（查找、联网、连接器改用 `toMatchObject` 断计数），结算行文字从各类计数改成空（不出行）
+- 测试改动：apps/desktop/e2e/run-end.spec.ts · 「the step limit ends the Run on 「继续」…」 · 只读的轮不再有结算行：两处「读了 1 个文件」改断没有结算行；「结算行挪到最后一个 Run 下」这一条随之删去（挪行的规则仍由 renderer-thread-model 的 summaryBefore 用例测），读的数已由同一用例里的组小结「读了 1 个文件，1 步没执行」断言
+- 测试改动：apps/desktop/e2e/tools.spec.ts · 「a round with one approval shows one summary line…」改名「…that only reads shows no summary line; its group counts both Runs…」 · 「Read 4 files」从结算行挪到组小结断言，结算行改断没有；「行在最后一条回复下」一条随之删去
+- 测试改动：apps/desktop/e2e/write-card.spec.ts · 「a round with a write allowed and reads after it shows one summary line…」 · 结算行文字去掉「Read 3 files · 」
+- 测试改动：apps/desktop/e2e/subagent.spec.ts · 「presentation-r1 验收 7: a subtask’s Write is counted with the parent’s reads in one settlement line」改名「…counted on the parent’s settlement line (stream-progress 验收 18)」 · 结算行文字去掉「读了 1 个文件 · 」
+- 测试改动：apps/desktop/e2e/text-fit-02-rest.spec.ts · 「presentation-r1 验收 10: …the round’s line…」 · 那一轮只读：结算行的文字与单行不截断两条改断没有结算行（标题里的「the round’s line」没改，指的已是不存在的行，第 13 步清理时一并看）
+- 测试改动：apps/desktop/e2e/text-fit-r1.spec.ts · 「presentation-r1 验收 13: connector sentence, card and expanded consequence fit…」 · 只调连接器的轮没有结算行：结算行的适配检查改断没有
+- 测试改动：apps/desktop/e2e/text-fit-r1.spec.ts · 「…six summary counts and failure groups fit…」改名「…the settlement line and failure groups fit…」 · 六类计数的长文字改断只写「改了 1 个文件」；六类计数的适配改由同一用例里新加的组小结适配检查（收起时那一行，允许折行、不许截断）
