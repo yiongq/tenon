@@ -1177,3 +1177,805 @@ owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 
 
 - `docs/ux/components.md` §3：思考块、会话状态行、单工具回执行、连续只读折叠行、子任务行、内联审批卡（最小态、完整）、轮次结算行八行各加「2026-12-14 补」一段，文末「## 修订」加一行。只写这次做成的行为（步骤组、等待行与轮换词、卡在输入框上方一次一张、结算行只写改动、只有计数的小结折行），旧补记不动。
 - owner 2026-12-14：「是否不需要每盖一块就提pr 存一块内容一起发」「ci太卡进度了」。之后每步只在本地提交，第 10 步评审前一次推送，不再每步停下等 CI。
+
+## 评审 · 2026-12-14 · 审过 2c6f2beb
+结论：不通过    评审：对照 spec（Opus）、安全（Opus）、突变（Opus），回复原文里没有反驳者的核查结果；汇总评审 Opus 5.5（claude-opus-5-5）；增量：只看 ffca2c6f..2c6f2beb，第 4–9 步第一轮；本 PR 的评审记录已超过三条，owner 2026-12-14 已同意接着做后续步骤（见本文件「owner 定接着做第 4 步」那条）；不开自动合并：结论不通过，本仓库 PR 由 owner 合并
+突变：三个视角共出 68 个，编号接着 M112，三段编号不重叠，没有改号：对照 spec 20 个（M113–M132），安全 16 个（M133–M138、M140–M149，M139 没用；M137 是两处改动，只记结果不登记块，被 renderer-composer-card 验收 13 的两条杀死），突变 32 个（M153–M184），另有 1 个两处改动的检查（`CardSlot` 卡下加回 `QueuedRows`，被验收 13 的两条杀死）；首跑（相关测试）存活：对照 spec 5 个（M116、M125、M128、M131、M132），安全 3 个（M135、M145、M147），突变 7 个（M158、M164、M165、M167、M179、M180、M182）；再跑全量门禁 test（394 个文件、7200 条）仍存活的是 M125、M128、M132、M158、M164、M165、M167、M179、M182，安全在渲染端 60 个文件（1364 条）下 M135、M145、M147 仍存活；M180 判等价；M116、M131、M135、M147、M165、M182 读断言判只有 e2e 能拦，没实跑。处理：存活的分别进下面的发现（M132 进验收 12 一条，M158/M182 进轮换词显示计数一条，M125/M145/M164 进 `key` 一条，M128/M167 进分隔符一条，M135 进 `since` 一条，M165 进验收 23 与矩阵两条，M179 是突变视角删断言一条的旁证，M131 进既有问题）；块照三个视角原样追加 63 块（对照 spec 20、安全 15、突变 28；M137、M165、M179、M180、M182 和两处改动的检查没有块）；追加的块里 M125、M128、M145、M158、M164、M167 门禁 test 下存活，M116、M131、M132、M135、M147 门禁写 `test:e2e`（`.sdd/config.json` 的 gates 只有 install、test，M71、M77 当初因此撤销），再加上原文已找不到的 M57、M111，CI 的 mutants 重放在作者补测试或评审写「撤销突变」行之前会红；其中 M158、M164、M167 突变视角注明「补了 test 门禁能跑到的测试再登记」「不修就不登记，或登记后照 M68 的写法撤销」，这里照任务说明原样登记、没有撤销，与它的说明相反，同为「不修」建议的 M125、M128、M145 也一样，留给作者补测试或下一轮评审撤销；63 块的原文都对着 2c6f2beb 的文件内容核过，各正好出现一次（M57、M111 为 0 次）
+发现：
+- [blocker] PR #152 正文的 BEFORE/AFTER 还停在第 3 步。第 4–9 步改的界面都没写进去：卡挪到输入框上方且一次一张、轮换词、等待行、结算行只写改动。正文还把这些写成「没做的」。依据定级规矩「违反目标仓库的成文规则是 blocker」（对照 spec 视角报的） · 证据：AGENTS.md「Git」原文「For UI changes include a concise BEFORE/AFTER description in the PR.」；`gh pr view 152` 的正文写着「没做的…：轮换词（第 4、7 步）、卡挪到输入框上方与去掉审批排队行（第 5 步）、结算行（第 6 步）」，而 2c6f2beb 已经全做了 · 待处置：对照 spec 原写「交作者：合并前改 PR 正文，不用改代码」
+- [major] 验收 23 没有任何用例点名，也没标（人工）/（live）；验收矩阵这一行写的「stream-progress 验收 23: 卡内不变」在仓库里不存在（对照 spec、安全、突变三个视角都报，合成一条；三个视角都定 major，定级不分歧：对照 spec「依据底线：违反『每条验收有测试』（核心规则第 7 条）」，安全按通过标准第一条「每条验收都有测试（或标了（人工）/（live））」，突变「按评审规则『每条验收都有测试』是结论的硬条件，定 major」；突变这条原文还带着矩阵 14、20 两行，那一半另见下一条） · 证据：对照 spec：CI spec-check 日志里有「警 trace docs/features/stream-progress/spec.md: stream-progress 验收 23 没有用例点名，也没标（人工）/（live）」；在 apps/desktop/e2e 和 apps/desktop/test 下 grep「stream-progress 验收 23」，结果为 0。卡内断言其实还在（approval.spec、write-card.spec 里断标题、默认焦点、按键的那几条），log.md 也逐条记了「测试改动」，只是没有一条点名验收 23。安全：现状：验收矩阵这一行写「| 23 | 集成 | stream-progress 验收 23: 卡内不变 | test |」，仓库里没有叫这个名字的用例，也没有任何用例点名验收 23；实质我核过：增量里 e2e 对卡内各项（标题、对象行、③④⑤、按钮文字、按键）的断言值没有改，只改了找卡的位置。删掉的一条是 write-card「a Bash that deletes a file…」里的「从组行 Tab 进卡也落在拒绝」，log.md 记了理由。留下的「从输入框 Shift+Tab 进卡落在拒绝」那条，仍能拦住默认按钮改错；证据：CI run 49194022307（284be94a，生产代码与 2c6f2beb 相同）的 spec-check 输出：「警 trace docs/features/stream-progress/spec.md: stream-progress 验收 23 没有用例点名，也没标（人工）/（live）」。另外按矩阵里的名字 grep 测试目录，矩阵写的用例名大多不存在。突变：验收 23 没有用例点名，验收矩阵写的用例不存在：矩阵第 23 行写「集成 · stream-progress 验收 23: 卡内不变 · test」，仓库里没有这条用例；第 14 行写「集成 · stream-progress 验收 14: 换卡防抖 · test」、第 20 行写「集成 · stream-progress 验收 20: 减弱动效 · test」，实际只有 e2e 点名（`write-card.spec.ts`「…stream-progress 验收 13、14」、`chat-polish-thread.spec.ts`「stream-progress 验收 20…」），`test` 门禁拦不到；证据：CI run 49199591599 的 spec-check job（151356057568）日志「警 trace docs/features/stream-progress/spec.md: stream-progress 验收 23 没有用例点名，也没标（人工）/（live）」；`grep -rE "stream-progress 验收 ([0-9]+、)*23"` 在 `apps/desktop/test`、`apps/desktop/e2e` 下 0 条；突变 M165（`CardSlot` 把 `since={snapshot.pendingSince}` 改成 `since={0}`，防抖整个失效）在全量 `test` 门禁下存活，说明验收 14 在矩阵写的那一层没有拦截（读断言判断 `write-card.spec.ts` 那条用 MutationObserver 在新卡出现时立刻点击的 e2e 能拦，没在本机跑） · 待处置：对照 spec 原写「交作者：给这些卡内断言的用例点名验收 23；如果要改成（人工），须 owner 点名批准」；安全原写「交作者修。approval.spec、write-card.spec、subagent.spec 里断卡内标题、对象行、按钮文字、默认焦点的现有用例，在名字里点名验收 23，再改正矩阵这一行」；突变原写「给验收 23 一条点名的用例（或在原有卡内断言的用例标题里点名），矩阵 14、20 改成 e2e / `test:e2e` 的实际用例名」
+- [major] 作者写的验收矩阵与测试对不上：用例名多数不存在，14、20、29、30 只有 e2e 点名，矩阵却写「集成 / test」（对照 spec、安全两个视角各报一条建议，突变把 14、20 这一半并在上一条 major 里报，合成一条；定级不同：对照 spec、安全定建议，突变定 major；定级表里没有对应的行，取两边里高的，定 major） · 证据：对照 spec：13 个本轮验收里，12 行的「测试用例名」在仓库里不存在（只有「验收 13: 一次只出一张」能找到）；14、29、30 只有 e2e 用例，矩阵却写「集成 / test」；20 的验收原文就是 e2e，矩阵也写成 test（对照 spec 原注「无证据（不影响对错）」）。安全：验收矩阵的层和门禁写错了几行：14、20、29、30 写「集成 / test」，可实际只有 e2e 点名它们（14 在 write-card.spec，20 在 chat-polish-thread.spec，29、30 在 composer-card.spec）；证据：grep `stream-progress 验收 (14|20|29|30)`，只在 `apps/desktop/e2e/` 里有；这几条都有测试，只是矩阵写错，改矩阵就行。突变：第 14 行写「集成 · stream-progress 验收 14: 换卡防抖 · test」、第 20 行写「集成 · stream-progress 验收 20: 减弱动效 · test」，实际只有 e2e 点名，`test` 门禁拦不到；M165 在全量 `test` 门禁下存活（全文见上一条） · 待处置：对照 spec、安全原写「不修：只算建议」（按建议定级时写的）；突变原写「矩阵 14、20 改成 e2e / `test:e2e` 的实际用例名」
+- [major] 进行中的组行没有「一份不变的仅屏读状态词」。第 4 步起，组行没在跑工具时写轮换词，这个词直接成了按钮可读名的一部分，每 8 秒变一次。定级表没写到这种情形，按三级定为 major（实质的可访问性问题）（对照 spec 视角报的） · 证据：spec §步骤组「进行中」原文「屏读：状态词一份不变的仅屏读文字，秒数 `aria-hidden`，这一行不在 `aria-live` 区里」；对照代码 `StepGroup.tsx` → `GroupLine` 进行中分支画 `Word`，即 `<span data-testid="step-group-word">{useThinkingWord()}</span>`，没有 `aria-hidden`，这个文件里也没有任何 `sr-only`（grep 为空）。同一份 spec 下另外两处都照做了：等待行（`StatusLine.tsx`：`sr-only` 写「思考中…」，词 `aria-hidden`），单步在跑的行（`StepRow.tsx` 有 `sr-only` 的 `tool.running`）。也没有测试断言组行的屏读 · 待处置：对照 spec 原写「交作者：照等待行的做法改（加一份不变的 sr-only 状态词，轮换词 `aria-hidden`）并补单测；组行应该读什么如有疑问，交 owner」
+- [major] 验收 12「按钮常在、不论卡多高」测不住：M132 去掉 `[&>fieldset>*:last-child]:bottom-0` 以后，sticky 不再生效，按钮行跟着内容走，卡一高，初始位置就看不见按钮。依据：漏写 sticky 的偏移量是常见的 CSS 疏忽，它让验收 12 和「一直要成立的规矩」第 2 条不再成立，按底线定 major（对照 spec 视角报的） · 证据：M132 在相关测试和全量单元测试里都存活（单测只用正则断类名里有 `:sticky`）。e2e `composer-card.spec.ts` 的 `cardFits` 先执行 `element.scrollTop = element.scrollHeight`，然后才对按钮做 `elementFromPoint` 命中测试，只量了滚到底的位置；滚到底时，有没有 sticky 按钮都看得见，所以 e2e 也分不出来。这一半是读代码推断的，本机按规定不跑 Electron · 待处置：对照 spec 原写「交作者：在 scrollTop 为 0（卡刚出现）时先测按钮命中，再滚到底量内容末尾；补测后把 M132 登记为 test:e2e」
+- [major] 验收 22，以及 §步骤组「做完」的「一行放不下时只截这一段，后面的计数总看得见」，在「点名一步 + 几种结局」的小结上不成立；起因：CI 修复（284be94a）只把「只有计数」的小结改成了折行。log.md 那次记录明写「有参数段时照旧一行、只截参数」。带参数的小结仍是三段：`shrink-0 whitespace-pre` 的前缀、`min-w-0 truncate` 的参数、`shrink-0 whitespace-pre` 的计数（`StepRow.tsx` → `Pieces`，`StepGroup.tsx` → `GroupLine`）。计数段比栏宽还长时，参数先缩到 0 宽，计数段再溢出，被 `thread-viewport` 的 `overflow-x-hidden` 截掉；查重：上一轮的 M86 那条是外层 `min-w-0` 没测，已修 4f444fae，和这条不是同一处。text-fit-r1 的组小结适配检查只量了一个只有计数的小结，没有量带参数的。CI 当时在 1280 宽下量到只有计数的小结被截 208 px，和这里是同一种溢出；定级：定级表里没有「看得见」这一行。blocker 行「小结把……可能已执行……漏写」说的是小结里的字，这里字写进了 DOM、读屏也读得到，只是看不见，所以没取那一行。按底线「违反一条验收至少 major」定 major。如果汇总评审把「看不见」算作「漏写」，这条就升成 blocker；不靠「防谁」以外的前提：不需要用户点停止，这几种结局就能凑进一组。失败（输入不合法）、被拦（策略）、服务出错留下的未执行、Run 中断留下的可能已执行，都会这样来。失败与被拦的步数，模型还能影响（安全视角报的；只有一个视角报，没有定级分歧，汇总照它的定级 major，不改；安全问的「看不见」算不算定级表 blocker 行的「漏写」，汇总不替它定：那一行说的是小结写错或少写结局，这里字在 DOM 里、读屏读得到，按字面不落在那一行，留给 owner 定，owner 定算的话这条升 blocker） · 证据：做法：在 2c6f2beb 的临时 worktree 里，把 `/private/tmp/claude-501/s/697285414686/scratchpad/s10sec-probe/probe-append.ts` 接到 `apps/desktop/test/renderer-step-group.test.ts` 的一份拷贝末尾。这样用的是真组件 `StepGroup` 和真 locale，渲出静态标记。再用 `/private/tmp/claude-501/s/697285414686/scratchpad/s10sec-probe/layout.mjs` 在 headless Chromium 里排版。这是 Playwright 自带的 chromium_headless_shell，不是 Electron，要在沙箱外跑。排版时载入构建出的 `apps/desktop/out/renderer/assets/index-*.css`，套上 `thread-viewport` 的 `relative overflow-y-auto overflow-x-hidden px-6` 和列的 `mx-auto w-full max-w-[768px]`，量计数段的右缘；视口宽度：最小窗口 800 px，减去侧栏 `w-[264px]`（`Sidebar.tsx`），视口是 536 px，裁切边在视口右缘；主证据（en，四种结局，没有停止）：「Failed: Run pnpm test, 1 more step failed, 1 step blocked, 1 step not run, 1 step may have run」，计数段右缘 641 > 536。约 105 px 被截，「may have run」整段看不见。参数宽 0；命令 2000 字符、五种结局（多一种已停止）：en 右缘 760、zh 637，都被截；边缘值：zh 四种结局右缘 546 > 536，只超 10 px，会随字体变。探针载入的 CSS 字体栈首选 "Tenon Sans Latin"，我没确认它在 about:blank 页里加载上了，多半退到了 PingFang SC 或系统字体。另外也没套消息外层的边距；对照：只有三种结局时，536 内放得下。默认窗口 1280（视口 1016）下，各例都放得下；现有测试只断类名，量不到这种排布：`renderer-step-group.test.ts`「keeps a command’s text in its own cut piece…」断的是 `min-w-0 truncate` 和 `shrink-0 whitespace-pre` · 待处置：安全原写「交作者修。计数段放不下时也要看得见，例如带参数的小结也允许计数段折行，或者让计数段可缩、参数段先让。补测试的位置是 text-fit-r1：用 `expectWrappedUnclipped` 在 800×520 下量一条『Failed: Run …』加四种结局的组小结。『只有计数』那种折行 owner 已同意；带参数的这种要不要也折行，交 owner 一句话确认」
+- [major] 轮换词的「显示」计数没有任何测试能跑到：`ThinkingWord.tsx` → `useThinkingWord` 里 `useEffect(() => words.show(), [words])` 改成不返回清理函数（`useEffect(() => { words.show() }, [words])`，正常改代码时随手就会写出来的），单测和 e2e 都不红。后果：等待行或组行一旦出现过，`#shown` 只增不减，词在什么都不显示时照样每 8 秒换，重新出现时 8 秒也不从这次出现算起，违反验收 3「都不显示时不再换，下次出现时是预先选好的那个」与 §状态行「8 秒从这一次开始显示时算起」。定级：表里没有这一行，按底线（无心之失、让验收 3 不成立）定 major（突变视角报的；对照 spec 的 M116、安全的 M147 把这个 effect 整行删掉，登记为 test:e2e，没另报发现） · 证据：突变 M158 在全量门禁下存活（394 个文件、7200 条用例全绿）；原因是所有渲染测试都用 `renderToStaticMarkup`，effect 从不执行，`renderer-thinking-words.test.ts` 只测 `ThinkingWords` 类本身；e2e 里 `chat-polish-thread.spec.ts`「stream-progress 验收 3…」和 `message-craft.spec.ts`「stream-progress 验收 3: the wait line holds the rotating word…」只断显示时会换、等待行与组行同词，没有一条断「消失后不换、再出现时 8 秒重算」（读断言得出，e2e 没在本机跑）。连 effect 整行删掉（M182）单测也全绿，只有 e2e 的「8 秒后换成另一个」能拦 · 待处置：突变原写「补一条真挂载的测试（effect 会执行的渲染，或 e2e：等待行消失、过 8 秒以上、再出现，断第一个词就是消失时预选的那个，且 8 秒内不换）」
+- [major] 删掉的「从前面 Tab 进卡」断言，理由不成立，验收 23 要的「只改选择器」没做到：log.md 第 5 步的测试改动写「删去『从组行 Tab 进卡也落在拒绝』这一条（卡不在组行之后了，那条路径不再存在）」，approval.spec 两处也把「组行 Tab 进卡」换成「输入框 Shift+Tab 进卡」。但 `Thread.tsx` 里 `ComposerSlots` 仍在 `ThreadPrimitive.Viewport` 之后，按 DOM 顺序消息流里的组行等可聚焦元素都在卡之前，「从卡前面按 Tab 进卡」这条路径仍在（中间是否还隔着别的按钮没逐个核对，不影响这一点）；从前面进卡，先碰到的是「拒绝」（它在「允许」之前），正需要 `onFocus` 把焦点改落到「允许」。而 `ApprovalCard` 里「拒绝」在「允许」之前，从输入框 Shift+Tab 进普通卡，第一个碰到的就是「允许」，`onFocus` 的改落点逻辑（`into === preferred` 直接返回）根本没被执行；改后普通卡「从外面进卡落在允许」这一默认焦点规则已没有任何测试真正检验，只有撤不回的卡（Shift+Tab 先碰到「允许」、改落到「拒绝」）还测到。违反验收 23「原有测试里对这些的断言值不改，只改找卡的位置（选择器）」，按底线定 major（突变视角报的；对照 spec、安全在 tamper 一项里判这处删改理由站得住，没报发现） · 证据：规则原文是验收 23 的那句；代码是 `apps/desktop/src/renderer/src/components/thread/Thread.tsx` → `Thread`（`ComposerSlots` 在 viewport 之后）、`ApprovalCard.tsx` → `ApprovalCard`（`approval-deny` 在 `approval-allow` 之前、`onFocus` 的提前返回）、`write-card.spec.ts` 删去的「From the group's line, before it, too」三行与 `approval.spec.ts` 里换成 `tabIntoCardFromComposer` 的两处；辅助：突变 M179（普通卡不改落点）在单测下存活，`grep relatedTarget|onFocus|focus-visible apps/desktop/test` 只命中无关的 `renderer-clamp.test.ts`（M179 是专门构造的写法，只当旁证，不作这条的依据） · 待处置：突变原写「恢复『从卡前面 Tab 进卡落在允许（撤不回的落在拒绝）』的断言（从组行出发、按 Tab 直到焦点进卡），log.md 那行测试改动的理由改正」
+- [major] 两块已登记的突变在 2c6f2beb 上找不到原文，CI 的 mutants 重放会把它们记成「拦」：M57、M111（验收 31，`StepGroup.tsx` 里 `GroupCard` 的 `toolName={own ? …}`、`input={own ? …}`）随第 5 步删掉 `GroupCard` 而失效，没有「撤销突变」行。`.sdd/spec-check.py` → `mode_mutants` 遇到原文出现 0 次时 `ctx.add("mutants", …「突变 %s 过期：%s 里找不到原文片段；要评审追加一行「撤销突变 %s：理由」…」, tier="heavy")`，是拦不是警；mutants 是 `ci-ok` 的必需项，按底线定 major（突变视角报的） · 证据：脚本逐块统计 log.md 里未撤销的 53 块，在 2c6f2beb 上 M57、M111 的原文出现 0 次，其余 51 块都正好 1 次；同一改法打在新位置（M183，`ComposerSlots.tsx` → `CardSlot` 把 `own` 写死成 true，子任务卡问的变成父会话那次 Agent 调用）被 `renderer-composer-card.test.ts`「draws a subtask's card here too, about the subtask's own call」杀死。CI 的 mutants job（151353887750）在写这份回复时还在跑，实际输出待核 · 待处置：突变原写「log.md 加两行『撤销突变 M57/M111：原文随第 5 步删去的 `GroupCard` 消失；同一改法见 M183，单测杀死』」
+- [建议] 结算行只有「可还原」时开头多一个「 · 」：`RunEndCard.tsx` → `SummaryLine` 里「可还原」前的分隔符，若漏改回 `props.summary === null`，测试测不出（对照 spec 的 M128、突变的 M167 是同一改法，两个视角报，合成一条；两边都定建议，都按定级表「建议：间距、颜色…等观感」） · 证据：对照 spec：这一轮的三处同类替换里，只有这一处没测住。可以走到的输入：一轮只跑了命令、在整树快照下改了文件，`summary` 非空，write 和 delete 都是 0，`canRestore` 为真。这时应写「可还原」，突变后行首会多一个「 · 」；M128 全量单元测试存活；e2e 只按按钮名找「可还原」（restore.spec、approval-mode.spec），看不到前面的分隔符。突变：这种轮真实存在：命令拍了整树快照、改了文件时，`packages/kernel/src/loop/restore.ts` 给出 `canRestore: true`，而写、删计数为 0；M167 全量门禁下存活；`renderer-snapshot-views.test.ts` 验收 18 那条没有「写删为 0、`canRestore` 为 true」的例子，e2e 里也没有断「只有可还原」的整行文字（`grep` 只见按按钮名点击） · 不修：只算建议（对照 spec：补一例「只有命令 + canRestore」就能测住；突变：要堵就在验收 18 的用例里加一例「只有可还原」）
+- [建议] `CardSlot` 里 `ApprovalCard` 去掉 `key={pending.card.requestId}` 后没有测试红（对照 spec 的 M125、安全的 M145、突变的 M164 是同一改法，三个视角都报，合成一条；三个视角都定建议） · 证据：对照 spec：它不完全等价：`session-store.ts` → `refreshPending` 在 requestId 不同时，会把 pending 从卡 A 直接换成卡 B，中间不经过 null。这时 `ApprovalCard` 的 `showChange`（改动预览展开与否）会带到新卡上，违反 02 §最小审批卡「数据」所说的「新 requestId 是新卡」。答卡、取代、停止这几条常见路径都会先置 null 再换，所以只有窄路径能触发；M125 全量单元测试存活。安全：无心之失：是。挪代码时丢掉 `key` 很常见；e2e 拦不住：stale-card 那条 e2e 现在看不出 `key` 被删，原因正是这次新加的 `composerInput()?.focus()`，答完时焦点本来就被挪进输入框。这是读测试得出的，本机没跑 e2e；哪条验收因此不成立：我判没有。允许或拒绝成功后，store 先置 `pending: null`（`session-store.ts` → `respond`），卡会卸载重挂。只有 `stale`（同一次调用重判出新卡）这条路，新卡直接换掉旧卡，带过来的只有 ApprovalCard 里的 `showChange` 和 `ClampedPre` 的展开状态。连接器卡的参数从一开始就展开、没有开合钮，所以带过来的状态只会让用户在旧卡上展开过的改动预览保持展开：只多显示，不会藏。焦点、按键、防抖不受影响。所以不违反 02「数据」的本意，也不违反验收 23、规矩 1，按存活突变不破验收定建议；补测的办法：在 `renderer-composer-card.test.ts` 的 mock 里记挂载次数，换 requestId 时断言重新挂载；存活突变 M145。突变：改动前 e2e「a stale answer's new card…」靠「旧卡的允许焦点不带到新卡」能间接拦到；现在 `onRespond` 先把焦点挪到输入框，这条已拦不到；剩下的后果是 ⑤ 改动预览的展开状态（`showChange`）会从上一张卡带到下一张。要两张都带改动预览、用户点过展开才看得出，没有逐字违反哪条验收的直接证据，记建议；M164 全量门禁下存活 · 不修：只算建议
+- [建议] M135 在单测层存活：`since={snapshot.pendingSince}` 改成 `since={0}`，防抖就失效了。`renderer-composer-card.test.ts` 里的卡是 mock，没断 `since`。按读测试判断，e2e 会红：approval.spec「stream-progress 验收 13…」在卡一出现就点「允许」，并断言卡还在。本机没跑 e2e。mock 已经抓到了 props，补一句「`since` 等于 `pendingSince`」的断言，单测层就能拦住（安全视角报的；同一改法是突变视角的 M165，突变把它作为验收 23 与矩阵两条的证据，没另报） · 证据：存活突变 M135（单测层） · 不修：只算建议
+- [建议] 验收 21 写「`StatusLine` 旧的五句话术键删掉、不再被引用」，`status.thinking` 是旧五句之一，现在留作等待行的屏读词。作者在 log.md 第 7 步记录里写了理由。spec 同时要求屏读「思考中」，两条放在一起读说得通；但字面上没做到「五句都删」，可以换一个专用键，或请 owner 认一句（对照 spec 视角报的；突变视角在「其余核对」里判不算违反） · 无证据 · 不修：只算建议
+- [建议] 两处注释已过时：`ApprovalCard.tsx` → `ApprovalCard` 的文档注释仍写「under the tool row it belongs to, never pinned above the composer」；`ToolRow.tsx` → `ToolRow` 里 `queuedBehindCard` 上方仍写「it is the queued row under that card」（突变视角报的） · 无证据（只是注释） · 不修：只算建议
+既有问题：
+- [既有] `apps/desktop/test/theme-css.test.ts` 用来断减弱动效的正则会跨块匹配：`@media (prefers-reduced-motion…) {[\s\S]*?.animate-ebb[\s\S]*?animation: none` 能一路匹配到后面的 `[data-reduce-motion] .animate-ebb`。所以从媒体查询块里删掉 `.animate-ebb`（M131），单测仍绿。本 PR 的验收 20 e2e（chat-polish-thread，读计算后的 `animation-name`）在 CI 上能拦住它（对照 spec 视角报的） · 证据：在 14879c9（dev）的 theme.css 上打同样的突变，用 node 复跑这条正则，结果仍是 true；theme-css.test.ts 在本 PR 里没改过（最后一次改动是 aedb327c）
+
+### 突变 M113 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+    if (word !== prev) return word
+```
+改成：
+```
+    return word
+```
+
+### 突变 M114 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+    } else if (this.#shown === 1) {
+      this.#schedule()
+```
+改成：
+```
+    } else {
+      this.#schedule()
+```
+
+### 突变 M115 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+    this.#turn = null
+    this.#next()
+```
+改成：
+```
+    this.#turn = null
+```
+
+### 突变 M116 · stream-progress 验收 3 · 门禁 test:e2e
+文件：apps/desktop/src/renderer/src/components/thread/ThinkingWord.tsx
+原文：
+```
+  useEffect(() => words.show(), [words])
+```
+改成：
+```
+```
+
+### 突变 M117 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+  return null
+}
+
+/** The rotating word
+```
+改成：
+```
+  return [{ text: t('status.thinking'), param: false }]
+}
+
+/** The rotating word
+```
+
+### 突变 M118 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StatusLine.tsx
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```
+groups.some((group) => group.state !== 'done')
+```
+改成：
+```
+groups.some((group) => group.state === 'running')
+```
+
+### 突变 M119 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/status-line.ts
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```
+if (last?.role !== 'assistant' || last.status !== 'running') return true
+```
+改成：
+```
+if (last?.role !== 'assistant') return true
+```
+
+### 突变 M120 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/status-line.ts
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```
+return elapsed >= SECONDS_FROM_S ? elapsed : null
+```
+改成：
+```
+return elapsed > SECONDS_FROM_S ? elapsed : null
+```
+
+### 突变 M121 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StatusLine.tsx
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```
+        <span aria-hidden data-testid="status-phrase">
+```
+改成：
+```
+        <span data-testid="status-phrase">
+```
+
+### 突变 M122 · stream-progress 验收 28 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+          void store.respond(decision)
+          composerInput()?.focus()
+```
+改成：
+```
+          void store.respond(decision)
+```
+
+### 突变 M123 · stream-progress 验收 27 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/composer-slots.ts
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+  if (waiting !== null) return { kind: waiting } as const
+```
+改成：
+```
+  if (waiting === 'question') return { kind: waiting } as const
+```
+
+### 突变 M124 · stream-progress 验收 12 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+flex max-h-[50vh] min-h-0 flex-col overflow-y-auto rounded-md
+```
+改成：
+```
+flex max-h-[50vh] min-h-0 flex-col rounded-md
+```
+
+### 突变 M125 · stream-progress 验收 14 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+原文：
+```
+        key={pending.card.requestId}
+        pending={pending}
+        since={snapshot.pendingSince}
+```
+改成：
+```
+        pending={pending}
+        since={snapshot.pendingSince}
+```
+
+### 突变 M126 · stream-progress 验收 13 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+  if (pending?.waitKind === 'approval') return <CardSlot />
+```
+改成：
+```
+```
+
+### 突变 M127 · stream-progress 验收 18 · 门禁 test
+文件：apps/desktop/src/renderer/src/runtime/thread-model.ts
+测试：apps/desktop/test/renderer-snapshot-views.test.ts
+原文：
+```
+if (summary === null || (summary.write === 0 && summary.delete === 0)) return null
+```
+改成：
+```
+if (summary === null || summary.write === 0) return null
+```
+
+### 突变 M128 · stream-progress 验收 18 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RunEndCard.tsx
+原文：
+```
+            {changes === null ? null : t('summary.separator')}
+            {link}
+```
+改成：
+```
+            {props.summary === null ? null : t('summary.separator')}
+            {link}
+```
+
+### 突变 M129 · stream-progress 验收 22 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+      {pieces.some((piece) => piece.param) ? (
+```
+改成：
+```
+      {pieces.length > 0 ? (
+```
+
+### 突变 M130 · stream-progress 验收 21 · 门禁 test
+文件：apps/desktop/src/i18n/locales/en/common.json
+测试：apps/desktop/test/stream-progress-copy.test.ts
+原文：
+```
+    "14": "Wondering",
+    "15": "Unpacking"
+```
+改成：
+```
+    "14": "Wondering",
+    "15": "Wondering"
+```
+
+### 突变 M131 · stream-progress 验收 20 · 门禁 test:e2e
+文件：apps/desktop/src/styles/theme.css
+原文：
+```
+@media (prefers-reduced-motion: reduce) {
+  .animate-ebb,
+  [data-sd-animate],
+```
+改成：
+```
+@media (prefers-reduced-motion: reduce) {
+  [data-sd-animate],
+```
+
+### 突变 M132 · stream-progress 验收 12 · 门禁 test:e2e
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+原文：
+```
+[&>fieldset>*:last-child]:sticky [&>fieldset>*:last-child]:bottom-0 
+```
+改成：
+```
+[&>fieldset>*:last-child]:sticky 
+```
+
+### 突变 M133 · stream-progress 验收 27 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/composer-slots.ts
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```ts
+  if (waiting !== null) return { kind: waiting } as const
+```
+改成：
+```ts
+  if (waiting === 'question') return { kind: waiting } as const
+```
+
+### 突变 M134 · stream-progress 验收 12 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```ts
+[&>fieldset>*:last-child]:sticky [&>fieldset>*:last-child]:bottom-0
+```
+改成：
+```ts
+[&>fieldset>*:last-child]:bottom-0
+```
+
+### 突变 M135 · stream-progress 验收 14 · 门禁 test:e2e
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+原文：
+```ts
+        since={snapshot.pendingSince}
+```
+改成：
+```ts
+        since={0}
+```
+
+### 突变 M136 · stream-progress 验收 28 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```ts
+          void store.respond(decision)
+          composerInput()?.focus()
+```
+改成：
+```ts
+          void store.respond(decision)
+```
+
+### 突变 M138 · stream-progress 验收 22 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```ts
+{pieces.some((piece) => piece.param) ? (
+```
+改成：
+```ts
+{pieces.every((piece) => piece.param) ? (
+```
+
+### 突变 M140 · stream-progress 验收 18 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RunEndCard.tsx
+测试：apps/desktop/test/renderer-snapshot-views.test.ts
+原文：
+```ts
+if (changes === null && notes.link === null && !notes.command) return null
+```
+改成：
+```ts
+if (changes === null && notes.link === null) return null
+```
+
+### 突变 M141 · stream-progress 验收 18 · 门禁 test
+文件：apps/desktop/src/renderer/src/runtime/thread-model.ts
+测试：apps/desktop/test/renderer-snapshot-views.test.ts
+原文：
+```ts
+if (summary === null || (summary.write === 0 && summary.delete === 0)) return null
+```
+改成：
+```ts
+if (summary === null || summary.write === 0) return null
+```
+
+### 突变 M142 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```ts
+    this.#turn = null
+    this.#next()
+```
+改成：
+```ts
+    this.#turn = null
+```
+
+### 突变 M143 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```ts
+{pieces === null ? <Word /> : <Pieces pieces={pieces} />}
+```
+改成：
+```ts
+{pieces === null ? <span data-testid="step-group-word">{t('status.thinking')}</span> : <Pieces pieces={pieces} />}
+```
+
+### 突变 M144 · stream-progress 验收 21 · 门禁 test
+文件：apps/desktop/src/i18n/locales/en/common.json
+测试：apps/desktop/test/stream-progress-copy.test.ts
+原文：
+```json
+"2": "Reasoning",
+```
+改成：
+```json
+"2": "Modeling",
+```
+
+### 突变 M145 · stream-progress 验收 23 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+原文：
+```ts
+        key={pending.card.requestId}
+        pending={pending}
+```
+改成：
+```ts
+        pending={pending}
+```
+
+### 突变 M146 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StatusLine.tsx
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```ts
+<span aria-hidden data-testid="status-phrase">
+```
+改成：
+```ts
+<span data-testid="status-phrase">
+```
+
+### 突变 M147 · stream-progress 验收 3 · 门禁 test:e2e
+文件：apps/desktop/src/renderer/src/components/thread/ThinkingWord.tsx
+原文：
+```ts
+  useEffect(() => words.show(), [words])
+  const word = useSyncExternalStore(words.subscribe, words.word, words.word)
+```
+改成：
+```ts
+  const word = useSyncExternalStore(words.subscribe, words.word, words.word)
+```
+
+### 突变 M148 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/status-line.ts
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```ts
+return elapsed >= SECONDS_FROM_S ? elapsed : null
+```
+改成：
+```ts
+return elapsed > SECONDS_FROM_S ? elapsed : null
+```
+
+### 突变 M149 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```ts
+    if (word !== prev) return word
+```
+改成：
+```ts
+    return word
+```
+
+### 突变 M153 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/status-line.ts
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```
+if (last?.role !== 'assistant' || last.status !== 'running') return true
+```
+改成：
+```
+if (last?.role !== 'assistant') return true
+```
+
+### 突变 M154 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/status-line.ts
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```
+return elapsed >= SECONDS_FROM_S ? elapsed : null
+```
+改成：
+```
+return elapsed > SECONDS_FROM_S ? elapsed : null
+```
+
+### 突变 M155 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+    } else if (this.#shown === 1) {
+```
+改成：
+```
+    }
+    if (this.#shown === 1) {
+```
+
+### 突变 M156 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+    this.#turn = null
+    this.#next()
+```
+改成：
+```
+    this.#turn = null
+```
+
+### 突变 M157 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+      if (gone) return
+      gone = true
+```
+改成：
+```
+      gone = true
+```
+
+### 突变 M158 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/ThinkingWord.tsx
+原文：
+```
+useEffect(() => words.show(), [words])
+```
+改成：
+```
+useEffect(() => {
+    words.show()
+  }, [words])
+```
+（存活，全量门禁 394 文件 7200 条全绿；e2e 读断言也拦不到）
+
+### 突变 M159 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+    if (this.#turn !== null) clearTimeout(this.#turn)
+```
+改成：
+```
+    void this.#turn
+```
+
+### 突变 M160 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StatusLine.tsx
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```
+if (groups.some((group) => group.state !== 'done')) return null
+```
+改成：
+```
+if (groups.some((group) => group.state === 'running')) return null
+```
+
+### 突变 M161 · stream-progress 验收 28 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+          void store.respond(decision)
+          composerInput()?.focus()
+```
+改成：
+```
+          void store.respond(decision)
+```
+
+### 突变 M162 · stream-progress 验收 12 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+ [&>fieldset>*:last-child]:sticky [&>fieldset>*:last-child]:bottom-0 [&>fieldset>*:last-child]:bg-surface-1
+```
+改成：
+```
+ [&>fieldset>*:last-child]:bg-surface-1
+```
+
+### 突变 M163 · stream-progress 验收 27 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/composer-slots.ts
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+if (waiting !== null) return { kind: waiting } as const
+```
+改成：
+```
+if (waiting === 'question') return { kind: waiting } as const
+```
+
+### 突变 M164 · stream-progress 验收 23 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+原文：
+```
+      <ApprovalCard
+        key={pending.card.requestId}
+```
+改成：
+```
+      <ApprovalCard
+```
+（存活，全量门禁全绿）
+
+### 突变 M166 · stream-progress 验收 18 · 门禁 test
+文件：apps/desktop/src/renderer/src/runtime/thread-model.ts
+测试：apps/desktop/test/renderer-snapshot-views.test.ts
+原文：
+```
+if (summary === null || (summary.write === 0 && summary.delete === 0)) return null
+```
+改成：
+```
+if (summary === null || summary.write === 0) return null
+```
+
+### 突变 M167 · stream-progress 验收 18 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RunEndCard.tsx
+原文：
+```
+            {changes === null ? null : t('summary.separator')}
+```
+改成：
+```
+            {props.summary === null ? null : t('summary.separator')}
+```
+（存活，全量门禁全绿；只算建议，见发现）
+
+### 突变 M168 · stream-progress 验收 18 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RunEndCard.tsx
+测试：apps/desktop/test/renderer-snapshot-views.test.ts
+原文：
+```
+            {changes === null && notes.link === null ? null : t('summary.separator')}
+```
+改成：
+```
+            {props.summary === null && notes.link === null ? null : t('summary.separator')}
+```
+
+### 突变 M169 · stream-progress 验收 22 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+{pieces.some((piece) => piece.param) ? (
+```
+改成：
+```
+{!pieces.some((piece) => piece.param) ? (
+```
+
+### 突变 M170 · stream-progress 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+{pieces === null ? <Word /> : <Pieces pieces={pieces} />}
+```
+改成：
+```
+{pieces === null ? t('status.thinking') : <Pieces pieces={pieces} />}
+```
+
+### 突变 M171 · stream-progress 验收 21 · 门禁 test
+文件：apps/desktop/src/i18n/locales/en/common.json
+测试：apps/desktop/test/stream-progress-copy.test.ts
+原文：
+```
+    "15": "Unpacking"
+```
+改成：
+```
+    "15": "Thinking"
+```
+
+### 突变 M172 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StatusLine.tsx
+测试：apps/desktop/test/renderer-status-line.test.ts
+原文：
+```
+<span className="sr-only">{t('status.thinking')}</span>
+```
+改成：
+```
+<span className="sr-only">{word}</span>
+```
+
+### 突变 M173 · stream-progress 验收 27 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+      <SlotContent />
+      <ComposerBanner />
+```
+改成：
+```
+      <ComposerBanner />
+      <SlotContent />
+```
+
+### 突变 M174 · stream-progress 验收 18 · 门禁 test
+文件：apps/desktop/src/renderer/src/runtime/thread-model.ts
+测试：apps/desktop/test/renderer-snapshot-views.test.ts
+原文：
+```
+return { write: summary.write, delete: summary.delete }
+```
+改成：
+```
+return { delete: summary.delete, write: summary.write }
+```
+
+### 突变 M175 · stream-progress 验收 23 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+        input={asked.input}
+```
+改成：
+```
+        input={{}}
+```
+
+### 突变 M176 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+const word = Math.floor(random() * THINKING_WORD_COUNT)
+```
+改成：
+```
+const word = Math.round(random() * THINKING_WORD_COUNT)
+```
+
+### 突变 M177 · stream-progress 验收 12 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+  if (pending?.waitKind === 'approval') return <CardSlot />
+```
+改成：
+```
+  if (pending?.waitKind === 'approval') return null
+```
+
+### 突变 M178 · stream-progress 验收 12 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+      className="flex max-h-[50vh] min-h-0
+```
+改成：
+```
+      className="flex max-h-[80vh] min-h-0
+```
+
+### 突变 M181 · stream-progress 验收 20 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+      data-testid="step-group-dot"
+      className="size-1.5 shrink-0 rounded-pill bg-text-muted animate-ebb"
+```
+改成：
+```
+      data-testid="step-group-dot"
+      className="size-1.5 shrink-0 rounded-pill bg-text-muted animate-pulse"
+```
+
+### 突变 M183 · stream-progress 验收 31 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+  const own = pending.card.sessionId === store.sessionId
+```
+改成：
+```
+  const own = true
+```
+
+### 突变 M184 · stream-progress 验收 11 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-tool-row.test.ts
+原文：
+```
+return approval !== undefined && (approval.outcome === 'allowed' || approval.outcome === 'denied')
+```
+改成：
+```
+return approval !== undefined && approval.outcome === 'allowed'
+```
