@@ -2142,3 +2142,11 @@ return approval !== undefined && approval.outcome === 'allowed'
   - 26（人工）：见「走查 · 2026-12-14（plan 第 11 步，验收 26）」，owner 逐站答「对」。
 - 全量：Linux e2e 五片合计 360 expected、0 unexpected、0 flaky、6 skipped；macOS e2e 16 expected、0 unexpected；vitest 7361 例，7204 passed、0 failed、157 pending；macOS vitest 401 例，384 passed、0 failed、17 pending。
 - 这一步只核到「每条验收有点名用例且在 CI 上通过」。断言空不空由第 10 步的三视角评审读过；已知的一处是验收 22 那条用例里「工具行不折行」一句恒真（审过 e00a2415 的建议），同一用例其余断言仍守着计数在参数元素之外，留到下次有代码改动、再评审时一起改。
+
+## 清理 · 2026-12-14（第 13 步）
+
+- 查过、不用清的：本 PR 对 dev 的差异里，`apps/`、`packages/` 没有新加的 `console.log`、`debugger`、`TODO`、`FIXME`、`.only(`、`.skip(`；改动都在 `apps/desktop/src`、`test`、`e2e` 与 `docs/` 下。`research/grouping-orders.mjs` 是第 1 步要求放在这里的分组小程序，留着。走查脚本、录像与截图在本机 `.sdd/local/walkthrough/stream-progress/`，不进仓库；第 12 步下载到 `reports/` 的 CI 报告已删。
+- plan 第 3 步一直没打勾：「第 3 步首轮评审的处置」与随后两轮复审（审过 a41c2284、ffca2c6f）已经做完，这一步补勾。
+- 没动、等 owner 定的代码清理（审过 e00a2415 之后只许改 log.md、plan.md，改代码要再评审一轮，本 PR 评审已超三轮）：
+  - 本 PR 新加、却只在本文件里用的 5 个 `export`：`StepGroup.tsx` 的 `StepGroupsValue`、`StepRow.tsx` 的 `answeredOf` 与 `closureKeyOf`、`ToolRow.tsx` 的 `QueuedRows`、`lib/status-line.ts` 的 `WaitingLineInput`。去掉 `export` 不改行为。
+  - 验收 22 用例里恒真的那句断言（审过 e00a2415 的建议）。
