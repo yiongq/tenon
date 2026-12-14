@@ -2150,3 +2150,8 @@ return approval !== undefined && approval.outcome === 'allowed'
 - 没动、等 owner 定的代码清理（审过 e00a2415 之后只许改 log.md、plan.md，改代码要再评审一轮，本 PR 评审已超三轮）：
   - 本 PR 新加、却只在本文件里用的 5 个 `export`：`StepGroup.tsx` 的 `StepGroupsValue`、`StepRow.tsx` 的 `answeredOf` 与 `closureKeyOf`、`ToolRow.tsx` 的 `QueuedRows`、`lib/status-line.ts` 的 `WaitingLineInput`。去掉 `export` 不改行为。
   - 验收 22 用例里恒真的那句断言（审过 e00a2415 的建议）。
+
+## owner 回复 · 2026-12-14 · 第 13 步的代码清理
+
+- 问：去掉 5 个只在本文件用的 `export`、改实验收 22 那句恒真的断言，现在改（要再评审一轮）还是留到下次动这块代码时？（plan「需要你」第 7 条）
+- owner 回复：「留着」（2026-12-14，Claude Code 对话）。本 PR 不改，两处留到下次改这块代码时一起改、一起评审。
