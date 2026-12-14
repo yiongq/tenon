@@ -1106,7 +1106,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 5 | `07`（目录待起草） | 扩展层、MCP Apps 和 Artifacts | 规划中 | Skills、Plugins 和 Connectors 复用已有权限与 OAuth |
 | 6 | 待起草 | 聊天体验、记忆、知识库和 Research | 规划中 | Research 有单次预算上限 |
 | 6（原 4d） | [session-basics](../features/session-basics/spec.md) | 会话与基础可用：侧栏置顶与最近、全部会话页（搜标题、多选）、改名、置顶、未读、归档、真删除、历史上翻、出错不白屏 | implemented | 2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份 |
-| 6 | [stream-progress](../features/stream-progress/spec.md) | 消息流与任务进度：步骤组（进行中一行、做完一行小结、点开看每步），审批卡挪到输入框上方、一次一张、答完即消失 | ready | 2026-12-11 owner：卡的位置照对话页实拍，授权信息挪进详情（stream-progress D5、D6）；2026-12-12 owner：一次一张、后面的不显示（D7） |
+| 6 | [stream-progress](../features/stream-progress/spec.md) | 消息流与任务进度：步骤组（进行中一行、做完一行小结、点开看每步），审批卡挪到输入框上方、一次一张、答完即消失 | implemented | 2026-12-11 owner：卡的位置照对话页实拍，授权信息挪进详情（stream-progress D5、D6）；2026-12-12 owner：一次一张、后面的不显示（D7） |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
 | 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | implemented | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
@@ -1120,6 +1120,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 - [06-approval-modes](06-approval-modes/spec.md)：覆盖写类命令进「撤不回」模式表、`>` 重定向在自动档里照问（原「命令的『撤不回』模式表不认覆盖写类」一行，06 D2、D3）；Delete 的审批卡标题改成「删除这个文件？」（原「Delete 的审批卡标题」一行）
 - [05-file-bridge](05-file-bridge/spec.md)：文件工具认沙箱的凭据清单与会被自动执行的位置（原「文件工具不认沙箱的凭据清单」一行）；收起的工具行给完成但出错的调用加失败标记（原「执行失败的工具调用收起后和成功的长得一样」一行，05 D38）
 - [session-basics](../features/session-basics/spec.md)：会话列表（原「没有会话列表，点『新对话』后旧会话在界面上回不去」一行）；渲染层错误边界（原「渲染层没有错误边界，一处异常整窗白屏」一行）
+- [stream-progress](../features/stream-progress/spec.md)：按文件夹授权另写 heavy spec（开放问题 1）；提问卡挪进消息流、输入框占位改「或者直接回复…」（开放问题 2）；等待圆点原型是三个小点、代码是一个点，照原型改要新 spec；自动档提示放进档位菜单（归改档位菜单的 spec）；出卡时输入框能不能打字待核（归输入框 spec）；本 PR 新加的 5 个只在本文件用的 `export` 与验收 22 用例里恒真的那句断言，留到下次动这块代码时改（owner 2026-12-14「留着」）
 - 重试与长时间等待对用户不可见，半截回复消失后只剩「思考中…」，没有原因也没有计时 · lead · 待定 · 2026-10-22 外部调研（另记）
 - 单个长回合撑满上下文后，之后的消息接连溢出，最坏会话一直卡住（要修补 02） · lead · 待定 · 2026-10-22 外部调研（另记）
 - 模型请求不走系统代理与 `HTTPS_PROXY`，也不信任系统根证书；证书错误没有单独归类 · lead · 待定 · 2026-10-22 外部调研（另记）

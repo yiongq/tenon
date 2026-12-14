@@ -2155,3 +2155,17 @@ return approval !== undefined && approval.outcome === 'allowed'
 
 - 问：去掉 5 个只在本文件用的 `export`、改实验收 22 那句恒真的断言，现在改（要再评审一轮）还是留到下次动这块代码时？（plan「需要你」第 7 条）
 - owner 回复：「留着」（2026-12-14，Claude Code 对话）。本 PR 不改，两处留到下次改这块代码时一起改、一起评审。
+
+## owner 回复 · 2026-12-15 · 合并前的六条与 implemented
+
+owner 原话（2026-12-15，Claude Code 对话）：「stream-progress：规矩加令牌例外；排队行归第 5 步可以；进行中照 spec 写「运行 X · 12 秒」；首轮 blocker 知道了；验收 22 输出的制表符换行照原样；评审不再加轮；stream-progress 改 implemented」。逐条对应 plan「需要你」：
+
+1. 令牌例外：owner 同意 `--t-fill-warning` 留在 `src/styles/tokens.css`、`theme.css`（renderer 目录外）。spec 正文不改：评审之后 spec-check 只许改页头，owner 定「只记 log」，例外以这一条为准；spec §不变量「改动只在 `apps/desktop/src/renderer/` 下」读的时候带上这一条。
+2. 卡下的排队行归第 5 步：owner 过目，可以。
+3. 进行中那一行照 spec 写「运行 pnpm test · 12 秒」，代码就是这样，不改。原型那句「正在运行 pnpm test 12 秒」与 spec 不一致，原型那边改。
+4. 首轮 blocker：owner 知道了，回复行见下。
+5. 验收 22：工具输出里的制表符与换行照原样；上面的原话就是点名这份 spec 的回复（修订记录 2026-12-14 那一行记的是问题框的点选）。
+6. 评审已超三轮：owner 定不再加轮。
+7. Status：owner 批 implemented，页头记 Approved。
+
+- owner 回复：一条思考加一个工具调用的组，收起行漏写结局和「撤不回」 · 「首轮 blocker 知道了」
