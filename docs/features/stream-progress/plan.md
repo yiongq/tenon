@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 7 步做完（删旧话术键、文案覆盖测试，验收 21；log.md「第 7 步」）。e2e 在 CI 跑。spec-check 的 review 照旧拦到第 10 步的评审；PR 不合并，不影响。下一步第 8 步（e2e：live 与重启后重画，验收 11；长卡那半已在第 5 步做）。
-需要你：下面 5 条等 owner 回话（第 4–7 步照做，不等）。
+当前：第 8 步做完（验收 11 的 live 与重画对照 e2e；log.md「第 8 步」）。第 5–8 步的 e2e 都还没在 CI 上看结果。spec-check 的 review 照旧拦到第 10 步的评审；PR 不合并，不影响。下一步第 9 步（docs/ux/components.md 补记）。
+需要你：下面 5 条等 owner 回话（第 4–8 步照做，不等）。
 1. 「需要你处理」用的 `--t-fill-warning` 令牌加在了 `src/styles/tokens.css`、`theme.css`，在 renderer 目录外。spec 规矩原文「改动只在 `apps/desktop/src/renderer/` 下（含两份 locale）」。同意就把规矩改成「…（含两份 locale 与 `src/styles` 里设计系统已有的令牌）」，记一行修订；不同意就改用已有的 text-warning 颜色，和原型、设计系统不一致。请点名回「stream-progress 规矩加令牌例外」或「不加」。
 2. 第 3 步首轮评审曾交 owner 的「卡下的排队行归第 3 步还是第 5 步」：按 plan 第 5 步原文「去掉审批的 `QueuedRows`」归了第 5 步，第 5 步已删，请过目。
 3. 进行中那一行的写法。原型写「正在运行 pnpm test 12 秒」，spec §步骤组「进行中」写「运行 pnpm test · 12 秒」，用哪个。只动文案。
@@ -25,7 +25,7 @@
 - [x] 5. 审批卡挪进 `ComposerSlots`：一次一张、后面的不显示、高度上限与卡内滚动、与横幅和连接提示的先后、答完后焦点回输入框；去掉审批的 `QueuedRows`（提问的照旧）；卡组件内部不动；验收 12、13、14、23、27、28、29、30。测试改动要记：`e2e/approval.spec.ts`（「the batch’s later call waits as a queued row…」）、`e2e/write-card.spec.ts`、`e2e/subagent.spec.ts` 里断言 `approval-queued-row` 的用例改断「没有排队行、只有一张卡」，各记一行。
 - [x] 6. 结算行：`SummaryLine` 只留改动类、05 的「可还原」与命令附注（D2）；验收 18。测试改动要记：presentation-r1 验收 7 的结算行用例（读、查找、命令的数挪到组小结）。
 - [x] 7. 文案：两份 locale 加新键（进行中、小结各类与「N 步没做成 / 没执行」各项、「失败：」「没执行：」两种开头与「还有 N 步…」、「需要你处理」、「思考」、轮换词两份各 16 个），删 `StatusLine` 旧话术键；文案覆盖测试穷举；验收 21。
-- [ ] 8. e2e：live 与重启后重画同一段多步对话（验收 11），卡位置、800×520 下的长卡（验收 12）；在 CI 跑，不在本机起 Electron。
+- [x] 8. e2e：live 与重启后重画同一段多步对话（验收 11），卡位置、800×520 下的长卡（验收 12）；在 CI 跑，不在本机起 Electron。
 - [ ] 9. 文档：`docs/ux/components.md` 的思考块、会话状态行、单工具回执行、内联审批卡（两行）、轮次结算行、连续只读折叠行、子任务行各补一段带日期的补记，文末「## 修订」记一行；02、04、05、06、presentation-r1 页头的 `Changed by` 已在起草时加。
 - [ ] 10. 门禁与评审：format、lint、typecheck、相关 Vitest（`--maxWorkers=2`）、`python3 .sdd/spec-check.py`；heavy 多视角评审（对照 spec、安全、突变），记录进 log.md。
 - [ ] 11. 真窗口人工验收 26（macOS，独立配置目录，owner 在场并同意起应用）。
@@ -34,6 +34,8 @@
 - [ ] 14. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-14（第 8 步做完）：验收 11 的 e2e 在 `e2e/redraw-groups.spec.ts`，live 时取一遍、重启后取一遍，整体 `toEqual`；红了先看哪一项不同（组行、回执、行句、授权行），再对照 spec 的例外清单。下一步第 9 步，之后第 10 步评审前要先看 CI 上第 5–8 步的 e2e。
 
 2026-12-14（第 7 步做完）：新键在第 2–4 步已加，这一步只删了 `status` 下七个旧键，覆盖测试在 `test/stream-progress-copy.test.ts`，从 `KINDS`、`NOT_DONE`、`DONE_KEY`、`THINKING_WORD_KEYS` 取值。`summary.read/search/command/online/connector` 仍被组小结用，留着。下一步第 8 步：验收 11（live 与重启后重画同一段多步对话）；验收 12 的长卡 e2e 已在第 5 步 `composer-card.spec.ts`。
 

@@ -1158,3 +1158,8 @@ owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 
 - 做了：新键（`step.*` 的完成、类别、开头、「还有 N 步」、各结局、「需要你处理」「可能已执行」，`thinkingWord.0–15`）在第 2–4 步已随功能加进两份 locale，这一步没再加键。删 `status` 下的旧话术 `thinking2–5`、`writing`、`working`、`elapsed`，只留屏读与思考块用的 `status.thinking`。`lib/step-groups.ts` 的 `KINDS`、`NOT_DONE` 与 `lib/step-words.ts` 的 `DONE_KEY` 改成导出，供覆盖测试从源头取值。
 - 测试：新 `test/stream-progress-copy.test.ts`（验收 21：按 `KINDS`、`NOT_DONE`、`DONE_KEY` 与轮换词键穷举，两份 locale 直接读原始词条，都有、不空、带数的格式化后有数；`step`、`thinkingWord` 两组中英文都不含「模型」「沙箱」「inspector」/ model、sandbox；轮换词各 16 个、不重复；`status` 只剩 `thinking`）。本地 4 个快速突变（加禁词、轮换词重复、结局词条置空、去掉计数）全杀。
 - 测试改动：apps/desktop/test/renderer-duration.test.ts · 「is what the thinking block and the status line say from a minute on」改名「is what the thinking block says from a minute on」 · `status.elapsed` 删了（§状态行取代五句话术，秒数改由 `formatDuration` 直接写在词后），删去它那一条断言；思考块两条不变
+
+## 第 8 步 · e2e · 2026-12-14
+
+- 做了：新 `e2e/redraw-groups.spec.ts`（验收 11）：一段任务会话，第一轮一组跨三条回复（读工作区文件、读外部文件经卡允许、读配置目录旁的文件被拦），正文后第二轮一组两次读；live 画完时把每组的状态、组行文字、组下回执、展开后各行句、各行详情里的授权行与结算行记下，重启后由 `session.messages` 重画再取一遍，要求完全相同。场景避开 spec 列出的各项例外（思考秒数、「继续」、调用正文调用、Run 中断、子任务、对话会话）。验收 12 的长卡、卡位置已在第 5 步 `e2e/composer-card.spec.ts`。
+- 只在 CI 跑，本机不起 Electron。
