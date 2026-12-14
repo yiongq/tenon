@@ -4,7 +4,13 @@ import type { Page } from '@playwright/test'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
-import { answeredLine, openStepGroups, openToolRow, rowOf } from './helpers/steps.js'
+import {
+  answeredLine,
+  openStepGroups,
+  openToolRow,
+  rowOf,
+  tabIntoCardFromComposer,
+} from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   bashCall,
@@ -92,10 +98,10 @@ test('a Write card outlives a restart as one card, and 「允许」 then writes 
   const second = await launchTenon({ userData, env: providerEnv(server.baseURL) })
   try {
     const { page } = second
-    // The same card, once, under the group that holds the call.
+    // The same card, once, above the composer as before the restart (stream-progress 验收 12).
     const group = page.getByTestId('step-group')
     await expect(group).toHaveAttribute('data-state', 'waiting')
-    const card = group.getByTestId('approval-card')
+    const card = page.getByTestId('composer-card').getByTestId('approval-card')
     await expect(page.getByTestId('approval-card')).toHaveCount(1)
     await expect(card).toHaveAttribute('data-request-id', requestId)
     expect(contentOf(file)).toBeNull()
@@ -137,7 +143,7 @@ test('a Write card outlives a restart as one card, and 「允许」 then writes 
   }
 })
 
-test('two writes in one reply: the second waits as a 「排队中」 row, then becomes a card whose first clicks are ignored (旧 20, acceptance 20)', async () => {
+test('two writes in one reply: the second waits unseen, then comes up as a card in the same place whose first clicks are ignored (旧 20, acceptance 20; stream-progress 验收 13、14)', async () => {
   const folders = makeFolderTree('two-writes', { 'ws/keep.txt': 'keep\n' })
   tree = folders
   const ws = join(folders.real, 'ws')
@@ -160,13 +166,12 @@ test('two writes in one reply: the second waits as a 「排队中」 row, then b
     await expect(card).toHaveCount(1)
     const first = await waitingApproval(page)
     expect(first.card.target).toEqual({ type: 'path', path: a })
-    // One row in the pending table; the second write is a queued row under the card, with nothing
-    // to answer, and no row of its own.
+    // One row in the pending table; the second write shows nowhere: no queued row, no row of its
+    // own, nothing to answer (stream-progress 验收 13).
     expect(await pendingRows(page)).toBe(1)
-    const queued = card.locator('..').getByTestId('approval-queued-row')
-    await expect(queued).toHaveCount(1)
-    await expect(queued).toHaveText(`${b}排队中`)
-    await expect(queued.locator('button')).toHaveCount(0)
+    await expect(page.getByTestId('approval-queued-row')).toHaveCount(0)
+    await expect(page.getByText(b)).toHaveCount(0)
+    const place = await page.getByTestId('composer-card').boundingBox()
     // The group draws one row, for the call the card is on.
     await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'waiting')
     await openStepGroups(page)
@@ -190,13 +195,16 @@ test('two writes in one reply: the second waits as a 「排队中」 row, then b
       }).observe(document.body, { childList: true, subtree: true })
     }, first.card.requestId)
     await card.getByTestId('approval-allow').click()
-    // a is written; b's card comes up under the group, a new requestId, and the click it got on
+    // a is written; b's card comes up where a's was, a new requestId, and the click it got on
     // arrival is ignored. The group's second row is b's, waiting.
     const rows = page.getByTestId('tool-row')
     const next = page.locator(
       `[data-testid="approval-card"]:not([data-request-id="${first.card.requestId}"])`,
     )
     await expect(next).toHaveCount(1)
+    const moved = await page.getByTestId('composer-card').boundingBox()
+    expect(moved?.x).toBe(place?.x)
+    expect((moved?.y ?? 0) + (moved?.height ?? 0)).toBe((place?.y ?? 0) + (place?.height ?? 0))
     await expect(rows).toHaveCount(2)
     await expect(rows.nth(1)).toHaveAttribute('data-status', 'waiting')
     await expect
@@ -225,7 +233,7 @@ test('two writes in one reply: the second waits as a 「排队中」 row, then b
   }
 })
 
-test('two writes in one reply: denying the first turns the stacked row 「未执行」, and neither file is written (旧 20)', async () => {
+test('two writes in one reply: denying the first turns the later call 「未执行」, and neither file is written (旧 20)', async () => {
   const folders = makeFolderTree('two-writes-deny', { 'ws/keep.txt': 'keep\n' })
   tree = folders
   const ws = join(folders.real, 'ws')
@@ -243,7 +251,7 @@ test('two writes in one reply: denying the first turns the stacked row 「未执
     await send(page, 'write a and b')
     const card = page.getByTestId('approval-card')
     await expect(card).toHaveCount(1)
-    await expect(card.locator('..').getByTestId('approval-queued-row')).toHaveText(`${b}排队中`)
+    await expect(page.getByTestId('approval-queued-row')).toHaveCount(0)
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await card.getByTestId('approval-deny').click()
 
@@ -321,7 +329,7 @@ test('presentation-r1 验收 3: a workspace Write card: the path, the change col
     const firstRequest = await card.getAttribute('data-request-id')
     await card.getByTestId('approval-allow').click()
     // The next Write of the same file runs without a card; the Edit of it asks (the grant is
-    // Write's, for this file). The three calls are one group, and the new card is under it.
+    // Write's, for this file). The three calls are one group, and the new card is above the composer.
     const edit = page.locator(
       `[data-testid="approval-card"]:not([data-request-id="${firstRequest ?? ''}"])`,
     )
@@ -402,20 +410,11 @@ test('presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that delete
     expect(pending.allowScope).toBe('once')
     expect(pending.card.target).toEqual({ type: 'command', command: 'rm a.txt', cwd: ws })
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    // Focus coming into the card from after it reaches 「允许」 first, and lands on 「拒绝」.
-    await page.getByTestId('composer-input').focus()
-    for (let step = 0; step < 12; step += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- one key at a time, until focus is in the card
-      await page.keyboard.press('Shift+Tab')
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      if (await card.evaluate((element) => element.contains(document.activeElement))) break
-    }
+    // Focus coming into the card from the message box under it reaches 「允许」 first, and lands
+    // on 「拒绝」.
+    await tabIntoCardFromComposer(page, card)
     await expect(card.getByTestId('approval-deny')).toBeFocused()
-    // From the group's line, before it, too.
     const first = await waitingKey()
-    await page.getByTestId('step-group-line').focus()
-    await page.keyboard.press('Tab')
-    await expect(card.getByTestId('approval-deny')).toBeFocused()
     // Moved inside the card, the focus stays on 「允许」; ⏎ there still denies.
     await page.keyboard.press('Tab')
     await expect(card.getByTestId('approval-allow')).toBeFocused()
@@ -458,9 +457,9 @@ test('presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that delete
       `已允许（只这一次） · 位于 ${ws}`,
     )
     const fourthRow = rowOf(page, fourth)
+    await expect(fourthRow).toHaveAttribute('data-status', 'waiting')
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    await fourthRow.getByTestId('tool-row-line').focus()
-    await page.keyboard.press('Tab')
+    await tabIntoCardFromComposer(page, card)
     await expect(card.getByTestId('approval-deny')).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(card.getByTestId('approval-allow')).toBeFocused()

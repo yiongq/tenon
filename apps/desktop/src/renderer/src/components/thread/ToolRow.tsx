@@ -24,7 +24,7 @@ import { hostOfUrl } from '@/lib/url-host'
 import { visible, visibleBlock } from '@/lib/visible'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import type { Answered, SessionSnapshot } from '@/runtime/session-store'
-import { ApprovalCard, ObjectLine, scopeKey } from './ApprovalCard'
+import { ObjectLine, scopeKey } from './ApprovalCard'
 import { AskSummaryCard } from './AskSummaryCard'
 import { useReleaseState, useReleaseStates } from './receipt-states'
 import type { ReleaseState } from './receipt-states'
@@ -48,12 +48,9 @@ export const BLOCK_CODES: ReadonlySet<string> = new Set([
  */
 export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
   const { t } = useTranslation()
-  const store = useSessionStore()
   const snapshot = useSessionSnapshot()
   const { servers } = useMcp()
   const [open, setOpen] = useState(false)
-  // Keep the live card's host when answering; persisted answers derive it from the URL.
-  const [answeredHost, setAnsweredHost] = useState<string | undefined>(undefined)
   const callKey = props.toolCallId
   const input = (props.args ?? {}) as Readonly<Record<string, unknown>>
   const outcome = (props.result ?? null) as ToolOutcomeViewContract | null
@@ -186,39 +183,11 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
           answered={answered}
           input={input}
           toolName={props.toolName}
-          host={answeredHost}
+          host={snapshot.answeredHosts.get(callKey)}
         />
       )}
       {summary === null ? null : <AskSummaryCard summary={summary} />}
       {asking ? <QueuedRows callKey={callKey} /> : null}
-      {pending === null ||
-      (pending.card.sessionId !== store.sessionId && snapshot.pendingCall === null) ? null : (
-        <>
-          {/* A new requestId is a new card (§最小审批卡「数据」): it mounts afresh, with no focus or
-              expanded change carried over from the card it replaced. */}
-          <ApprovalCard
-            key={pending.card.requestId}
-            pending={pending}
-            since={snapshot.pendingSince}
-            toolName={
-              pending.card.sessionId === store.sessionId
-                ? props.toolName
-                : (snapshot.pendingCall?.name ?? '')
-            }
-            input={
-              pending.card.sessionId === store.sessionId
-                ? input
-                : (snapshot.pendingCall?.input ?? {})
-            }
-            onRespond={(decision) => {
-              const host = pending.card.facts['host']
-              setAnsweredHost(typeof host === 'string' ? host : undefined)
-              void store.respond(decision)
-            }}
-          />
-          <QueuedRows callKey={pending.anchorCallKey} />
-        </>
-      )}
     </div>
   )
 }
@@ -646,7 +615,8 @@ export function AnsweredRow(props: {
 }
 
 /**
- * The batch's later calls, one queued row each, under the card or the waiting question's row; they
+ * The batch's later calls, one queued row each, under the waiting question's row (an approval card
+ * shows none: stream-progress §审批卡的位置与排队「后面的」); they
  * cannot be answered (F6).
  */
 export function QueuedRows(props: { readonly callKey: string }): JSX.Element | null {

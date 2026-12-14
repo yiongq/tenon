@@ -58,15 +58,19 @@ test('presentation-r1 验收 4: a subtask card keeps its object when collapsed (
       firstRequest = pending.card.requestId
       expect(pending.callKey).not.toBe(anchor)
       // The Agent call is the one waiting; the Read behind it is queued, so the group draws one row.
-      // The card hangs under the group that holds the Agent call, with the queued row under it.
+      // The card is above the composer, like any (stream-progress 验收 12、13); the queued Read shows
+      // nowhere.
       const group = first.page.getByTestId('step-group')
       await expect(group).toHaveAttribute('data-state', 'waiting')
       await openStepGroups(first.page)
       const parent = rowOf(first.page, anchor)
       await expect(parent.getByTestId('tool-row-line')).toContainText('Prepare project notes')
       await expect(first.page.getByTestId('tool-row')).toHaveCount(1)
-      await expect(group.getByTestId('approval-card')).toBeVisible()
-      await expect(group.getByTestId('approval-queued-row')).toHaveCount(1)
+      await expect(
+        first.page.getByTestId('composer-card').getByTestId('approval-card'),
+      ).toBeVisible()
+      await expect(group.getByTestId('approval-card')).toHaveCount(0)
+      await expect(first.page.getByTestId('approval-queued-row')).toHaveCount(0)
       await card.getByTestId('approval-change-toggle').click()
       await expect(card.getByTestId('approval-change-text')).toHaveText('declined child content')
       expect(fake.requests).toHaveLength(2)
@@ -81,7 +85,8 @@ test('presentation-r1 验收 4: a subtask card keeps its object when collapsed (
       await expect(card).toBeVisible()
       expect((await waitingApproval(page)).card.requestId).toBe(firstRequest)
       await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'waiting')
-      await expect(page.getByTestId('step-group').getByTestId('approval-card')).toBeVisible()
+      // After a restart, in the same place.
+      await expect(page.getByTestId('composer-card').getByTestId('approval-card')).toBeVisible()
       await openStepGroups(page)
       const parent = rowOf(page, anchor)
       await card.getByTestId('approval-change-toggle').click()

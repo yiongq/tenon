@@ -1119,3 +1119,22 @@ owner 回复：修复造成的退化：工具输出全部过 `visible()` 后 · 
 - 测试改动：apps/desktop/e2e/message-craft.spec.ts · 「the status line follows the Run…」与「after 停止 the status line goes…」 · 撰写中一行取消（§状态行「正文在写时不出等待行」），改断等待行与组行同一个词；停止时原来允许看到「正在干活」一行，现在一条都不许
 - 测试改动：apps/desktop/e2e/text-fit-02-rest.spec.ts · 02 文字适配那条的「思考中…」「撰写中…」两段 · 组行改断轮换词；撰写中没有行了，那段只断等待行已消失
 - 测试改动：apps/desktop/e2e/thinking.spec.ts · 思考组进行中那段 · 组行从「思考中…」改断轮换词
+
+## 第 5 步 · 审批卡挪到输入框上方 · 2026-12-14
+
+- 做了：`ComposerSlots` 加卡位（`CardSlot`）：待批时画 02 的 `ApprovalCard`，自己会话的取 `anchorCallKey` 那次调用，子任务转上来的取 `pendingCall`、还没有时不画；外层盒子 `composer-card` 最高半个窗口、卡内滚动、按钮行贴底（只在外层加样式，卡组件不动）；答完后焦点回输入框（`composerInput()`）。`composerSlot` 改收等的种类（提问、审批或没有），有卡时不出「正在连接」。`StepGroup` 去掉 `GroupCard`，`ToolRow` 去掉审批卡分支和审批的 `QueuedRows`（提问的排队行照旧）；`ToolRow` 回执的主机名改读 `answeredHosts`（原来由卡答完时记下，那条分支已删）。组行照旧写「需要你处理」。
+- 测试：新 `test/renderer-composer-card.test.ts`（验收 12 卡位与高度上限、子任务卡；验收 13 一张、无排队行、0/1/3 个排队时外层相同；验收 27 卡在横幅上、有卡时无「正在连接」、提问照旧；验收 28 答完焦点回输入框）；新 `e2e/composer-card.spec.ts`（验收 12、27：800×520 下 2000 字符命令卡与 2000 字符参数的连接器卡，按钮中心 `elementFromPoint` 命中、内容滚到底在按钮行上、卡底在输入框上、卡前没有标签、消息流滚到顶卡仍在视区；验收 29、30：等卡时发消息或点停止，组行「没执行：…，还有 1 步没执行」、无失败卡）；approval.spec「⏎ on 「允许」…」加验收 28 的焦点断言，write-card「two writes…」加验收 14 的同一位置断言。本地 7 个快速突变全杀。
+- e2e 进卡的键盘路径：卡不再紧跟组行，原来「组行 Tab 进卡」的几处改成「从输入框 Shift+Tab 进卡」（新 helper `tabIntoCardFromComposer`），落在哪个按钮的断言值不改（验收 23）。
+- 测试改动：apps/desktop/test/renderer-composer-slots.test.ts · 「正在连接 appears only during first connect…」 · `composerSlot` 第一个参数从布尔改成等的种类，断言值不变
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · 验收 24「draws no row for a queued call, open or closed, and the card once」改名「…and no card」 · 卡不在组里了（§审批卡的位置与排队），改断组里 0 张卡、没有排队行；组里那几条断言不变
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · 验收 31「子会话转上来的卡挂在父会话那次 Agent 调用上」整组删去 · 卡不归组画了，同一断言（子任务卡问的是 `pendingCall`、还没有时不画）挪到 renderer-composer-card「draws a subtask’s card here too」
+- 测试改动：apps/desktop/e2e/approval.spec.ts · 「presentation-r1 验收 1: a Read outside the workspace asks under its own row…」 · 组里的卡 1 → 0，改断卡在 `composer-card` 里；卡内断言不变
+- 测试改动：apps/desktop/e2e/approval.spec.ts · 「the batch’s later call waits as a queued row under the card…」改名「stream-progress 验收 13: the batch’s later call waits unseen…」 · 排队行的个数、文字、无按钮三条改断没有排队行、页面上没有后面那次调用的路径、只有一张卡（验收 13）
+- 测试改动：apps/desktop/e2e/approval.spec.ts · 「presentation-r1 验收 4: deny leaves one line…」与「⏎ on 「允许」 allows…」 · 进卡路径从组行或行 Tab 改成输入框 Shift+Tab（卡挪到输入框上方），落点按钮的断言不变
+- 测试改动：apps/desktop/e2e/approval.spec.ts · 「a stale answer’s new card under the same row…」改名「…in the same place…」 · 进卡路径改成输入框 Shift+Tab；加「答完焦点在输入框」（验收 28），空输入框按 ⏎ 什么都不发的断言不变
+- 测试改动：apps/desktop/e2e/write-card.spec.ts · 「two writes in one reply: the second waits as a 「排队中」 row…」改名「…the second waits unseen, then comes up as a card in the same place…」 · 排队行三条改断没有排队行、页面上没有 b 的路径；加新卡与旧卡左边、底边相同（验收 13、14）；防抖断言不变
+- 测试改动：apps/desktop/e2e/write-card.spec.ts · 「two writes in one reply: denying the first turns the stacked row 「未执行」…」改名「…the later call 「未执行」…」 · 「排队中」行文字改断没有排队行
+- 测试改动：apps/desktop/e2e/write-card.spec.ts · 「a Write card outlives a restart as one card…」 · 卡从组里找改成从 `composer-card` 里找（重启后同一位置，验收 12）
+- 测试改动：apps/desktop/e2e/write-card.spec.ts · 「presentation-r1 验收 3 / presentation-r1 不变量 1: a Bash that deletes a file…」 · 进卡路径改用 helper；删去「从组行 Tab 进卡也落在拒绝」这一条（卡不在组行之后了，那条路径不再存在），从输入框进卡落在拒绝的断言保留
+- 测试改动：apps/desktop/e2e/subagent.spec.ts · 「presentation-r1 验收 4: a subtask card keeps its object when collapsed…」 · 组里的卡和排队行 1 改断卡在 `composer-card` 里、组里 0 张、没有排队行（验收 12、13）；重启后同样在 `composer-card` 里
+- 测试改动：apps/desktop/e2e/inspector-release.spec.ts · 「06 验收 27: a blocked command is allowed once from its receipt…」 · 卡从重试那组里找改成从 `composer-card` 里找

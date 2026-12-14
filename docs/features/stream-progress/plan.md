@@ -2,10 +2,10 @@
 
 ## 当前 / 需要你
 
-当前：第 4 步做完（状态行与轮换词，验收 3、20 的单测与 e2e；log.md「第 4 步」）。e2e 在 CI 跑。spec 正文与代码在「审过 ffca2c6f」之后又改了，spec-check 的 review 会拦到第 10 步的评审；PR 不合并，不影响。下一步第 5 步（审批卡挪进 `ComposerSlots`）。
-需要你：下面 5 条等 owner 回话（第 4 步照做，不等）。
+当前：第 5 步做完（审批卡挪到输入框上方，验收 12、13、14、23、27、28、29、30 的单测与 e2e；log.md「第 5 步」）。e2e 在 CI 跑。spec-check 的 review 照旧拦到第 10 步的评审；PR 不合并，不影响。下一步第 6 步（结算行）。
+需要你：下面 5 条等 owner 回话（第 4、5 步照做，不等）。
 1. 「需要你处理」用的 `--t-fill-warning` 令牌加在了 `src/styles/tokens.css`、`theme.css`，在 renderer 目录外。spec 规矩原文「改动只在 `apps/desktop/src/renderer/` 下（含两份 locale）」。同意就把规矩改成「…（含两份 locale 与 `src/styles` 里设计系统已有的令牌）」，记一行修订；不同意就改用已有的 text-warning 颜色，和原型、设计系统不一致。请点名回「stream-progress 规矩加令牌例外」或「不加」。
-2. 第 3 步首轮评审曾交 owner 的「卡下的排队行归第 3 步还是第 5 步」：按 plan 第 5 步原文「去掉审批的 `QueuedRows`」归了第 5 步，请过目。
+2. 第 3 步首轮评审曾交 owner 的「卡下的排队行归第 3 步还是第 5 步」：按 plan 第 5 步原文「去掉审批的 `QueuedRows`」归了第 5 步，第 5 步已删，请过目。
 3. 进行中那一行的写法。原型写「正在运行 pnpm test 12 秒」，spec §步骤组「进行中」写「运行 pnpm test · 12 秒」，用哪个。只动文案。
 4. 首轮评审的 blocker「一条思考加一个调用的组，收起行漏写结局和撤不回」在 4f444fae 修了，第 2、3 轮都核过；那条记录里它的处置是交 owner，要你回一句才能合，回「stream-progress 首轮 blocker 知道了」即可。
 5. 验收 22 的修订（工具输出里的制表符、换行照原样）按你在问题框点的「Keep them as they are」记了；规矩要回复点名这份 spec，请补一句「stream-progress 验收 22 输出的制表符换行照原样」。
@@ -22,7 +22,7 @@
 - [x] 2. 纯函数：先写验收 1、4、5、6 与验收 11 的数据部分的失败用例，再写 `lib/step-groups.ts` 的 `stepGroupsOf`、`groupSummary` 与一步的结局；`ToolPart` 加 `seenAt`；重画路径用 `threadFromRows` 的结果喂同一函数；验收 32。
 - [ ] 3. 步骤组组件：`block-registry.tsx` 的步骤位、`StepGroup` 三态（进行中、「需要你处理」、做完）与展开、一次一行、没做成的行尾红字、`uncertain` 写「可能已执行」（今天只写来源码的收口句）、思考行、回执挂在组行下；`ToolRow` 变成组里的一行，`AnsweredRow` 挪进详情，`answered` 带 `host`；验收 2、7、8、9、10、15、16、17、19、22、24、25、31。测试改动要记：`e2e/ask.spec.ts` 的 Ask 同批排队行（Ask 行仍照 02，答完后同批另成一组）。
 - [x] 4. 状态行：等待行「小圆点 + 轮换词」、满 8 秒带秒数，轮换词的共用当前词与 8 秒换词（假时钟测试），去掉 `StatusLine` 的五句话术；减弱动效；验收 3、20。
-- [ ] 5. 审批卡挪进 `ComposerSlots`：一次一张、后面的不显示、高度上限与卡内滚动、与横幅和连接提示的先后、答完后焦点回输入框；去掉审批的 `QueuedRows`（提问的照旧）；卡组件内部不动；验收 12、13、14、23、27、28、29、30。测试改动要记：`e2e/approval.spec.ts`（「the batch’s later call waits as a queued row…」）、`e2e/write-card.spec.ts`、`e2e/subagent.spec.ts` 里断言 `approval-queued-row` 的用例改断「没有排队行、只有一张卡」，各记一行。
+- [x] 5. 审批卡挪进 `ComposerSlots`：一次一张、后面的不显示、高度上限与卡内滚动、与横幅和连接提示的先后、答完后焦点回输入框；去掉审批的 `QueuedRows`（提问的照旧）；卡组件内部不动；验收 12、13、14、23、27、28、29、30。测试改动要记：`e2e/approval.spec.ts`（「the batch’s later call waits as a queued row…」）、`e2e/write-card.spec.ts`、`e2e/subagent.spec.ts` 里断言 `approval-queued-row` 的用例改断「没有排队行、只有一张卡」，各记一行。
 - [ ] 6. 结算行：`SummaryLine` 只留改动类、05 的「可还原」与命令附注（D2）；验收 18。测试改动要记：presentation-r1 验收 7 的结算行用例（读、查找、命令的数挪到组小结）。
 - [ ] 7. 文案：两份 locale 加新键（进行中、小结各类与「N 步没做成 / 没执行」各项、「失败：」「没执行：」两种开头与「还有 N 步…」、「需要你处理」、「思考」、轮换词两份各 16 个），删 `StatusLine` 旧话术键；文案覆盖测试穷举；验收 21。
 - [ ] 8. e2e：live 与重启后重画同一段多步对话（验收 11），卡位置、800×520 下的长卡（验收 12）；在 CI 跑，不在本机起 Electron。
@@ -34,6 +34,8 @@
 - [ ] 14. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-14（第 5 步做完）：卡只在 `ComposerSlots` 的 `CardSlot` 画，外层 `composer-card` 限高半窗、按钮行 sticky 贴底，卡组件没动；`StepGroup` 不再画卡，`ToolRow` 的审批卡分支与审批排队行删了（提问的排队行在）。e2e 进卡改从输入框 Shift+Tab（helper `tabIntoCardFromComposer`）。新 e2e `composer-card.spec.ts`（800×520 长卡、发消息或停止取代）第一次在 CI 跑，红了先看 sticky 是否在 fieldset 里生效、连接器卡是否真的出卡。下一步第 6 步。
 
 2026-12-14（第 4 步做完）：`lib/thinking-words.ts` 的 `ThinkingWords` 是窗口唯一的轮换词，provider 在 `StepGroupsProvider` 里；等待行和组行用 `useThinkingWord`，挂载期间算在显示。`StatusLine` 只剩等待行，`lib/status-line.ts` 只剩 `waitingLineOf` 与秒数。旧话术键没删（第 7 步删）。看 CI 时留意：message-craft 停止那条现在要求一条状态行都不出现，chat-polish-thread 新加的减弱动效那条用 `emulateMedia`。下一步第 5 步。
 

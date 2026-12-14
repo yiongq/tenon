@@ -72,3 +72,19 @@ export const THINKING_WORDS = {
 export function thinkingWordPattern(locale: 'en' | 'zh-CN'): RegExp {
   return new RegExp(`^(${THINKING_WORDS[locale].join('|')})$`)
 }
+
+/**
+ * Moves keyboard focus into the approval card from the message box under it (stream-progress
+ * §审批卡的位置与排队: the card sits right above the composer), one Shift+Tab at a time: the way a
+ * keyboard user reaches it. Where it lands is the card's own business (02 §最小审批卡).
+ */
+export async function tabIntoCardFromComposer(page: Page, card: Locator): Promise<void> {
+  await page.getByTestId('composer-input').focus()
+  for (let step = 0; step < 12; step += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one key at a time, until focus is in the card
+    await page.keyboard.press('Shift+Tab')
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    if (await card.evaluate((element) => element.contains(document.activeElement))) return
+  }
+  throw new Error('Shift+Tab from the message box never reached the card')
+}

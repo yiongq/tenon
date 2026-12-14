@@ -308,7 +308,7 @@ describe('stream-progress 验收 24: 等你处理', () => {
     expect(count(html, 'tool-row')).toBe(0)
   })
 
-  it('draws no row for a queued call, open or closed, and the card once', () => {
+  it('draws no row for a queued call, open or closed, and no card', () => {
     context.pending = {
       waitKind: 'approval',
       anchorCallKey: 'a',
@@ -318,13 +318,12 @@ describe('stream-progress 验收 24: 等你处理', () => {
     const html = draw(waiting, toggleGroup(CLOSED, waiting))
     context.pending = null
     expect(count(html, 'tool-row')).toBe(1)
-    // The group itself, above its card: the queued rows the card still lists under it go in step 5
-    // (plan 第 5 步「去掉审批的 QueuedRows」).
-    const above = text(html.slice(0, html.indexOf('data-testid="approval-card"')))
-    expect(above).toContain('rm -rf build')
-    expect(above).not.toContain('rm -rf dist')
-    expect(above).not.toContain('rm -rf out')
-    expect(count(html, 'approval-card')).toBe(1)
+    expect(text(html)).toContain('rm -rf build')
+    expect(text(html)).not.toContain('rm -rf dist')
+    expect(text(html)).not.toContain('rm -rf out')
+    expect(html).not.toContain('approval-queued')
+    // The card is above the composer (§审批卡的位置与排队), never under its group.
+    expect(count(html, 'approval-card')).toBe(0)
   })
 })
 
@@ -667,36 +666,6 @@ describe('stream-progress 验收 9: 思考行', () => {
   it('writes under a second as 1 second', () => {
     const g = group('done', [thought('m1:0', 0.4), read('a')])
     expect(testid(draw(g, toggleGroup(CLOSED, g)), 'thinking-row')).toBe('思考了 1 秒')
-  })
-})
-
-describe('stream-progress 验收 31: 子会话转上来的卡挂在父会话那次 Agent 调用上', () => {
-  it('asks about the subtask’s own call, not the parent’s Agent call', () => {
-    const agent: Step = {
-      kind: 'tool',
-      part: {
-        kind: 'tool',
-        callKey: 'g',
-        name: 'Agent',
-        input: { description: 'look', prompt: 'look' },
-        outcome: null,
-        run: 1,
-        seenAt: null,
-      },
-      status: 'waiting',
-    }
-    context.pending = {
-      waitKind: 'approval',
-      anchorCallKey: 'g',
-      callKey: 'child:1',
-      card: { sessionId: 'child-session', requestId: 'r2' },
-    }
-    context.pendingCall = { name: 'Bash', input: { command: 'ls -la' } }
-    const html = draw(group('waiting', [read('a'), agent]))
-    context.pending = null
-    context.pendingCall = null
-    expect(html).toMatch(/data-testid="approval-card" data-tool="Bash"/)
-    expect(html).toContain('data-input="{&quot;command&quot;:&quot;ls -la&quot;}"')
   })
 })
 

@@ -21,12 +21,11 @@ import type { StepOpenState } from '@/lib/step-open'
 import { sentencePieces, summaryPieces } from '@/lib/step-words'
 import type { Piece } from '@/lib/step-words'
 import { cn } from '@/lib/utils'
-import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
+import { useSessionSnapshot } from '@/runtime/ChatProvider'
 import { useSecondNow } from '@/runtime/clock'
 import { useMcp } from '@/runtime/mcp-store'
 import { thinkingKeyAt } from '@/runtime/to-thread-messages'
 import type { TurnCustom } from '@/runtime/to-thread-messages'
-import { ApprovalCard } from './ApprovalCard'
 import { ReceiptStatesProvider } from './receipt-states'
 import {
   Pieces,
@@ -38,7 +37,7 @@ import {
   useStepEnd,
 } from './StepRow'
 import { ThinkingWordsProvider, useThinkingWord } from './ThinkingWord'
-import { QueuedRows, ToolRow } from './ToolRow'
+import { ToolRow } from './ToolRow'
 
 /**
  * The step groups of a thread (stream-progress §步骤组), worked out once per snapshot, and which are
@@ -114,7 +113,6 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
   const calls = steps.filter((step): step is ToolStep => step.kind === 'tool')
   const open = isGroupOpen(state, group)
   const onToggle = () => setOpen((was) => toggleGroup(was, group))
-  const card = group.state === 'waiting' ? <GroupCard group={group} /> : null
   // One call and no thinking: the call's own row is the group, opened straight into its details.
   // Counted with the queued calls (as `soleCall`): a batch whose next call waits its turn stays a
   // group, so it keeps one shape, and its open row, while its calls go one by one.
@@ -131,7 +129,6 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
           trail={group.state === 'running' ? <Seconds group={group} /> : null}
           receipts={<StepReceipts steps={calls} />}
         />
-        {card}
       </div>
     )
   }
@@ -193,7 +190,6 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
           })}
         </div>
       ) : null}
-      {card}
     </div>
   )
 }
@@ -337,37 +333,5 @@ function Seconds(props: { readonly group: Group }): JSX.Element | null {
     <span aria-hidden data-testid="step-group-seconds" className="shrink-0 text-text-muted">
       {formatDuration(t, Math.floor((now - since) / 1000))}
     </span>
-  )
-}
-
-/**
- * The card a waiting step holds, under its group until it moves above the composer (step 5): a
- * subtask's card by the Agent call it hangs on, with the call it asks about; a new request is a new
- * card, mounted afresh.
- */
-function GroupCard(props: { readonly group: Group }): JSX.Element | null {
-  const store = useSessionStore()
-  const snapshot = useSessionSnapshot()
-  const pending = snapshot.pending
-  if (pending === null || pending.waitKind !== 'approval') return null
-  const step = props.group.steps.find(
-    (candidate): candidate is ToolStep =>
-      candidate.kind === 'tool' && candidate.part.callKey === pending.anchorCallKey,
-  )
-  if (step === undefined) return null
-  const own = pending.card.sessionId === store.sessionId
-  if (!own && snapshot.pendingCall === null) return null
-  return (
-    <div className="mt-2 flex min-w-0 flex-col gap-2">
-      <ApprovalCard
-        key={pending.card.requestId}
-        pending={pending}
-        since={snapshot.pendingSince}
-        toolName={own ? step.part.name : (snapshot.pendingCall?.name ?? '')}
-        input={own ? step.part.input : (snapshot.pendingCall?.input ?? {})}
-        onRespond={(decision) => void store.respond(decision)}
-      />
-      <QueuedRows callKey={pending.anchorCallKey} />
-    </div>
   )
 }

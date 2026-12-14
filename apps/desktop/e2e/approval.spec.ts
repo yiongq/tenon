@@ -4,7 +4,13 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { COUNT_ROUTES, routeCalls } from './helpers/navigation.js'
-import { answeredLine, openStepGroups, openToolRow, rowOf } from './helpers/steps.js'
+import {
+  answeredLine,
+  openStepGroups,
+  openToolRow,
+  rowOf,
+  tabIntoCardFromComposer,
+} from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import {
   callsReply,
@@ -23,7 +29,7 @@ import type { FolderTree } from './helpers/tools.js'
 
 /**
  * The minimal approval card in the real shell (spec 02 §最小审批卡; plan step 20: 旧 214, 旧 97,
- * 旧 21 e2e): a task-profile Read outside the workspace stops on a card under the step group that
+ * 旧 21 e2e): a task-profile Read outside the workspace stops on a card above the composer for the step group that
  * holds it (stream-progress §步骤组「等你处理」), the answer leaves its line in that call's details
  * (opened by a click), and the line is redrawn from the Tape after a restart. Also the
  * queued rows and the click guard (F6), Esc and the default focus (H3), and an allow the
@@ -108,14 +114,16 @@ for (const locale of ['zh-CN', 'en'] as const) {
       expect(pending.callKey).toBe(anchor)
       expect(pending.allowScope).toBe('once')
 
-      // The group holding the call waits: its one line says so, and the card is under it.
+      // The group holding the call waits: its one line says so; the card is above the composer,
+      // not in the group (stream-progress §审批卡的位置与排队).
       const group = page.getByTestId('step-group')
       await expect(group).toHaveCount(1)
       await expect(group).toHaveAttribute('data-state', 'waiting')
       await expect(group.getByTestId('step-group-line')).toHaveText(copy.needsYou)
-      await expect(group.getByTestId('approval-card')).toHaveCount(1)
+      await expect(group.getByTestId('approval-card')).toHaveCount(0)
+      await expect(page.getByTestId('composer-card').getByTestId('approval-card')).toHaveCount(1)
       // Opened: both reads are rows, the one whose callKey is the anchor — the outside read, not
-      // the one before it — is the waiting one; no row holds the card (it is the group's).
+      // the one before it — is the waiting one; no row holds the card.
       await openStepGroups(page)
       const rows = page.getByTestId('tool-row')
       await expect(rows).toHaveCount(2)
@@ -308,7 +316,7 @@ test('with a card waiting the composer warns that sending cancels it, and sendin
   }
 })
 
-test('the batch’s later call waits as a queued row under the card, and a click right after the card appears does nothing (F6)', async () => {
+test('stream-progress 验收 13: the batch’s later call waits unseen, one card only, and a click right after the card appears does nothing (F6)', async () => {
   const folders = makeFolderTree('queued-row', {
     'ws/y.txt': 'yankee\n',
     'outside/x.txt': 'x-ray\n',
@@ -336,14 +344,13 @@ test('the batch’s later call waits as a queued row under the card, and a click
     await expect(card).toHaveCount(1)
     await expect(page.getByTestId('approval-answered')).toHaveCount(0)
     expect(server.requests).toHaveLength(1)
-    // The read after it is in the same batch, cut off by the card (H14): a queued row, no card of
-    // its own, nothing to answer.
-    const queued = card.locator('..').getByTestId('approval-queued-row')
-    await expect(queued).toHaveCount(1)
-    await expect(queued).toHaveText(`${later}Queued`)
-    await expect(queued.locator('button')).toHaveCount(0)
-    // The queued row under the card stands for it: the group draws no row of its own for it, so
-    // none claims it runs. Opened, the group has the one row it waits on.
+    // The read after it is in the same batch, cut off by the card (H14): nothing shows it — no
+    // second card, no queued row, no count, on screen or for a screen reader (§审批卡「后面的」).
+    await expect(card).toHaveCount(1)
+    await expect(page.getByTestId('approval-queued-row')).toHaveCount(0)
+    await expect(page.getByText(later)).toHaveCount(0)
+    // The group draws no row for it either, so none claims it runs. Opened, the group has the one
+    // row it waits on.
     await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'waiting')
     await openStepGroups(page)
     const rows = page.getByTestId('tool-row')
@@ -392,11 +399,9 @@ test('presentation-r1 验收 4: deny leaves one line; later calls of the batch r
     // A new card does not take the focus.
     await expect(page.getByTestId('composer-input')).toBeFocused()
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    // Keyboard focus coming into the card from the group's line above it lands on 「允许」, not on
-    // the first button Tab reaches (「拒绝」): the card is not irreversible.
+    // Keyboard focus coming into the card lands on 「允许」 (the card is not irreversible).
     const rows = page.getByTestId('tool-row')
-    await page.getByTestId('step-group-line').focus()
-    await page.keyboard.press('Tab')
+    await tabIntoCardFromComposer(page, card)
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     await page.keyboard.press('Escape')
 
@@ -579,14 +584,13 @@ test('⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which 
     await page.getByTestId('composer-input').click()
     await card.getByTestId('approval-title').click()
     await expect(card).toBeFocused()
-    await rows.first().getByTestId('tool-row-line').focus()
-    await page.keyboard.press('Tab')
+    await tabIntoCardFromComposer(page, card)
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(await answeredLine(rows.first())).toHaveAttribute('data-outcome', 'allowed')
 
     // The answer's Run read x and stopped on y's card, the next call of the same batch: a new card
-    // (another requestId) under the same group, whose second row is y's, waiting.
+    // (another requestId) in the same place, and the group's second row is y's, waiting.
     const next = page.locator(
       `[data-testid="approval-card"]:not([data-request-id="${firstRequest ?? ''}"])`,
     )
@@ -594,9 +598,11 @@ test('⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which 
     await expect(page.getByTestId('approval-card')).toHaveCount(1)
     await expect(rows).toHaveCount(2)
     await expect(rows.nth(1)).toHaveAttribute('data-status', 'waiting')
+    // ⏎ on 「允许」 put the focus in the message box, and the new card did not take it
+    // (stream-progress 验收 28).
+    await expect(page.getByTestId('composer-input')).toBeFocused()
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    await rows.nth(1).getByTestId('tool-row-line').focus()
-    await page.keyboard.press('Tab')
+    await tabIntoCardFromComposer(page, next)
     await expect(next.getByTestId('approval-allow')).toBeFocused()
     // Moving inside the card leaves the focus where it went; ⏎ there is 「拒绝」's own press.
     await page.keyboard.press('Shift+Tab')
@@ -736,9 +742,11 @@ test('an allow the re-judgement tightens leaves no collapsed 「已允许」 lin
 })
 
 // §最小审批卡「数据」: a new requestId is a new card. A stale answer (the re-judgement still asks, about
-// something else) puts a new card under the same row; nothing of the old one carries over — above
+// something else) puts a new card in the same place; nothing of the old one carries over — above
 // all not the focus on its 「允许」, where the next ⏎ would allow a card the user has not read.
-test('a stale answer’s new card under the same row starts afresh: the old 「允许」’s focus does not carry over (§最小审批卡「数据」)', async () => {
+// Answered, the focus is in the message box, where ⏎ with nothing typed sends nothing (stream-progress
+// 验收 28).
+test('a stale answer’s new card in the same place starts afresh: the old 「允许」’s focus does not carry over (§最小审批卡「数据」, stream-progress 验收 28)', async () => {
   const folders = makeFolderTree('stale-card', {
     'ws/a.txt': 'alpha\n',
     'outside/x.txt': 'x-ray\n',
@@ -757,15 +765,16 @@ test('a stale answer’s new card under the same row starts afresh: the old 「�
   try {
     await startTask(app, page, join(folders.real, 'ws'))
     await send(page, 'read x')
-    const line = page.getByTestId('step-group-line')
+    const input = page.getByTestId('composer-input')
     const card = page.getByTestId('approval-card')
     await expect(card.getByTestId('approval-object')).toHaveText(
       join(folders.real, 'outside', 'x.txt'),
     )
     const first = await card.getAttribute('data-request-id')
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    await line.focus()
-    await page.keyboard.press('Tab')
+    // The card sits right above the message box: back from it by keyboard, onto 「允许」.
+    await input.focus()
+    await page.keyboard.press('Shift+Tab')
     await expect(card.getByTestId('approval-allow')).toBeFocused()
     // The path now resolves elsewhere: the answer's re-judgement asks again, about the new file.
     rmSync(hop)
@@ -777,6 +786,8 @@ test('a stale answer’s new card under the same row starts afresh: the old 「�
     await expect(card).not.toHaveAttribute('data-request-id', first ?? '')
     await expect(card).toHaveCount(1)
     await expect(card.getByTestId('approval-allow')).not.toBeFocused()
+    // The focus went back to the message box, and stays there with the new card up.
+    await expect(input).toBeFocused()
     // So a second ⏎ answers nothing: the new card still waits, and nothing more went out.
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await page.keyboard.press('Enter')

@@ -99,10 +99,10 @@ test('06 验收 27: a blocked command is allowed once from its receipt and then 
 
     await send(page, 'retry the identical command')
     // The retried call waits on a card: its group is a line saying so (no row drawn until it is
-    // opened), the card under it.
+    // opened), the card above the composer.
     const retried = page.getByTestId('step-group').nth(1)
     await expect(retried).toHaveAttribute('data-state', 'waiting')
-    const card = retried.getByTestId('approval-card')
+    const card = page.getByTestId('composer-card').getByTestId('approval-card')
     await expect(card).toBeVisible()
     await expect(page.getByTestId('approval-card')).toHaveCount(1)
     const pending = await waitingApproval(page)
