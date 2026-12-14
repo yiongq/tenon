@@ -2,13 +2,14 @@
 
 ## 当前 / 需要你
 
-当前：第 9 步做完（components.md 八行补记与修订一行）。CI 修复在 284be94a 上过了（e2e 五片、ci、macOS 单测全绿）；8fba4a8f 与第 9 步只在本地，按 owner 2026-12-14「存一块内容一起发」攒着，第 10 步评审前一起推。spec-check 的 review 照旧拦到第 10 步评审。下一步第 10 步。
+当前：第 10 步进行中。首轮评审（审过 2c6f2beb，a332a8f2）不通过：1 个 blocker、8 个 major，已在 569729df 修完、PR 正文已重写，处置清单记在 log「第 10 步首轮评审的处置」；下一步派复审（第 2 轮），通过后第 11 步。
 需要你：下面 5 条等 owner 回话（第 4–8 步照做，不等）。
 1. 「需要你处理」用的 `--t-fill-warning` 令牌加在了 `src/styles/tokens.css`、`theme.css`，在 renderer 目录外。spec 规矩原文「改动只在 `apps/desktop/src/renderer/` 下（含两份 locale）」。同意就把规矩改成「…（含两份 locale 与 `src/styles` 里设计系统已有的令牌）」，记一行修订；不同意就改用已有的 text-warning 颜色，和原型、设计系统不一致。请点名回「stream-progress 规矩加令牌例外」或「不加」。
 2. 第 3 步首轮评审曾交 owner 的「卡下的排队行归第 3 步还是第 5 步」：按 plan 第 5 步原文「去掉审批的 `QueuedRows`」归了第 5 步，第 5 步已删，请过目。
 3. 进行中那一行的写法。原型写「正在运行 pnpm test 12 秒」，spec §步骤组「进行中」写「运行 pnpm test · 12 秒」，用哪个。只动文案。
 4. 首轮评审的 blocker「一条思考加一个调用的组，收起行漏写结局和撤不回」在 4f444fae 修了，第 2、3 轮都核过；那条记录里它的处置是交 owner，要你回一句才能合，回「stream-progress 首轮 blocker 知道了」即可。
 5. 验收 22 的修订（工具输出里的制表符、换行照原样）按你在问题框点的「Keep them as they are」记了；规矩要回复点名这份 spec，请补一句「stream-progress 验收 22 输出的制表符换行照原样」。
+6. 带参数的组小结（如「失败：运行 X，还有 1 步没做成，1 步被拦下，…」）计数在参数旁放不下时，整段换到下一行，不截（第 10 步评审：最窄窗口里原来会截掉后面的计数）。和你批的「只有计数的小结折行」是同一种做法，请回一句「可以」或说要别的样子。
 
 ## 开工前读
 
@@ -34,6 +35,8 @@
 - [ ] 14. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-14（第 10 步首轮评审已处置）：修复 569729df，处置清单与要复审撤销、改门禁的突变块写在 log「第 10 步首轮评审的处置」。下一步派复审三视角加汇总；复审只核对这 9 条与修复有没有改坏别的。CI 上 mutants 在复审追加撤销行之前会红（M57、M111 等原文已不存在、几块门禁写了没配的 test:e2e）。
 
 2026-12-14（第 9 步做完）：components.md 的思考块、会话状态行、单工具回执行、连续只读折叠行、子任务行、内联审批卡两行、轮次结算行各补「2026-12-14 补」一段，修订记一行；只写已做成的行为，没改旧补记。推送照 owner 的话攒着：本地提交到第 10 步评审前一次推，不再每步等 CI。下一步第 10 步：门禁、heavy 多视角评审。
 
@@ -115,22 +118,22 @@
 | 11 | e2e | stream-progress 验收 11: live 与重画一致 | test:e2e | — | Linux（CI） |
 | 12 | e2e | stream-progress 验收 12: 卡在输入框上方与 800×520 长卡 | test:e2e | — | Linux（CI） |
 | 13 | 集成 | stream-progress 验收 13: 一次只出一张 | test | — | 任意 |
-| 14 | 集成 | stream-progress 验收 14: 换卡防抖 | test | — | 任意 |
+| 14 | e2e | two writes in one reply: the second waits unseen, then comes up as a card in the same place whose first clicks are ignored (旧 20, acceptance 20; stream-progress 验收 13、14) | test:e2e | — | Linux（CI） |
 | 15 | 集成 | stream-progress 验收 15: 答完卡消失 | test | — | 任意 |
 | 16 | 集成 | stream-progress 验收 16: 授权信息在详情里 | test | — | 任意 |
 | 17 | 集成 | stream-progress 验收 17: 拒绝的小结 | test | — | 任意 |
 | 18 | 集成 | stream-progress 验收 18: 结算行只剩改动类 | test | — | 任意 |
 | 19 | 集成 | stream-progress 验收 19: 键盘开合 | test | — | 任意 |
-| 20 | 集成 | stream-progress 验收 20: 减弱动效 | test | — | 任意 |
+| 20 | e2e | stream-progress 验收 20: with reduced motion both dots hold still and a group opens without animating | test:e2e | — | Linux（CI） |
 | 21 | 单元 | stream-progress 验收 21: 文案覆盖 | test | — | 任意 |
 | 22 | 集成 | stream-progress 验收 22: 不可信文本转义 | test | — | 任意 |
-| 23 | 集成 | stream-progress 验收 23: 卡内不变 | test | — | 任意 |
+| 23 | e2e | stream-progress 验收 23 点名的四条：approval.spec 的一般卡两条、write-card.spec 的撤不回卡、connectors.spec 的连接器卡、subagent.spec 的子任务卡 | test:e2e | — | Linux（CI） |
 | 24 | 集成 | stream-progress 验收 24: 等你处理与排队 | test | — | 任意 |
 | 25 | 集成 | stream-progress 验收 25: 停下之后 | test | — | 任意 |
 | 27 | 集成 | stream-progress 验收 27: 输入框上方的先后 | test | — | 任意 |
 | 28 | 集成 | stream-progress 验收 28: 答完后焦点 | test | — | 任意 |
-| 29 | 集成 | stream-progress 验收 29: 取代时卡消失 | test | — | 任意 |
-| 30 | 集成 | stream-progress 验收 30: 等卡时停止 | test | — | 任意 |
+| 29 | e2e | stream-progress 验收 29: a message while the card waits closes it, and the waiting call and the one queued behind it did not run | test:e2e | — | Linux（CI） |
+| 30 | e2e | stream-progress 验收 30: a stop while the card waits closes it, and the waiting call and the one queued behind it did not run | test:e2e | — | Linux（CI） |
 | 31 | 集成 | stream-progress 验收 31: 子任务卡答完进 Agent 详情 | test | — | 任意 |
 | 32 | 单元 | stream-progress 验收 32: 类别只看工具名 | test | — | 任意 |
 | 26 | 你用 | （人工） | — | — | macOS |

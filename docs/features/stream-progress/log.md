@@ -1979,3 +1979,14 @@ return approval !== undefined && (approval.outcome === 'allowed' || approval.out
 ```
 return approval !== undefined && approval.outcome === 'allowed'
 ```
+
+## 第 10 步首轮评审的处置 · 2026-12-14
+
+- 修复：569729df（组行屏读词；卡按钮行的 `bottom-0` 与卡刚出现时的按钮命中；带参数的组小结计数放不下时整段换行；`ThinkingWords.watch` 取代 `useEffect` 记显示；恢复「从卡前面 Tab 进卡」；验收 23 点名、矩阵改正；补「只有可还原」与 `since` 两例；两处注释）。PR #152 正文在 GitHub 上重写（BEFORE/AFTER 覆盖第 4–9 步）。
+- 逐条处置、每处改动的新风险与边界怎么验的，交复审核对；M57、M111、M116、M147、M158（原文已不存在）与 M125、M145、M164（存活、不修）请复审追加撤销行，M131、M132、M135 的门禁 `test:e2e` 没配，请复审处理。
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · 「writes the window’s current rotating word…」 · 断轮换词从 `step-group-line` 改为 `step-group-word`：组行多了屏读词「思考中…」，词本身的断言值不变
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · 「says 「失败：」 with the failed call…」「drops 「失败：」 once a later call has gone through」 · 整行期望由「思考中」改为「思考中…思考中」：前一半是新加的屏读词，仍断整行没有「失败：」
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · 「keeps a command’s text in its own cut piece…」 · 计数段的类由 `shrink-0 whitespace-pre` 改为 `max-w-full shrink-0 whitespace-pre-wrap`：计数段改成可整段换行，仍断它是参数外单独一段、文字不变
+- 测试改动：apps/desktop/e2e/thinking.spec.ts、text-fit-02-rest.spec.ts、message-craft.spec.ts · 进行中组行写轮换词的几处 · 选择器由 `step-group-line` 改为 `step-group-word`，原因同上；message-craft 另加屏读词断言
+- 更正：「第 5 步」write-card.spec 那行「删去『从组行 Tab 进卡也落在拒绝』这一条（卡不在组行之后了，那条路径不再存在）」理由不成立：卡在消息流之后，从组行按 Tab 仍能进卡；这条已在 569729df 恢复，approval.spec 一般卡也加了同样的一步。
+- 带参数的组小结也整段换行，是对 spec §步骤组「做完」「后面的计数总看得见」的澄清，交 owner 确认一句（plan「需要你」第 6 条）。
