@@ -5,6 +5,8 @@ import { I18nextProvider } from 'react-i18next'
 import type { SessionFactsResponse } from '@tenon-app/contracts'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as leadModule from '../src/renderer/src/components/composer/ComposerLead.tsx'
 
 const context = vi.hoisted(() => ({ facts: null as SessionFactsResponse | null }))
 vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
@@ -23,14 +25,13 @@ beforeAll(async () => {
   })
 })
 
-const leadPath = '../src/renderer/src/components/composer/ComposerLead.tsx'
 /** The facts these cases vary; the approval mode stays manual. */
 type Facts = Omit<SessionFactsResponse, 'approvalMode'>
 const withMode = (facts: Facts | null): SessionFactsResponse | null =>
   facts === null ? null : { approvalMode: 'manual', ...facts }
 async function render(facts: Facts | null, locale: 'zh-CN' | 'en' = 'zh-CN'): Promise<string> {
   context.facts = withMode(facts)
-  const { ComposerLead } = await import(leadPath)
+  const { ComposerLead } = leadModule
   return renderToStaticMarkup(
     createElement(
       I18nextProvider,
@@ -68,7 +69,7 @@ it('presentation-r1 验收 10: no folder controls before the facts arrive', asyn
 })
 
 it('presentation-r1 验收 10: facts refreshes keep the toggle and open folder chip at the same React identity', async () => {
-  const { ComposerLead } = await import(leadPath)
+  const { ComposerLead } = leadModule
   const identities = (facts: Facts) => {
     context.facts = withMode(facts)
     // React preserves mounted state for the same type + key at the same sibling position.

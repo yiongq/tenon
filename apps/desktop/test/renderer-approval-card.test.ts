@@ -37,6 +37,8 @@ import {
   scriptedTurn,
   stopEvent,
 } from '@tenon-app/kernel/testing'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as componentModule from '../src/renderer/src/components/thread/ApprovalCard.tsx'
 
 // Only the connector catalogue and the session's snapshot read model are live external stores; all
 // card markup and translations are real. No snapshot status is read unless a test sets one.
@@ -70,10 +72,8 @@ function pending(card: SentenceCard): PendingCard {
   }
 }
 
-// As in renderer-connectors: load TSX through Vite, outside the Node-only typecheck project.
-const componentPath = '../src/renderer/src/components/thread/ApprovalCard.tsx'
 async function render(card: SentenceCard, i18n = zh, value = pending(card)): Promise<string> {
-  const { ApprovalCard } = await import(componentPath)
+  const { ApprovalCard } = componentModule
   return renderToStaticMarkup(
     createElement(
       I18nextProvider,

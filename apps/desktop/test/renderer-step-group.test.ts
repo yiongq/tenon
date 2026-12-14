@@ -20,6 +20,12 @@ import { ThinkingWords } from '../src/renderer/src/lib/thinking-words.js'
 import type { ToolPart } from '../src/renderer/src/runtime/thread-model.js'
 // @ts-expect-error TS6142: rendered only; the test project builds without JSX
 import { ThinkingWordsContext } from '../src/renderer/src/components/thread/ThinkingWord.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as stepGroupModule from '../src/renderer/src/components/thread/StepGroup.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as receiptsModule from '../src/renderer/src/components/thread/receipt-states.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as rowModule from '../src/renderer/src/components/thread/ToolRow.tsx'
 
 const NOW = 1_000_000
 const context = vi.hoisted(() => ({
@@ -77,9 +83,8 @@ vi.mock('../src/renderer/src/components/thread/ApprovalCard', async (original) =
     }),
 }))
 
-// A path tsc does not follow: it builds tests without JSX.
-const stepGroupPath = '../src/renderer/src/components/thread/StepGroup.tsx'
-const { StepGroup: StepGroupView, StepGroupsContext } = (await import(stepGroupPath)) as {
+// The test project builds without JSX, so the import above is untyped; these are its types.
+const { StepGroup: StepGroupView, StepGroupsContext } = stepGroupModule as {
   readonly StepGroup: (props: { readonly group: StepGroup }) => ReactElement | null
   readonly StepGroupsContext: Context<unknown>
 }
@@ -459,14 +464,11 @@ describe('stream-progress §步骤组: 只有一个调用的组', () => {
 })
 
 describe('stream-progress §步骤组: 回执的放行状态在消息流之上', () => {
-  const receiptsPath = '../src/renderer/src/components/thread/receipt-states.tsx'
-  const rowPath = '../src/renderer/src/components/thread/ToolRow.tsx'
-
   it('draws a release done before the group moved to another message as done', async () => {
-    const { ReceiptStatesContext } = (await import(receiptsPath)) as {
+    const { ReceiptStatesContext } = receiptsModule as {
       readonly ReceiptStatesContext: Context<unknown>
     }
-    const { InspectorRelease } = (await import(rowPath)) as {
+    const { InspectorRelease } = rowModule as {
       readonly InspectorRelease: (props: { readonly callKey: string }) => ReactElement
     }
     const drawn = (states: ReadonlyMap<string, string>, callKey: string): string =>
@@ -489,10 +491,10 @@ describe('stream-progress §步骤组: 回执的放行状态在消息流之上',
   })
 
   it('keeps the releases with the thread’s groups, above every message', async () => {
-    const { ReceiptStatesContext } = (await import(receiptsPath)) as {
+    const { ReceiptStatesContext } = receiptsModule as {
       readonly ReceiptStatesContext: Context<unknown>
     }
-    const { StepGroupsProvider } = (await import(stepGroupPath)) as {
+    const { StepGroupsProvider } = stepGroupModule as {
       readonly StepGroupsProvider: (props: { readonly children: ReactNode }) => ReactElement
     }
     function Probe(): ReactElement {

@@ -14,6 +14,12 @@ import type { StepGroup } from '../src/renderer/src/lib/step-groups.js'
 import { CLOSED, toggleGroup, toggleRow } from '../src/renderer/src/lib/step-open.js'
 import { toolDone, toolRowEffect } from '../src/renderer/src/lib/tool-row-effect.js'
 import * as toolCopy from '../src/renderer/src/lib/tool-sentence.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as componentModule from '../src/renderer/src/components/thread/ToolRow.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as stepGroupModule from '../src/renderer/src/components/thread/StepGroup.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as tooltipModule from '../src/renderer/src/components/ui/tooltip.tsx'
 it('03 验收 45: the expanded sentence uses tool names, only irreversible rows carry markers, and unauthorized-only relogin uses the mapped server ID (R25)', () => {
   for (const effect of ['read', 'write', 'external', 'blocked'] as const)
     for (const reversibility of [
@@ -148,14 +154,11 @@ beforeAll(async () => {
   zh = await createI18n('zh-CN', () => {})
 })
 
-const componentPath = '../src/renderer/src/components/thread/ToolRow.tsx'
 const strip = (html: string): string =>
   html
     .replace(/<[^>]*>/g, '')
     .replaceAll('&#x27;', "'")
     .replaceAll('&amp;', '&')
-
-const stepGroupPath = '../src/renderer/src/components/thread/StepGroup.tsx'
 
 /** A reply's batch as the thread draws it: the call under test, and a finished read before it. */
 function groupOf(
@@ -228,12 +231,11 @@ async function renderRow(
               }
             : {}),
         })
-  const tooltipPath = '../src/renderer/src/components/ui/tooltip.tsx'
-  const { TooltipProvider } = await import(tooltipPath)
+  const { TooltipProvider } = tooltipModule
   const open = shape.open ?? context.expanded
   if (toolName === 'AskUserQuestion') {
     // Drawn by `ToolRow`, whose open state is local; `context.expanded` stands in for it.
-    const { ToolRow } = await import(componentPath)
+    const { ToolRow } = componentModule
     const was = context.expanded
     context.expanded = open
     try {
@@ -257,7 +259,7 @@ async function renderRow(
       context.expanded = was
     }
   }
-  const { StepGroup: StepGroupView, StepGroupsContext } = (await import(stepGroupPath)) as {
+  const { StepGroup: StepGroupView, StepGroupsContext } = stepGroupModule as {
     readonly StepGroup: (props: { readonly group: StepGroup }) => ReactElement | null
     readonly StepGroupsContext: Context<unknown>
   }
@@ -387,8 +389,7 @@ it('presentation-r1 验收 4 / presentation-r1 不变量 3: an allowed main-sess
       }
     }
     // A live card uses its own host fact, even when it differs from the parsed URL.
-    // oxlint-disable-next-line no-await-in-loop -- both locale catalogues
-    const { AnsweredRow } = await import(componentPath)
+    const { AnsweredRow } = componentModule
     const target = { type: 'url', url: 'https://аpple.com/x' } as const
     const html = renderToStaticMarkup(
       createElement(
@@ -453,7 +454,7 @@ it('presentation-r1 验收 4: a Write through a linked workspace keeps the real 
 it('presentation-r1 验收 4: the collapsed real path follows the tool sentence’s displayed slot value', async () => {
   const path = '/real/notes/today.md'
   const input = { file_path: path }
-  const { AnsweredRow } = await import(componentPath)
+  const { AnsweredRow } = componentModule
   const originalSlotValue = toolCopy.toolSlotValue
   const displayedSlot = vi.spyOn(toolCopy, 'toolSlotValue')
   try {

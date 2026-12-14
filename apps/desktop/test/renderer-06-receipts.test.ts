@@ -9,6 +9,8 @@ import { createI18n } from '../src/i18n/create-instance.js'
 import { objectParts, whyKey } from '../src/renderer/src/lib/approval-card.js'
 import { runEndKey } from '../src/renderer/src/lib/end-card.js'
 import { tx } from '../src/renderer/src/lib/tx.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as rowModule from '../src/renderer/src/components/thread/ToolRow.tsx'
 
 // 06 第二段的界面（§界面「第二段」、§从回执允许一次）：卡上的类别句、对象行的写法、回执的「允许这一次」、
 // 本轮累计的结束文案。组件当函数调用，`useState` 由测试控制，同 04 回执的测试。
@@ -53,7 +55,6 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
 vi.mock('../src/renderer/src/runtime/mcp-store', () => ({ useMcp: () => ({ servers: [] }) }))
 
 type Outcome = ToolOutcomeViewContract
-const rowPath = '../src/renderer/src/components/thread/ToolRow.tsx'
 let BlockedNotice: (props: {
   callKey: string
   outcome: Outcome
@@ -75,7 +76,7 @@ function card(reason: string, kind: string, facts: Record<string, string>): stri
 }
 
 beforeAll(async () => {
-  ;({ BlockedNotice, InspectorRelease } = await import(rowPath))
+  ;({ BlockedNotice, InspectorRelease } = rowModule)
   zh = await createI18n('zh-CN', fail)
   en = await createI18n('en', fail)
   language = en

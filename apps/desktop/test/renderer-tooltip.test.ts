@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest'
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
 
-const tooltipPath = '../src/renderer/src/components/ui/tooltip.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import { TooltipContent } from '../src/renderer/src/components/ui/tooltip.tsx'
 
-it('tooltip content declares role=tooltip and keeps its supplied text', async () => {
+it('tooltip content declares role=tooltip and keeps its supplied text', () => {
   // Inspect the real wrapper's popup before its portal mounts. Hover and placement remain e2e
   // checks; this pins the accessibility role that Base UI's Popup does not supply itself.
-  const { TooltipContent } = await import(tooltipPath)
   const portal = TooltipContent({ children: "Can't be undone" })
   const popup = portal.props.children.props.children
   expect(popup.type).toBe(TooltipPrimitive.Popup)
