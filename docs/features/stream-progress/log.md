@@ -1990,3 +1990,104 @@ return approval !== undefined && approval.outcome === 'allowed'
 - 测试改动：apps/desktop/e2e/thinking.spec.ts、text-fit-02-rest.spec.ts、message-craft.spec.ts · 进行中组行写轮换词的几处 · 选择器由 `step-group-line` 改为 `step-group-word`，原因同上；message-craft 另加屏读词断言
 - 更正：「第 5 步」write-card.spec 那行「删去『从组行 Tab 进卡也落在拒绝』这一条（卡不在组行之后了，那条路径不再存在）」理由不成立：卡在消息流之后，从组行按 Tab 仍能进卡；这条已在 569729df 恢复，approval.spec 一般卡也加了同样的一步。
 - 带参数的组小结也整段换行，是对 spec §步骤组「做完」「后面的计数总看得见」的澄清，交 owner 确认一句（plan「需要你」第 6 条）。
+
+## 评审 · 2026-12-14 · 审过 78ca443e
+结论：通过    评审：对照 spec（Opus 5.5，claude-opus-5-5）、安全（Opus 5.5，claude-opus-5-5）、突变（Opus 5.5，claude-opus-5-5），回复原文里没有反驳者的核查结果；汇总评审 Opus 5.5（claude-opus-5-5）；增量：只看 2c6f2beb..78ca443e，第 2 轮复审（审第 4–9 步首轮评审「审过 2c6f2beb」那条的修复；代码修复在 569729df，a332a8f2、78ca443e 只改 log.md、plan.md）；本 PR 的评审记录已超过三条，owner 2026-12-14 已同意接着做后续步骤（见本文件「owner 定接着做第 4 步」那条）；不开自动合并：本仓库 PR 由 owner 合并，没有 owner 点名授权本 PR 开自动合并
+突变：本轮三个视角都没出新突变，只重放已登记的块和作者自称变红的改法；对照 spec 在 4 个相关文件（打突变前 73 条全绿）下重放 M132、M135、M128 原样，M158 的两种写法（`watch` 退订时不撤销显示、`watch` 不调 `show`），M45/M85、M86 打在新位置，以及本次修复的三处回退（组行 sr-only 与 aria-hidden、小结外层的 flex-wrap、计数段的类），全部变红；安全在相关单测下重放落在本次改动文件上、或「测试：」指向本次改过的测试文件的 85 块（门禁 test），79 块杀死、6 块过期（M45、M57、M85、M86、M111、M158），作者要撤销或改门禁的各块里 M132、M135、M128、M167 现在被杀，M125、M145、M164 在 renderer-composer-card 下存活，M131 在 theme-css.test.ts 下存活；突变在相关测试（desktop 14 个文件、262 条）下 M128/M167、M132、M135/M165、M183、两种 `watch` 改法、M45/M85 与 M86 的新位置都变红，全量门禁 test（394 个文件、7204 条，基线全绿）下仍存活的是 M125/M145/M164（同一改法）、M131，另有 hook 改回 `words.subscribe` 这种写法单测存活、只有 e2e 能拦（与 M116、M147 当初登记 test:e2e 时一样，不算退化），M180 判等价不重跑；首跑存活：M125、M145、M164、M131，加上 `words.subscribe` 那种写法；处理：追加 14 行撤销（M57、M111、M116、M147、M158、M131、M132、M135、M125、M145、M164、M45、M85、M86，一行一个编号，理由取对照 spec 视角核对的写法，安全、突变两套撤销行是同一批编号、同一理由，不重复登记），新登记 5 块 M185–M189（对照 spec 那套，编号接着 log.md 已有最大的 M184，没有改号）：M185 是 M132 改门禁 test，M186 是 M135 改门禁 test，M187 是 M45/M85 的新位置，M188 是 M86 的新位置，M189 是 M158 的新位置（`watch` 退订不撤销显示，另两视角没有）；安全那套 M190–M193、突变那套 M195–M198 与 M185–M188 是同一批改法，因此没有登记；CI 的 mutants 在 78ca443e 上（run 49206402686，job 151375824071）因「基线上门禁 test:e2e 就不绿」中止，一块都没重放，其余登记块修复后是否仍被杀未核实，等本记录提交后 CI 重放（本机按 ci_only_replay 不做整批重放）；汇总用 `.sdd/spec-check.py` 的 `Log` 解析追加后的 log.md：未撤销 107 块，原文在 78ca443e 上各正好出现 1 次，门禁都是 test
+发现：
+- [blocker] PR #152 正文的 BEFORE/AFTER 停在第 3 步（上一轮对照 spec 视角报；本轮对照 spec、安全、突变三个视角都复核为已修） · 证据：对照 spec：`gh pr view 152 --repo yiongq/tenon --json body`（headRefOid 78ca443e）。正文的 BEFORE/AFTER 已覆盖第 4–9 步：卡在输入框上方一次一张、轮换词等待行、结算行只写改动；「还没做的」只剩第 11–14 步。安全：`gh pr view 152 --repo yiongq/tenon --json body`。BEFORE/AFTER 已覆盖第 4–9 步（组行三种状态、卡在输入框上方一次一张、轮换词等待行、结算行只写改动）。「还没做的」只剩第 11 步走查和第 12–14 步。突变：`gh pr view 152 --repo yiongq/tenon --json body` 的正文已写到第 4–9 步，BEFORE/AFTER 有「卡只在输入框上方出一张；等待时一行轮换词；结算行只写改动」，没做的只剩「第 11 步…第 12–14 步」 · 已修 78ca443e（正文在 GitHub 上改，不在提交里；核对时 PR 头是 78ca443e）
+- [major] 验收 23 没有用例点名（上一轮三个视角都报；本轮三个视角都复核为已修） · 证据：对照 spec：`grep -rn "stream-progress 验收 23" apps/desktop/e2e` 共 5 条（approval.spec 两条、write-card.spec、connectors.spec、subagent.spec）；diff 里这 5 条只改了标题，approval、write-card 另加了「从前面 Tab 进卡」（见焦点那条），原有断言值没动；78ca443e 的 CI spec-check（job 151378123789）没有 stream-progress 的 trace 警（2c6f2beb 时有「验收 23 没有用例点名」）；5 条在 CI e2e 分片里都是 ✓。安全：`grep -rn "stream-progress 验收 23" apps/desktop/e2e` 共 5 条（approval.spec 2 条、write-card、connectors、subagent），断言值没改；这 5 条在 run 49206402686 都通过：approval.spec:379、:558，write-card.spec:369，connectors.spec:119，subagent.spec:22；CI spec-check 日志里 `警 trace` 为 0 条，上一轮那句警告已经消失。突变：五条 e2e 标题都点名了验收 23：approval.spec 两条、write-card.spec、connectors.spec、subagent.spec，在 CI run 49206402686 的 e2e 分片日志里五条都是 ✓；CI 的 spec-check job（151378123789）已经没有「验收 23 没有用例点名」这条警；卡内断言的值没有改，diff 里这五条只改了标题，以及第 8 条恢复的那两步 · 已修 569729df
+- [major] 验收矩阵与测试对不上（上一轮三个视角报、合成一条，定 major；本轮三个视角都复核为层与门禁那一半已修；用例名那一半没修好：对照 spec、突变按上一轮的定级算建议，安全写「交汇总定」并注明原来的视角定的是建议；上一轮定 major 的只是突变报的 14、20 层与门禁那一半，用例名那一半上一轮对照 spec、安全都定建议，本轮没有定级分歧，汇总定这一半为建议，不计入结论） · 证据：对照 spec：层与门禁那一半已修。14、20、23、29、30 五行改成了 e2e / test:e2e；14、20 的用例名在 write-card.spec、chat-polish-thread.spec 里找得到；29、30 是 composer-card.spec 模板标题展开后的名字，CI 里两条都是 ✓。用例名那一半没修好（建议级，不计入结论）：全矩阵按名字在 apps/desktop/test、e2e、packages 下 grep，2、3、7、8、9、11、12、15、16、17、18、21、22、24、25、27、28、31 各行仍是 0 次，卡与状态行相关的 12、15、18、21、27、28 也在内；第 23 行写「四条」，后面列了 5 条。风险清单不全：处置只写「新风险：无」，没写边界怎么验。安全：定 major 的依据是层和门禁写错，这一半已改：plan.md 第 14、20、23、29、30 行都改成 e2e / `test:e2e`；14、20 的名字在仓库里原样存在；29、30 是模板标题，CI 日志里展开后是「stream-progress 验收 29: a message while the card waits…」「stream-progress 验收 30: a stop while…」，都通过；23 行写的是说明句，不是用例名，而且写「四条」，实际点名的是 5 条（作者处置清单自己也写「五条」），这是措辞问题；「用例名多数不存在」这一半，原来的视角定的是建议，本轮逐行 fgrep：2、3、7、8、9、12、15、16、17、18、21、22、24、25、27、28、31 行的名字在测试目录里仍找不到，它们是简写标签，不是真实用例名；第 3 条的处置只写了「新风险：无」，没写边界怎么验：没带风险清单（缺边界），我用上面的 grep 核过。突变：矩阵 14、20、23、29、30 已改成 e2e / test:e2e；14、20、29、30 写的用例名在 e2e 里都有，29、30 是 composer-card.spec 里由模板字符串生成的标题，CI 日志里都是 ✓；其余几行的「用例名」仍是描述性短名，比如 12 行写「卡在输入框上方与 800×520 长卡」，实际是「验收 12、27: at 800×520…」，这部分上一轮两个视角定的是建议，不再算；23 行写「点名的四条」，后面却列了五条，这是笔误，记建议 · 已修 569729df（层与门禁那一半）；用例名那一半没修好，按上一轮定级算建议，不计入结论；风险清单不全（缺边界）
+- [major] 进行中的组行缺一份不变的屏读词（上一轮对照 spec 视角报；本轮三个视角都复核为已修） · 证据：对照 spec：`StepGroup.tsx` → `Word` 先画 `sr-only` 的 `status.thinking`，轮换词的 span 加了 `aria-hidden`，秒数原本就 `aria-hidden`（`Seconds`）。写法与 `StatusLine.tsx` → `WaitingLine` 一致，对得上 spec §步骤组「进行中」原文「屏读：状态词一份不变的仅屏读文字，秒数 `aria-hidden`」。本机回退这处，「reads one fixed status word…」与两条整行断言变红（3 条）。e2e message-craft「stream-progress 验收 3: the wait line holds…」(en、zh-CN) 在 CI 上 ✓。调用方：其余 e2e 里断组行整行文字的只有做完状态（thinking.spec 的 took/label）和等你处理状态（approval.spec 的 needsYou），不受影响；redraw-groups 比的是重画前后的 textContent，两边同样处理。安全：把 `StepGroup.tsx` 里的 `Word` 改回旧写法，renderer-step-group 有 3 条变红（新加的「reads one fixed status word…」和两条「思考中…思考中」）；e2e message-craft「stream-progress 验收 3: the wait line holds…」新加了断 `.sr-only` 与 `aria-hidden` 的断言，在 CI 通过（en、zh-CN 各一次）；安全面：屏读词是 i18n 的 `status.thinking`，固定文字，没有引入不可信文本；组行不在 `aria-live` 区里；受影响的断言：e2e 里按整行文字断进行中组行的只有 thinking、text-fit-02-rest、message-craft 三处，都已改断 `step-group-word`，其余断 `step-group-line` 文字的（thinking.spec:87、:100，message-craft:421，approval.spec:123）是做完或等待状态，组行里没有 `Word`。突变：`StepGroup.tsx` 里的 `Word` 先画 `sr-only` 的 `status.thinking`，轮换词带 `aria-hidden`；单测「reads one fixed status word…」在 78ca443e 上是绿的；e2e message-craft「stream-progress 验收 3: the wait line holds…」（en、zh-CN）在 CI 上 ✓，它断言了 `.sr-only` 的文字和 `aria-hidden`；风险清单核过：`useThinkingWord` 的调用方只有 `StatusLine` 和 `Word`，按整行文字断进行中组行的测试，只有作者已改的三处 e2e 和两条单测，其余断 `step-group-line` 文字的 e2e 都是做完或需要你处理的组，不经过 `Word`；CI 五个分片 360 条全过 · 已修 569729df
+- [major] 验收 12「按钮常在」测不住（M132；上一轮对照 spec 视角报；本轮三个视角都复核为已修） · 证据：对照 spec：M132 在 78ca443e 上原样重放，「draws the waiting call’s card in the slot above the composer…」变红；e2e `composer-card.spec.ts` → `cardFits` 先在 scrollTop 为 0 时断内容溢出、两个按钮都命中，再滚到底量，「stream-progress 验收 12、27: at 800×520…」在 CI 上 ✓。没带风险清单（缺新风险）。安全：照 M132 原文打突变，renderer-composer-card「draws the waiting call’s card in the slot above the composer…」变红；e2e `cardFits` 在 `scrollTop = 0` 时先断「内容溢出」和两个按钮都能命中，再滚到底，composer-card.spec:88 在 run 49206402686 通过。突变：M132 现在被单测 renderer-composer-card「draws the waiting call’s card in the slot above the composer…」杀死；e2e `cardFits` 先在 `scrollTop = 0` 时断内容溢出、两个按钮命中，再滚到底量，composer-card「stream-progress 验收 12、27…」在 CI 上 ✓ · 已修 569729df（没带风险清单：缺新风险）
+- [major] 带参数的小结计数在 800 宽窗口被截（验收 22；上一轮安全视角报；本轮三个视角都复核为计数不再被截；带参数的小结也折行这种显示，三个视角都写交 owner 确认一句，作者已放进 plan「需要你」第 6 条；要不要加修订记录行，安全写「修订记录里还没有这一行」，突变写「spec 正文没改，所以不需要修订记录行」，两边照录） · 证据：对照 spec：重跑上一轮的探针。用真组件 `StepGroup` 渲出标记，套 78ca443e 构建出的 index-*.css（确认里面有 .max-w-max、.basis-0、.flex-wrap、.whitespace-pre-wrap、.max-w-full、.grow），在 536 与 1016 两种视口量。上一轮被截的几例都不再截：en 四种结局 536 下计数右缘 490（上一轮 641），zh 四种结局 460（上一轮 546），2000 字命令加五种结局 en 490、zh 488（上一轮 760、637）。这几例在 536 下计数整段换到第二行，组行高 56–84 px；参数段留在第一行被截，宽 75–383 px；组行按钮只有 min-h，计数在按钮框内，没有被纵向裁掉。1016 下各例仍是一行（高 28），en 2000 字五种结局时参数宽 12 px，与作者自报一致；短小结（失败 1 步加没执行 1 步）两种宽度都是一行。字面上仍是「只截参数这一段，计数总看得见」。本机回退容器的 flex-wrap 或计数段的类，单测变红。调用方：`Pieces` 只有 `GroupLine` 传 `wrapTail`，`StepRow` 两处和进行中行不传，类名与改动前逐字相同。带参数的小结也折行这种显示，作者已写进 plan「需要你」第 6 条交 owner；只有计数的折行 owner 已认（log.md 2026-12-14「可以，折行」）。`wrapTail` 不是 spec §接口 里的项，不算新增接口。安全：计数不再被截：用 569729df 的真组件和真 locale 渲出静态标记，载入构建出的 `index-BLTKGcTp.css`，在 headless Chromium（Playwright 的 chromium_headless_shell-1248，不是 Electron）里排版，外层套 `thread-viewport` 的 `overflow-x-hidden px-6` 和列的 `max-w-[768px]`，视口宽 536（最小窗口 800 减侧栏 264）和 1016；量了 10 例：en、zh 各 5 例，分别是四种结局 + 短命令、五种结局 + 2000 字命令、两种结局 + 短命令、两种结局 + 2000 字命令、四种结局 + 中长命令；结果：每例计数段每一行的右缘都在视口内，计数段在组行按钮之内（按钮是 `min-h`，没有 `overflow-hidden`，不会纵向截断），展开箭头可见；上一轮的主证据「Failed: Run pnpm test… 1 step may have run」在 536 下右缘从 641 变成 490，计数折到第二行；短命令的参数在两种宽度下都完整显示（`scrollWidth` 等于 `clientWidth`），没有因为 `basis-0` 被挤没，长参数只截参数段，带 `title`；单测：把 `GroupLine` 去掉 `wrapTail`，renderer-step-group 有 2 条变红；条件和上一轮一样：字体可能退到了系统字体，没确认 "Tenon Sans Latin" 是否加载；没套消息外层的边距；带参数的小结也折行这种显示方式交 owner（照录）：spec §步骤组「做完」和开头一段写的是「做完一行小结」，作者已把这件事放进 plan「需要你」第 6 项，等 owner 回话，修订记录里还没有这一行，只有计数的折行，owner 12-14 的「可以，折行」也只记在 log.md；这处修复没有新增状态、机制、接口或配置项：`Pieces` 的 `wrapTail` 是内部组件参数，spec §接口里没有点名 `Pieces`、`ThinkingWords`、`watch`，所以不算「没问 owner」；安全面的退化核对：尾段只有 Tenon 自己的词，`step-words.ts` → `sentencePieces` 把所有插值都拆成参数段，`summaryPieces` 的其余段都来自 `t(...)`，所以把尾段改成 `whitespace-pre-wrap`，不会让不可信文本多显示换行（改前的 `whitespace-pre` 本来也保留换行）；参数段仍是 `truncate`，换行照旧被压掉，转义断言「keeps a command’s text in its own cut piece, markup as text…」仍断 `&lt;b&gt;`，通过；不带 `wrapTail` 的调用方（`StepRow.tsx` 的工具行句子、展开行句子）类名与改前逐字相同（`cn` 只传一个字符串），新单测断言工具行没有 `whitespace-pre-wrap`。突变：重跑上一轮的探针，用 78ca443e 构建出的真 CSS，在 headless Chromium 里量 536 和 1016 两种宽度；六个例子（zh/en 四种结局、2000 字命令五种结局、三种结局），计数段右缘都在视口内：536 宽下最大 492，1016 宽下最大 872；2c6f2beb 上 en 四种结局是 641 > 536；风险清单属实：参数段在 1016 宽下最窄 12 px，536 宽下最窄 9 px，计数优先看得见；`Pieces` 不传 `wrapTail` 的两个调用方（`StepRow.tsx` 的两处）类名不变，旁证：M45 的同一改法打在新位置，会把工具行的「rules a line between rows…」也弄红；这不是新增机制或接口，spec 正文没改，所以不需要修订记录行 · 已修 569729df（计数不再被截；带参数的小结也折行这种显示另交 owner 确认一句，见 plan「需要你」第 6 条）
+- [major] 轮换词「显示」计数没有测试能跑到（M158；上一轮突变视角报；本轮三个视角都复核为已修） · 证据：对照 spec：`useThinkingWord` 改为 `useSyncExternalStore(words.watch, …)`。`ThinkingWords.watch` 是稳定的箭头属性，不会每次渲染重订阅；订阅时先 subscribe 再 show，退订两者都撤。同一处的两种无心写法（退订不调 release、watch 不调 show），本机都被 renderer-thinking-words「counts a place that watches it…」杀死。作者自报的新风险是「同一次提交里一处走一处来」，CI 上 message-craft「stream-progress 验收 3: … the thinking group goes on with the same word…」(en、zh-CN) 与 chat-polish-thread「stream-progress 验收 3: waiting for the first word…」都是 ✓。调用方 `StatusLine` → `WaitingLine` 与 `StepGroup` → `Word` 都只经 `useThinkingWord`，show 再没有别的调用方。`watch` 是 renderer 内部类的方法，spec §接口 没列 ThinkingWords，不算新增接口。安全：M158 的原文已经不存在，同一意图打在新位置，两种都被 renderer-thinking-words「counts a place that watches it…」杀死：`watch` 返回的函数只退订、不撤销显示；`watch` 不调 `show`；作者写的风险是「同一次提交里一处走一处来」，靠 e2e message-craft 验收 3（等待行交给组行、同一个词）覆盖，这条在 CI 通过；调用方：`useThinkingWord` 只被 `StatusLine` 和 `StepGroup` → `Word` 用，语义相同，`show` 和 `subscribe` 仍然公开，没有别处直接调。突变：`ThinkingWords.watch` 不调 `show`、退订不调 `release`，这两种改法都被单测「counts a place that watches it…」杀死；`watch` 是渲染端类的内部方法，spec §状态行只点名 `pickWord`，不算 spec 的接口；风险清单核过：`useSyncExternalStore` 的订阅时机与原 effect 相同，都在提交后，`watch` 是实例上不变的箭头函数，不会反复订阅；同一改法还有别的写法能绕过：hook 改回 `words.subscribe`，单测仍存活，只有 e2e 能拦，和上一轮 M116、M147 登记为 test:e2e 时一样，不算退化，只写进撤销理由 · 已修 569729df
+- [major] 删掉「从前面 Tab 进卡」的理由不成立（上一轮突变视角报；本轮三个视角都复核为已修） · 证据：对照 spec：`e2e/helpers/steps.ts` → `tabIntoCardFromBefore`。approval.spec 一般卡从组行 Tab 进卡，先碰到「拒绝」，`ApprovalCard` 的 onFocus 改落到「允许」，改落点逻辑又被测到了；write-card.spec 撤不回卡从组行进卡落在「拒绝」。等卡时单调用组走组行分支（`group.state !== 'waiting'` 才走单步行），所以 step-group-line 在。两条在 CI 上都 ✓。log.md 已追加「更正：…理由不成立…已在 569729df 恢复」。没带风险清单（缺新风险）。安全：`tabIntoCardFromBefore` 从最后一个组行出发按 Tab 进卡；approval.spec:379 断一般卡落在「允许」：先碰到改动开关或「拒绝」，要走 `ApprovalCard` 的 `onFocus` 改落点那一支；write-card.spec:369 断撤不回的卡落在「拒绝」；两条都在 run 49206402686 通过；第 8 条的处置没写新风险那一句：没带风险清单（缺新风险），实际只改了 e2e，没改生产代码，我判没有新风险。突变：新加 `tabIntoCardFromBefore`，approval.spec 的一般卡从组行进卡，断言落在「允许」；write-card.spec 的撤不回卡从组行进卡，断言落在「拒绝」；两条在 CI 上 ✓：approval.spec:379、write-card.spec:369；log.md 已追加更正行 · 已修 569729df（没带风险清单：缺新风险；安全判只改了 e2e，没有新风险）
+- [major] M57、M111 原文已不存在（上一轮突变视角报；作者交复审；本轮三个视角都核过理由属实，给出撤销行） · 证据：对照 spec：两块在 2c6f2beb、78ca443e 上都是 0 次；同一改法见 M183，单测杀死；作者处置为交复审，本轮给出撤销行。安全：78ca443e 的 `StepGroup.tsx` 里 `GroupCard` 出现 0 次，同一改法见 M183，本轮重放仍被杀。突变：两块在 2c6f2beb、78ca443e 上的原文都出现 0 次；M183 在 78ca443e 上被单测「draws a subtask’s card here too…」杀死，理由属实；作者写的「撤销突变 M57、M111：」一行两个编号，spec-check 的 `revoked()` 认不出来，撤销行一行一个编号 · 已修 78ca443e（撤销行随本记录追加）
+- [major] 本次修复造成的退化：已登记的 M45、M85、M86 原文被 569729df 改没了，作者的清单没列；CI mutants 重放会按 `mode_mutants` 报「突变 … 过期」，tier heavy，是拦，mutants 是 ci-ok 的必需项（本轮新发现，对照 spec、安全、突变三个视角都报，合成一条；三个视角都定 major，都按与上一轮 M57/M111 同理定，定级表里没有对应的行，定级不分歧） · 证据：对照 spec：同一份 log.md，按 spec-check 的撤销正则过滤后逐块计数。M45、M85（`StepRow.tsx` 的 `className="min-w-0 truncate text-text-primary"`）与 M86（`StepGroup.tsx` 的 `<span data-testid="step-group-summary" className="flex min-w-0 items-center">`）在 2c6f2beb 上各 1 次，在 78ca443e 上各 0 次；起因是参数段的类挪进了 `cn(...)`、小结外层加了 flex-wrap。同一改法打在新位置都被单测杀死：M45/M85 被验收 7「rules a line between rows…」与新加的验收 22 用例杀死，M86 被「puts the counts after the object on a line of their own…」杀死。安全：起因：`Pieces` 的参数段改用 `cn(...)`，小结容器加了 `flex-wrap`；后果：`.sdd/spec-check.py` → `mode_mutants` 遇到原文 0 次时报「突变 %s 过期…」，tier heavy，是拦不是警，等 `test:e2e` 那几块撤销、mutants 不再提前中止后，这三块会让 mutants 和 `ci-ok` 继续红；用 spec-check 的 `Log` 解析，2c6f2beb 上三块原文各出现 1 次，78ca443e 上 0 次；同一改法打在新位置，都被 renderer-step-group 杀死：参数段 `'min-w-0 truncate text-text-primary',` 改成 `text-muted` 红 2 条；小结容器去掉 `min-w-0` 红 1 条；追加撤销行和重新登记的块后，log.md 里未撤销的块原文都正好一次、门禁都是 test（本轮已自检）。突变：用 spec-check 的 `Log` 逐块数原文出现次数，2c6f2beb 上三块各 1 次，78ca443e 上各 0 次；同一改法打在新位置的结果：参数段 `'min-w-0 truncate text-text-primary',` 改 `text-text-muted`，renderer-step-group 两条变红；小结容器去掉 `min-w-0`，「puts the counts after the object on a line of their own…」变红；`mode_mutants` 遇原文 0 次是 heavy 级的拦，mutants 是 `ci-ok` 的必需项 · 已修 78ca443e（撤销行随本记录追加，新位置登记为 M187、M188）
+- [建议] 结算行只有「可还原」时多一个「 · 」（M128/M167；上一轮对照 spec、突变两个视角报；本轮三个视角都复核为已修） · 证据：对照 spec：M128 重放，「stream-progress 验收 18…」变红；M167 的原文是 M128 的子串，改法相同，同被杀。没带风险清单。安全：M128、M167 照原文打，都被 renderer-snapshot-views 验收 18 杀死，两块保留；处置没写新风险：没带风险清单（缺新风险，只加了单测断言）。突变：作者写已修 569729df，属实，M128/M167 现在被 renderer-snapshot-views「stream-progress 验收 18…」杀死，两块保留 · 已修 569729df
+- [建议] CardSlot 去掉 key 没测试红（M125/M145/M164；上一轮三个视角都报、都定建议；本轮三个视角都照录不修） · 证据：对照 spec：上一轮三个视角都定为建议；安全视角核过，只有 stale 那条路会把 showChange 带到新卡，只多显示、不藏，不违反验收 23 与规矩 1。按分法属「找不到违反哪条验收」，可以默认不修，理由属实，照录；三块撤销。安全：上一轮定建议的理由仍然属实：只在重判换卡那条路上带过 `showChange`，只多显示、不藏，焦点、按键、防抖不受影响；569729df 没碰 `CardSlot`；这类不破验收、不碰安全的问题，按分法默认可以不修；M125、M145、M164 本轮在 renderer-composer-card 下都存活。突变：全量门禁 test 下仍存活，三块撤销 · 不修：只算建议（M125、M145、M164 的撤销行随本记录追加）
+- [建议] M135（`since={0}`）在单测层存活（上一轮安全视角报；本轮三个视角都复核为已修） · 证据：对照 spec：原样重放，新用例「stream-progress 验收 14: … counts the card’s click guard from when this card showed」变红。没带风险清单。安全：新单测「counts the card’s click guard from when this card showed…」杀死它。突变：作者写已修 569729df，属实，被「stream-progress 验收 14: 换卡防抖 › counts the card’s click guard…」杀死 · 已修 569729df（M135 撤销，同一改法以 M186、门禁 test 重新登记，随本记录追加）
+- [建议] 验收 21 的 status.thinking 留作屏读词（上一轮对照 spec 视角报；本轮三个视角都照录不修） · 证据：对照 spec：作者的理由属实，spec §状态行原文「屏读一份不变的「思考中」」，等待行和组行都用它。这条与验收 21「旧的五句话术键删掉、不再被引用」字面上有出入，上一轮只定建议、无证据，照录。安全：不修：只算建议，照录。突变：不修，照录 · 不修：只算建议
+- [建议] 两处过时注释（上一轮突变视角报；本轮三个视角都复核为已修） · 证据：对照 spec：`ApprovalCard` 的文档注释已改成「one at a time above the composer」，`ToolRow` 已改成「is not drawn at all」。安全：`ApprovalCard`、`ToolRow` 只改了注释，没写风险和边界：没带风险清单（只改注释，无风险）。突变：作者写已修 569729df，属实，diff 里两处注释都改了 · 已修 569729df
+- [建议] 修复带的新测试有一句空断言，另缺一条 e2e（本轮新发现，对照 spec 视角报的） · 证据：「puts the counts after the object on a line of their own…」最后一句 `expect(html).not.toMatch(/data-testid="tool-row"[\s\S]*whitespace-pre-wrap/)`，`draw` 默认 CLOSED，收着的三步组里没有 tool-row，这句永远成立；工具行不折行目前靠 `Pieces` 不传 `wrapTail`，没有断言守着。带参数小结在 800 宽下的折行也没有 e2e 量（text-fit-r1 只量了只有计数的小结），只有单测断类名和本轮的探针。不影响对错 · 不修：只算建议
+- [建议] 矩阵 23 行写「点名的四条」，后面列了五条（approval.spec 两条加三条），改成「五条」（突变视角报的建议；对照 spec、安全在矩阵那条的证据里也提到） · 证据：突变：23 行写「点名的四条」，后面却列了五条，这是笔误；对照 spec：第 23 行写「四条」，后面列了 5 条；安全：写「四条」，实际点名的是 5 条（作者处置清单自己也写「五条」） · 不修：只算建议
+- [建议] 本地不带 e2e 报告跑 `spec-check.py` 时，会警「验收 29、30 没有用例点名」，因为标题是模板字符串（突变视角报的） · 证据：2c6f2beb 上相同；CI 读 e2e 报告，不报，不算退化 · 不修：只算建议
+既有问题：
+- [既有] `apps/desktop/test/theme-css.test.ts` 用来断减弱动效的正则会跨块匹配，从媒体查询块里删掉 `.animate-ebb`（M131）单测仍绿，只有验收 20 的 e2e（chat-polish-thread）能拦（上一轮对照 spec 视角报；本轮安全、突变重放 M131 仍存活，撤销理由里写作既有问题） · 证据：上一轮在 14879c9（dev）的 theme.css 上打同样的突变，用 node 复跑这条正则，结果仍是 true；本轮在 78ca443e 上安全视角 M131 在 theme-css.test.ts 下存活，突变视角在全量门禁 test 下存活
+
+撤销突变 M57：原文随第 5 步删去的 `GroupCard` 消失，2c6f2beb、78ca443e 上都是 0 次；同一改法见 M183（`CardSlot` 把 `own` 写死成 true），被 renderer-composer-card「draws a subtask's card here too, about the subtask's own call」杀死
+撤销突变 M111：原文随第 5 步删去的 `GroupCard` 消失，2c6f2beb、78ca443e 上都是 0 次；同一改法见 M183，单测杀死
+撤销突变 M116：原文 `useEffect(() => words.show(), [words])` 随 569729df 改用 `useSyncExternalStore(words.watch, …)` 消失（78ca443e 上 0 次）；门禁写的 test:e2e 不在 `.sdd/config.json` 的 gates 里；同一改法（从不算显示）在新位置是 `watch` 不调 `show`，本轮实跑被 renderer-thinking-words「counts a place that watches it…」杀死，编号用完没另登记
+撤销突变 M147：原文随 569729df 消失（78ca443e 上 0 次），门禁 test:e2e 不在 gates 里；同一改法在新位置（`watch` 不调 `show`）本轮实跑被 renderer-thinking-words 杀死，同 M116
+撤销突变 M158：原文随 569729df 消失（78ca443e 上 0 次）；同一改法在新位置（`watch` 退订时不撤销显示）登记为 M189，被 renderer-thinking-words「counts a place that watches it…」杀死
+撤销突变 M131：门禁写 test:e2e，`.sdd/config.json` 的 gates 只有 install、test（M71、M77 同例）；test 门禁下存活，因为 theme-css.test.ts 的正则跨块匹配，上一轮已列为既有问题；只有 e2e「stream-progress 验收 20: with reduced motion…」能拦
+撤销突变 M132：门禁写 test:e2e，不在 gates 里；569729df 起单测能杀（renderer-composer-card 验收 12 的正则断了 `:bottom-0`），用新编号 M185、门禁 test 重新登记
+撤销突变 M135：门禁写 test:e2e，不在 gates 里；569729df 起单测能杀（「stream-progress 验收 14: … counts the card’s click guard…」），用新编号 M186、门禁 test 重新登记
+撤销突变 M125：上一轮定为建议，作者处置「不修：只算建议」；门禁 test 下存活（全量 394 个文件、7200 条）
+撤销突变 M145：同 M125（同一改法），只算建议、不修；门禁 test 下存活
+撤销突变 M164：同 M125（同一改法），只算建议、不修；全量门禁下存活
+撤销突变 M45：原文随 569729df 把参数段的类挪进 `cn(...)` 消失（2c6f2beb 上 1 次，78ca443e 上 0 次）；同一改法打在新位置登记为 M187，单测杀死
+撤销突变 M85：同 M45（同一原文，去掉了缩进），新位置见 M187
+撤销突变 M86：原文随 569729df 给小结外层加 `flex-wrap` 消失（2c6f2beb 上 1 次，78ca443e 上 0 次）；同一改法打在新位置登记为 M188，单测杀死
+
+### 突变 M185 · stream-progress 验收 12 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+[&>fieldset>*:last-child]:sticky [&>fieldset>*:last-child]:bottom-0 
+```
+改成：
+```
+[&>fieldset>*:last-child]:sticky 
+```
+
+### 突变 M186 · stream-progress 验收 14 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerSlots.tsx
+测试：apps/desktop/test/renderer-composer-card.test.ts
+原文：
+```
+        since={snapshot.pendingSince}
+```
+改成：
+```
+        since={0}
+```
+
+### 突变 M187 · stream-progress 验收 7 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+                'min-w-0 truncate text-text-primary',
+```
+改成：
+```
+                'min-w-0 truncate text-text-muted',
+```
+
+### 突变 M188 · stream-progress 验收 22 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepGroup.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+<span data-testid="step-group-summary" className="flex min-w-0 flex-wrap items-center">
+```
+改成：
+```
+<span data-testid="step-group-summary" className="flex flex-wrap items-center">
+```
+
+### 突变 M189 · stream-progress 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/thinking-words.ts
+测试：apps/desktop/test/renderer-thinking-words.test.ts
+原文：
+```
+      leave()
+      release()
+```
+改成：
+```
+      leave()
+```
