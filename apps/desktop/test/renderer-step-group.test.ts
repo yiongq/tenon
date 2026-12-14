@@ -602,13 +602,12 @@ describe('stream-progress 验收 7: 行间分隔线，动词与对象两种颜�
   it('puts the counts after the object on a line of their own when they do not fit beside it, never cutting them (stream-progress 验收 22)', () => {
     const failed = (key: string, command: string) =>
       call(key, 'failed', command, view({ isError: true }))
-    const html = draw(
-      group('done', [
-        failed('a', 'pnpm test'),
-        failed('b', 'pnpm lint'),
-        call('c', 'blocked', 'curl x', BLOCKED),
-      ]),
-    )
+    const g = group('done', [
+      failed('a', 'pnpm test'),
+      failed('b', 'pnpm lint'),
+      call('c', 'blocked', 'curl x', BLOCKED),
+    ])
+    const html = draw(g)
     const summary = html.slice(html.indexOf('data-testid="step-group-summary"'))
     expect(summary).toMatch(
       /^data-testid="step-group-summary" class="flex min-w-0 flex-wrap items-center">/,
@@ -622,7 +621,10 @@ describe('stream-progress 验收 7: 行间分隔线，动词与对象两种颜�
       /<span class="max-w-full shrink-0 whitespace-pre-wrap text-text-muted">，还有 1 步没做成，1 步被拦下<\/span>/,
     )
     // A tool row's sentence is not a summary: its words still never wrap.
-    expect(html).not.toMatch(/data-testid="tool-row"[\s\S]*whitespace-pre-wrap/)
+    const opened = draw(g, toggleGroup(CLOSED, g))
+    const rows = opened.slice(opened.indexOf('data-testid="tool-row"'))
+    expect(count(rows, 'tool-row')).toBe(3)
+    expect(rows).not.toContain('whitespace-pre-wrap')
   })
 
   it('lets the summary shrink, so the object is cut before the count', () => {

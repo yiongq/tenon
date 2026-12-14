@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：第 10 步进行中。首轮评审（审过 2c6f2beb，a332a8f2）不通过：1 个 blocker、8 个 major，已在 569729df 修完、PR 正文已重写，处置清单记在 log「第 10 步首轮评审的处置」；下一步派复审（第 2 轮），通过后第 11 步。
+当前：第 10 步做完：首轮评审（审过 2c6f2beb）不通过，569729df 修完；复审第 2 轮（审过 78ca443e，7d08e78d）通过。下一步第 11 步：真窗口人工验收 26，要 owner 在场并同意起应用。
 需要你：下面 5 条等 owner 回话（第 4–8 步照做，不等）。
 1. 「需要你处理」用的 `--t-fill-warning` 令牌加在了 `src/styles/tokens.css`、`theme.css`，在 renderer 目录外。spec 规矩原文「改动只在 `apps/desktop/src/renderer/` 下（含两份 locale）」。同意就把规矩改成「…（含两份 locale 与 `src/styles` 里设计系统已有的令牌）」，记一行修订；不同意就改用已有的 text-warning 颜色，和原型、设计系统不一致。请点名回「stream-progress 规矩加令牌例外」或「不加」。
 2. 第 3 步首轮评审曾交 owner 的「卡下的排队行归第 3 步还是第 5 步」：按 plan 第 5 步原文「去掉审批的 `QueuedRows`」归了第 5 步，第 5 步已删，请过目。
@@ -28,13 +28,15 @@
 - [x] 7. 文案：两份 locale 加新键（进行中、小结各类与「N 步没做成 / 没执行」各项、「失败：」「没执行：」两种开头与「还有 N 步…」、「需要你处理」、「思考」、轮换词两份各 16 个），删 `StatusLine` 旧话术键；文案覆盖测试穷举；验收 21。
 - [x] 8. e2e：live 与重启后重画同一段多步对话（验收 11），卡位置、800×520 下的长卡（验收 12）；在 CI 跑，不在本机起 Electron。
 - [x] 9. 文档：`docs/ux/components.md` 的思考块、会话状态行、单工具回执行、内联审批卡（两行）、轮次结算行、连续只读折叠行、子任务行各补一段带日期的补记，文末「## 修订」记一行；02、04、05、06、presentation-r1 页头的 `Changed by` 已在起草时加。
-- [ ] 10. 门禁与评审：format、lint、typecheck、相关 Vitest（`--maxWorkers=2`）、`python3 .sdd/spec-check.py`；heavy 多视角评审（对照 spec、安全、突变），记录进 log.md。
+- [x] 10. 门禁与评审：format、lint、typecheck、相关 Vitest（`--maxWorkers=2`）、`python3 .sdd/spec-check.py`；heavy 多视角评审（对照 spec、安全、突变），记录进 log.md。
 - [ ] 11. 真窗口人工验收 26（macOS，独立配置目录，owner 在场并同意起应用）。
 - [ ] 12. 对照验收逐条核对。
 - [ ] 13. 清理。
 - [ ] 14. owner 验收 → 改 Status
 
 ## 交接
+
+2026-12-14（第 10 步做完）：复审第 2 轮通过（7d08e78d），撤销行与 M185–M189 已由汇总评审追加；之后补了评审建议里的两处（验收 22 用例里对工具行的空断言改成展开后实断、矩阵 23 行「四条」改「五条」）。CI 上 mutants 要等这次推送重放才知道其余登记块是否仍被杀。等 owner：「需要你」第 6 条（带参数的小结折行）与第 11 步起应用。
 
 2026-12-14（第 10 步首轮评审已处置）：修复 569729df，处置清单与要复审撤销、改门禁的突变块写在 log「第 10 步首轮评审的处置」。下一步派复审三视角加汇总；复审只核对这 9 条与修复有没有改坏别的。CI 上 mutants 在复审追加撤销行之前会红（M57、M111 等原文已不存在、几块门禁写了没配的 test:e2e）。
 
@@ -127,7 +129,7 @@
 | 20 | e2e | stream-progress 验收 20: with reduced motion both dots hold still and a group opens without animating | test:e2e | — | Linux（CI） |
 | 21 | 单元 | stream-progress 验收 21: 文案覆盖 | test | — | 任意 |
 | 22 | 集成 | stream-progress 验收 22: 不可信文本转义 | test | — | 任意 |
-| 23 | e2e | stream-progress 验收 23 点名的四条：approval.spec 的一般卡两条、write-card.spec 的撤不回卡、connectors.spec 的连接器卡、subagent.spec 的子任务卡 | test:e2e | — | Linux（CI） |
+| 23 | e2e | stream-progress 验收 23 点名的五条：approval.spec 的一般卡两条、write-card.spec 的撤不回卡、connectors.spec 的连接器卡、subagent.spec 的子任务卡 | test:e2e | — | Linux（CI） |
 | 24 | 集成 | stream-progress 验收 24: 等你处理与排队 | test | — | 任意 |
 | 25 | 集成 | stream-progress 验收 25: 停下之后 | test | — | 任意 |
 | 27 | 集成 | stream-progress 验收 27: 输入框上方的先后 | test | — | 任意 |
