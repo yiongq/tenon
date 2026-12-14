@@ -2102,3 +2102,8 @@ return approval !== undefined && approval.outcome === 'allowed'
 突变：本轮没出新突变；净代码改动为零，已登记块不变
 发现：
 - [建议] 验收 22 用例里「工具行不折行」那句仍是空断言：收着的组里没有 tool-row，这句恒真；e5e88762 改成实断后被 review 检查拦下，e00a2415 原样恢复 · 证据：`apps/desktop/test/renderer-step-group.test.ts` 用例「puts the counts after the object on a line of their own…（stream-progress 验收 22）」里 `expect(html).not.toMatch(/data-testid="tool-row"[\s\S]*whitespace-pre-wrap/)`；`git diff 78ca443e..e00a2415 --stat` 只有 log.md（+106，零删除，含 7d08e78d 的第 2 轮复审记录与「第 10 步收尾」两条）、plan.md（+5 −3：当前、第 10 步勾选、交接一条、矩阵 23 行「四条」改「五条」，所列确为五条用例，层、门禁、命令不变）；`git diff 78ca443e..e00a2415 -- apps/` 为空 · 不修：只算建议，等下次有代码改动时一起改
+
+## owner 回复 · 2026-12-14 · 带参数的组小结折行
+
+- 问：带参数的组小结（如「失败：运行 X，还有 1 步没做成，1 步被拦下」）计数在参数旁放不下时，整段换到下一行，不截，可以吗？（plan「需要你」第 6 条，569729df 的做法）
+- owner 回复：「可以」（2026-12-14，Claude Code 对话）。显示照 569729df，不再改。
