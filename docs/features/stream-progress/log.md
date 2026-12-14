@@ -2096,3 +2096,9 @@ return approval !== undefined && approval.outcome === 'allowed'
 
 - 复审第 2 轮（审过 78ca443e）通过，记录见上。之后按两条建议补了：renderer-step-group「puts the counts after the object on a line of their own…」里「工具行不折行」那句原来是空断言（收着的组里没有 tool-row），改成把同一组展开后断三行 tool-row 都没有 `whitespace-pre-wrap`；本机把 `Pieces` 非参数段的类改成 `whitespace-pre-wrap`，这条变红。plan 矩阵 23 行「点名的四条」改「五条」。
 - 撤回上一条里对测试文件的改动：审过 78ca443e 之后只许改 log.md、plan.md（spec-check review 检查拦下）。renderer-step-group 的那句空断言照复审记录「不修：只算建议」留着，等下一次有代码改动、要再评审时一起改；plan 矩阵的「五条」保留。
+
+## 评审 · 2026-12-14 · 审过 e00a2415
+结论：通过    评审：汇总评审 Opus 5.5（claude-opus-5-5），复审第 3 轮（最后一轮）；增量：只看 78ca443e..e00a2415；不开自动合并：本仓库 PR 由 owner 合并
+突变：本轮没出新突变；净代码改动为零，已登记块不变
+发现：
+- [建议] 验收 22 用例里「工具行不折行」那句仍是空断言：收着的组里没有 tool-row，这句恒真；e5e88762 改成实断后被 review 检查拦下，e00a2415 原样恢复 · 证据：`apps/desktop/test/renderer-step-group.test.ts` 用例「puts the counts after the object on a line of their own…（stream-progress 验收 22）」里 `expect(html).not.toMatch(/data-testid="tool-row"[\s\S]*whitespace-pre-wrap/)`；`git diff 78ca443e..e00a2415 --stat` 只有 log.md（+106，零删除，含 7d08e78d 的第 2 轮复审记录与「第 10 步收尾」两条）、plan.md（+5 −3：当前、第 10 步勾选、交接一条、矩阵 23 行「四条」改「五条」，所列确为五条用例，层、门禁、命令不变）；`git diff 78ca443e..e00a2415 -- apps/` 为空 · 不修：只算建议，等下次有代码改动时一起改
