@@ -9,6 +9,20 @@ import { createI18n } from '../src/i18n/create-instance.js'
 import { modeMenuItems, showsAutoBanner } from '../src/renderer/src/lib/approval-mode.js'
 import type { Downgrade } from '../src/renderer/src/lib/approval-mode.js'
 import { answerFolderGrant, pendingGrantOf } from '../src/renderer/src/lib/folder-grant.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as menuModule from '../src/renderer/src/components/composer/ApprovalModeMenu.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as bannerModule from '../src/renderer/src/components/composer/ComposerBanner.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as sectionModule from '../src/renderer/src/components/settings/ApprovalDefaultSection.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as grantModule from '../src/renderer/src/components/settings/GrantDialog.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as chipModule from '../src/renderer/src/components/composer/FolderChip.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as paneModule from '../src/renderer/src/components/settings/SandboxPane.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as accessModule from '../src/renderer/src/components/settings/FolderAccessSection.tsx'
 
 // 06 第三段的档位界面（§界面「档位菜单」「横幅」「说明条」「降档提示」「设置」）。组件在一次真实的
 // 渲染里当函数调用，拿到它返回的元素树，再直接点树上的 handler；store 那一半在 session-store 的测试里。
@@ -44,14 +58,6 @@ vi.mock('../src/renderer/src/runtime/SnapshotProvider', () => ({
     refresh,
   }),
 }))
-
-const menuPath = '../src/renderer/src/components/composer/ApprovalModeMenu.tsx'
-const bannerPath = '../src/renderer/src/components/composer/ComposerBanner.tsx'
-const sectionPath = '../src/renderer/src/components/settings/ApprovalDefaultSection.tsx'
-const grantPath = '../src/renderer/src/components/settings/GrantDialog.tsx'
-const chipPath = '../src/renderer/src/components/composer/FolderChip.tsx'
-const panePath = '../src/renderer/src/components/settings/SandboxPane.tsx'
-const accessPath = '../src/renderer/src/components/settings/FolderAccessSection.tsx'
 
 function fail(message: string): never {
   throw new Error(message)
@@ -141,7 +147,7 @@ function onValueChange(root: ReactNode): (value: string) => void {
 
 describe('06 验收 31: the mode menu shows two modes in task sessions only', () => {
   it('has no menu outside a task, and both modes, the current one ticked, in a task draft', async () => {
-    const { ApprovalModeMenu } = await import(menuPath)
+    const { ApprovalModeMenu } = menuModule
     context.facts = CHAT
     expect(treeOf(ApprovalModeMenu)).toBeNull()
     expect(modeMenuItems(CHAT)).toEqual([])
@@ -163,7 +169,7 @@ describe('06 验收 31: the mode menu shows two modes in task sessions only', ()
   })
 
   it('keeps auto choosable with the no-snapshot line, refreshing the state as the menu opens', async () => {
-    const { ApprovalModeMenu } = await import(menuPath)
+    const { ApprovalModeMenu } = menuModule
     context.facts = task('manual')
     for (const status of ['tree', 'warming', 'file-only'] as const) {
       context.status = status
@@ -192,7 +198,7 @@ describe('06 验收 31: the mode menu shows two modes in task sessions only', ()
   })
 
   it('writes a choice only when it changes', async () => {
-    const { ApprovalModeMenu } = await import(menuPath)
+    const { ApprovalModeMenu } = menuModule
     context.facts = task('manual')
     const choose = onValueChange(treeOf(ApprovalModeMenu))
     choose('manual')
@@ -207,8 +213,8 @@ describe('06 验收 31: the mode menu shows two modes in task sessions only', ()
   })
 
   it('has no auto item, and no banner, while the policy turns auto off (D40)', async () => {
-    const { ApprovalModeMenu } = await import(menuPath)
-    const { ComposerBanner } = await import(bannerPath)
+    const { ApprovalModeMenu } = menuModule
+    const { ComposerBanner } = bannerModule
     context.facts = task('manual', { autoModeDisabled: true })
     const tree = treeOf(ApprovalModeMenu)
     expect(byTestId(tree, 'approval-mode-manual')).toHaveLength(1)
@@ -221,7 +227,7 @@ describe('06 验收 31: the mode menu shows two modes in task sessions only', ()
 
 describe('06 验收 32: the auto banner stays and clicking it returns to manual', () => {
   it('shows in auto with no way to close it, and is one button back to manual', async () => {
-    const { AutoBanner, ComposerBanner } = await import(bannerPath)
+    const { AutoBanner, ComposerBanner } = bannerModule
     context.facts = task('auto', { established: true })
     const markup = renderToStaticMarkup(createElement(ComposerBanner))
     expect(markup).toContain('data-testid="auto-banner"')
@@ -241,7 +247,7 @@ describe('06 验收 32: the auto banner stays and clicking it returns to manual'
 
 describe('06 验收 33: the auto notice shows once and links to the permissions pane', () => {
   it('says what goes unasked, what is still asked and how to restore; 「设置」 opens 「权限与网络」', async () => {
-    const { AutoNotice, ComposerBanner } = await import(bannerPath)
+    const { AutoNotice, ComposerBanner } = bannerModule
     context.facts = task('auto')
     context.autoNotice = true
     const markup = renderToStaticMarkup(createElement(ComposerBanner))
@@ -270,7 +276,7 @@ describe('06 验收 34: the downgrade line says consecutive or round, can close,
     ['en', 'consecutive', 3, 'Blocked 3 times in a row. Stopped and switched back to manual.'],
     ['en', 'round', 20, 'Blocked 20 times this round. Stopped and switched back to manual.'],
   ] as const)('%s %s', async (locale, scope, count, sentence) => {
-    const { ComposerBanner, DowngradeLine } = await import(bannerPath)
+    const { ComposerBanner, DowngradeLine } = bannerModule
     language = locale === 'en' ? en : zh
     context.facts = task('manual', { established: true })
     context.downgrade = { scope, count }
@@ -289,7 +295,7 @@ describe('06 验收 34: the downgrade line says consecutive or round, can close,
 
 describe('06 验收 35: the permissions pane lists mode, folder access, allowlist, advanced', () => {
   it('changes only the new-task default through config.set', async () => {
-    const { ApprovalDefaultSection } = await import(sectionPath)
+    const { ApprovalDefaultSection } = sectionModule
     const invoked: Array<{ channel: string; input: unknown }> = []
     vi.stubGlobal('window', {
       tenon: {
@@ -348,7 +354,7 @@ describe('06 验收 36: folder grants ask once, persist on always, and revoke fo
   })
 
   it('names the folders and offers 取消 / 以后都允许 / 允许, focus on 取消', async () => {
-    const { FolderGrantDialog } = await import(grantPath)
+    const { FolderGrantDialog } = grantModule
     const onChoose = vi.fn<(choice: string) => void>()
     const one = treeOf(() => FolderGrantDialog({ folders: ['/work/a'], onChoose }))
     expect(textOf(one)).toContain('允许访问这个文件夹')
@@ -392,8 +398,8 @@ describe('06 验收 36: folder grants ask once, persist on always, and revoke fo
   })
 
   it('puts a way to the kept list in the folder popover, and lists it in settings for revoking', async () => {
-    const { FolderChip } = await import(chipPath)
-    const { FolderAccessSection } = await import(accessPath)
+    const { FolderChip } = chipModule
+    const { FolderAccessSection } = accessModule
     context.facts = task('manual', {
       workspace: { folders: ['/work/a'], origin: 'picked' },
     })
@@ -410,9 +416,9 @@ describe('06 验收 36: folder grants ask once, persist on always, and revoke fo
 
 describe('06 验收 35: the permissions pane lists mode, folder access, allowlist, advanced', () => {
   it('stacks approval mode, folder access, then the allowlist and 「高级」', async () => {
-    const { SandboxPane, SandboxFields } = await import(panePath)
-    const { ApprovalDefaultSection } = await import(sectionPath)
-    const { FolderAccessSection } = await import(accessPath)
+    const { SandboxPane, SandboxFields } = paneModule
+    const { ApprovalDefaultSection } = sectionModule
+    const { FolderAccessSection } = accessModule
     vi.stubGlobal('window', { tenon: { invoke: async () => ({ ok: false }), on: () => () => {} } })
     const pane = treeOf(SandboxPane)!
     const children = ([] as ReactNode[])

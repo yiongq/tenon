@@ -5,6 +5,10 @@ import { I18nextProvider } from 'react-i18next'
 import { expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
 import type { StepGroup } from '../src/renderer/src/lib/step-groups.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as composerModule from '../src/renderer/src/components/thread/Composer.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as groupModule from '../src/renderer/src/components/thread/StepGroup.tsx'
 
 function group({ children }: { children?: ReactNode }) {
   return createElement('div', null, children)
@@ -76,16 +80,13 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   }),
 }))
 
-const composerPath = '../src/renderer/src/components/thread/Composer.tsx'
-const groupPath = '../src/renderer/src/components/thread/StepGroup.tsx'
-
 it.each(['zh-CN', 'en'] as const)(
   'presentation-r1 验收 13: the irreversible tooltip keeps its short text on one line without an overflowing arrow (%s)',
   async (locale) => {
     const i18n = await createI18n(locale, (message) => {
       throw new Error(message)
     })
-    const { StepGroup: StepGroupView } = (await import(groupPath)) as {
+    const { StepGroup: StepGroupView } = groupModule as {
       readonly StepGroup: (props: { readonly group: StepGroup }) => ReactElement | null
     }
     // A lone finished call: its row is the group, and its marker sits on the line, closed.
@@ -135,7 +136,7 @@ it.each(['zh-CN', 'en'] as const)(
     const i18n = await createI18n(locale, (message) => {
       throw new Error(message)
     })
-    const { Composer } = await import(composerPath)
+    const { Composer } = composerModule
     const html = renderToStaticMarkup(
       createElement(I18nextProvider, { i18n }, createElement(Composer)),
     )

@@ -14,10 +14,15 @@ import {
   usernsFixCommands,
   writeSandboxSettings,
 } from '../src/renderer/src/lib/sandbox-settings.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as componentModule from '../src/renderer/src/components/settings/SandboxPane.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as rowModule from '../src/renderer/src/components/thread/ToolRow.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as groupModule from '../src/renderer/src/components/thread/StepGroup.tsx'
 
 let language: I18n
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: language.t.bind(language) }) }))
-const componentPath = '../src/renderer/src/components/settings/SandboxPane.tsx'
 const view: SandboxView = {
   posture: { state: 'active', profile: 'workspace-write' },
   platform: 'linux',
@@ -66,7 +71,7 @@ function change(
   return (element.props.onChange as (event: unknown) => Promise<unknown>)({ target })
 }
 beforeAll(async () => {
-  ;({ SandboxFields } = await import(componentPath))
+  ;({ SandboxFields } = componentModule)
   language = await createI18n('en', (message) => {
     throw new Error(message)
   })
@@ -407,10 +412,9 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   }),
 }))
 vi.mock('../src/renderer/src/runtime/mcp-store', () => ({ useMcp: () => ({ servers: [] }) }))
-const rowPath = '../src/renderer/src/components/thread/ToolRow.tsx'
 let SandboxNotice: (props: { callKey: string; outcome: Outcome; sandbox: Sandbox }) => ReactElement
 beforeAll(async () => {
-  ;({ SandboxNotice } = await import(rowPath))
+  ;({ SandboxNotice } = rowModule)
 })
 const domainViolation: Violation = {
   kind: 'network',
@@ -632,8 +636,7 @@ describe('04 receipts', () => {
   it('04 验收 31: a receipt with a sandbox member renders neither blocked.<source> nor blocked.told; an observed-only call never looks up blocked.null', async () => {
     // The receipt hangs under the group line (stream-progress §回执挂在组行下), so the group is
     // drawn closed: a lone call, its row is the group.
-    const groupPath = '../src/renderer/src/components/thread/StepGroup.tsx'
-    const { StepGroup: StepGroupView } = (await import(groupPath)) as {
+    const { StepGroup: StepGroupView } = groupModule as {
       readonly StepGroup: (props: { readonly group: StepGroup }) => ReactElement | null
     }
     const { createElement } = await import('react')

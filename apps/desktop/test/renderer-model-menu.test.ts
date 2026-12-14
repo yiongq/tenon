@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import { expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as componentModule from '../src/renderer/src/components/composer/ModelMenu.tsx'
 
 const selection = vi.hoisted(() => ({ modelId: null as string | null }))
 
@@ -89,14 +91,13 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   }),
 }))
 
-const componentPath = '../src/renderer/src/components/composer/ModelMenu.tsx'
 it.each(['zh-CN', 'en'] as const)(
   'presentation-r1 验收 13: the destination tooltip fits its unwrapped text with no decorative arrow overflowing its box (%s)',
   async (locale) => {
     const i18n = await createI18n(locale, (message) => {
       throw new Error(message)
     })
-    const { ModelMenu } = await import(componentPath)
+    const { ModelMenu } = componentModule
     const markup = renderToStaticMarkup(
       createElement(I18nextProvider, { i18n }, createElement(ModelMenu)),
     )
@@ -120,7 +121,7 @@ it.each(['zh-CN', 'en'] as const)(
       const i18n = await createI18n(locale, (message) => {
         throw new Error(message)
       })
-      const { ModelMenu } = await import(componentPath)
+      const { ModelMenu } = componentModule
       const markup = renderToStaticMarkup(
         createElement(I18nextProvider, { i18n }, createElement(ModelMenu)),
       )

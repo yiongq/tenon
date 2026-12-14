@@ -12,6 +12,10 @@ import type { Rounds, RestoreFlow } from '../src/renderer/src/lib/snapshots.js'
 import type { ThreadModel } from '../src/renderer/src/runtime/thread-model.js'
 import { threadFromRows } from '../src/renderer/src/runtime/thread-model.js'
 import { SnapshotRefresh } from '../src/renderer/src/runtime/snapshot-refresh.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as chatProviderModule from '../src/renderer/src/runtime/ChatProvider.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as runEndCardModule from '../src/renderer/src/components/thread/RunEndCard.tsx'
 
 const state = vi.hoisted(() => ({
   sessionId: '11111111-1111-4111-8111-111111111111',
@@ -116,10 +120,8 @@ const data: Rounds = {
   ],
 }
 async function harness() {
-  const provider = '../src/renderer/src/runtime/ChatProvider.tsx'
-  const component = '../src/renderer/src/components/thread/RunEndCard.tsx'
-  const { ChatProvider } = await import(provider)
-  const { RunEndCard } = await import(component)
+  const { ChatProvider } = chatProviderModule
+  const { RunEndCard } = runEndCardModule
   const i18n = await createI18n('zh-CN', () => {})
   const invoke = vi.fn<(channel: string, request: unknown) => Promise<unknown>>()
   vi.stubGlobal('window', { tenon: { invoke }, addEventListener() {}, removeEventListener() {} })

@@ -6,6 +6,10 @@ import { createI18n } from '../src/i18n/create-instance.js'
 import type { Rounds } from '../src/renderer/src/lib/snapshots.js'
 import type { TurnCustom } from '../src/renderer/src/runtime/to-thread-messages.js'
 import type { ThreadModel } from '../src/renderer/src/runtime/thread-model.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as runEndCardModule from '../src/renderer/src/components/thread/RunEndCard.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as restoreDialogModule from '../src/renderer/src/components/thread/RestoreDialog.tsx'
 
 const state = vi.hoisted(() => ({ data: null as Rounds | null, custom: {} as TurnCustom }))
 vi.mock('@assistant-ui/react', () => ({ useAuiState: () => state.custom }))
@@ -27,10 +31,9 @@ beforeAll(() => {
   vi.stubGlobal('window', { tenon: {} })
 })
 afterAll(() => vi.unstubAllGlobals())
-const component = '../src/renderer/src/components/thread/RunEndCard.tsx'
 
 it('05 验收 33: a settled round follows kernel restore availability and coverage flags; paused rounds hide the link', async () => {
-  const { RunEndCard } = await import(component)
+  const { RunEndCard } = runEndCardModule
   const i18n = await createI18n('zh-CN', () => {})
   state.custom = {
     turnId: 'end',
@@ -199,7 +202,7 @@ async function historyFixture() {
 
 async function renderHistory(model: ThreadModel, data: Rounds | null) {
   const { toThreadMessages } = await import('../src/renderer/src/runtime/to-thread-messages.js')
-  const { RunEndCard } = await import(component)
+  const { RunEndCard } = runEndCardModule
   const i18n = await createI18n('zh-CN', () => {})
   state.data = data
   return toThreadMessages(model, data?.rounds).map((message) => {
@@ -276,8 +279,7 @@ it('05 验收 33: a live settlement is not duplicated when snapshot rounds later
 it.each(['zh-CN', 'en'] as const)(
   '05 验收 52: promised skips render the earlier card promise and reason (%s)',
   async (locale) => {
-    const module = '../src/renderer/src/components/thread/RestoreDialog.tsx'
-    const { RestoreSkipReason } = await import(module)
+    const { RestoreSkipReason } = restoreDialogModule
     const i18n = await createI18n(locale, () => {})
     for (const reason of ['excluded', 'not-covered', 'hardlink', 'outside-folders'] as const) {
       const render = (promised: boolean) =>
@@ -305,7 +307,7 @@ function summaryLine(html: string): string | null {
 }
 
 it('stream-progress 验收 18: the line writes only what changed, the restore link and the command note; reads, searches and commands are left to the groups', async () => {
-  const { RunEndCard } = await import(component)
+  const { RunEndCard } = runEndCardModule
   const i18n = await createI18n('zh-CN', () => {})
   const round = {
     roundRunId: 'root',

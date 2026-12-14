@@ -32,6 +32,8 @@ import {
   withoutTurn,
 } from '../src/renderer/src/runtime/thread-model.js'
 import type { Part, ThreadModel, Turn } from '../src/renderer/src/runtime/thread-model.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as runEndCardModule from '../src/renderer/src/components/thread/RunEndCard.tsx'
 
 const SESSION = '0f1e2d3c-4b5a-4697-8899-aabbccddeeff'
 
@@ -1351,12 +1353,11 @@ function summaryRows(calls: readonly SummaryCall[]): MessageRowContract[] {
   ]
 }
 
-const summaryComponent = '../src/renderer/src/components/thread/RunEndCard.tsx'
 async function summaryText(
   summary: NonNullable<ReturnType<typeof summaryBefore>>,
   locale: 'en' | 'zh-CN' = 'zh-CN',
 ) {
-  const { SummaryLine } = await import(summaryComponent)
+  const { SummaryLine } = runEndCardModule
   const i18n = await createI18n(locale, () => {})
   return renderToStaticMarkup(
     createElement(I18nextProvider, { i18n }, createElement(SummaryLine, { summary })),

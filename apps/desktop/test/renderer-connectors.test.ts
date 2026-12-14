@@ -9,6 +9,8 @@ import {
   mcpLoginErrorSchema,
 } from '@tenon-app/contracts'
 import { createI18n } from '../src/i18n/create-instance.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import { ConnectorDetail } from '../src/renderer/src/components/settings/ConnectorDetail.tsx'
 import {
   TOOL_SETTING_KEY,
   MCP_EFFECTIVE_NEXT,
@@ -206,9 +208,6 @@ it('only changing envs values or adding a secret name changes launch; secrets ar
 
 it('03 验收 13: the error detail renders 改为只用旧代 only for HTTP era-negotiation-failed', async () => {
   const i18n = await createI18n('zh-CN', () => {})
-  // Runtime import keeps this renderer component in its own JSX/DOM TypeScript project.
-  const componentPath = '../src/renderer/src/components/settings/ConnectorDetail.tsx'
-  const { ConnectorDetail } = await import(componentPath)
   const remote = serverView({
     transport: {
       type: 'http',

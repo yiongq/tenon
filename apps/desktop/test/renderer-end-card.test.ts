@@ -13,6 +13,8 @@ import {
   effectLineOf,
   providerErrorKey,
 } from '../src/renderer/src/lib/end-card.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as runEndCardModule from '../src/renderer/src/components/thread/RunEndCard.tsx'
 
 type Code = RunEndReasonContract['code']
 type Row = { readonly visual: string; readonly action: string } | null
@@ -143,7 +145,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n as I18n } from 'i18next'
 import { createI18n } from '../src/i18n/create-instance.js'
-const component = '../src/renderer/src/components/thread/RunEndCard.tsx'
 let RunEndCard: () => ReturnType<typeof createElement> | null
 let slotsOf: (
   reason: RunEndReasonContract,
@@ -183,7 +184,7 @@ vi.mock('../src/renderer/src/components/settings/SettingsModal', () => ({
 let zh: I18n
 let en: I18n
 beforeAll(async () => {
-  ;({ RunEndCard, slotsOf } = await import(component))
+  ;({ RunEndCard, slotsOf } = runEndCardModule)
   ;[zh, en] = await Promise.all([createI18n('zh-CN', () => {}), createI18n('en', () => {})])
 })
 

@@ -9,6 +9,12 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../src/i18n/create-instance.js'
 import type { Rounds, RestoreState } from '../src/renderer/src/lib/snapshots.js'
 import type { MessageRowContract } from '@tenon-app/contracts'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as restoreDialogModule from '../src/renderer/src/components/thread/RestoreDialog.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as threadTitleMenuModule from '../src/renderer/src/components/thread/ThreadTitleMenu.tsx'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as runEndCardModule from '../src/renderer/src/components/thread/RunEndCard.tsx'
 
 const state = vi.hoisted(() => ({
   data: null as Rounds | null,
@@ -101,8 +107,6 @@ const previewReply = (previewKey: string) => ({
   },
 })
 
-const restoreComponent = '../src/renderer/src/components/thread/RestoreDialog.tsx'
-const titleComponent = '../src/renderer/src/components/thread/ThreadTitleMenu.tsx'
 afterEach(() => {
   state.thread = false
   state.controller = null
@@ -113,7 +117,7 @@ afterEach(() => {
 
 it('05 验收 16、18、52: RestoreDialog renders the full plan, promised skip reason and default keep choices', async () => {
   vi.stubGlobal('window', { tenon: {} })
-  const { RestoreLink } = await import(restoreComponent)
+  const { RestoreLink } = restoreDialogModule
   const i18n = await createI18n('zh-CN', () => {})
   state.flow = {
     phase: 'preview',
@@ -181,7 +185,7 @@ it('05 验收 16、18、52: RestoreDialog renders the full plan, promised skip r
 })
 
 it('05 验收 34: clicking the title menu opens the record and shows current snapshot availability', async () => {
-  const { ThreadTitleMenu } = await import(titleComponent)
+  const { ThreadTitleMenu } = threadTitleMenuModule
   const i18n = await createI18n('zh-CN', () => {})
   state.thread = true
   state.open = false
@@ -269,8 +273,7 @@ it.each(
     const { RestoreFlow } = await vi.importActual<typeof Snapshots>(
       '../src/renderer/src/lib/snapshots.js',
     )
-    const component = '../src/renderer/src/components/thread/RunEndCard.tsx'
-    const { SummaryLine } = await import(component)
+    const { SummaryLine } = runEndCardModule
     const i18n = await createI18n('zh-CN', () => {})
     const sessionId = '11111111-1111-4111-8111-111111111111'
     const runId = '22222222-2222-4222-8222-222222222222'
@@ -379,7 +382,7 @@ it.each([
 ] as const)(
   '06 验收 44: the record shows an unknown summary code under %s verdict with that verdict’s neutral sentence',
   async (verdict, verdictText, sentence) => {
-    const { ThreadTitleMenu } = await import(titleComponent)
+    const { ThreadTitleMenu } = threadTitleMenuModule
     const i18n = await createI18n('zh-CN', () => {})
     const round = {
       roundRunId: 'run',

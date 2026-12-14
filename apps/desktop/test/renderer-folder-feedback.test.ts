@@ -5,6 +5,8 @@ import type * as React from 'react'
 import type * as Contracts from '@tenon-app/contracts'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
+// @ts-expect-error TS6142: rendered only; the test project builds without JSX
+import * as folderChipModule from '../src/renderer/src/components/composer/FolderChip.tsx'
 
 const state = vi.hoisted(() => ({
   values: [] as unknown[],
@@ -39,10 +41,9 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
     facts: { profile: 'cowork', workspace: { origin: 'picked', folders: ['/work'] } },
   }),
 }))
-const component = '../src/renderer/src/components/composer/FolderChip.tsx'
 async function render() {
   state.cursor = 0
-  const { FolderChip } = await import(component)
+  const { FolderChip } = folderChipModule
   return FolderChip({}) as ReactElement<{ children: ReactNode }>
 }
 function find(tree: ReactNode, id: string): ReactElement<Record<string, unknown>> | undefined {
