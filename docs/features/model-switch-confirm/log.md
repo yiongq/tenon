@@ -63,3 +63,22 @@
 | M6 | 02 验收 32 | `mailbox.ts` · `dedicatedWorkspace` | 将 `real !== dedicated` 改为 `real === null` |
 
 以上六项建议使用 `test` 门禁。另建议在 E2E 层删除 `ModelMenu` 确认按钮传入的 `view.host`，验证能否检出反复要求确认的问题。
+
+## 实施 · 2026-12-16
+
+owner 回复：确认 A 主机后，历史仍能发往未经确认的 B 主机 · 「#157 批准会话内存记住已确认主机」（2026-12-16，对话）。仅批准会话内存方案，规格状态仍为 draft。
+
+- 第一轮评审的跨请求主机绑定已修 50841aae，待复审。基于 `8a876a0a`，先补改址、换模型、换厂商、重启和菜单迟到回包复现。原「确认 A 后同一厂商改址 B」用例与该提交逐字相同。
+- `packages/kernel/src/loop/mailbox.ts` 的 `selectModelTurn` 在选择写入成功后只在本租户的根会话内存保留一次确认。`prebuild` 复核厂商、模型、主机和厂商设置变更计数，实际客户端地址必须匹配。新一轮或「继续」成功开出后用掉，预建失败保留，清空和删除时清除。未新增存储键、IPC 字段或落盘数据。
+- `apps/desktop/src/main/run-assembly.ts` 的 `createRunConnector` 复用 `apps/desktop/src/main/host/profile.ts` 的 `providerSettingsGeneration`，改址后再改回也不能借用旧确认。该厂商其他设置改变计数时也会重问。客户端已按 A 建好、返回前改成 B 的内存复现原先得到 `not-sent`，调整判定顺序后得到 `held` 和 B，只有首轮本机请求。
+- 菜单时序自查。待发序号递增后，刷新模型仍要等待。此时旧列表发起选择，回包与新待发确认的序号相同。`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `showConfirmation` 用当前显示的确认和发起操作时的视图比较，保留后来显示的待发确认。已补端到端用例，未运行 Electron。
+- 独立于 Vitest，用当前工作树的内存宿主、真实选择路由和假网络做了模拟。带 A 或省略确认均被拒，Tape 不变。确认 B 前对 B 零请求，确认后一次且有首轮原文。直接改址、改回原址、换端口、重建服务、换模型或厂商、同模型重选、跨会话、清空、取队列及装配期间改址、预建失败和一次性使用均通过。未调用真实模型。Vitest 和菜单端到端测试由协调者运行。
+
+测试改动：apps/desktop/test/model-selection.test.ts · 改址后直接发送、装配返回前改址、同主机换模型或厂商、重启、清空、同模型重选与会话隔离 · 补足跨请求绑定和失效场景，已有用例与断言未改。
+
+测试改动：packages/kernel/test/session/model-choice.test.ts · 预建失败保留确认，成功发送用掉一次，清空会话作废 · 让测试宿主持续要求确认，单独验证确认只用一次，已有断言未改。
+
+测试改动：apps/desktop/e2e/model-menu.spec.ts · 待发刷新中发起的选择迟到返回 needs-confirm，覆盖已显示的待发确认 · 先暂停模型刷新，再延迟真实拒绝回包，断言确认主机和最终请求去向，已有断言未改。
+
+- 收尾自查。oxfmt、lint、强制类型检查和 `git diff --check` 通过。spec-check 的 21 条拦截均属 review，第一轮结论不通过 1 条、待回填修复提交号 3 条、审后提交及本轮工作树改动 17 条。另有 15 条提醒。未提交、未推送。
+- 补记：上文第一轮评审三条处置里的「已修，待协调者提交」都指提交 `8a876a0a`（专用目录复现补验收号、菜单 needs-confirm 分支的 e2e、装配期间改址复核）。
