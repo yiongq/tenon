@@ -23,6 +23,8 @@ Changed by: session-basics（§大响应落盘）；session-basics（§界面范
 Changed by: stream-progress（§阶段 2 做的组件）；stream-progress（§思考的默认与显示）；stream-progress（§最小审批卡）；stream-progress（§多卡、拒绝与取代）
 Changed by: stream-progress（§一批工具怎么执行）；stream-progress（§验收标准）
 Changed by: stream-progress（§暂停、转发、排队与期限）；stream-progress（§目标与非目标）；stream-progress（§开工前裁决）
+Changed by: shell-chrome（§离开会话）；shell-chrome（§阶段 2 做的组件）
+Changed by: window-history（§离开会话）；window-history（§界面范围）；window-history（§启动恢复与发送防护）
 
 ## 背景与问题
 
