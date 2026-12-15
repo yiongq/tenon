@@ -165,3 +165,50 @@ it('reply-parts 验收 7: only the reply opts in, both Markdown contexts keep li
     expect(markup).not.toMatch(/<a\b[^>]*\bhref=|<img\b|as="image"/)
   }
 })
+
+it.each([false, true])(
+  'reply-parts 验收 7: mixed links keep only the three confirmation buttons and never request images (streaming=%s)',
+  async (running) => {
+    const markup = await render(
+      [
+        '[web](https://example.invalid/guide) [plain](http://example.invalid/) [mail](mailto:a@example.invalid)',
+        '[local](/docs) [parent](../guide) [anchor](#title) [relative](//example.invalid)',
+        '[other](tel:1234) ![image](https://example.invalid/image.png)',
+      ].join('\n\n'),
+      running,
+    )
+    const links = [
+      ...markup.matchAll(/<button\b[^>]*data-streamdown="link"[^>]*>(.*?)<\/button>/gs),
+    ]
+    expect(links.map((match) => match[1]!.replace(/<[^>]*>/g, ''))).toEqual([
+      'web',
+      'plain',
+      'mail',
+    ])
+    expect(markup).not.toMatch(/<a\b[^>]*\bhref=|<img\b|as="image"/)
+  },
+)
+
+it.each([
+  [
+    'en',
+    'Open this link?',
+    'It opens in your browser, outside Tenon.',
+    'Copy link',
+    'Open link',
+    'Close',
+  ],
+  ['zh-CN', '打开这个链接？', '它会在浏览器里打开，离开 Tenon。', '复制链接', '打开链接', '关闭'],
+])(
+  'reply-parts 验收 7、14: the confirmation has its own complete copy in %s',
+  (locale, title, warning, copy, open, close) => {
+    // Read each catalogue directly: a missing key must not pass via the English fallback.
+    expect(i18n.getResource(locale!, 'common', 'markdown')).toMatchObject({
+      openExternalLink: title,
+      externalLinkWarning: warning,
+      copyLink: copy,
+      openLink: open,
+      close,
+    })
+  },
+)

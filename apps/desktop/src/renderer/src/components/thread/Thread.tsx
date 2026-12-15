@@ -94,13 +94,13 @@ export function Thread(): JSX.Element {
         data-testid="thread-viewport"
         className="edge-mask-y relative flex-1 overflow-y-auto overflow-x-hidden px-6 pt-8 pb-6"
       >
-        {/* The rhythm of the transcript lives here and nowhere else: 24px between its items, 8px
-            between two assistant messages (the Runs of one round read as one stream). Items carry
-            no outer margin of their own, so nothing stacks (Message.tsx). The status line of a
-            running round hangs 8px under the message above it. */}
+        {/* 24px between items, 8px within a round. Skip shells whose parts the first step
+            already drew, keeping any end card or actions. A summary immediately before prose
+            adds one space unit to the same 8px gap here and inside a message (theme.css). */}
         <div
           className={cn(
             COLUMN,
+            '[&>[data-role=assistant]:has(>.reply-parts:empty:last-child)]:hidden',
             '[&>*+*]:mt-6 [&>[data-role=assistant]+[data-role=assistant]]:mt-2 [&>[data-role]+[data-testid=status-line]]:mt-2',
           )}
         >
