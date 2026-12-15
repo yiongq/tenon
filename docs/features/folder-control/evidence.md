@@ -99,3 +99,37 @@ K/prompts/index.ts 的 `SYSTEM_PROMPTS` 按形态区分，`systemPrompt` 拼入�
 官，高。权限说明 §Symlinks 和错误说明 §Errors 支持授权后复查真实目标。核，中。交叉核实 G02-14、G02-17 和平台沙箱实现核实只能证明部分环节检查。推断，低。路径字符串相同不能证明磁盘实体始终未变，不能承诺绝无竞态。
 
 什么时候重核：变更目录身份判据或沙箱挂载方式时。
+
+## 首轮评审复核
+
+以下按 `f81e57cb` 的代码和已批准条款核对。探针结果引自 2026-12-15 首轮独立评审，见 log.md。本次修订没有重跑产品代码。该轮试译抽到验收 22、3、6、23、18、17、7、19，复评需用新稿重验。
+
+### E15 · 专用目录不等于已验证的目录
+
+K/loop/mailbox.ts 的 `dedicatedWorkspace` 走 `acceptedFolder`，既能接受未创建位置，也会先解析现有链接。评审预置指向其他目录的链接，结果把目标当作专用根。D/main/host/fs.ts 的 `DesktopFs.identity` 查单项，K/host/adapter.ts 的 `FileIdentity` 有设备号但无文件号。K/tools/builtin/bash.ts 的 `bashExecutor` 和 K/tools/builtin/write.ts 的 `writeExecutor` 用到通用建目录操作，不能证明原位置由本会话创建。02 §工作区「来源」约定按需创建和删除后保留，没有提供旧目录所有权凭据。
+
+什么时候重核：验收 3、8 前分别验证两个平台对预占、替换、重启、缺失和并发创建的处理，尤其检查到实际操作之间的换链。
+
+### E16 · 丢失的草稿与首次发送
+
+D/renderer/src/App.tsx 的 `freshConversation` 默认在界面生成会话号。C/ipc/chat.ts 的 `chatSend` 只收会话号与文字。K/session/draft.ts 的 `createDraftStore` 对未登记和已淘汰都返回空。K/loop/mailbox.ts 的 `setWorkspaceTurn` 在读取草稿与写回之间等待 `nextWorkspace`。评审暂停解析，另建 16 份淘汰原草稿，恢复后仍写回成功。`prebuild` 到 `appendOpening` 也隔着异步工作，只有会话号不能证明选择仍有效。04 §留给 05、06 与 task-mode-ui 的明确保留 02 H1 及 `session.selectProfile`，停用选择需要另行点名。
+
+什么时候重核：验收 1、7、18 前交错准备、淘汰、解析、配置发布与首批提交，检查显式手动档不会回落成自动。
+
+### E17 · 不可用时现有授权可以复用
+
+04 §不变量 18、§推出的读法 37、38 与 §验收标准 18 区分不可用和沙箱外重跑。K/permission/grants.ts 的 `answerScope`、`sessionGrants` 与 K/permission/decide.ts 的 `decide` 对应授权期限、重建与使用。评审第二次判定得到 `allow/user-grant`。`packages/kernel/test/loop/sandbox-bash.test.ts` 的 `04 不变量 18 (unavailable)` 也断言首次 `session`、再次 `user-grant`。stream-progress §一直要成立的规矩、验收 23 要求卡内逐字和交互保持，涉及命令后果句与允许按钮期限，不能只改显示或只改判决。
+
+什么时候重核：验收 16、22、24 前对照不可用提示、按钮、实际写入、恢复、旧授权重建和批准详情，区分历史卡与待批卡。
+
+### E18 · 历史查询能触发快照
+
+K/loop/restore.ts 的 `createSnapshotRestorer` 在 `rounds` 读取状态，有存活快照还会取预览。D/main/host/snapshots.ts 的 `DesktopSnapshots.status`、`preview`、`prepare` 能走 `configure` 再到 `setWorkspace`。D/renderer/src/runtime/snapshot-refresh.ts 的 `SnapshotRefresh.event` 在回复结束时也会刷新。只改选择回调无法阻断提前预热。session-basics §主进程、验收 4 用真宿主在草稿期配置目录，靠 `isConfigured` 排除在用无 head 项，要求宿主就绪后及删除后清扫真孤儿。首拍延后仍须保留清扫边界。
+
+什么时候重核：验收 5、20、22 前分别跟踪选择、回复结束、重挂载、重启、显式还原及换根后的宿主调用。
+
+### E19 · 失败、重选与重试
+
+C/ipc/chat.ts 的 `chatSend` 和 C/ipc/session.ts 的 `workspacePick` 没有失效下标与原工作区版本。仅凭未发送不能判断 A、B 哪项失效。D/renderer/src/components/thread/Composer.tsx 的 `Composer` 与发送契约均无附件依赖入口。K/loop/mailbox.ts 的 `openRound` 调 `resendOf` 时比较末条用户消息和内容，没有比较历史工作区。01 §desktop 接线及 02 §失败卡与结束原因、§插话与输入框状态表约束同文重发。评审指出换到 B 后复用 A 号，按首次顺序投影仍会显示 A。
+
+什么时候重核：验收 9、23 前分别删除第二项、变更版本、模拟缺密钥和首发无回复，核对返回分支、重选顺序、命令位置及实时和重启后的签。
