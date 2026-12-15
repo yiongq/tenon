@@ -1,6 +1,7 @@
 # 还原这一轮的文件改动
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-16 · 「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」 · 对话
 Tier: heavy — 确认会触发真实文件覆盖和删除，冲突默认项、清单变更与结果反馈直接影响用户数据。
 Changes: 05 §一键还原（增补）；presentation-r1 §00 的两条（替换：仅设计令牌的值一条中的还原框）
 Related: [stream-progress](../stream-progress/spec.md) §结算行；[reply-parts](../reply-parts/spec.md) §对旧规格的替换；dialogs-turn-end（其他弹框，平行起草）

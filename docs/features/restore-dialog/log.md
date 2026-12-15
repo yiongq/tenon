@@ -32,3 +32,9 @@
 
 - [建议] plan.md 交接仍写待提交 · 证据：plan.md「当前」「交接」 · 已修：改为已提交并指向本节
 - [建议] 普通框 440 的验收依赖共用弹框宽度先改（现为 384，本份「不做」不改共用弹框） · 证据：验收 1、「不做」 · 已修：plan「交接」写明依赖 dialogs-turn-end
+
+## owner 决定 · 2026-12-16 · 改 ready
+
+- 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
+- 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
+- 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。

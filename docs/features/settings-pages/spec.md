@@ -1,6 +1,7 @@
 # 设置里的模型与密钥、权限与网络
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-16 · 「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」 · 对话
 Tier: heavy — 机密占位与删除、厂商归属、审批默认值、文件夹授权和沙箱白名单均涉及凭据或权限。
 Changes: 01 §desktop 接线（增补）；06 §界面（增补）；04 §界面（增补）；04 §网络白名单（增补）；presentation-r1 §00 的两条（替换：仅设计令牌的值一条中的两页内容区）
 Related: dialogs-turn-end（设置外框与导航，平行起草）；[reply-parts](../reply-parts/spec.md) §对旧规格的替换；[custom-vendors](../custom-vendors/spec.md) §目标；[claude-5-5-models](../claude-5-5-models/spec.md) §跟随最新
