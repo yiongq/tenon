@@ -341,6 +341,10 @@ export function App(): JSX.Element {
       } else if (step === 'switch') {
         arriving.current = { sessionId, by }
         switchTo(sessionId)
+      } else {
+        // Reselecting the current sidebar row cancels an earlier choice without reopening it.
+        moves.current += 1
+        arriving.current = null
       }
     },
     [switchTo, closePage],

@@ -126,6 +126,29 @@ it('session-basics 验收 8 · 没有后续导航时，停止答复后打开原�
   expect(render().currentId).toBe(target)
 })
 
+it('复现：session-basics 验收 8 · 等待停止时点侧栏当前行，取消切换且不重载', async () => {
+  const { original, stopped, messages, invoke } = switchDuringRun()
+  const sidebar = render()
+  expect(sidebar.pageOpen).toBe(false)
+  sidebar.open(original.currentId, 'pointer')
+  messages.resolve()
+  stopped.resolve()
+  await settle()
+  expect(render().currentId).toBe(original.currentId)
+  expect(invoke).toHaveBeenCalledTimes(1)
+})
+
+it('session-basics 验收 8 · 没有在途切换时点侧栏当前行，不询问、不读取也不续跑', async () => {
+  const invoke = vi.fn<TenonBridge['invoke']>()
+  vi.stubGlobal('window', { tenon: { startsNewChat: true, invoke } })
+  const original = render()
+  original.open(original.currentId, 'pointer')
+  await settle()
+  expect(render().currentId).toBe(original.currentId)
+  expect(stop).toBeNull()
+  expect(invoke).not.toHaveBeenCalled()
+})
+
 it('session-basics 验收 8 · 停止答复前点另一行，只读取并打开最后选中的会话', async () => {
   const { stopped, messages, invoke } = switchDuringRun()
   const latest = crypto.randomUUID()
