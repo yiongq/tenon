@@ -110,3 +110,19 @@ owner 回复：全部 · 「reply-parts 改 ready；M7 现在修；第二轮交 
 测试改动：apps/desktop/e2e/text-fit-02-rest.spec.ts · the user timestamp, reply actions and the link dialog fit at 1280x800 · 验收 9 取消助手时间，时间从两处改为仅用户一处，核对完整日期提示、助手两钮的双语名称和无时间，保留外链框测量。
 
 第 8 步格式、lint、typecheck 通过。共享队列锁受沙箱限制，相关单测和构建均未启动。未启动桌面或 Electron e2e。第 9 步补跑并核对打包分块、许可证和实际提交的 CI 结果，补独立评审记录。
+
+## 评审 · 2026-12-15 · 审过 ab609e85
+
+结论：不通过。评审者为另一个只读 Codex 会话，对照 spec 15 条验收、硬规则、原型和旧测试改动记录，用离线内存模拟和静态渲染复现，未跑 Electron 实窗。未开自动合并。
+
+突变：0 个。本轮只评审，未跑突变；突变由 CI 的 mutants 跑。
+
+- [blocker] 安装包缺少新增图标的 MIT 许可证全文 · 证据：设计系统「图标」要求随应用带许可证，`electron-builder.yml` → `extraResources` 未带，构建产物检索不到版权声明 · 已修 7afd6148，许可证全文放 `apps/desktop/resources/licenses/MIT-OpenAI.txt` 随包带上，NOTICE 指向它，`test/packaging/packaging-config.test.ts` 补断言，packaging 原有验收断言不变。
+- [major] 历史读取到订阅之间漏掉用户消息，导致跨轮复制和朗读 · 证据：`App.tsx` → `openById` 先读历史、`ChatProvider` 后订阅，模拟订阅前另一窗口发 u2，剪贴板得到两轮拼接 · 已修 7afd6148，订阅后核对持久记录末条，核对完成前该轮不放出操作栏；单测在旧实现上红过。
+- [major] 本地临时用户气泡使等待中的末轮提前恢复操作栏 · 证据：`lib/message-text.ts` → `indexRounds` 只看后面有无用户气泡，`send` 返回 not-sent 后上一条已能复制 · 已修 7afd6148，只认已持久化的用户消息；单测在旧实现上红过。
+- [major] 恢复历史漏算非文本片段，绕过整轮提取上限 · 证据：`threadFromRows` 丢弃 redacted-thinking，`preflight` 只数剩余片段，1 正文 + 1024 隐藏片段仍复制成功 · 已修 7afd6148，模型保留原始片段总数、不留隐藏内容；单测在旧实现上红过。
+- [major] 整轮纯文本带出隐藏网址和 Markdown 标记 · 证据：`lib/reply-speech.ts` 手写解析与 `Markdown` 不一致，带括号标题的链接返回整段原文 · 已修 7afd6148，worker 内复用与正文同源的解析，不碰 document；单测在旧实现上红过。
+- [major] 引用和列表中未闭合的代码块提前进入着色队列 · 证据：`ReplyCode` 依赖 `useIsCodeFenceIncomplete`，引用内未闭合围栏缺 `data-incomplete` · 已修 7afd6148，按实际解析节点判断闭合，未闭合不着色；单测在旧实现上红过。
+- [major] 回复首行文件小块上方空白命中不足 · 证据：`ReplyFile.tsx` → `inMargin` 要求目标在助手消息内，首行上方 3–4px 落在消息间空白 · 已修 7afd6148，允许同一线程相邻空白命中已注册按钮；`e2e/reply-file.spec.ts` 补首行边缘外 1–5px，待 CI。
+- [建议] 两钮操作栏与原型的左缘和上方间距不一致 · 证据：原型 8.3、13.6 内缩 16px、间隔 12px，实现为 0、8px · 已修 7afd6148，按原型调整并在 `e2e/reply-actions.spec.ts` 补测量。
+- [建议] 既有外链确认框与原型有版式差异 · 证据：最大宽 448 对 440，说明和地址条字号、圆角、内距不同 · 不修：spec §链接与文件名 规定本次不重做框，第 10 步走查记录差异交 owner。
