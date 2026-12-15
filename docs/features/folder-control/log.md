@@ -41,3 +41,13 @@
 - [major] 首发预建期间的有效模型选择与禁止草稿转投相冲突 · 证据：`docs/features/folder-control/spec.md` §建立、存储和回退、§旧 spec 上的改动，`docs/architecture/02-agent-loop/spec.md` §会话形态「建立前暂存」，`packages/kernel/src/loop/mailbox.ts` 的 `prebuild`、`selectModel`。暂停首发预建，此时选择模型 B，恢复首发后该选择才轮到执行。旧条款明确要求写成已建会话的第一条后续选择，新稿要求未建请求带令牌且旧草稿请求不得转投，未区分合法排队和失效重放 · 明确该时序的处理及旧条款方向，补验首轮仍用原模型、后续选择不丢且淘汰重放无效。 · 已修 73824d24
 - [major] 禁止历史预览与重启后「可还原」判据冲突 · 证据：`docs/features/folder-control/spec.md` §从新对话到首次使用、验收 20、22，`docs/architecture/05-file-bridge/spec.md` §审批卡、工具行、结算行与「查看本次记录」、验收 33，`packages/kernel/src/loop/restore.ts` 的 `createSnapshotRestorer`。只读探针固定 Tape 和存活快照，仅改变工作区是否已恢复，现有投影分别返回 `canRestore:true` 和 `false`。旧条款要求重启后反映工作区变化，新稿却禁止重启查询预览工作区，旧条款表仍称按实际快照查询与还原 · 区分从未启用快照的工作区与已有历史快照的工作区，明确重启后还原入口的判据及相应旧条款取舍。 · 已修 73824d24
 - [major] 旧不可用审批卡与新版一次审批卡缺少可区分依据 · 证据：`docs/features/folder-control/spec.md` §工具、审批档与沙箱、验收 16，`packages/kernel/src/loop/batch.ts` 的 `decisionEntry`、`packages/kernel/src/loop/answer.ts` 的 `cardChanged`、`docs/architecture/02-agent-loop/spec.md` §不变量 26。只读探针保持不可用命令的判决、摘要与确认对象相同，仅把允许期限改为 `once`，`cardChanged` 返回 `false`。现有待批事实不保存 `allowScope`，按原比较无法作废旧卡，无条件重问又无法判定新卡何时可以正常接受 · 明确旧卡识别与换卡终止条件，补验旧号失效、新号允许一次、再次重启后的待批处理，并列出重判规则的适用变化。 · 已修 73824d24
+
+## 评审 · 2026-12-15 · 审过 a7b7762c
+
+结论：不通过。评审者为另一个只读 Codex 会话，第三轮，也是本 spec 的最后一轮；复核第二轮六条处置均成立，新发现见下。未修的 blocker 照旧挡；两条 major 按最后一轮规则交 owner。
+
+突变：0 个。spec 阶段不跑突变。
+
+- [blocker] 首发预建中切公网仍可能未经确认发送历史 · 证据：`docs/features/folder-control/spec.md` §建立、存储和回退、§模型与提示层、验收 21，`apps/desktop/src/renderer/src/lib/data-flow.ts` 的 `confirmHostFor`、`apps/desktop/src/main/run-assembly.ts` 的 `createRunConnector`。只读探针暂停本机模型 A 首发预建，选择公网模型 B，此时没有历史端点，菜单不要求确认。恢复后 B 成为显式选择，下一轮模拟请求包含首轮原文。新稿允许该选择跨建立，却仍沿用 02 对显式选择已确认的假设。符合定级表「静默外发」 · 明确跨建立选择须按首轮实际端点重新判断，未经确认不得成为可直接发送的选择，补验取消、重启和排队发送。
+- [major] 草稿失效的响应契约仍漏掉立即发送 · 证据：`docs/features/folder-control/spec.md` §目录路由与消息、§从新对话到首次使用、验收 1，`packages/contracts/src/ipc/chat.ts` 的 `chatSendNow`、`apps/desktop/src/main/chat.ts` 的 `registerChatRoutes`。探针确认该路由会丢弃 `draftId` 和失败原因，`runId:null` 时仍进入普通发送。新稿仅扩展 `chat.send`，无法按所列契约验证预建期间重复首发的 `busy` 和淘汰后的 `stale-draft` · 交 owner，建议：现在补齐立即发送的令牌、失败联合及旧契约变更，或明确禁止它用于未建会话。
+- [major] 切换会话后作废在途批次缺少主进程可识别的依据 · 证据：`docs/features/folder-control/spec.md` §最近、记住和复核、验收 11，`docs/features/folder-control/plan.md` 第 6 步，`apps/desktop/src/renderer/src/App.tsx` 的 `show`、`openById` 与 `packages/contracts/src/registry.ts` 的 `ipcRoutes`。暂停 A 的免问加入，切到 B 再返回 A，窗口、会话、草稿令牌和工作区版本均可保持原值。现有切换只更新界面，新增契约也没有通知主进程作废原批次的操作，迟到加入仍可成功 · 交 owner，建议：现在明确切换生效点及主进程作废批次的契约，补验切回同一会话后旧批次零写入。
