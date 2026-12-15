@@ -4,10 +4,32 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../src/i18n/create-instance.js'
 import { expect, it } from 'vitest'
 import { resources } from '../src/i18n/resources.js'
-import { fitReplyFile, replyFile } from '../src/renderer/src/lib/reply-file.js'
+import { fileMarginDistance, fitReplyFile, replyFile } from '../src/renderer/src/lib/reply-file.js'
 
 // @ts-expect-error TS6142: the node test project leaves JSX to the renderer project
 import { ReplyFile } from '../src/renderer/src/components/thread/ReplyFile.tsx'
+
+it('reply-parts 验收 8、14 · 相邻路径间的两个点击点各归较近一侧，外扩止于 4px', () => {
+  // Fractional edges from the two CI window sizes. MouseEvent client coordinates are integers.
+  for (const [left, top] of [
+    [408, 297.25],
+    [408, 303.25],
+    [308, 210.25],
+    [308, 207.25],
+  ] as const) {
+    const a = { left, right: left + 74.8125, top, bottom: top + 24 }
+    const b = { ...a, left: left + 78.375, right: left + 153.1875 }
+    const y = Math.floor(top + 12)
+    const nearA = Math.floor(a.right + 1)
+    const nearB = Math.floor(b.left - 1)
+    expect(fileMarginDistance(a, nearA, y)).toBeLessThan(fileMarginDistance(b, nearA, y))
+    expect(fileMarginDistance(b, nearB, y)).toBeLessThan(fileMarginDistance(a, nearB, y))
+    expect(fileMarginDistance(a, left - 4, y)).toBe(4)
+    expect(fileMarginDistance(a, left - 5, y)).toBe(Infinity)
+    expect(fileMarginDistance(a, left, Math.floor(top) - 2)).toBe(4)
+    expect(fileMarginDistance(a, left, Math.floor(top) - 3)).toBe(Infinity)
+  }
+})
 
 it('reply-parts 验收 8、14 · 没有宿主桥也能渲染，路径只作为菜单按钮的完整名称', async () => {
   const label = './目录/' + '字'.repeat(200) + '.ts:14'

@@ -13,6 +13,18 @@ export function replyFile(inlineCode: string): { label: string } | null {
   return { label: inlineCode }
 }
 
+/** Only for clicks in blank space. The 20px face sits 2px inside the 24px button.
+ * Compare on the integer grid used by click events, including both ends of the 4px margin. */
+export function fileMarginDistance(
+  rect: { left: number; right: number; top: number; bottom: number },
+  x: number,
+  y: number,
+): number {
+  const across = Math.max(0, Math.floor(rect.left) - x, x - Math.floor(rect.right))
+  const down = Math.max(0, Math.floor(rect.top) + 2 - y, y - Math.floor(rect.bottom) + 2)
+  return across <= 4 && down <= 4 ? Math.hypot(across, down) : Infinity
+}
+
 /** Fit the display only. Keep about a third for the start and the rest for the file and line. */
 export function fitReplyFile(label: string, fits: (text: string) => boolean): string {
   if (fits(label)) return label

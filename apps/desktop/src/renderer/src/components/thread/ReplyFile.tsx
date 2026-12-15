@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { fitReplyFile } from '@/lib/reply-file'
+import { fileMarginDistance, fitReplyFile } from '@/lib/reply-file'
 
 // Keep the intrinsic width of the original even while showing a shorter string. Otherwise
 // changing the displayed text can move a wrapped file back up or prevent it growing on resize.
@@ -87,11 +87,8 @@ function inMargin(event: MouseEvent) {
         ?.closest<HTMLButtonElement>('button[data-reply-file]')
       // The column itself receives clicks in the gap above the first line of a reply.
       if (!button || !triggers.has(button) || !target.contains(button)) continue
-      const r = button.getBoundingClientRect()
-      const across = Math.max(0, Math.floor(r.left) - x, x - Math.floor(r.right))
-      const down = Math.max(0, Math.floor(r.top) + 2 - y, y - Math.floor(r.bottom) + 2)
-      const d = Math.hypot(across, down)
-      if (across <= 4 && down <= 4 && d < distance) {
+      const d = fileMarginDistance(button.getBoundingClientRect(), x, y)
+      if (d < distance) {
         nearest = button
         distance = d
       }
@@ -152,6 +149,7 @@ export function ReplyFile({ label }: { readonly label: string }) {
   const [menu, setMenu] = useState(false)
   const [tip, setTip] = useState(false)
   const [notice, setNotice] = useState<'copied' | 'copyFailed' | null>(null)
+  const hoverPending = useRef(false)
   const start = useRef({ x: 0, y: 0 })
   const trigger = useRef<HTMLButtonElement>(null)
   useEffect(() => registerTrigger(trigger.current!), [])
@@ -175,6 +173,7 @@ export function ReplyFile({ label }: { readonly label: string }) {
       onOpenChange={(open) => {
         setMenu(open)
         if (open) {
+          hoverPending.current = false
           setTip(false)
           setNotice(null)
         }
@@ -183,8 +182,11 @@ export function ReplyFile({ label }: { readonly label: string }) {
       <Tooltip
         disableHoverablePopup={notice !== null}
         open={!menu && (tip || notice !== null)}
-        onOpenChange={(open) => {
-          setTip(open)
+        onOpenChange={(open, details) => {
+          // Closing a menu exposes the next line under a stationary pointer. A mouseenter
+          // alone must not open that file's full path over its neighbours. Focus is immediate.
+          hoverPending.current = open && details.reason === 'trigger-hover' && !menu
+          if (!hoverPending.current) setTip(open)
           if (!open) setNotice(null)
         }}
       >
@@ -197,6 +199,14 @@ export function ReplyFile({ label }: { readonly label: string }) {
           // Blink's 1px hit rectangle can overlap the next line. A path tests the actual
           // point against this button's full box, including both 2px strips around the face.
           style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)' }}
+          onMouseMove={() => {
+            if (!hoverPending.current) return
+            hoverPending.current = false
+            setTip(true)
+          }}
+          onMouseLeave={() => {
+            hoverPending.current = false
+          }}
           onPointerDown={(event) => {
             start.current = { x: event.clientX, y: event.clientY }
             event.preventBaseUIHandler()

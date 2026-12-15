@@ -62,23 +62,55 @@ async function withReply(
   }
 }
 
-async function checkHits(button: Locator) {
-  await button.scrollIntoViewIfNeeded()
-  const result = await button.evaluate((node) => {
-    const r = node.getBoundingClientRect()
-    const x = r.left + r.width / 2 - 12
-    const y = r.top + r.height / 2 - 12
-    let hits = 0
+// Electron traces don't always include DOM snapshots. Capture the stack at the first
+// missed pixel in the same evaluation as the grid, before a transient popup can move.
+function probeFile(node: Element, point: { x: number; y: number } | null) {
+  function describe(el: Element) {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    const { clipPath, pointerEvents } = getComputedStyle(el)
+    return {
+      tag: el.tagName,
+      slot: el.getAttribute('data-slot'),
+      target: node.contains(el),
+      file: el.closest('[data-reply-file]')?.getAttribute('aria-label')?.slice(0, 16),
+      x,
+      y,
+      width,
+      height,
+      clipPath,
+      pointerEvents,
+    }
+  }
+  const r = node.getBoundingClientRect()
+  let hits = 0
+  let sample = point
+  if (!point) {
+    const left = r.left + r.width / 2 - 12
+    const top = r.top + r.height / 2 - 12
     for (let row = 0; row < 24; row++) {
       for (let column = 0; column < 24; column++) {
-        if (node.contains(document.elementFromPoint(x + column + 0.5, y + row + 0.5))) hits++
+        const x = left + column + 0.5
+        const y = top + row + 0.5
+        if (node.contains(document.elementFromPoint(x, y))) hits++
+        else sample ??= { x, y }
       }
     }
-    return { width: r.width, height: r.height, hits }
-  })
+  }
+  const details = sample && {
+    sample,
+    button: describe(node),
+    face: describe(node.querySelector('[data-slot="reply-file-face"]')!),
+    stack: document.elementsFromPoint(sample.x, sample.y).slice(0, 6).map(describe),
+  }
+  return { width: r.width, height: r.height, hits, details }
+}
+
+async function checkHits(button: Locator) {
+  await button.scrollIntoViewIfNeeded()
+  const result = await button.evaluate(probeFile, null)
   expect(result.width).toBeGreaterThanOrEqual(24)
   expect(result.height).toBe(24)
-  expect(result.hits).toBe(576)
+  expect(result.hits, JSON.stringify(result.details)).toBe(576)
   await expect(face(button)).toHaveCSS('height', '20px')
 }
 
@@ -273,8 +305,11 @@ async function checkMarginSharing(page: Page, writes: () => Promise<string[]>, l
       [second, b.x - 1],
     ] as const,
     async ([name, x]) => {
-      await page.mouse.click(x, a.y + a.height / 2)
-      await expect(file(page, name)).toHaveAttribute('aria-expanded', 'true')
+      const button = file(page, name)
+      const y = a.y + a.height / 2
+      const { details } = await button.evaluate(probeFile, { x, y })
+      await page.mouse.click(x, y)
+      await expect(button, JSON.stringify(details)).toHaveAttribute('aria-expanded', 'true')
       await copyFromMenu(page, locale)
       expected.push(name)
       expect(await writes()).toEqual(expected)
