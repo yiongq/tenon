@@ -116,6 +116,7 @@
   --t-fill-brand-quiet: #d2ddd8;
   --t-fill-accent: #1d5644;
   --t-fill-accent-hover: #1c4d3e;
+  --t-fill-accent-pressed: #163c30;
   --t-fill-neutral: #d9dbd9;
   --t-fill-neutral-hover: #d0d2d0;
   --t-fill-danger: #ab363a;
@@ -169,6 +170,7 @@
     --t-fill-brand-quiet: #19352d;
     --t-fill-accent: #6b9487;
     --t-fill-accent-hover: #7ca094;
+    --t-fill-accent-pressed: #92b0a5;
     --t-fill-neutral: #303334;
     --t-fill-neutral-hover: #393c3d;
     --t-fill-danger: #ab363a;
@@ -220,6 +222,7 @@
   --t-fill-brand-quiet: #19352d;
   --t-fill-accent: #6b9487;
   --t-fill-accent-hover: #7ca094;
+  --t-fill-accent-pressed: #92b0a5;
   --t-fill-neutral: #303334;
   --t-fill-neutral-hover: #393c3d;
   --t-fill-danger: #ab363a;
@@ -234,6 +237,16 @@
   --t-role-code-bg: var(--t-surface-3);
   --t-role-tooltip-bg: var(--t-surface-inverse);
   --t-role-tooltip-fg: #15191a;
+}
+
+/* reply-parts D1：只在助手正文替换共享字号。界面语言决定行高，和段落内容无关。 */
+.reply-prose {
+  --t-size-body: 15px;
+  --t-leading-body: 24px;
+  --t-space-paragraph: 0.75em;
+}
+:root:lang(en) .reply-prose {
+  --t-leading-body: 21px;
 }
 
 /* ================= 减动效 ================= */

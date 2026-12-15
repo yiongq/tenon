@@ -324,6 +324,45 @@ html[data-lang='zh'] {
   font-weight: var(--t-weight-semibold);
 }
 
+/* reply-parts 第 4 步：整列先给代码框留 16 / 736，只有文字再内缩一格并限宽。 */
+.reply-prose {
+  padding-inline: calc(4 * var(--t-space-unit));
+}
+.reply-prose > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) {
+  margin-inline-start: var(--t-space-unit);
+  max-width: 680px;
+  overflow-wrap: anywhere;
+}
+.reply-prose > p:not(:last-child) {
+  margin-block-end: var(--t-space-paragraph);
+}
+
+/* 同条和跨条都已有 8px。小结下还有回执、收口或展开框时，按钮不是唯一子项。 */
+.reply-parts > :has(+ [data-testid='assistant-text']) > .reply-summary:only-child,
+[data-role='assistant']:has(
+    + [data-role='assistant'] > .reply-parts > [data-testid='assistant-text']:first-child,
+    + [data-role='assistant'] > .reply-parts:empty:last-child
+  )
+  > .reply-parts:last-child
+  > :last-child
+  > .reply-summary:only-child {
+  margin-bottom: var(--t-space-unit);
+}
+
+/* 只有能打开确认框的按钮使用链接三态。被拦下的地址可能留下无 href 的 a。 */
+.reply-prose button[data-streamdown='link'] {
+  font-family: var(--t-font-serif);
+  color: var(--t-text-accent);
+  text-decoration-line: underline;
+}
+.reply-prose button[data-streamdown='link']:hover {
+  color: var(--t-fill-accent-pressed);
+  text-decoration-thickness: 2px;
+}
+.reply-prose button[data-streamdown='link']:active {
+  color: var(--t-text-primary);
+}
+
 /* 流式时新到的文字逐字淡入：Streamdown 的 animate 插件把新字包进 `[data-sd-animate]`，并在行内样式里
    给 `--sd-animation`（关键帧名 sd-fadeIn）、`--sd-duration`、`--sd-easing`、`--sd-delay`；关键帧与这条规则
    要我们自己写（不是 Tailwind 工具类，@source 扫不到；不引它的样式表，免得多一条要列进第三方许可的 css 引用）。

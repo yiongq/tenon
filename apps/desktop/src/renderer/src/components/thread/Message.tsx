@@ -7,16 +7,8 @@ import { blockRegistry, userBlockRegistry } from './block-registry'
 import { AssistantActionBar, UserActionBar } from './MessageActions'
 import { RunEndCard } from './RunEndCard'
 
-/*
- * Vertical rhythm: a message owns no outer margin. The space between the items of the transcript
- * comes from the container (Thread.tsx: 24px between messages, 8px between a Run's message and the
- * next one of the same round), and the space between the parts of one message from the flex gap
- * below (8px). Nothing here stacks a margin on top of either.
- */
-
 /**
- * Right-aligned bubble, width-capped; interface font, because it is the user's own text, at the size
- * of the reply under it (the two are read together). A message
+ * Right-aligned bubble, width-capped, at the shared interface body size. A message
  * longer than a screen's worth stops at a fixed height with 「显示更多」 (lib/clamp.ts).
  */
 export function UserMessage(): JSX.Element {
@@ -49,7 +41,8 @@ export function AssistantMessage(): JSX.Element {
       className="group/msg flex w-full flex-col items-start gap-2"
     >
       <h3 className="sr-only">{t('thread.assistant')}</h3>
-      <div className="flex w-full flex-col gap-2 text-text-primary">
+      {/* reply-parts 第 4 步：分组可能把整条消息的步骤画在前一条，空容器不占间距。 */}
+      <div className="reply-parts flex w-full flex-col gap-2 text-text-primary empty:hidden">
         <MessagePrimitive.Parts components={blockRegistry} />
       </div>
       <RunEndCard />
