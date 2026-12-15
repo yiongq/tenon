@@ -11,3 +11,8 @@
 - 一行同时有几件事，只显示一个：在等你 > 正在跑 > 没看过。
 - 鼠标点一行：会话换过去，焦点进输入框。键盘打开：焦点留在这一行。
 - 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`shell/NavItem.tsx、SessionRow.tsx`。
+
+## 已批变体（2026-12-16）
+
+- 侧栏底部「在哪儿跑」：28 的区域里放 16 的笔记本图标和 6 的 `t-text-success` 点（单文件夹）。多文件夹、专用文件夹、读不到三种照 shell-chrome 实施。
+- 侧栏整块底色用 `t-shell-bg`（见令牌）。运行点呼吸沿用「动效」的单程 960ms，不用原型的 1.2 秒。来自 shell-chrome。

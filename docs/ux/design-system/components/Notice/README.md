@@ -10,3 +10,7 @@
 - 离线、「再按 Esc 停止」：在输入框上方 8，和输入框一样宽，圆角 `t-radius-box`，边 `t-border-subtle`。
 - 出错的那种要让读屏软件马上念出来；其他的等它念完手上的再念。
 - 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：要新建；现在有 ui/tooltip.tsx，输入框上面的条在 composer/ComposerBanner.tsx、composer/ConnectorStatusNotice.tsx。
+
+## 已批变体（2026-12-16）
+
+- 降档条：输入框上方，13/20 琥珀样式、6 的点、「知道了」；位置照 spec 06。连续、累计、子任务三种。来自 approval-card-look。
