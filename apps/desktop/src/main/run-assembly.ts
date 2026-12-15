@@ -17,8 +17,8 @@
  *
  * `resolveChoice` answers ②–⑤ of the five layers (01 修补 6「五层解析」): ② the profile's default
  * (`defaultModelByProfile`), ③ `config.json`'s `provider`, ④ the development variables, ⑤ the first
- * builtin. ① — the session's own choice — arrives from the kernel and wins; the data-flow check is
- * only for a choice ②–⑤ made, which nobody confirmed in the menu (§模型选择「数据去向」). Search
+ * builtin. ① — the session's own choice — arrives from the kernel and wins; this first check is
+ * for ②–⑤. The kernel rechecks all five after assembly (§模型选择「数据去向」). Search
  * selection uses this same endpoint and resolved credentials; `searchTarget` reads only the snapshot.
  */
 import type { Config } from '@tenon-app/contracts'
@@ -55,7 +55,12 @@ import {
 import type { InstanceRow } from './custom-vendors/registry.js'
 import { endpointOf, hostOf, originOf } from './endpoint.js'
 import { appLog } from './log/app-log.js'
-import { configGeneration, readConfig, watchConfig } from './host/profile.js'
+import {
+  configGeneration,
+  providerSettingsGeneration,
+  readConfig,
+  watchConfig,
+} from './host/profile.js'
 import {
   BASE_URL_KEY,
   boundHost,
@@ -135,16 +140,11 @@ export function createRunConnector(options: RunConnectorOptions): RunConnector {
   return {
     endpointOrigin,
 
-    confirmationHost(previousOrigin, target, chosen) {
+    confirmationHost(previousOrigin, target) {
       const destination = publicSwitchHost(previousOrigin, endpointOrigin(target))
-      // A level or another model on the session's already confirmed host needs no second prompt.
-      if (
-        destination !== null &&
-        chosen !== null &&
-        hostOf(endpointOrigin(chosen) ?? undefined) === destination
-      )
-        return null
-      return destination
+      return destination === null
+        ? null
+        : [destination, providerSettingsGeneration(host.identity, target)]
     },
 
     // M6 §对 02 的修补 4 (T13): the definition's cap, as data; synchronous and reads no secret.
@@ -170,7 +170,7 @@ export function createRunConnector(options: RunConnectorOptions): RunConnector {
     },
 
     async resolveChoice(q): Promise<ModelChoice | { needsConfirm: { host: string } }> {
-      // ① wins, and was confirmed in the menu when it was chosen.
+      // ① wins. The kernel checks the assembled destination against the session's confirmation.
       if (q.sessionChoice !== null) return q.sessionChoice
       const config = await currentConfig()
       const vars = env()

@@ -176,7 +176,7 @@
 | 批 | 模型一次回复里的全部工具调用，按顺序判定和执行；工作区内连续的只读调用可以并行 |
 | 收口 | 每次工具调用恰好有一个结果；被拒、停止、崩溃时由 kernel 补写 |
 | HostAdapter | kernel 碰文件、钥匙串、网络和进程的唯一接口，十个成员（另有 RunConnector、TapeStore 等端口，以及构造时传入的 id 来源）；桌面由主进程实现，测试用内存实现 |
-| RunConnector | 宿主交给 kernel 的端口。决定 Run 用哪个 provider 和模型并构造它。写入显式选择前，按最新历史端点复核从本机或私网切到公网是否需要确认 |
+| RunConnector | 宿主交给 kernel 的端口。决定 Run 用哪个 provider 和模型并构造它。写入选择前和新一轮装配后提供待确认主机与厂商设置变更计数。kernel 按最新历史端点和根会话内存中未使用的确认核对去向 |
 | 会话形态 | 「对话」（`chat`）只有搜索、抓取、提问、读本会话落盘的输出，外加启用的连接器工具；「任务」（`cowork`）有工作区，能改文件、跑命令 |
 | 工作区 | 任务会话的文件夹列表。通过系统对话框或预填加入，没选时用专用文件夹。首次选用或回落到专用文件夹时，已有的各级路径必须是目录，不能是链接，真实路径必须与预期一致 |
 | Inspector（检查器） | 判定前对每次调用发表意见的规则，只能说「无意见 / 要问 / 拒绝」，不能放行；现在只注册了外带检查 |
@@ -197,4 +197,4 @@
 - 2026-11-09 · auto-tier-hardening implemented 时同步：沙箱与文件工具另把 git 的转向文件与钩子位置算作受保护位置，外带检查把连接器算作来源与出口；细节见 [auto-tier-hardening](../features/auto-tier-hardening/spec.md)
 - 2026-12-06 · session-basics 实现时同步：模块表（列根会话与级联删除、会话元数据端口与 `session_meta` 表、`secure_delete` 与删后截断 WAL、五条会话路由与孤儿目录清扫、侧栏会话列表与全部会话页、上翻、两层错误边界）、数据流「会话列表与删除」、配置与密钥里的 `sessions.db`、信任边界「渲染进程」、术语「会话元数据」 · [session-basics](../features/session-basics/spec.md) plan 第 6 步
 - 2026-12-15 · 同步回复操作的会话快照、着色和整轮纯文本两个 worker、Shiki 依赖及随包图标许可 · [reply-parts](../features/reply-parts/spec.md) plan 第 9 步
-- 2026-12-15 · 同步 RunConnector 的数据去向复核和专用工作区的位置检查，说明选择生效前的两处校验 · [model-switch-confirm](../features/model-switch-confirm/spec.md)（基于 `8cc87577`）
+- 2026-12-15、2026-12-16 · 同步 RunConnector 的选择与装配复核、根会话内存确认和专用工作区的位置检查 · [model-switch-confirm](../features/model-switch-confirm/spec.md)（PR #157）

@@ -134,6 +134,28 @@ async function send(h: Harness, sessionId: string, text: string): Promise<void> 
 }
 
 describe('the model choice (§模型选择)', () => {
+  it('model-switch-confirm 验收 2 预建失败保留确认，成功发送用掉一次，清空会话作废', async () => {
+    const h = harness()
+    await send(h, A, 'local history')
+    // Keep asking for the same host to isolate the lifetime of the kernel's confirmation
+    // from desktop's separate rule that a history already on a public host needs no prompt.
+    const host = 'connector.test'
+    h.loop.connector.confirmationHost = () => [host, 1]
+    const pick = { sessionId: A, choice: choice(TWO.id), origin: null }
+    const confirmed = { ...pick, confirmedHost: host }
+    expect(await h.service.selectModel(confirmed)).toEqual({ profile: 'chat' })
+    h.loop.connector.failProvider(new Error('assembly failed'), 1)
+    await expect(h.service.send({ sessionId: A, origin: null, text: 'failed' })).rejects.toThrow(
+      'assembly failed',
+    )
+    await send(h, A, 'sent')
+    expect(userTexts(await entries(h.store, A))).toEqual(['local history', 'sent'])
+    expect(await h.service.selectModel(pick)).toEqual({ needsConfirm: { host } })
+    expect(await h.service.selectModel(confirmed)).toEqual({ profile: 'chat' })
+    await h.service.resetSession(A)
+    expect(await h.service.selectModel(pick)).toEqual({ needsConfirm: { host } })
+  })
+
   it('writes a choice made before the session exists as its 0th, with session/start (旧 123)', async () => {
     const h = harness()
     expect(

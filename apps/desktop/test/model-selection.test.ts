@@ -1761,6 +1761,121 @@ describe('moving an Ollama endpoint with local history', () => {
     expect(h.loop.queued(SESSION)).toEqual([])
   })
 
+  it.each(['直接改址', '改回原址', '同主机换端口'] as const)(
+    '复现：model-switch-confirm 验收 2 确认后%s，未再点选就发送也要重新确认',
+    async (change) => {
+      const h = await localHistory()
+      await move(h, a)
+      expect(await h.r.call('session.selectModel', { ...choice, confirmedHost: a })).toEqual(saved)
+      if (change === '同主机换端口') {
+        await move(h, a + ':8443')
+      } else {
+        await move(h, b)
+        if (change === '改回原址') await move(h, a)
+      }
+      expect(await h.sendModel()).toMatchObject({ status: 'held' })
+      expect(h.loop.recorded).toContainEqual(
+        expect.objectContaining({ type: 'queue-held', host: change === '直接改址' ? b : a }),
+      )
+      expect(h.network.callCount).toBe(1)
+      expect(await h.selected()).toHaveLength(1)
+    },
+  )
+
+  it('复现：model-switch-confirm 验收 2 客户端已为 A 创建，装配返回前改址 B 要重问 B', async () => {
+    const h = await localHistory()
+    await move(h, a)
+    expect(await h.r.call('session.selectModel', { ...choice, confirmedHost: a })).toEqual(saved)
+    const assemble = h.connector.assemble
+    h.connector.assemble = async (q) => {
+      h.connector.assemble = assemble
+      const built = await assemble(q)
+      expect(built.endpointOrigin).toBe(`https://${a}`)
+      await move(h, b)
+      return built
+    }
+    expect(await h.sendModel()).toMatchObject({ status: 'held' })
+    expect(h.loop.recorded).toContainEqual(expect.objectContaining({ type: 'queue-held', host: b }))
+    expect(h.network.callCount).toBe(1)
+    expect(h.loop.queued(SESSION)).toHaveLength(1)
+  })
+
+  it('复现：model-switch-confirm 验收 2 同主机换模型或厂商也不能沿用旧确认', async () => {
+    const h = await localHistory()
+    await writeConfig(h.host.fs, h.host.identity, {
+      providerConfig: {
+        ollama: { baseURL: `https://${a}/v1/` },
+        [RELAY]: { baseURL: `https://${a}/v1/` },
+      },
+    })
+    expect(await h.r.call('session.selectModel', { ...choice, confirmedHost: a })).toEqual(saved)
+    const refused = { ok: true, data: { ok: false, code: 'needs-confirm', host: a } }
+    const other = { ...choice, modelId: 'other-model' }
+    expect(await h.r.call('session.selectModel', other)).toEqual(refused)
+    expect(await h.r.call('session.selectModel', { ...choice, providerId: RELAY })).toEqual(refused)
+    expect(await h.r.call('session.selectModel', { ...other, confirmedHost: a })).toEqual(saved)
+    expect(await h.r.call('session.selectModel', choice)).toEqual(refused)
+    expect(h.network.callCount).toBe(1)
+  })
+
+  it('复现：model-switch-confirm 验收 2 重启后旧选择不能恢复未使用的确认', async () => {
+    const h = await localHistory()
+    await move(h, a)
+    expect(await h.r.call('session.selectModel', { ...choice, confirmedHost: a })).toEqual(saved)
+    const config = await readConfig(h.host.fs, h.host.identity)
+    const facts = await h.tape.readRange({ sessionId: SESSION, limit: 1000 })
+    expect(JSON.stringify(facts.entries)).not.toContain(a)
+    expect(JSON.stringify(config)).not.toContain('confirmedHost')
+    const sessions = createSessionService({
+      host: h.host,
+      tape: h.tape,
+      ids: createCounterIds({ start: 1000 }),
+      inspectors: [],
+      connector: createRunConnector({ host: h.host, config, providers: registry(), env: {} }),
+      protectedFiles: [],
+    })
+    const loop = createTestLoopPorts({})
+    sessions.bindLoop(loop)
+    await sessions.recover()
+    expect(
+      await sessions.send({ sessionId: SESSION, origin: null, text: 'after restart' }),
+    ).toMatchObject({ status: 'held' })
+    expect(loop.recorded).toContainEqual(expect.objectContaining({ type: 'queue-held', host: a }))
+    expect(h.network.callCount).toBe(1)
+  })
+
+  it('model-switch-confirm 验收 2 清空会话后，同一会话号的新历史不能沿用旧确认', async () => {
+    const h = await localHistory()
+    const target = { ...choice, providerId: 'zhipu', modelId: 'glm-5.3-flash', intent: 'confirm' }
+    const host = 'open.bigmodel.cn'
+    expect(await h.r.call('session.selectModel', { ...target, confirmedHost: host })).toEqual(saved)
+    await h.sessions.resetSession(SESSION)
+    await h.sendModel()
+    expect(endpointOf(h.network.requests[1]?.url)?.reach).toBe('loopback')
+    expect(await h.r.call('session.selectModel', target)).toEqual({
+      ok: true,
+      data: { ok: false, code: 'needs-confirm', host },
+    })
+    expect(h.network.callCount).toBe(2)
+  })
+
+  it('model-switch-confirm 验收 2 同模型重选可发送，只有本会话能使用确认', async () => {
+    const h = await localHistory()
+    const second = '4ff16d5c-5e2f-475b-9ea4-52a3096ed8df'
+    await h.sendModel(second)
+    await move(h, a)
+    expect(await h.r.call('session.selectModel', { ...choice, confirmedHost: a })).toEqual(saved)
+    expect(await h.r.call('session.selectModel', { ...choice, sessionId: second })).toEqual({
+      ok: true,
+      data: { ok: false, code: 'needs-confirm', host: a },
+    })
+    expect(await h.r.call('session.selectModel', choice)).toEqual(saved)
+    expect(await h.sendModel()).toMatchObject({ status: 'started' })
+    expect(h.network.callCount).toBe(3)
+    expect(endpointOf(h.network.requests[2]?.url)?.host).toBe(a)
+    expect(h.network.requests[2]?.bodyText).toContain(firstText)
+  })
+
   it('复现：model-switch-confirm 验收 2 默认模型装配期间改址，次轮把本机历史发往 B', async () => {
     const h = await localHistory()
     moveDuringRead(h, 1) // resolveChoice first reads the local default.

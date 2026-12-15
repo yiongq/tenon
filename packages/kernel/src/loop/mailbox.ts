@@ -204,6 +204,13 @@ interface RootBox {
   urgentOrigin: RunOrigin | null
   /** The indirect switch to a public host waiting on the menu's confirmation (「间接切公网」). */
   held: { readonly host: string; readonly queuedId: string | null } | null
+  /** One unused confirmation, scoped to this tenant's loop and this root. Never put it in a draft. */
+  confirmed: {
+    readonly host: string
+    readonly generation: number
+    readonly providerId: ProviderId
+    readonly modelId: string
+  } | null
 }
 
 /** What a new round prepared before it took its turn: the model, the assembly, the provider. */
@@ -506,6 +513,7 @@ export function createLoop(deps: LoopDeps): Loop {
         origin: null,
         urgentOrigin: null,
         held: null,
+        confirmed: null,
       }
       boxes.set(rootSessionId, box)
     }
@@ -514,7 +522,9 @@ export function createLoop(deps: LoopDeps): Loop {
 
   /** Drops a box with nothing left in it: no task, no lease, nothing held. */
   function dropIfIdle(box: RootBox): void {
-    if (canBeginAtEntry(box) && box.held === null) boxes.delete(box.rootSessionId)
+    if (canBeginAtEntry(box) && box.held === null && box.confirmed === null) {
+      boxes.delete(box.rootSessionId)
+    }
   }
 
   function pump(box: RootBox): void {
@@ -606,12 +616,7 @@ export function createLoop(deps: LoopDeps): Loop {
    * aborted the round stops waiting (a keychain prompt may never be answered), and a late result or
    * failure is dropped. A configuration problem is an answer, not a failure; anything else rejects.
    */
-  function prebuild(
-    sessionId: string,
-    box: RootBox,
-    lease: RunLease,
-    confirmedHost?: string | null,
-  ): Promise<Prebuild> {
+  function prebuild(sessionId: string, box: RootBox, lease: RunLease): Promise<Prebuild> {
     const signal = lease.signal
     let providerId: ProviderId | null = null
     // Taken before the first await, while this lease's holder lets nothing else run: a choice that
@@ -625,12 +630,6 @@ export function createLoop(deps: LoopDeps): Loop {
       const sessionChoice = choiceOf(
         facts.established ? facts.modelChoice : (draft?.modelChoice ?? null),
       )
-      // For an ordinary explicit choice this detects changes during assembly only. The
-      // provider's endpoint here cannot prove what host an earlier menu action confirmed.
-      const originBeforeAssembly =
-        sessionChoice === null || box.held !== null || confirmedHost !== undefined
-          ? null
-          : connector.endpointOrigin(sessionChoice.providerId)
       // ① is the session's own choice (the draft's before it exists); ②–⑤ and the data-flow check,
       // against where the last Run sent, are the connector's (01 修补 6「五层解析」).
       const resolved = await connector.resolveChoice({
@@ -654,16 +653,20 @@ export function createLoop(deps: LoopDeps): Loop {
       // A save during readSettledInputs can rebuild the client for a different host. Check
       // the frozen client's origin before committing a Run or letting it send any history.
       if (previousOrigin !== null && connector.confirmationHost !== undefined) {
+        const target = connector.confirmationHost(previousOrigin, providerId)
+        if (target !== null) {
+          const [host, generation] = target
+          if (
+            sessionChoice === null ||
+            host !== confirmedHostFor(box, sessionId, resolved, generation)
+          ) {
+            return { kind: 'confirm', host }
+          }
+        }
+        // A newly public target above needs its own prompt even if the client is still the old
+        // one. In every other mismatch the assembled client is unsafe to use as well.
         if (connector.endpointOrigin(providerId) !== assembly.endpointOrigin) {
           throw new ProviderConfigMissingError(providerId, 'a stable endpoint')
-        }
-        const host = connector.confirmationHost(previousOrigin, providerId, null)
-        if (
-          host !== null &&
-          host !== confirmedHost &&
-          originBeforeAssembly !== assembly.endpointOrigin
-        ) {
-          return { kind: 'confirm', host }
         }
       }
       return {
@@ -971,6 +974,8 @@ export function createLoop(deps: LoopDeps): Loop {
       finish(box, lease)
       throw error
     }
+    // The opening batch pinned this destination. An aborted or failed prebuild consumes nothing.
+    if (input.sessionId === root) box.confirmed = null
     // A new round opened: whatever was held is no longer waiting on its own switch.
     clearHeld(ports, box, input.sessionId)
     startRun(ports, box, input.sessionId, opened, lease, pre.provider.id, () =>
@@ -1191,6 +1196,7 @@ export function createLoop(deps: LoopDeps): Loop {
       finish(box, lease)
       throw error
     }
+    box.confirmed = null
     const setup = roundSetup(pre)
     startRun(ports, box, q.sessionId, opened, lease, pre.provider.id, () =>
       Promise.resolve(raised === null ? setup : { ...setup, maxTokens: raised }),
@@ -2731,7 +2737,6 @@ export function createLoop(deps: LoopDeps): Loop {
     sessionId: string,
     taken: readonly QueuedMessage[],
     origin: RunOrigin | null,
-    confirmedHost?: string | null,
   ): void {
     if (taken.length === 0) return
     const begun = beginLease(ports, box, origin)
@@ -2741,12 +2746,8 @@ export function createLoop(deps: LoopDeps): Loop {
     }
     const lease = hold(box, begun)
     const input: RoundInput = { sessionId, text: null, queuedId: null, taken }
-    void commandFrom(
-      box,
-      sessionId,
-      lease,
-      prebuild(sessionId, box, lease, confirmedHost),
-      (held, pre) => autoSendTurn(ports, box, input, held, pre),
+    void commandFrom(box, sessionId, lease, prebuild(sessionId, box, lease), (held, pre) =>
+      autoSendTurn(ports, box, input, held, pre),
     ).catch((error: unknown) => {
       void restoreTaken(ports, box, taken)
       log(`[loop] ${box.rootSessionId}: the queued messages were not sent: ${describe(error)}`)
@@ -3265,21 +3266,19 @@ export function createLoop(deps: LoopDeps): Loop {
   ): Promise<SelectModelResult> {
     const facts = await readSessionFacts(tape, q.sessionId)
     let profile: Profile
-    let confirmedHost: string | null = null
+    let confirmed: RootBox['confirmed'] = null
     const head = facts.established ? await tape.head(q.sessionId) : null
     if (head !== null) {
       // A send ahead of this choice may have opened a local Run since the menu read session.facts.
       // Refuse before writing ① or releasing a held round.
-      const host = connector.confirmationHost?.(
-        previousOriginOf(facts),
-        q.choice.providerId,
-        // An explicit acknowledgement must match the destination even for a repeated row.
-        q.confirmedHost === undefined && box.held === null
-          ? (facts.modelChoice?.providerId ?? null)
-          : null,
-      )
-      if (host != null && host !== q.confirmedHost) return { needsConfirm: { host } }
-      if (q.sessionId === box.rootSessionId) confirmedHost = host ?? null
+      const { providerId, modelId } = q.choice
+      const target = connector.confirmationHost?.(previousOriginOf(facts), providerId)
+      if (target != null) {
+        const [host, generation] = target
+        const accepted = q.confirmedHost ?? confirmedHostFor(box, q.sessionId, q.choice, generation)
+        if (host !== accepted) return { needsConfirm: { host } }
+        confirmed = { host, generation, providerId, modelId }
+      }
       await tape.appendEntries({
         sessionId: q.sessionId,
         incarnationId: head.incarnationId,
@@ -3301,7 +3300,9 @@ export function createLoop(deps: LoopDeps): Loop {
       drafts.set(q.sessionId, next)
       profile = next.profile
     }
-    await releaseHeld(ports, box, q.origin, confirmedHost)
+    // Only a successful choice replaces the previous one, before a held message can be taken.
+    if (q.sessionId === box.rootSessionId) box.confirmed = confirmed
+    await releaseHeld(ports, box, q.origin)
     return { profile }
   }
 
@@ -3314,7 +3315,6 @@ export function createLoop(deps: LoopDeps): Loop {
     ports: LoopPorts,
     box: RootBox,
     origin: RunOrigin | null,
-    confirmedHost: string | null,
   ): Promise<void> {
     const held = box.held
     if (held === null) return
@@ -3329,7 +3329,7 @@ export function createLoop(deps: LoopDeps): Loop {
       if (target === undefined) return
       taken = await ports.queue.take(root, { upToSeq: target.seq, urgentOnly: false })
     }
-    autoSend(ports, box, root, taken, origin, confirmedHost)
+    autoSend(ports, box, root, taken, origin)
   }
 
   /** A session's profile and workspace as a route shows them: the Tape's, or the draft's. */
@@ -3652,6 +3652,7 @@ export function createLoop(deps: LoopDeps): Loop {
         }
         const removed = await remove()
         if (root) {
+          box.confirmed = null
           resumables.delete(sessionId)
           questionWaits.delete(sessionId)
         }
@@ -3928,6 +3929,24 @@ export function createLoop(deps: LoopDeps): Loop {
       })
     },
   }
+}
+
+/** Effort can change without changing the confirmed model. A child shares its root's mailbox,
+ *  never its consent. A settings revision also catches A → B → A between two commands. */
+function confirmedHostFor(
+  box: RootBox,
+  sessionId: string,
+  choice: Pick<ModelChoice, 'providerId' | 'modelId'>,
+  generation: number,
+): string | null {
+  const saved = box.confirmed
+  return sessionId === box.rootSessionId &&
+    saved !== null &&
+    saved.providerId === choice.providerId &&
+    saved.modelId === choice.modelId &&
+    saved.generation === generation
+    ? saved.host
+    : null
 }
 
 /** A new round's Run, from its prebuild. */

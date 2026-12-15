@@ -170,6 +170,16 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
     })
   }, [heldSeq, store])
 
+  // A click during refreshModel already sees the new heldSeq but still sees the old menu.
+  // When its answer arrives, keep a held confirmation displayed since that click.
+  const showConfirmation = (host: string, choice: Choice, intent: SelectionIntent): void => {
+    setView((displayed) =>
+      displayed !== view && displayed.kind === 'confirm' && displayed.intent === 'confirm'
+        ? displayed
+        : { kind: 'confirm', host, choice, intent },
+    )
+  }
+
   const choose = async (
     choice: Choice,
     intent: SelectionIntent,
@@ -184,7 +194,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
     // A newer hold owns the menu, including one raised while releasing a queued message.
     if (store.getSnapshot().heldSeq !== heldSeq) return false
     if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
-      setView({ kind: 'confirm', host: written.data.host, choice, intent })
+      showConfirmation(written.data.host, choice, intent)
       setOpen(true)
       return true
     }
@@ -218,8 +228,8 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
 
   /**
    * Read at the moment of choosing: where this session's history last went (undefined: unread), and
-   * the host its own choice ① sends to now, which the user confirmed choosing it (null: a default is
-   * in effect, or unread; rrE-1).
+   * the host its own choice ① sends to now. This is only a hint for the menu. The kernel checks
+   * the actual confirmation even when the menu skips its prompt.
    */
   const sentAndConfirmed = async (): Promise<{
     last: ProviderEndpoint | null | undefined
@@ -249,7 +259,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
     if (store.getSnapshot().heldSeq !== heldSeq) return false
     const host = confirmHostFor(last, target, hasHistory, confirmed)
     if (host !== null) {
-      setView({ kind: 'confirm', host, choice, intent })
+      showConfirmation(host, choice, intent)
       return true
     }
     return choose(choice, intent)
