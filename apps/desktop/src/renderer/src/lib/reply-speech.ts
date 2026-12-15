@@ -57,16 +57,31 @@ const rehypePlugins: NonNullable<StreamdownProps['rehypePlugins']> = [
   wrapBlock,
 ]
 
+const block = /^(?:p|h[1-6]|blockquote|ul|ol|pre|table)$/u
+
+function blockBoundary(node: Element['children'][number] | undefined): boolean {
+  return (
+    !node ||
+    (node.type === 'element' &&
+      (block.test(node.tagName) || /^(?:li|thead|tbody|tr|th|td|hr)$/u.test(node.tagName)))
+  )
+}
+
 function visible(parent: Element, output: Output): void {
   const tag = parent.tagName
   let previous = ''
-  for (const node of parent.children) {
+  for (const [index, node] of parent.children.entries()) {
     if (node.type === 'text') {
-      // Ignore line breaks inserted by remark around block children, not inline spaces.
+      // Remark pads blocks and <br> with newlines. Inside a paragraph or tight list
+      // item, Streamdown's whitespace-normal folds the remaining soft breaks to spaces.
       let text = node.value
-      if (tag === 'li') text = text.replace(/^\n|\n$/gu, '')
-      if (previous === 'br') text = text.replace(/^\n/u, '')
-      if (!text || /^\n+$/u.test(text)) continue
+      if (tag !== 'pre' && tag !== 'code' && /[\r\n]/u.test(text)) {
+        if (previous === 'br' || blockBoundary(parent.children[index - 1]))
+          text = text.replace(/^[\r\n]+/u, '')
+        if (blockBoundary(parent.children[index + 1])) text = text.replace(/[\r\n]+$/u, '')
+        text = text.replace(/[ \t]*[\r\n]+[ \t]*/gu, ' ')
+      }
+      if (!text) continue
       output.append(text)
       previous = 'text'
       continue
@@ -77,7 +92,7 @@ function visible(parent: Element, output: Output): void {
     if (previous) {
       if (tag === 'tr') output.append('\t')
       else if (name === 'li' || name === 'tr' || name === 'tbody') output.separate('\n')
-      else if (/^(?:p|h[1-6]|blockquote|ul|ol|pre|table)$/u.test(name)) output.separate('\n\n')
+      else if (block.test(name)) output.separate('\n\n')
     }
     if (name === 'br') output.append('\n')
     else if (name === 'pre') {

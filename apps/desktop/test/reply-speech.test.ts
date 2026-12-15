@@ -229,6 +229,26 @@ function expectDelivery(action: 'read' | 'copy', text: string, issue?: string) {
 }
 
 for (const action of ['copy', 'read'] as const) {
+  it(`reply-parts 验收 11 复现：${action} 保留行内软换行的空格和列表、表格的分隔`, async () => {
+    const markdown = [
+      '**10**\n**20**',
+      '`src/a.ts`\n`src/b.ts`',
+      '- **one**\n  **two**\n- three',
+      '| A | B |\n| - | - |\n| 1 | 2 |',
+      'soft\nwrap  \nhard',
+    ].join('\n\n')
+    const store = await open([rows[0]!, row(2, 'assistant', markdown)])
+    const pending = click(store, action, 1)
+    expect(workers[0]?.parts).toEqual([markdown])
+    workers[0]!.deliver()
+    await pending
+    expectDelivery(
+      action,
+      '10 20\n\nsrc/a.ts src/b.ts\n\none two\nthree\n\nA\tB\n1\t2\n\nsoft wrap\nhard',
+    )
+    cancelReply(store.getSnapshot().model.turns[1]!)
+  })
+
   const tooLong = action === 'read' ? 'speechTooLong' : 'copyTooLong'
   for (const delta of [-1, 0, 1]) {
     const body = row(2, 'assistant', 'a')

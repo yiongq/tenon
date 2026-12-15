@@ -29,9 +29,9 @@
 
 ## 交接
 
-2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `7afd6148`。第 9 步独立评审第一轮不通过，审过 `ab609e85`，原文已追加到 log.md。1 条 blocker、6 条 major 和操作栏间距建议已修，外链确认框按规格不改，第 10 步走查记录差异交 owner。
+2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `e07d3381`。第 9 步第二轮独立评审不通过。验收 11 的软换行修复留在工作区，未提交。`lib/reply-speech.ts` 的 `visible` 按正文的空白折叠规则保留行内分隔，区分块间换行和硬换行。`test/reply-speech.test.ts` 分别补复制、朗读回归用例。已离线复现两处拼接，修后核对数字、路径、列表、表格及软硬换行。格式、lint、typecheck 通过。修前修后定向单测均在启动前被沙箱共享队列锁拦截。订阅后核对末条消息可能遍历整份 Tape，涉及 kernel，本轮按范围暂不处理。
 
-下一步对 `7afd6148` 独立复审，复审通过前不合并。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
+下一步按队列补跑 `reply-speech.test.ts`、`renderer-message-text.test.ts` 和 `renderer-streamdown-text.test.ts`，记录复审处置，对修复提交再做独立复审。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
 
 ## Open
 
