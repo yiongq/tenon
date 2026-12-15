@@ -169,3 +169,13 @@ owner 回复：不可见图片前的软换行 · 「现在修」 · 2026-12-15 �
 - owner 原话（2026-12-16 对话）：「reply-parts 令牌例外按推荐修订」。所指推荐：九份 UI 规格草稿（shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu、max-effort-notice）各自的开放问题都写到「reply-parts 仍为 ready，局部令牌例外只覆盖回复」，建议由协调者统一修订本份，范围只放到各份负责的区域。
 - 落实：§对 presentation-r1 §00 的两条「设计令牌的值」的替换放宽到八份规格各自的区域，在相应规格 ready 后生效：shell-chrome（侧栏、顶栏、会话菜单，用户气泡和排队气泡的外层定位）、question-cards（提问卡与答完汇总）、approval-card-look（审批卡与降档提示）、dialogs-turn-end（设置窗口与结束卡）、settings-pages（设置页）、restore-dialog（还原框及其遮罩）、list-and-model-menu（全部会话页与模型菜单）、max-effort-notice（最高强度提醒框）。window-history 不涉及令牌，未列。验收 1 改为只要求用户气泡本身样式不变，外层定位归 shell-chrome。修订记录记一行。
 - 这是放宽，已有 owner 点名批准；不改契约、IPC、Tape、权限语义。
+
+## 评审 · 2026-12-16 · 审过 3b387484
+
+结论：不通过（新上下文，只读，Codex）。
+突变：0 个。只改规格文字。
+
+- [blocker] 修订记录缺提交号或 PR 号 · 证据：spec「修订记录」12-16 条 · 已修 5062f093（补 PR #163）
+- [major] 上一节「令牌例外修订」列的区域不全：dialogs-turn-end 的改名框、删除框、消息区错误页，question-cards 的离屏提醒，approval-card-look 的等待签都没列 · 证据：各稿「局部设计令牌」或令牌替换条款 · 已修 5062f093：spec 改为「在各自令牌条款写明的区域」，区域以各稿条款为准；上一节的括号清单只作举例，以本节为准（log 只追加，不改上一节）
+- [建议] 验收 1 括号可能被读成输入框定位也放开 · 证据：验收 1 · 已修 5062f093：改为「用户气泡本身计算样式不变（外层定位除外），输入框计算样式不变」
+- [建议] 上一节说九份草稿都提到 reply-parts，window-history 与 max-effort-notice 没有提 · 证据：两稿开放问题 · 更正：是七份草稿提出，owner 批准的范围不变
