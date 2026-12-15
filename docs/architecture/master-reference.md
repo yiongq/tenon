@@ -1107,15 +1107,24 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 6 | 待起草 | 聊天体验、记忆、知识库和 Research | 规划中 | Research 有单次预算上限 |
 | 6（原 4d） | [session-basics](../features/session-basics/spec.md) | 会话与基础可用：侧栏置顶与最近、全部会话页（搜标题、多选）、改名、置顶、未读、归档、真删除、历史上翻、出错不白屏 | implemented | 2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份 |
 | 6 | [stream-progress](../features/stream-progress/spec.md) | 消息流与任务进度：步骤组（进行中一行、做完一行小结、点开看每步），审批卡挪到输入框上方、一次一张、答完即消失 | implemented | 2026-12-11 owner：卡的位置照对话页实拍，授权信息挪进详情（stream-progress D5、D6）；2026-12-12 owner：一次一张、后面的不显示（D7） |
+| 6 | [reply-parts](../features/reply-parts/spec.md) | 小结与正文、代码块、链接与文件名、操作栏 | draft | 路径只复制，操作栏先做复制和朗读（2026-12-15 owner 拆分决定） |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
 | 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | implemented | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
 | 7 | 待起草 | 产品化与发布 | 规划中 | 视觉替换、许可证扫描和平台签名公证 |
 
+### 当前阶段的 spec
+
+| spec | 依赖 |
+|---|---|
+| [reply-parts](../features/reply-parts/spec.md) | [stream-progress](../features/stream-progress/spec.md)、[session-basics](../features/session-basics/spec.md) |
+
 ## 以后再说
 
 2026-10-23 按 owner 的选择写入，原话「以后再说按推荐 R 收」（R 是私有笔记里那份 29 条推荐清单的名字；98 条候选也在那里）。格式：什么事 · 谁做 · 什么时候做或挡着什么 · 出处。
 
+- 赞、踩、反馈框和本机保存整体延期，重启时带上 M1–M4、m1 及 Codex 的选档判断（若保留空表覆盖旧说明、随会话永久删除，数据无法恢复，须升 heavy） · 桌面端负责人 · owner 决定重启反馈时，起草前先核对留存和删除范围 · [reply-parts 评审](../features/reply-parts/log.md#评审--2026-12-15--审过-a3cda22d)（2026-12-15，审过 `a3cda22d`，B1、M1–M4、m1）
+- file-actions（heavy）合做「在访达中显示」和「打开文件」，核对路径信任边界、用户意图、受保护位置、文件身份竞态与错误脱敏 · 桌面端负责人 · owner 启动文件操作规格时，接入任何系统文件动作前 · 2026-12-15 owner「拆成三份」及 [reply-parts 评审](../features/reply-parts/log.md) B2、B3、M3
 - [auto-tier-hardening](../features/auto-tier-hardening/spec.md)：沙箱补拦 .git 转向文件（§对 04 的增补）；外带检查认连接器为来源与出口（§对 02 的增补）；core.hooksPath 与常见钩子工具进自动执行名单（§对 05 的增补）
 - [06-approval-modes](06-approval-modes/spec.md)：覆盖写类命令进「撤不回」模式表、`>` 重定向在自动档里照问（原「命令的『撤不回』模式表不认覆盖写类」一行，06 D2、D3）；Delete 的审批卡标题改成「删除这个文件？」（原「Delete 的审批卡标题」一行）
 - [05-file-bridge](05-file-bridge/spec.md)：文件工具认沙箱的凭据清单与会被自动执行的位置（原「文件工具不认沙箱的凭据清单」一行）；收起的工具行给完成但出错的调用加失败标记（原「执行失败的工具调用收起后和成功的长得一样」一行，05 D38）

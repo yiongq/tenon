@@ -19,15 +19,17 @@
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
 - [packaging](features/packaging/spec.md) · implemented · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：无必须做的。可选：草稿要不要点「发布」；仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D…
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
+- [reply-parts](features/reply-parts/spec.md) · draft · 照原型整理助手回复里的小结、正文、代码、链接、文件名和操作栏。不改原型。 · 需要你：复审通过后点名批准「reply-parts 改 ready」。实施授权另核。
 - [row-click-focus](features/row-click-focus/spec.md) · implemented · 用鼠标点一行会话打开它之后，键盘焦点落在输入框，可以直接打字。 · 需要你：无。
 - [session-basics](features/session-basics/spec.md) · implemented · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：无。
-- [stream-progress](features/stream-progress/spec.md) · ready · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次只出一张，答完就消失。 · 需要你：进行中那一行的写法。原型写「正在运行 pnpm test 12 秒」，spec §步骤组「进行中」写「运行 pnpm …
+- [stream-progress](features/stream-progress/spec.md) · implemented · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次只出一张，答完就消失。 · 需要你：无。
 - [third-party-licenses](features/third-party-licenses/spec.md) · implemented · 两个安装包各带一份第三方许可证汇总，列出包里每个别人写的组件和它的许可证全文；许可证不在允许清单里、或手写补充漏了项，构建就失败。发 0.1.1，清掉「挡上线… · 需要你：无。
 
 ## 被改过的节
 
 - 00 §HostAdapter ← 04 ← 05 ← 01 ← 02
 - 00 §本地持久化布局 ← 05 ← session-basics
+- 00 §国际化 ← reply-parts
 - 01 §所有权与依赖方向 ← 02
 - 01（整份） ← 04
 - 01 §保留命名空间 ← 05
@@ -104,6 +106,7 @@
 - presentation-r1 §结算行 ← 05 ← stream-progress
 - presentation-r1 §工具行 ← 05 ← 05 ← 06 ← command-undo-copy
 - presentation-r1 §拦截回执 ← 06 ← stream-progress
+- presentation-r1 §00 的两条 ← reply-parts
 - presentation-r1 §验收标准 ← stream-progress
 - presentation-r1 §答完与拒绝 ← stream-progress
 - session-basics §行菜单与快捷键 ← row-click-focus
