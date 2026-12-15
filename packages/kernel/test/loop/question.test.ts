@@ -131,6 +131,34 @@ async function spilledAnswer(h: Harness) {
 }
 
 describe('question answers', () => {
+  it('model-switch-confirm 验收 2 续跑复核期间停止不等装配，不写回答或发送（02 验收 34）', async () => {
+    const h = harness()
+    await pause(h)
+    h.loop.connector.confirmationHost = () => null
+    const gate = h.loop.connector.holdAssemble()
+    const sending = h.service.send({ sessionId: SESSION, text: 'my answer', origin: null })
+    await gate.reached
+    try {
+      const next = h.service.selectModel({
+        sessionId: SESSION,
+        choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+        origin: null,
+      })
+      expect(await h.service.stop({ rootSessionId: SESSION })).toEqual({ stopped: true })
+      expect(await sending).toEqual({ status: 'not-sent', code: 'stopped' })
+      expect(await next).toEqual({ profile: 'chat' })
+      expect(h.loop.liveLease(SESSION)).toBeNull()
+      expect(h.provider.requests).toHaveLength(1)
+      const facts = await entries(h.store)
+      expect(facts.filter((e) => e.name === 'session/model_selected')).toHaveLength(1)
+      expect(facts.find((e) => e.name === 'execution/tool_outcome')?.payload['source']).toBe(
+        'unanswered',
+      )
+    } finally {
+      gate.release()
+    }
+  })
+
   it('joins arrays without splitting labels, skips only null/missing, rejects unknown keys', () => {
     const reply = answeredReply(['Pick?', 'Why?', 'Empty?'], {
       'Pick?': ['x, y', 'z'],

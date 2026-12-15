@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：2026-12-16 · draft。PR #157 在 `49ef9773` 的 Linux 菜单端到端测试失败。工作树已修复高亮行提示截住 Esc 的问题，相关单测通过，待 CI 复验。
+当前：2026-12-16 · draft。PR #157 第 2 轮评审不通过，三项修复已写入工作树。待协调者提交、CI 验证和第 3 轮独立复审。
 需要你：暂无新决定。owner 现场验收时请知悉主机字符串不能证明真人确认、专用目录在延迟创建前仍可被链接抢占。既有装配改址漏洞待协调者核对回归结果。
 
 ## 步骤
@@ -34,11 +34,15 @@
 | 2 | 集成 | model-switch-confirm 验收 2 清空会话后，同一会话号的新历史不能沿用旧确认 | test | macOS、Linux | — |
 | 2 | 集成 | model-switch-confirm 验收 2 同模型重选可发送，只有本会话能使用确认 | test | macOS、Linux | — |
 | 2 | 端到端 | 复现：model-switch-confirm 验收 2 待发刷新中发起的选择迟到返回 needs-confirm，覆盖已显示的待发确认 | test:e2e | macOS、Linux | — |
+| 2 | 集成 | 复现：model-switch-confirm 验收 2 提问续跑%s不能把历史发往未确认地址（02 验收 34） | test | macOS、Linux | — |
+| 2 | 集成 | 复现：model-switch-confirm 验收 2 排队中的确认不能授权点击后才改出的端口（%s） | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 待发刷新期间的旧选择不能提交或关闭新确认页（%s） | test | macOS、Linux | — |
+| 2 | 单元 | model-switch-confirm 验收 2 续跑复核期间停止不等装配，不写回答或发送（02 验收 34） | test | macOS、Linux | — |
 | 3 | 单元 | claude-5-5-models 验收 16、model-switch-confirm 验收 3: selection intent is optional, validated, and separate from the kernel choice | test | macOS、Linux | — |
 
 ## 交接
 
-2026-12-16 · 从第 3 步接手。分支 `test/live-defect-repro`，本轮基于 `49ef9773`，未提交。协调者提交后在 CI 复验 `apps/desktop/e2e/model-menu.spec.ts` 验收 1、2 的单次 Esc 关闭与拒绝后重开，再安排独立复审。第一轮审过 `42fc53c5`，结论仍是不通过。独立挑刺、可测性试译和突变均待执行。
+2026-12-16 · 从第 3、4 步接手。分支 `test/live-defect-repro`，第 2 轮审过 `a841e964`。本轮未提交、未推送。协调者提交后请回填三条处置的提交号，核对该提交的 CI、菜单端到端测试及 mutants，再派第 3 轮独立复审。若仍有 blocker，继续挡合并。独立挑刺与可测性试译仍待执行。
 
 ## Open
 

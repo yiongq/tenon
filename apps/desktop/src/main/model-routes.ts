@@ -8,7 +8,12 @@ import {
   isInstanceId,
   isProbedRow,
 } from './custom-vendors/registry.js'
-import { readConfig, withConfigLock, writeConfigHeld } from './host/profile.js'
+import {
+  providerSettingsGeneration,
+  readConfig,
+  withConfigLock,
+  writeConfigHeld,
+} from './host/profile.js'
 import { menuSelectionOf } from './provider-routes.js'
 
 /**
@@ -43,6 +48,14 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
   const { ipcMain, sessions, providers, host, gate } = deps
 
   registerRoute(ipcMain, sessionSelectModel, async (q, event) => {
+    // Capture before recovery, the config lock or another mailbox command can delay this click.
+    const confirmation =
+      q.confirmedHost === undefined
+        ? {}
+        : {
+            confirmedHost: q.confirmedHost,
+            confirmedGeneration: providerSettingsGeneration(host.identity, q.providerId),
+          }
     await gate
     if (sessions === null) throw new Error('no session store: nothing to choose a model for')
     const definition = providers.get(q.providerId)
@@ -67,7 +80,7 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
     // be a prompt on an unsigned build, and that must not hold every save (provider.ts).
     const selected = await sessions.selectModel({
       sessionId: q.sessionId,
-      ...(q.confirmedHost === undefined ? {} : { confirmedHost: q.confirmedHost }),
+      ...confirmation,
       choice: {
         providerId: q.providerId,
         modelId: q.modelId,

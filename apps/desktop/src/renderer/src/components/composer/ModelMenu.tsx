@@ -134,7 +134,17 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   const running = snapshot.running || snapshot.pending !== null
   const hasHistory = useAuiState((s) => s.thread.messages.length > 0)
   const [open, setOpen] = useState(false)
-  const [view, setView] = useState<View>(LIST)
+  const [view, renderView] = useState<View>(LIST)
+  // A refresh and an IPC reply can settle in the same render batch. Publish the new view
+  // synchronously so an older click can't submit or close it before React paints.
+  const displayed = useRef<View>(LIST)
+  const setView = (next: View): void => {
+    // Closing the list alone still allows a pending refusal to reopen it. Returning
+    // from a confirmation starts a fresh list, so an earlier click stays stale.
+    if (next.kind === 'list' && displayed.current.kind === 'list') return
+    displayed.current = next.kind === 'list' ? { kind: 'list' } : next
+    renderView(displayed.current)
+  }
   const entries = snapshot.providers ?? []
   const listed = snapshot.providers !== null
   const current = snapshot.modelChoice
@@ -177,20 +187,15 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   }, [heldSeq, store])
 
   // A click during refreshModel already sees the new heldSeq but still sees the old menu.
-  // When its answer arrives, keep a held confirmation displayed since that click.
-  const showConfirmation = (host: string, choice: Choice, intent: SelectionIntent): void => {
-    setView((displayed) =>
-      displayed !== view && displayed.kind === 'confirm' && displayed.intent === 'confirm'
-        ? displayed
-        : { kind: 'confirm', host, choice, intent },
-    )
-  }
+  const stillCurrent = (): boolean =>
+    store.getSnapshot().heldSeq === heldSeq && displayed.current === view
 
   const choose = async (
     choice: Choice,
     intent: SelectionIntent,
     confirmedHost?: string,
   ): Promise<boolean> => {
+    if (!stillCurrent()) return false
     const written = await invokeRoute(window.tenon, sessionSelectModel, {
       sessionId,
       ...choice,
@@ -198,9 +203,9 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
       confirmedHost,
     })
     // A newer hold owns the menu, including one raised while releasing a queued message.
-    if (store.getSnapshot().heldSeq !== heldSeq) return false
+    if (!stillCurrent()) return false
     if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
-      showConfirmation(written.data.host, choice, intent)
+      setView({ kind: 'confirm', host: written.data.host, choice, intent })
       setOpen(true)
       return true
     }
@@ -262,10 +267,10 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
     const target = entryOf(choice.providerId)?.endpoint
     const { last, confirmed } = await sentAndConfirmed()
     // A late preflight must neither replace a held confirmation nor submit the old choice.
-    if (store.getSnapshot().heldSeq !== heldSeq) return false
+    if (!stillCurrent()) return false
     const host = confirmHostFor(last, target, hasHistory, confirmed)
     if (host !== null) {
-      showConfirmation(host, choice, intent)
+      setView({ kind: 'confirm', host, choice, intent })
       return true
     }
     return choose(choice, intent)

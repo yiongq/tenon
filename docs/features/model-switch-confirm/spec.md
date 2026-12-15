@@ -29,22 +29,24 @@ Changes: 02 §6 desktop 与 contracts 接线（增补）；02 §主进程与 ker
 只列增量。进程间消息（IPC）由 contracts 校验，kernel 的选择结果由主进程转换。
 
 - `session.selectModel` 请求增加 `confirmedHost?: string`，给出时至少一个字符。响应为 `ProviderWriteResult | { ok: false, code: 'needs-confirm', host: string }`，其中 `host` 非空。
-- `SelectModelQuery` 增加 `readonly confirmedHost?: string`，与 `choice` 同级。`SessionService.selectModel(q: SelectModelQuery): Promise<SelectModelResult>`，结果为 `{ readonly profile: Profile } | { readonly needsConfirm: { readonly host: string } }`。
+- `SelectModelQuery` 增加 `readonly confirmedHost?: string` 和 `readonly confirmedGeneration?: number`，与 `choice` 同级。后者仅由主进程在收到确认时读取，早于等待启动恢复、配置锁和会话排队，不进 IPC 或存储。`SessionService.selectModel(q: SelectModelQuery): Promise<SelectModelResult>`，结果为 `{ readonly profile: Profile } | { readonly needsConfirm: { readonly host: string } }`。
 - `RunConnector` 增加同步可选方法 `confirmationHost?(previousOrigin: string | null, target: ProviderId): readonly [host: string, generation: number] | null`。桌面宿主返回应确认的主机和该厂商设置的变更计数，无须确认时返回 `null`。计数只在进程内传递。
 
 ## 对 02 的增补
 
 1. **6 desktop 与 contracts 接线 · 给会话选模型**。沿用现有请求、成功和写入错误分支。只有在确认页点「切换」时才把页面显示的主机作为 `confirmedHost` 传给主进程。原操作的 `intent` 保留，点行或缺省照常更新默认，只改档和确认待发轮次保留默认。`intent` 本身不能证明确认过主机。
 2. **主进程与 kernel 的循环接口**。菜单读事实时，排在前面的首发可能还没记下本机端点。以往显式选择一旦写入，下一轮就信任它。现在 kernel 在根会话串行队列轮到该选择时，先读最新会话事实。已建会话用最近一次模型实际使用的端点，旧记录缺端点时沿用该厂商当前端点的回退规则。把历史端点和目标厂商交给桌面宿主，以当前配置判定。新会话草稿仍按原规则处理。
-3. **模型选择 · 数据去向**。历史在回环或私网、目标为公网时须确认。给出的 `confirmedHost` 必须与待确认的主机完全相同。没有给出时，只有本会话仍有匹配的未使用确认才能免问。否则 kernel 返回 `{ needsConfirm: { host } }`，主进程返回 `{ ok: false, code: 'needs-confirm', host }`。本次不写选择或默认，不释放待发消息。
+3. **模型选择 · 数据去向**。历史在回环或私网、目标为公网时须确认。给出的 `confirmedHost` 必须与待确认的主机完全相同，且随确认传入的设置变更计数必须与出队核准时相同。没有给出时，只有本会话仍有匹配的未使用确认才能免问。否则 kernel 返回 `{ needsConfirm: { host } }`，主进程返回 `{ ok: false, code: 'needs-confirm', host }`。本次不写选择或默认，不释放待发消息。
    - 写选择成功后，kernel 只在该租户的根会话内存中保留一份确认，绑定主机、厂商、模型和该厂商设置的变更计数。确认不进 Tape、草稿、配置或磁盘。子会话及其他会话不能借用。
    - 同一模型重选或只改档可以沿用。换模型、换厂商、改地址、清空或删除会话、退出进程都会使旧确认失效。复用厂商设置的变更计数，改回原址也要重问。其他涉及该计数的设置变更同样使旧确认失效。
    - 普通发送、立即发送、自动发送、重试和「继续」都在装配后核对最新主机和客户端实际地址。若目标变为未确认的公网主机，按现有流程要求确认，已取出的消息放回队列。其余地址不符时拒发。写入本轮实际去向并开出新一轮时用掉确认，预建失败不消耗。后续按最近一轮的实际去向判定。
-4. **模型菜单与输入框**。收到 `needs-confirm` 就在原菜单展示返回的主机，保留原选择和操作。点「切换」重试时仍要复核，目标变了就重问。若已有更新的待发确认打开，丢弃先前的预判或选择回包，即使点击发生在待发模型刷新期间。取消保留原选择。「用新模型开新会话」沿用原离开流程和新会话号，不带旧内容或旧确认。
+   - 提问和审批续跑仍用暂停批次的模型。桌面端在同批写入答复和去向前复核，保留租约在会话队列外装配，返回后再核对确认、设置计数和实际地址。只使用这次核对过的客户端，仍到首次请求时才调用 `provider()`。需补确认则不写答复或新去向，保留暂停，用原待发确认页询问。打字回答留在队列，确认后按原提问放行。卡片答复由用户确认后重答。
+4. **模型菜单与输入框**。收到 `needs-confirm` 就在原菜单展示返回的主机，保留原选择和操作。点「切换」重试时仍要复核，目标变了就重问。预判结束、提交前和收到任一选择回包时，均核对发起时的视图和待发序号。视图或序号已变就丢弃旧操作，未提交的选择不再提交，已发请求的回包不能关闭或覆盖新确认页。取消保留原选择。「用新模型开新会话」沿用原离开流程和新会话号，不带旧内容或旧确认。
 
 实现位置：packages/contracts/src/ipc/session.ts → sessionSelectModel
 实现位置：packages/kernel/src/loop/mailbox.ts → selectModelTurn
 实现位置：packages/kernel/src/loop/mailbox.ts → prebuild
+实现位置：packages/kernel/src/loop/mailbox.ts → openResumed
 实现位置：apps/desktop/src/main/run-assembly.ts → createRunConnector
 实现位置：apps/desktop/src/main/model-routes.ts → registerModelRoutes
 实现位置：apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx → ModelMenu
@@ -78,7 +80,9 @@ Changes: 02 §6 desktop 与 contracts 接线（增补）；02 §主进程与 ker
 2. 私网历史转公网，给错主机或只给 `intent: 'confirm'` 都返回实际待确认主机，配置和会话选择不变。给对主机后可切换，随后同一模型改档无需再确认，选择本身不额外发请求。
    - 确认只供本会话的下一轮使用。换模型或厂商，即使同主机也要重问。清空后重新产生的本机历史、另一会话和重启后恢复的选择均不能沿用原确认。选择事实里没有确认主机。
    - 确认 A 后改址 B，直接发送、再选、取出待发消息或装配时均要重问 B。确认前对 B 零次请求，待发消息保留。改回 A 或只换端口也要重问。确认 B 后消息只发一次，请求含首轮原文。
-   - 菜单能在后台要求确认时重新打开，改址后重问，取消后可重新选择。旧改档预判或待发刷新期间发起的选择迟到返回 `needs-confirm`，都不能覆盖新打开的待发确认。
+   - 本机提问暂停后确认 A 再改址 B，直接回答、审批答复、重启恢复后回答均保持暂停，确认前对 B 零请求。装配中改址、只换端口也须重问。确认后打字回答或重新提交的卡片答复只发一次。装配期间可停止。
+   - 主进程收到确认后，等待启动恢复或排队期间同主机改端口，出队返回 `needs-confirm`，不写选择，不放出队列。针对新配置重新确认后才发往新端口。
+   - 菜单能在后台要求确认时重新打开，改址后重问，取消后可重新选择。待发刷新期间发起的旧选择或改档，预判迟到不得提交或放行队列。成功、`needs-confirm`、`unknown-provider` 和 IPC 失败回包均不得关闭或覆盖新确认页。取消后旧预判也不能生效。
 3. 原选择请求省略确认主机仍能解析。非空主机按原值传递，空串被拒。确认主机和操作意图独立于模型选择字段。
 
 ## 开放问题
@@ -88,3 +92,4 @@ Changes: 02 §6 desktop 与 contracts 接线（增补）；02 §主进程与 ker
 ## 修订记录
 
 - 2026-12-16 · 接口、对 02 的增补、验收 2 · owner 在对话中批准「#157 批准会话内存记住已确认主机」。补充确认的使用范围和失效条件，防止迟到回包替换待发确认 · PR #157
+- 2026-12-16 · 第 2 轮评审后收紧验收 2。复核覆盖提问续跑，设置计数从主进程收到确认时算起，菜单在提交和处理回包前均核对视图。

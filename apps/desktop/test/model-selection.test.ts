@@ -40,7 +40,10 @@ import { createProviderView } from '../src/main/custom-vendors/registry.js'
 import { createRunConnector } from '../src/main/run-assembly.js'
 import { confirmHostFor } from '../src/renderer/src/lib/data-flow.js'
 import { PLAIN_TEXT_FRAMES as ANTHROPIC_TEXT } from '../../../packages/kernel/test/provider/fixtures/anthropic-sse.js'
-import { PLAIN_TEXT_FRAMES as OPENAI_TEXT } from '../../../packages/kernel/test/provider/fixtures/openai-sse.js'
+import {
+  PLAIN_TEXT_FRAMES as OPENAI_TEXT,
+  turnFrames,
+} from '../../../packages/kernel/test/provider/fixtures/openai-sse.js'
 import { startFakeAnthropic } from './support/fake-anthropic.js'
 import { ANTHROPIC_ORIGIN, seamNetwork } from './support/seam-network.js'
 
@@ -1553,13 +1556,22 @@ describe('session.selectModel and session.modelChoice', () => {
 
 /** Drive the real desktop resolver through kernel facts, without sockets or stored credentials. */
 async function runningModels(
-  options: { local?: 'builtin' | 'user' | 'synthesized'; providers?: ProviderRegistry } = {},
+  options: {
+    local?: 'builtin' | 'user' | 'synthesized'
+    providers?: ProviderRegistry
+    firstFrames?: readonly string[]
+  } = {},
 ) {
   const reply = {
     kind: 'sse' as const,
     frames: options.local === undefined ? ANTHROPIC_TEXT : OPENAI_TEXT,
   }
-  const network = fakeNetwork([reply, reply, reply, reply])
+  const network = fakeNetwork([
+    { ...reply, frames: options.firstFrames ?? reply.frames },
+    reply,
+    reply,
+    reply,
+  ])
   const host = createMemoryHost({ network })
   await host.fs.mkdirp(host.identity.profileDir as AbsolutePath)
   const tape = createMemoryTapeStore({ identity: host.identity })
@@ -1734,6 +1746,150 @@ describe('moving an Ollama endpoint with local history', () => {
       return contents
     }
   }
+
+  it.each(['直接回答', '审批答复', '重启恢复', '装配中改址', '同主机换端口'] as const)(
+    '复现：model-switch-confirm 验收 2 提问续跑%s不能把历史发往未确认地址（02 验收 34）',
+    async (path) => {
+      const question = 'Go ahead?'
+      const questions = [
+        {
+          question,
+          header: 'Confirm',
+          multiSelect: false,
+          options: [
+            { label: 'Yes', description: 'Continue' },
+            { label: 'No', description: 'Stop' },
+          ],
+        },
+      ]
+      const h = await runningModels({
+        local: 'builtin',
+        firstFrames: turnFrames(
+          [],
+          [{ id: 'ask', name: 'AskUserQuestion', args: JSON.stringify({ questions }) }],
+          'tool_calls',
+        ),
+      })
+      const first = await h.sessions.send({ sessionId: SESSION, origin: null, text: firstText })
+      if (first.status !== 'started') throw new Error('local Run did not start')
+      expect((await h.loop.runEnded({ runId: first.runId })).reason.code).toBe('paused')
+      expect(endpointOf(h.network.requests[0]?.url)?.reach).toBe('loopback')
+      await move(h, a)
+      expect(await h.r.call('session.selectModel', { ...choice, confirmedHost: a })).toEqual(saved)
+      const target = path === '同主机换端口' ? a : b
+      if (path !== '装配中改址') await move(h, path === '同主机换端口' ? a + ':8443' : b)
+      const reselected = await h.r.call('session.selectModel', choice)
+      expect(reselected).toMatchObject(
+        path === '装配中改址'
+          ? saved
+          : {
+              data: { code: 'needs-confirm', host: target },
+            },
+      )
+      if (path === '装配中改址') moveDuringRead(h, 0)
+      let { sessions, loop, r } = h
+      if (path === '重启恢复') {
+        const config = await readConfig(h.host.fs, h.host.identity)
+        sessions = createSessionService({
+          host: h.host,
+          tape: h.tape,
+          ids: createCounterIds({ start: 1000 }),
+          inspectors: [],
+          protectedFiles: [],
+          connector: createRunConnector({ host: h.host, config, providers: registry(), env: {} }),
+        })
+        loop = createTestLoopPorts({})
+        sessions.bindLoop(loop)
+        await sessions.recover()
+        r = await routes({ host: h.host, sessions })
+      }
+      const pending = await sessions.currentPending({ sessionId: SESSION })
+      if (pending?.waitKind !== 'question') throw new Error('question missing')
+      const before = await h.tape.readRange({ sessionId: SESSION, limit: 1000 })
+      const respond = () =>
+        sessions.answer({
+          sessionId: SESSION,
+          kind: 'question',
+          requestId: pending.requestId,
+          answers: { [question]: ['Yes'] },
+          origin: null,
+        })
+      const result =
+        path === '审批答复'
+          ? await respond()
+          : await sessions.send({ sessionId: SESSION, text: 'typed yes', origin: null })
+      await vi.waitFor(() => expect(loop.liveLease(SESSION)).toBeNull())
+      expect(h.network.requests.filter((req) => endpointOf(req.url)?.host === target)).toHaveLength(
+        0,
+      )
+      expect(h.network.callCount).toBe(1)
+      expect(await h.tape.readRange({ sessionId: SESSION, limit: 1000 })).toEqual(before)
+      expect(await sessions.currentPending({ sessionId: SESSION })).toEqual(pending)
+      expect(loop.recorded).toContainEqual(
+        expect.objectContaining({ type: 'queue-held', host: target }),
+      )
+      expect(result.status).toBe(path === '审批答复' ? 'refused' : 'held')
+      expect(
+        await r.call('session.selectModel', {
+          ...choice,
+          confirmedHost: target,
+          intent: 'confirm',
+        }),
+      ).toEqual(saved)
+      if (path === '审批答复') await respond()
+      expect((await loop.runEnded()).reason.code).toBe('completed')
+      expect(h.network.callCount).toBe(2)
+      expect(endpointOf(h.network.requests[1]?.url)?.host).toBe(target)
+      expect(h.network.requests[1]?.bodyText).toContain(firstText)
+      expect(h.network.requests[1]?.bodyText).toContain(path === '审批答复' ? 'Yes' : 'typed yes')
+      expect(loop.queued(SESSION)).toEqual([])
+    },
+  )
+
+  it.each(['等待恢复', '等待出队'] as const)(
+    '复现：model-switch-confirm 验收 2 排队中的确认不能授权点击后才改出的端口（%s）',
+    async (delay) => {
+      const h = await localHistory()
+      await move(h, a)
+      expect(await h.sendModel()).toMatchObject({ status: 'held' })
+      const queued = h.loop.queued(SESSION)
+      const before = await h.tape.readRange({ sessionId: SESSION, limit: 1000 })
+      const release = Promise.withResolvers<void>()
+      let r = h.r
+      let ahead: Promise<unknown> | undefined
+      if (delay === '等待恢复') {
+        r = await routes({ host: h.host, sessions: h.sessions, gate: release.promise })
+      } else {
+        const entered = Promise.withResolvers<void>()
+        const head = h.tape.head.bind(h.tape)
+        h.tape.head = async (id) => {
+          h.tape.head = head
+          entered.resolve()
+          await release.promise
+          return head(id)
+        }
+        const { sessionId, ...model } = choice
+        ahead = h.sessions.selectModel({ sessionId, choice: model, origin: null })
+        await entered.promise
+      }
+      const payload = { ...choice, confirmedHost: a, intent: 'confirm' }
+      const selection = r.call('session.selectModel', payload)
+      await move(h, a + ':8443')
+      release.resolve()
+      expect(await ahead).toEqual(delay === '等待恢复' ? undefined : { needsConfirm: { host: a } })
+      expect
+        .soft(await selection)
+        .toMatchObject({ data: { ok: false, code: 'needs-confirm', host: a } })
+      await vi.waitFor(() => expect(h.loop.liveLease(SESSION)).toBeNull())
+      expect(h.network.callCount).toBe(1)
+      expect(h.loop.queued(SESSION)).toEqual(queued)
+      expect(await h.tape.readRange({ sessionId: SESSION, limit: 1000 })).toEqual(before)
+      expect(await h.r.call('session.selectModel', payload)).toEqual(saved)
+      expect((await h.loop.runEnded()).reason.code).toBe('completed')
+      expect(h.network.callCount).toBe(2)
+      expect(new URL(h.network.requests[1]!.url).port).toBe('8443')
+    },
+  )
 
   it('复现：model-switch-confirm 验收 2 确认 A 后同一厂商改址 B，旧确认仍能换模型和发送历史', async () => {
     const h = await localHistory()

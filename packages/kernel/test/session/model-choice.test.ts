@@ -142,7 +142,10 @@ describe('the model choice (§模型选择)', () => {
     const host = 'connector.test'
     h.loop.connector.confirmationHost = () => [host, 1]
     const pick = { sessionId: A, choice: choice(TWO.id), origin: null }
-    const confirmed = { ...pick, confirmedHost: host }
+    const confirmed = { ...pick, confirmedHost: host, confirmedGeneration: 1 }
+    expect(await h.service.selectModel({ ...pick, confirmedHost: host })).toEqual({
+      needsConfirm: { host },
+    })
     expect(await h.service.selectModel(confirmed)).toEqual({ profile: 'chat' })
     h.loop.connector.failProvider(new Error('assembly failed'), 1)
     await expect(h.service.send({ sessionId: A, origin: null, text: 'failed' })).rejects.toThrow(
