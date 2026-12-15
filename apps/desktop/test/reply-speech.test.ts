@@ -229,6 +229,32 @@ function expectDelivery(action: 'read' | 'copy', text: string, issue?: string) {
 }
 
 for (const action of ['copy', 'read'] as const) {
+  it(`reply-parts 验收 11、12：${action} 跳过图片时保留 4000 码元，行内只隔一个空格`, async () => {
+    const full = 'x'.repeat(4000)
+    const image = '![plot](chart.png)'
+    const store = await open([
+      rows[0]!,
+      row(2, 'assistant', `**${full}**\n${image}`),
+      rows[2]!,
+      row(4, 'assistant', `${image}\n**left**\n${image}\n**right**`),
+    ])
+    const deliver = async (index: number) => {
+      const pending = click(store, action, index)
+      workers.at(-1)!.deliver()
+      await pending
+      cancelReply(store.getSnapshot().model.turns[index]!)
+    }
+    await deliver(1)
+    expectDelivery(action, full)
+    await deliver(3)
+    expect(events.failed).not.toHaveBeenCalled()
+    const delivered =
+      action === 'copy'
+        ? writeText.mock.calls.map(([text]) => text)
+        : synthesis.speak.mock.calls.map(([utterance]) => utterance.text)
+    expect(delivered).toEqual([full, 'left right'])
+  })
+
   it(`reply-parts 验收 11 复现：${action} 保留行内软换行的空格和列表、表格的分隔`, async () => {
     const markdown = [
       '**10**\n**20**',

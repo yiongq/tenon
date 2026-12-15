@@ -2,12 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 9 步独立评审三轮，最后一轮通过，待 owner 裁决验收 11、12 的图片前软换行问题。
-需要你：请裁决是否现在修复不可见图片前多出的空格。建议「现在修：只在两侧都有可见行内内容时写软换行空格，补复制和朗读边界测试」。
-
-- 规则原文见 spec「操作栏与朗读」和「验收标准」。操作栏与朗读规定「整条复制和朗读仅在用户操作时调用 `plainReply`，共用下述提取预算和同一份可见纯文本。」验收 11 要求「跨两条助手消息复制含强调、列表、链接、代码和表格的回复，逐字核对纯文本、段间空行、列表换行和表格制表符，不含思考、工具或相邻轮，单块复制独立。」验收 12 要求「模拟声音列表，核对中英文选择和纯文本。」「朗读 4000 码元完整读，4001 不读但仍能完整复制。」
-- 问题是图片不显示，图片前的软换行却留下一个空格。正好 4000 个码元的可见回复因此变成 4001 个码元，朗读会报超长。
-- 现在修改的代价是一处判断加两条测试，再跑一次单点核对。不改的代价是极少数恰好卡在上限的回复朗读失败，复制多一个空格。
+当前：第 9 步已按 owner 裁决修复不可见图片前的软换行，待协调者单点核对验收 11、12。
+需要你：无。
 
 ## 步骤
 
@@ -26,16 +22,16 @@
 - [x] 6. 已合入行内路径识别、独占点击区、长路径提示和复制路径菜单（`48e5573a`），覆盖 8、14。
 - [x] 7. 已合入操作栏、整轮提取与本机朗读（`f0af4309`），按两路查询、轮界与结束卡判断显隐，覆盖 9–12、14，13 留现场。
 - [x] 8. 已在助手正文接入代码块和链接外文件名，核对公共样式、双语键和整轮纯文本，补集成单测、旧 e2e 期望与 NOTICE，检查结果见 log.md。
-- [ ] 9. 依赖 8。独立评审三轮（最后一轮通过），剩 1 条 major 交 owner。同步 `docs/architecture/overview.md` 模块和依赖、`docs/ux/tokens.md` 和 `docs/ux/components.md`。按队列跑格式、lint、typecheck、构建、许可证、相关单测和 spec-check，Vitest 限两个 worker。核对 1–12、14 的 CI 结果，独立评审记录进 log.md。
+- [ ] 9. 依赖 8。独立评审三轮（最后一轮通过），最后一轮 1 条 major 交 owner。owner 裁决现在修，已修，待协调者单点核对。同步 `docs/architecture/overview.md` 模块和依赖、`docs/ux/tokens.md` 和 `docs/ux/components.md`。按队列跑格式、lint、typecheck、构建、许可证、相关单测和 spec-check，Vitest 限两个 worker。核对 1–12、14 的 CI 结果，独立评审记录进 log.md。
 - [ ] 10. 依赖 9。按 spec 确认逐项授权和证据，13、15 现场听音、对照六个画面，真实窗口另获同意。验收 7 的外链差异单列。逐项记入 log.md，不额外启动本机 e2e。
 - [ ] 11. 依赖 10。核对 1–15、预算与旧测试改动，清理临时材料，复核本目录、入口页和 spec-check。涉及实现修订时重验对应编号及 e2e。
 - [ ] 12. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `70e839f1`。第 9 步第三轮独立评审通过，记录已追加到 log.md。评审确认 `b52e1af5` 修复了行内内容拼接问题。不可见图片前的多余空格仍未修，交 owner 裁决，见「需要你」。本 PR 的三轮评审已结束，未开自动合并。
+2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `6dbcec52`。第 9 步第三轮评审通过后，owner 对图片前软换行问题裁决「现在修」，原话已追加到 log.md。修复和两条回归测试留在工作区，未提交。离线核对可见文字后接图片仍为 4000 码元，夹在文字间的图片两侧软换行合为一个空格。
 
-下一步等 owner 裁决后记录回复。若决定现在修，补复制和朗读边界测试并单点核对验收 11、12。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
+下一步由协调者单点核对验收 11、12，按队列补跑 `reply-speech.test.ts`、`renderer-message-text.test.ts` 和 `renderer-streamdown-text.test.ts`，在下一条处置更新记录修复提交。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
 
 ## Open
 

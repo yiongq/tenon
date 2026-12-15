@@ -21,6 +21,7 @@ class Output {
 
   append(text: string): void {
     if (!text) return
+    if (this.separator === ' ' && /^[ \t\n]/u.test(text)) this.separator = ''
     const next = this.length + this.separator.length + text.length
     if (next > this.limit) throw OVERFLOW
     this.chunks.push(this.separator, text)
@@ -31,6 +32,12 @@ class Output {
   // Wait for the next visible word. Empty parts or a removed image add no separator.
   separate(separator: string): void {
     if (this.length) this.separator = separator
+  }
+
+  // A skipped image (even inside a link) may be the last thing on this line.
+  // Only the next visible inline content can turn a soft break into a space.
+  softSpace(): void {
+    if (!this.separator && !/[ \t\n]$/u.test(this.chunks.at(-1) ?? '')) this.separate(' ')
   }
 }
 
@@ -59,6 +66,10 @@ const rehypePlugins: NonNullable<StreamdownProps['rehypePlugins']> = [
 
 const block = /^(?:p|h[1-6]|blockquote|ul|ol|pre|table)$/u
 
+function skipped(node: Element['children'][number] | undefined): boolean {
+  return node?.type === 'element' && (node.tagName === 'img' || node.tagName === 'input')
+}
+
 function blockBoundary(node: Element['children'][number] | undefined): boolean {
   return (
     !node ||
@@ -75,20 +86,28 @@ function visible(parent: Element, output: Output): void {
       // Remark pads blocks and <br> with newlines. Inside a paragraph or tight list
       // item, Streamdown's whitespace-normal folds the remaining soft breaks to spaces.
       let text = node.value
-      if (tag !== 'pre' && tag !== 'code' && /[\r\n]/u.test(text)) {
-        if (previous === 'br' || blockBoundary(parent.children[index - 1]))
-          text = text.replace(/^[\r\n]+/u, '')
-        if (blockBoundary(parent.children[index + 1])) text = text.replace(/[\r\n]+$/u, '')
-        text = text.replace(/[ \t]*[\r\n]+[ \t]*/gu, ' ')
+      const before = parent.children[index - 1]
+      const after = parent.children[index + 1]
+      let trailingSpace = false
+      if (tag !== 'pre' && tag !== 'code') {
+        if (/^[\r\n]/u.test(text) || (skipped(before) && /^[ \t]/u.test(text))) {
+          if (previous !== 'br' && !blockBoundary(before)) output.softSpace()
+          text = text.replace(/^[ \t\r\n]+/u, '')
+        }
+        if (/[\r\n]$/u.test(text) || (skipped(after) && /[ \t]$/u.test(text))) {
+          trailingSpace = !blockBoundary(after)
+          text = text.replace(/[ \t\r\n]+$/u, '')
+        }
+        if (/[\r\n]/u.test(text)) text = text.replace(/[ \t]*[\r\n]+[ \t]*/gu, ' ')
       }
-      if (!text) continue
       output.append(text)
-      previous = 'text'
+      if (trailingSpace) output.softSpace()
+      if (text) previous = 'text'
       continue
     }
     if (node.type !== 'element') continue
     const name = node.tagName
-    if (name === 'img' || name === 'input') continue
+    if (skipped(node)) continue
     if (previous) {
       if (tag === 'tr') output.append('\t')
       else if (name === 'li' || name === 'tr' || name === 'tbody') output.separate('\n')
