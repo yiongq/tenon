@@ -121,6 +121,52 @@ async function checkPalette(frame: Locator): Promise<void> {
   ])
 }
 
+function highlightResources(page: Page) {
+  return page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .map((r) => r.name)
+      .filter((name) =>
+        /\/(reply-highlight\.worker|typescript|javascript|shellscript|json|python)-[^/]+\.js$/.test(
+          name,
+        ),
+      ),
+  )
+}
+
+test('reply-parts 验收 5、6 复现：引用列表里的流式围栏闭合后才加载着色器', async () => {
+  const hold = deferred()
+  fake = await startFakeAnthropic({
+    replies: [
+      {
+        steps: [
+          { type: 'text', text: '> - ```ts\n>   const n = 1' },
+          { type: 'wait', until: hold.promise },
+          { type: 'text', text: '\n>   ```' },
+        ],
+      },
+    ],
+  })
+  const { app, page } = await launchTenon({
+    userData: makeUserDataDir('reply-code-nested'),
+    env: providerEnv(fake.baseURL),
+  })
+  try {
+    await send(page, 'Show a nested block')
+    const frame = page.getByTestId('assistant-text').locator(block)
+    await expect(frame).toHaveAttribute('data-incomplete', 'true')
+    await expect(frame.locator('code')).toHaveText('const n = 1')
+    expect(await highlightResources(page)).toEqual([])
+    hold.resolve()
+    await expect(frame).not.toHaveAttribute('data-incomplete', 'true')
+    await expect(frame.locator('code span').first()).toBeVisible()
+    expect(await highlightResources(page)).toContainEqual(expect.stringMatching(/typescript-/))
+  } finally {
+    hold.resolve()
+    await app.close()
+  }
+})
+
 test('reply-parts 验收 3、5: one frame, two themes, lazy colours and unchanged whitespace', async () => {
   const long = 'a'.repeat(250) + '\n' + 'next\n'.repeat(45)
   fake = await startFakeAnthropic({ replies: [textReply(fenced + '\n\n```\n' + long + '```')] })
@@ -128,18 +174,7 @@ test('reply-parts 验收 3、5: one frame, two themes, lazy colours and unchange
   seedConfig(userData, { locale: 'en' })
   const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
   try {
-    const loads = () =>
-      page.evaluate(() =>
-        performance
-          .getEntriesByType('resource')
-          .map((r) => r.name)
-          .filter((name) =>
-            /\/(reply-highlight\.worker|typescript|javascript|shellscript|json|python)-[^/]+\.js$/.test(
-              name,
-            ),
-          ),
-      )
-    expect(await loads()).toEqual([])
+    expect(await highlightResources(page)).toEqual([])
     await send(page, 'Show examples')
     const frames = page.getByTestId('assistant-text').locator(block)
     await expect(frames).toHaveCount(2)
@@ -162,8 +197,10 @@ test('reply-parts 验收 3、5: one frame, two themes, lazy colours and unchange
     page.on('worker', (worker) => workerStarts.push(worker.url()))
     await checkTheme('dark')
     expect(workerStarts).toEqual([])
-    expect(await loads()).toContainEqual(expect.stringMatching(/reply-highlight\.worker-/))
-    expect(await loads()).not.toContainEqual(
+    expect(await highlightResources(page)).toContainEqual(
+      expect.stringMatching(/reply-highlight\.worker-/),
+    )
+    expect(await highlightResources(page)).not.toContainEqual(
       expect.stringMatching(/\/(javascript|shellscript|python|json)-/),
     )
   } finally {

@@ -204,6 +204,8 @@ export class SessionStore {
    * read from the store counts, never a turn this window made live.
    */
   #oldest: number | null
+  readonly #openingTail: Pick<MessageRowContract, 'messageId' | 'orderSeq' | 'entryId'> | null
+  #checkingTail = false
 
   constructor(
     sessionId: string,
@@ -214,6 +216,10 @@ export class SessionStore {
     this.sessionId = sessionId
     this.#bridge = bridge
     this.#oldest = rows[0]?.orderSeq ?? null
+    const tail = rows.at(-1)
+    this.#openingTail = tail
+      ? { messageId: tail.messageId, orderSeq: tail.orderSeq, entryId: tail.entryId }
+      : null
     const run = runStateOf(sessionId)
     const queued = queueOf(sessionId)
     for (const item of queued.items) this.#queuedTexts.set(item.queuedId, item.text)
@@ -257,7 +263,8 @@ export class SessionStore {
 
   #set(next: Partial<SessionSnapshot>): void {
     const model = next.model ?? this.#snapshot.model
-    this.#snapshot = { ...this.#snapshot, ...next, uncertainFrom: model.uncertainFrom ?? null }
+    const uncertainFrom = this.#checkingTail ? this.#openingGap(model) : model.uncertainFrom
+    this.#snapshot = { ...this.#snapshot, ...next, uncertainFrom: uncertainFrom ?? null }
     if ('providers' in next || 'modelChoice' in next || 'facts' in next) {
       const { providers, modelChoice, facts } = this.#snapshot
       if (providers !== null && modelChoice !== null) {
@@ -316,6 +323,39 @@ export class SessionStore {
     if (textOnlyTask !== this.#snapshot.textOnlyTask) this.#set({ textOnlyTask })
   }
 
+  // Anchor the check to the original tail even if earlier pages or new turns arrive meanwhile.
+  #openingGap(model: ThreadModel): number {
+    const end = model.turns.findIndex((turn) => turn.id === this.#openingTail?.messageId)
+    const start = model.turns.findLastIndex((turn, i) => i <= end && turn.persistedUser === true)
+    return Math.min(model.uncertainFrom ?? Infinity, Math.max(0, start))
+  }
+
+  /** Subscribe first, then compare the stable order and revision of the newest persisted row.
+   * Never replace live deltas with a second history read. A run already underway may have lost
+   * its first deltas even if the last persisted row still matches. Only reopening can repair it. */
+  async #checkOpeningTail(signal: AbortSignal): Promise<void> {
+    const tail = this.#openingTail
+    if (!tail) return
+    const joiningRun = this.#snapshot.running || runStateOf(this.sessionId).running
+    this.#checkingTail = true
+    this.#set({})
+    const page = await invokeRoute(this.#bridge, sessionMessages, {
+      sessionId: this.sessionId,
+      limit: 1,
+    }).catch(() => null)
+    if (signal.aborted) return
+    this.#checkingTail = false
+    const last = page?.ok ? page.data.at(-1) : undefined
+    const model = this.#snapshot.model
+    const verified =
+      !joiningRun &&
+      last?.sessionId === this.sessionId &&
+      last.messageId === tail.messageId &&
+      last.orderSeq === tail.orderSeq &&
+      last.entryId === tail.entryId
+    this.#set(verified ? {} : { model: { ...model, uncertainFrom: this.#openingGap(model) } })
+  }
+
   /** Subscribes to the pushes of this session; returns the undo. */
   attach(): () => void {
     attachedStores.add(this)
@@ -333,6 +373,8 @@ export class SessionStore {
       this.#bridge.on(confirmRequestEvent.channel, () => void this.refreshPending()),
       subscribeRunState(() => this.#readRunState()),
     ]
+    const check = new AbortController()
+    void this.#checkOpeningTail(check.signal)
     // What the tables heard between this store's construction (during render) and now (an effect):
     // a push in that gap reached only them.
     this.#readRunState()
@@ -341,6 +383,7 @@ export class SessionStore {
       this.#onQueue(queued.items, queued.held)
     }
     return () => {
+      check.abort()
       attachedStores.delete(this)
       for (const off of offs) off()
     }

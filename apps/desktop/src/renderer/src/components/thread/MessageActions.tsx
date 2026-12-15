@@ -186,7 +186,7 @@ function ReplyButtons({ round }: { round: ReplyRound }): JSX.Element {
     <div
       ref={bar}
       data-testid="assistant-actions"
-      className={`flex ctl-h-nested items-center gap-0.5 font-sans transition-opacity duration-[var(--t-dur-snap)] ease-snap motion-reduce:transition-none in-[[data-reduce-motion]]:transition-none data-round-active:opacity-100 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100 ${round.newest ? 'opacity-100' : 'opacity-0'}`}
+      className={`mt-1 ml-4 flex ctl-h-nested items-center gap-0.5 font-sans transition-opacity duration-[var(--t-dur-snap)] ease-snap motion-reduce:transition-none in-[[data-reduce-motion]]:transition-none data-round-active:opacity-100 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100 ${round.newest ? 'opacity-100' : 'opacity-0'}`}
     >
       <Button
         variant="ghost"

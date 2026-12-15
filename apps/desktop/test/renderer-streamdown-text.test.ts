@@ -246,3 +246,31 @@ it('reply-parts 验收 3、7、8、11: only replies enhance fenced code and stan
     text: `See ${path} and docs/read.md.\n\na + b\nsrc/blocked.ts\n\n${code}\n\nA\tB\n1\t2`,
   })
 })
+
+it.each([
+  ['quote', '> ```ts\n> const n = 1', '\n> ```'],
+  ['list', '- ~~~ts\n  const n = 1', '\n  ~~~'],
+  ['nested', '> - ````ts\n>   const n = 1\n>   ```', '\n>   ````'],
+])('reply-parts 验收 5、6 复现：%s 内的围栏闭合前只画原文', async (_, partial, close) => {
+  const open = await render(partial!, true)
+  expect(open).toContain('data-language="ts"')
+  expect(open).toContain('data-incomplete="true"')
+  expect(open).toContain('const n = 1')
+  const closed = await render(partial! + close!, true)
+  expect(closed).toContain('data-language="ts"')
+  expect(closed).not.toContain('data-incomplete="true"')
+})
+
+it('reply-parts 验收 11 复现：标题含未配对括号的链接、列表围栏和正文共用解析规则', async () => {
+  const text = [
+    '[manual](https://example.invalid/help "What (now")',
+    '- ```ts\n  const x = 1\n    return x\n  ```\n- **next**',
+  ].join('\n\n')
+  const reply = await render(text)
+  expect(reply).toContain('>manual</button>')
+  expect(reply).toContain('<code>const x = 1\n  return x\n</code>')
+  expect(convertReply([text], 262144)).toEqual({
+    ok: true,
+    text: 'manual\n\nconst x = 1\n  return x\nnext',
+  })
+})

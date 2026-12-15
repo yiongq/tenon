@@ -20,13 +20,37 @@ const DISALLOWED_ELEMENTS = ['img']
 // Match main/navigation.ts EXTERNAL_SCHEMES without importing privileged main code.
 const LINK_PROTOCOLS = ['https:', 'http:', 'mailto:']
 
+type Parent = NonNullable<Parameters<AllowElement>[2]>
+
+// Streamdown's block-level flag misses fences inside lists and quotes. The parser locates
+// the opener after container markers. A closing line belongs to the source range but not
+// the code body (which remark emits with one newline per line, including its last line).
+function incompleteFence(node: Parent, source: string): boolean | undefined {
+  const position = node.position
+  const code = node.children[0]
+  if (!position || code?.type !== 'element' || code.tagName !== 'code') return undefined
+  const { start, end } = position
+  const raw = source.slice(start.offset, end.offset)
+  const opener = /^ {0,3}(`{3,}|~{3,})/u.exec(raw)?.[1]
+  if (!opener) return undefined
+  if (start.line === end.line || !raw.trimEnd().endsWith(opener)) return true
+  const body = code.children[0]
+  const lines = body?.type === 'text' ? (body.value.match(/\r\n?|\n/gu)?.length ?? 0) : 0
+  return end.line - start.line <= lines
+}
+
 // Walk the sanitized tree while even blocked links still have their <a> ancestor.
 // Leave all other code nodes to Streamdown, including paths nested in formatted links.
-function markReplyFiles(parent: NonNullable<Parameters<AllowElement>[2]>): void {
+function markReplyParts(parent: Parent, source: string): void {
   for (const node of parent.children) {
-    if (node.type !== 'element' || node.tagName === 'a' || node.tagName === 'pre') continue
+    if (node.type !== 'element' || node.tagName === 'a') continue
+    if (node.tagName === 'pre') {
+      const incomplete = incompleteFence(node, source)
+      if (incomplete !== undefined) node.properties.replyIncomplete = incomplete
+      continue
+    }
     if (node.tagName !== 'code') {
-      markReplyFiles(node)
+      markReplyParts(node, source)
       continue
     }
     const [text] = node.children
@@ -46,7 +70,8 @@ function rehypePlugins(reply: boolean): NonNullable<StreamdownProps['rehypePlugi
       plugins.push(plugin)
       continue
     }
-    if (reply) plugins.push(() => markReplyFiles)
+    if (reply)
+      plugins.push(() => (tree: Parent, file: unknown) => markReplyParts(tree, String(file)))
     plugins.push([
       plugin[0],
       {

@@ -45,6 +45,7 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 import type { TenonBridge } from '../src/preload/index.js'
+import { availableReply } from '../src/renderer/src/lib/message-text.js'
 import { RESTORE_LIMIT } from '../src/renderer/src/runtime/restore.js'
 import { listenForQueue } from '../src/renderer/src/runtime/queue-state.js'
 import { listenForRunState } from '../src/renderer/src/runtime/run-state.js'
@@ -2948,8 +2949,53 @@ describe('reply-parts session snapshot', () => {
     expect(fake.calls(approvalResume)).toEqual([{ sessionId: SESSION }])
   })
 
+  it('reply-parts 验收 11：订阅后核对失败，旧订阅的成功结果迟到也不能解除轮界保护', async () => {
+    const fake = fakeBridge()
+    const old = Promise.withResolvers<MessageRowContract[]>()
+    fake.handle(sessionMessages, () => old.promise)
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    const detach = store.attach()
+    detach()
+    fake.handle(sessionMessages, failedRead)
+    const leave = store.attach()
+    try {
+      await store.open({ resume: false })
+      old.resolve(rows.slice(-1))
+      await settle()
+      expect(store.getSnapshot()).toMatchObject({ ...ready, uncertainFrom: 0 })
+      expect(availableReply(store.getSnapshot(), 'a1')).toBeNull()
+    } finally {
+      leave()
+    }
+  })
+
+  it('reply-parts 验收 11 复现：中途加入流式会话，缺开头的片段结束后仍不可用', async () => {
+    const fake = fakeBridge()
+    const off = listenForRunState(fake.bridge)
+    fake.emit(runStateEvent, { sessionId: SESSION, running: true, runId: 'mid-stream' })
+    const tail = [...rows, row('u2', 'user', 'same', 3)]
+    fake.handle(sessionMessages, () => tail.slice(-1))
+    const store = new SessionStore(SESSION, fake.bridge, tail)
+    const detach = store.attach()
+    try {
+      await store.open({ resume: false })
+      fake.emit(chatEvent, { type: 'text-delta', sessionId: SESSION, delta: 'suffix' })
+      fake.emit(chatEvent, { type: 'done', sessionId: SESSION, stopReason: 'end-turn' })
+      fake.emit(runStateEvent, { sessionId: SESSION, running: false, runId: null })
+      await settle()
+      const snap = store.getSnapshot()
+      expect(snap).toMatchObject({ ...ready, running: false, uncertainFrom: 2 })
+      expect(availableReply(snap, 'a1')).not.toBeNull()
+      expect(availableReply(snap, snap.model.turns.at(-1)!.id)).toBeNull()
+    } finally {
+      detach()
+      off()
+    }
+  })
+
   it('reply-parts 验收 11: only the window missing the same-text user bubble loses the previous boundary until reload', async () => {
     const fake = fakeBridge()
+    fake.handle(sessionMessages, () => rows.slice(-1))
     const here = new SessionStore(SESSION, fake.bridge, rows)
     const sender = new SessionStore(SESSION, fake.bridge, rows)
     const detach = here.attach()

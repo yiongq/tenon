@@ -64,6 +64,8 @@ export interface Turn {
   readonly id: string
   readonly role: 'user' | 'assistant'
   readonly parts: readonly Part[]
+  /** Counts omitted blocks without retaining redacted data in the restored model. */
+  readonly originalPartCount?: number
   readonly status: 'running' | 'complete' | 'aborted' | 'error'
   readonly runId: string | null
   readonly createdAt: number
@@ -145,6 +147,7 @@ export function threadFromRows(rows: readonly MessageRowContract[]): ThreadModel
         role: row.role,
         ...(row.role === 'user' ? { persistedUser: true as const } : {}),
         parts,
+        ...(parts.length === row.content.length ? {} : { originalPartCount: row.content.length }),
         status:
           row.status === 'aborted' ? 'aborted' : row.status === 'error' ? 'error' : 'complete',
         runId: null,

@@ -1,7 +1,6 @@
 import type { SessionSnapshot, SessionStore } from '../runtime/session-store'
 import type { Part, Turn } from '../runtime/thread-model'
 import { cardOf } from './end-card'
-import { localUtterance } from './reply-speech'
 
 /** What a thread message is, as far as copying it is concerned. */
 interface PartLike {
@@ -84,6 +83,8 @@ function indexRounds(turns: readonly Turn[]): Map<string, ReplyRound> {
   const known = rounds.get(turns)
   if (known) return known
   const result = new Map<string, ReplyRound>()
+  // An optimistic echo, including one settled as not-sent, cannot end a waiting round.
+  const lastUser = turns.findLastIndex((turn) => turn.persistedUser === true)
   let start = -1
   let hasText = false
   for (const [index, turn] of turns.entries()) {
@@ -93,7 +94,7 @@ function indexRounds(turns: readonly Turn[]): Map<string, ReplyRound> {
     } else {
       hasText ||= turn.parts.some(hasWords)
       if (endsRound(turns, index)) {
-        const newest = turns[index + 1] === undefined || turns[index + 1]?.answering === true
+        const newest = index > lastUser
         result.set(turn.id, { last: turn, start, index, newest, hasText })
       }
     }
@@ -167,7 +168,7 @@ function preflight(messages: readonly (MessageLike | Turn)[], index: number, dea
     }
     if (index - i >= 128) return TOO_LONG
     const parts = 'parts' in message ? message.parts : message.content
-    count += parts.length
+    count += 'parts' in message ? (message.originalPartCount ?? parts.length) : parts.length
     if (count > 1024) return TOO_LONG
     for (let j = parts.length - 1; j >= 0; j--) {
       if (performance.now() >= deadline) return TIMEOUT
@@ -222,6 +223,22 @@ export async function plainReply(
     signal?.removeEventListener('abort', abort)
     worker.terminate()
   }
+}
+
+// Use only a voice explicitly reported as local. No default-voice fallback.
+function localUtterance(text: string, locale: string): SpeechSynthesisUtterance | null {
+  const language = locale.toLowerCase().split('-')[0]
+  const voice = window.speechSynthesis
+    ?.getVoices()
+    .find(
+      (candidate) =>
+        candidate.localService === true && candidate.lang.toLowerCase().split('-')[0] === language,
+    )
+  if (!voice || !window.SpeechSynthesisUtterance) return null
+  const utterance = new window.SpeechSynthesisUtterance(text)
+  utterance.voice = voice
+  utterance.lang = voice.lang
+  return utterance
 }
 
 export type ReplyIssue =

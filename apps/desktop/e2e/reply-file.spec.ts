@@ -365,3 +365,23 @@ for (const locale of ['en', 'zh-CN'] as const) {
     })
   }
 }
+
+test('reply-parts 验收 8、14 复现：首行文件上边缘外 1–4px 可点，5px 不开', async () => {
+  const label = 'src/first.ts'
+  await withReply(code(label), async (page, writes) => {
+    const button = file(page, label)
+    const menu = page.getByRole('menu')
+    await expect(page.getByTestId('assistant-actions')).toBeVisible()
+    await inOrder([1, 2, 3, 4, 5], async (distance) => {
+      const rect = (await face(button).boundingBox())!
+      await page.mouse.click(rect.x + rect.width / 2, rect.y - distance)
+      if (distance <= 4) {
+        await expect(menu).toBeVisible()
+        await expect(button).toHaveAttribute('aria-expanded', 'true')
+        await page.keyboard.press('Escape')
+      }
+      await expect(menu).toHaveCount(0)
+    })
+    expect(await writes()).toEqual([])
+  })
+})

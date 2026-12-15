@@ -137,6 +137,7 @@ interface Source {
 function CodeText({ code, language, isIncomplete }: Source): JSX.Element {
   const [highlight, setHighlight] = useState<Highlight>()
   useEffect(() => {
+    if (isIncomplete) return
     const controller = new AbortController()
     replyHighlight.highlight(
       {
@@ -178,7 +179,9 @@ export function ReplyCode({
   children,
 }: JSX.IntrinsicElements['pre'] & ExtraProps): JSX.Element {
   const { isAnimating } = useContext(StreamdownContext)
-  const isIncomplete = useIsCodeFenceIncomplete()
+  const blockIncomplete = useIsCodeFenceIncomplete()
+  const fenceIncomplete = node?.properties.replyIncomplete
+  const isIncomplete = typeof fenceIncomplete === 'boolean' ? fenceIncomplete : blockIncomplete
   const child = node?.children[0]
   if (child?.type !== 'element' || child.tagName !== 'code') return <pre>{children}</pre>
   const classes = child.properties.className

@@ -69,10 +69,11 @@ function onText(x: number, y: number): boolean {
 // just inside the possible neighbours find even diagonal overlaps without scanning the thread.
 function inMargin(event: MouseEvent) {
   const { target, clientX: x, clientY: y } = event
-  if (!(target instanceof Element) || !target.closest('[data-role="assistant"]')) return
+  if (!(target instanceof Element)) return
+  if (!target.closest('[data-testid="thread-viewport"]')) return
   if (
     event.detail === 0 ||
-    target.closest('button, a, [role="button"]') ||
+    target.closest('button, a, input, textarea, select, [role="button"], [contenteditable]') ||
     !window.getSelection()?.isCollapsed
   ) {
     return
@@ -84,6 +85,7 @@ function inMargin(event: MouseEvent) {
       const button = document
         .elementFromPoint(x + dx, y + dy)
         ?.closest<HTMLButtonElement>('button[data-reply-file]')
+      // The column itself receives clicks in the gap above the first line of a reply.
       if (!button || !triggers.has(button) || !target.contains(button)) continue
       const r = button.getBoundingClientRect()
       const across = Math.max(0, Math.floor(r.left) - x, x - Math.floor(r.right))

@@ -36,6 +36,8 @@ extraResources:
     to: LICENSE
   - from: ../../NOTICE
     to: NOTICE
+  - from: resources/licenses/MIT-OpenAI.txt
+    to: licenses/MIT-OpenAI.txt
   - from: resources/licenses/OFL-1.1.txt
     to: licenses/OFL-1.1.txt
   # The summary of the third-party components, made by `pnpm build` for this platform and arch

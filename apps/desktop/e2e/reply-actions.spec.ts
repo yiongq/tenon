@@ -82,7 +82,7 @@ async function launch(locale: 'en' | 'zh-CN' = 'zh-CN') {
 const read = (page: Page) => page.evaluate(() => window.replyDevices)
 
 // Use the real switch and store, changing only the rows returned for the selected fixture.
-async function history(app: ElectronApplication, lines: Line[] | null) {
+async function history(app: ElectronApplication, lines: Line[] | null, missLast = false) {
   const rows: MessageRowContract[] | null =
     lines?.map(({ role, value }, index) => ({
       sessionId,
@@ -99,17 +99,24 @@ async function history(app: ElectronApplication, lines: Line[] | null) {
     ({ ipcMain }, data) => {
       const handlers = Reflect.get(ipcMain, '_invokeHandlers') as Map<
         string,
-        (event: unknown, req: { sessionId: string }) => unknown
+        (event: unknown, req: { sessionId: string; limit: number }) => unknown
       >
       const original = handlers.get('session.messages')!
+      let firstRead = true
       handlers.set('session.messages', (event, req) => {
         if (req.sessionId !== data.sessionId) return original(event, req)
+        // The tail was read before another window persisted the last user message.
+        // Its broadcast was never delivered to the store that is about to subscribe.
+        if (firstRead && data.missLast && data.rows) {
+          firstRead = false
+          return { ok: true, data: data.rows.slice(0, -1) }
+        }
         return data.rows === null
           ? { ok: false, error: { code: 'handler-failed', message: 'unavailable' } }
-          : { ok: true, data: data.rows }
+          : { ok: true, data: data.rows.slice(-req.limit) }
       })
     },
-    { rows, sessionId },
+    { rows, sessionId, missLast },
   )
 }
 
@@ -150,6 +157,11 @@ for (const locale of ['zh-CN', 'en'] as const) {
       ).toEqual(labels)
       await page.mouse.move(1, 1)
       await expect(latest).toHaveCSS('opacity', '1')
+      const composer = (await page.getByTestId('composer').boundingBox())!
+      const prose = (await messages.last().getByTestId('assistant-text').boundingBox())!
+      const actions = (await latest.boundingBox())!
+      expect(actions.x - composer.x).toBe(16)
+      expect(actions.y - prose.y - prose.height).toBe(12)
       await expect(old).toHaveCSS('opacity', '0')
       await expect(old).toHaveCSS('height', '24px')
       await messages.nth(0).hover()
@@ -358,7 +370,7 @@ test('reply-parts 验收 10: streaming and truncated have no actions, continue r
   }
 })
 
-test('reply-parts 验收 11: missed user broadcast, failed history, split page, then two complete rounds', async () => {
+test('reply-parts 验收 11: an unmatched live user event stops active speech', async () => {
   const { app, page } = await launch()
   try {
     await history(app, [user(), answer('one')])
@@ -375,6 +387,30 @@ test('reply-parts 验收 11: missed user broadcast, failed history, split page, 
     await expect(page.getByTestId('assistant-text').last()).toHaveText('two')
     await expect(bars).toHaveCount(0)
     expect((await read(page)).stops).toBe(1)
+  } finally {
+    await app.close()
+  }
+})
+
+test('reply-parts 验收 11 复现：missed user broadcast, failed history, split page, then two complete rounds', async () => {
+  const { app, page } = await launch()
+  try {
+    await history(app, [user(), answer('one'), user()], true)
+    await switchTo(page, 'UNR')
+    const bars = page.getByTestId('assistant-actions')
+    await expect(page.getByTestId('assistant-text')).toHaveText('one')
+    await push(app, [
+      { type: 'text-delta', sessionId, delta: 'two' },
+      { type: 'done', sessionId, stopReason: 'end-turn' },
+    ])
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('two')
+    await expect(page.getByTestId('assistant-text').last()).toHaveAttribute(
+      'data-streaming',
+      'false',
+    )
+    await expect(page.getByTestId('user-text')).toHaveCount(1)
+    await expect(bars).toHaveCount(0)
+    expect(await read(page)).toMatchObject({ clipboard: 'unchanged', spoken: [] })
     await switchTo(page, 'CUR')
     await history(app, null)
     await rowOf(page, 'UNR').click()

@@ -25,7 +25,8 @@ The component previews in docs/ux/design-system use icons from the following pac
 
 - @openai/apps-sdk-ui 0.2.2 — Copyright 2025 OpenAI (https://github.com/openai/apps-sdk-ui)
 
-The Tenon desktop application also uses icons from @openai/apps-sdk-ui 0.2.2 under the MIT License.
+The Tenon desktop application also uses icons from @openai/apps-sdk-ui 0.2.2 under the MIT License
+(full text in licenses/MIT-OpenAI.txt in the resources folder of the package).
 
 The third-party software that a Tenon package contains, with the license of each and its full text, is
 listed in licenses/THIRD-PARTY-LICENSES.txt in the resources folder of the package.

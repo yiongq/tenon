@@ -29,9 +29,9 @@
 
 ## 交接
 
-2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `ee026d85`，第 8 步留工作区差异。远端 PR、CI 未核实。格式、lint、typecheck 通过。协调者补跑构建通过，着色 worker 独立分包。全量单测 7297 通过，唯一失败为颜色表漏登按下色。已补表，静态比对无缺色，沙箱共享队列锁阻止复跑 `test/tokens-skin.test.ts`。spec-check 仅拦缺本次实施的独立评审记录。
+2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `ab609e85`，第 9 步评审修复在工作区，未提交。已补图标 MIT 全文随包配置与断言、订阅后历史核对、持久用户轮界、原始片段计数、整轮转换与正文共用 Streamdown、嵌套围栏判断、首行文件上缘命中及操作栏 16px / 12px 测量。外链框未改。格式、lint、typecheck 通过。修前离线模拟复现前五项 major，修后核对了轮界、片段超限、纯文本和围栏开闭。协调者补跑构建通过，全量单测 7308 通过，唯一失败是图标许可来源违反 packaging 验收 3、6。已照 OFL 做法改用桌面资源目录的 MIT-OpenAI.txt，保留原验收断言。静态核对两平台资源来源和许可全文通过，定向单测复跑仍被共享队列锁拦在启动前。spec-check 仅拦本次独立评审记录，由协调者写入 log.md。
 
-在 CI 对实际提交跑非 live e2e，重点看 `reply-layout.spec.ts`、`reply-code.spec.ts`、`reply-file.spec.ts`、`reply-actions.spec.ts` 和 `message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。核对打包后着色 worker 能加载、语法按需分包、双语布局和两种复制、朗读全文、卡片下无操作栏。验收 7 单列外链框差异。
+协调者补跑 `packaging-config.test.ts`，核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。PR、CI 未核实。在实际提交上复审并跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。第 10 步单列验收 7、15 外链框实窗差异。
 
 ## Open
 

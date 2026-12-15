@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { messageRowSchema, sessionMessages } from '@tenon-app/contracts'
 import type { MessageRowContract } from '@tenon-app/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { TenonBridge } from '../src/preload/index.js'
@@ -78,7 +79,13 @@ const bridge: TenonBridge = {
     if (channel === 'chat.event') listeners.add(listener)
     return () => listeners.delete(listener)
   },
-  async invoke(channel) {
+  async invoke(channel, request) {
+    if (
+      channel === sessionMessages.channel &&
+      sessionMessages.request.safeParse(request).data?.limit === 1
+    ) {
+      return { ok: true, data: rows.slice(-1) }
+    }
     if (channel === 'approval.current') return { ok: true, data: null }
     if (channel === 'approval.list') return { ok: true, data: [] }
     if (channel === 'chat.send') return { ok: true, data: { accepted: true } }
@@ -122,6 +129,7 @@ it('reply-parts 验收 11: two stores drop both pending actions on a missed broa
   const detach = here.attach()
   const leave = sender.attach()
   try {
+    await Promise.all([here.open({ resume: false }), sender.open({ resume: false })])
     const copy = click(here, 'copy')
     const read = click(here, 'read')
     expect(workers).toHaveLength(2)
@@ -175,6 +183,7 @@ it('reply-parts 验收 11: a missing queued bubble immediately silences the affe
   const store = await open()
   const detach = store.attach()
   try {
+    await store.open({ resume: false })
     const read = click(store, 'read')
     workers[0]!.deliver()
     await read
@@ -408,3 +417,99 @@ it('reply-parts 验收 11: a failed earlier page never authorizes a split round,
   expect(synthesis.speak.mock.calls[0]?.[0].text).toBe('head\n\ntail')
   cancelReply(store.getSnapshot().model.turns[2]!)
 })
+
+it('reply-parts 验收 11 复现：订阅前漏掉新用户，核对期间和结束后都不串轮', async () => {
+  const tail = Promise.withResolvers<MessageRowContract[]>()
+  const store = new SessionStore(
+    sessionId,
+    {
+      ...bridge,
+      async invoke(channel) {
+        if (channel === 'session.messages') return { ok: true, data: await tail.promise }
+        return bridge.invoke(channel)
+      },
+    },
+    rows,
+  )
+  const detach = store.attach()
+  try {
+    await Promise.all([store.refreshPending(), store.refreshResumable()])
+    expect(availableReply(store.getSnapshot(), 'm4')).toBeNull()
+    expect(availableReply(store.getSnapshot(), 'm2')).not.toBeNull()
+    broadcast({ type: 'text-delta', delta: 'third' })
+    broadcast({ type: 'done', stopReason: 'end-turn' })
+    tail.resolve([row(5, 'user', 'same')])
+    await store.open({ resume: false })
+    expect(store.getSnapshot().uncertainFrom).toBe(2)
+    expect(store.getSnapshot().model.turns.at(-1)?.parts).toEqual([{ kind: 'text', text: 'third' }])
+    await Promise.all([click(store, 'copy', 4), click(store, 'read', 4)])
+    expect(workers).toHaveLength(0)
+    expect(writeText).not.toHaveBeenCalled()
+    expect(synthesis.speak).not.toHaveBeenCalled()
+  } finally {
+    detach()
+  }
+})
+
+it('reply-parts 验收 10 复现：发送中和 not-sent 的本地气泡不解除上一轮等待', async () => {
+  const sent = Promise.withResolvers<void>()
+  const store = new SessionStore(
+    sessionId,
+    {
+      ...bridge,
+      async invoke(channel) {
+        if (channel === 'approval.list')
+          return { ok: true, data: [{ sessionId, waitKind: 'resume' }] }
+        if (channel === 'chat.send') {
+          await sent.promise
+          return { ok: true, data: { accepted: true, status: 'not-sent' } }
+        }
+        return bridge.invoke(channel)
+      },
+    },
+    rows,
+  )
+  await Promise.all([store.refreshPending(), store.refreshResumable()])
+  const sending = store.send('another')
+  expect(store.getSnapshot().model.turns.at(-1)?.optimistic).toBe(true)
+  const during = availableReply(store.getSnapshot(), 'm4')
+  sent.resolve()
+  await sending
+  expect(store.getSnapshot().model.turns.at(-1)?.optimistic).toBe(false)
+  expect(store.getSnapshot().resumable).toBe(true)
+  expect(during).toBeNull()
+  expect(availableReply(store.getSnapshot(), 'm4')).toBeNull()
+  expect(availableReply(store.getSnapshot(), 'm2')).not.toBeNull()
+})
+
+it.each(['copy', 'read'] as const)(
+  'reply-parts 验收 12 复现：历史隐藏思考计入 %s 的片段预算且不留内容',
+  async (action) => {
+    const hidden = {
+      type: 'redacted-thinking',
+      data: 'private',
+      provider: 'mock',
+      providerModel: 'm',
+    }
+    const restore = (count: number) =>
+      open([
+        rows[0]!,
+        messageRowSchema.parse({
+          ...rows[1]!,
+          content: [...rows[1]!.content, ...Array.from({ length: count }, () => hidden)],
+        }),
+      ])
+    const over = await restore(1024)
+    expect(JSON.stringify(over.getSnapshot().model)).not.toContain('private')
+    const pending = click(over, action, 1)
+    expect(workers).toHaveLength(0)
+    await pending
+    expectDelivery(action, '', action === 'copy' ? 'copyTooLong' : 'speechTooLong')
+    const exact = await restore(1023)
+    const allowed = click(exact, action, 1)
+    expect(workers[0]?.parts).toEqual(['**first**'])
+    workers[0]!.deliver()
+    await allowed
+    cancelReply(exact.getSnapshot().model.turns[1]!)
+  },
+)
