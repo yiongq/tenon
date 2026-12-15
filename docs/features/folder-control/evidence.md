@@ -133,3 +133,37 @@ K/loop/restore.ts 的 `createSnapshotRestorer` 在 `rounds` 读取状态，有�
 C/ipc/chat.ts 的 `chatSend` 和 C/ipc/session.ts 的 `workspacePick` 没有失效下标与原工作区版本。仅凭未发送不能判断 A、B 哪项失效。D/renderer/src/components/thread/Composer.tsx 的 `Composer` 与发送契约均无附件依赖入口。K/loop/mailbox.ts 的 `openRound` 调 `resendOf` 时比较末条用户消息和内容，没有比较历史工作区。01 §desktop 接线及 02 §失败卡与结束原因、§插话与输入框状态表约束同文重发。评审指出换到 B 后复用 A 号，按首次顺序投影仍会显示 A。
 
 什么时候重核：验收 9、23 前分别删除第二项、变更版本、模拟缺密钥和首发无回复，核对返回分支、重选顺序、命令位置及实时和重启后的签。
+
+## 第二轮评审复核
+
+本轮核对 `2be076c1`。探针结果来自 2026-12-15 第二轮只读会话，原发现见 log.md。以下是静态核对及拟验边界，没有把草稿目标当成运行结果。
+
+### E20 · 撤销和加入没有共同的提交点
+
+D/main/workspace.ts 的 `registerWorkspaceRoutes` 中，`select` 在解析前读 `folderAccess`，全命中就交给 `change`。混选答复先加入，选择记住才经 `keepAccess` 合并。撤销用 D/main/host/profile.ts 的 `withConfigLock`，这把锁目前没有包住上述加入。探针暂停 A 的免问加入，撤销后恢复仍成功。06 §界面「文件夹授权」、验收 36 保留在用会话，尚未提交的加入没有这个豁免。
+
+什么时候重核：验收 6、7、11 前交换锁获取顺序，覆盖撤销再记住、解析未完、混选和切换后旧批迟到。既要看锁内最新值，又要识别发起后是否撤销过。
+
+### E21 · 专用异常不能挡住另选，令牌失败需要可解码
+
+D/main/workspace.ts 的 `registerWorkspaceRoutes` 对未登记会话有拒绝分支。C/ipc/session.ts 的 `sessionFactsResponse` 工作区可空，`workspacePick` 的正常成功结果却要求来源。草稿取得身份与取得可用专用目录须分开。C/ipc/chat.ts 的 `chatSend` 收会话号和文字，应答为 accepted 加可选状态。01 §desktop 接线和 02 §6 desktop 与 contracts 接线约束这两个方向。C/ipc/session.ts 的 `sessionFacts`、`sessionModelChoice`、`sessionSelectModel`、`sessionSetApprovalMode`、`workspaceGrant` 响应各异，不能假定都能传同一错误。只为相关路由扩展联合，不放宽共享的厂商写入错误类型。
+
+什么时候重核：验收 1、7、8、18 前保持父链异常，从登记到另选和建立走完整流程，逐路由用实际 schema 检查新旧合法分支、全锁、过期及字段混搭。
+
+### E22 · 模型选择跨过首次建立
+
+02 §会话形态「建立前暂存」保证先发送再选模型不丢选择。K/loop/mailbox.ts 的 `prebuild` 先读首轮选择，`selectModel` 排队，`selectModelTurn` 到执行时才判断写草稿还是已建事实。`setApprovalMode` 也在根队列读取当时状态。D/main/model-routes.ts 的 `registerModelRoutes` 对自定义实例先异步核配置，再调用内核，之后还可能写默认。因此登记顺序必须早于异步检查，只有登记过的队列项能越过本次建立，不能单凭旧令牌再次投递。
+
+什么时候重核：验收 1、18、21 前交错选择、实例删除、预建中止、淘汰与新建成功，核对首轮、后续事实和配置。
+
+### E23 · 预览不等于首次预热
+
+05 §审批卡、工具行、结算行与「查看本次记录」、验收 33 按仍需放回或删除的路径显示入口，重启须反映仅发生在磁盘的变化。K/loop/restore.ts 的 `createSnapshotRestorer` 按存活状态和预览摘要生成 `canRestore`。D/main/host/snapshot-restore.ts 的 `planRestore` 读取相关路径现状，冲突项也列入放回或删除。探针固定 Tape 和快照，只改变是否已还原就得到不同结果。D/main/host/snapshots.ts 的 `DesktopSnapshots.preview` 现会触发配置，须拆开只读检查与预热。E18 对无历史根仍适用。
+
+什么时候重核：验收 5、20、22 前覆盖首次只聊、已有历史、重启、换根、过期和预览迟到。当前无权访问的历史路径不得为刷新入口而读取。
+
+### E24 · 一次期限需要留在最新待批事实里
+
+K/tape/entry.ts 的 `PermissionDecidedPayload` 与 K/loop/batch.ts 的 `decisionEntry` 不存允许期限。K/loop/answer.ts 的 `cardChanged` 比较判决、摘要和可比卡面，评审只改期限得到 false。02 §待答项与终态、不变量 26 规定有变化才写重判。`rejudgeDecisionOf` 已能生成递增判决键，`answerTarget` 用最新键拒绝旧号。K/loop/recovery.ts 的 `rejudgeAtStartup` 和 K/loop/mailbox.ts 的 `allowCard` 必须使用同一期限判据，且不能让旧授权绕过询问。
+
+什么时候重核：验收 16、24 前保持命令、摘要、对象相同，只改期限，覆盖旧答复、换号、再次重启、并发允许和拒绝优先。历史已结算卡保留原始范围。
