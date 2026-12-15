@@ -8,3 +8,18 @@
 - 验收 6 · 已补存在前进目标时取消后退，分别重放两个方向，核对分支保留。
 
 仅核对文档和测试设计。未执行应用测试或突变，未作提交级评审与 owner 验收。
+
+## 评审 · 2026-12-15 · 审过 0b832bd1
+
+结论：不通过。评审者为另一个只读的 Codex 会话，第一轮。
+
+突变：0 个。spec 阶段不跑突变
+
+- [major] 已切走的会话仍可能被迟到查询触发续跑 · 证据：`docs/features/window-history/spec.md` §一直要成立的规矩、验收 9，`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.open`。只读模拟延迟 `approval.current`，卸载会话后放回结果，仍记录到一次 `approval.resume` 调用 · 补测消息已读回、待答查询尚未返回时再次切走的情况，明确续跑边界，若须改变现有续跑条件则按开放问题 1 重评 heavy。 · 已修 eb89f4ce
+- [major] 等待停止返回期间的新导航可能被旧目标覆盖 · 证据：`docs/features/window-history/spec.md` §访问顺序、验收 7、9，`apps/desktop/src/renderer/src/App.tsx` 的 `App` 中 `onStop` 在停止返回后才执行原切换，而 `openById` 此时才取得移动序号。现有验收只覆盖延迟读取期间再次导航 · 补测停止请求在途时主动新建，断言旧目标不再打开、不续跑，历史保留新分支。 · 已修 eb89f4ce
+- [建议] 禁用箭头缺少原因说明 · 证据：`docs/features/window-history/spec.md` §对 02 的增补、验收 1，`docs/ux/design-system/README.md` §每个能点的东西要求禁用控件旁说明原因，原型箭头只有方向名称 · 将这处差异列入开放问题，明确原因说明或待批例外。 · 已修 eb89f4ce
+
+以上处置仅指草稿。只读核对 dev 的 `8cc87577`，两条 major 都有不经过历史箭头的现有路径，建议单独修复。以下为内存模拟与代码核对，未启动真实请求或工具。
+
+- `apps/desktop/src/renderer/src/runtime/session-store.ts` → `SessionStore.open` 等待查询结束后仍按打开时的参数续跑。延迟待答查询，解除订阅前后分别记录到零次、一次续跑调用。`packages/kernel/src/loop/mailbox.ts` → `resumeFirst` 仍会核实该根会话能否续跑。验收 9 仅约束消息尚未读回、目标尚未打开的情形。
+- `apps/desktop/src/renderer/src/App.tsx` → `App` 的停止回调先关框，收到答复才执行原切换。模拟运行状态已结束、停止答复尚未返回时新建，答复返回后原目标仍被打开。验收 7 只覆盖等待期间没有其他导航的正常切换。
