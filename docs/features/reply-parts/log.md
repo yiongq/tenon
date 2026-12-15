@@ -163,3 +163,9 @@ owner 回复：不可见图片前的软换行 · 「现在修」 · 2026-12-15 �
 突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
 
 测试改动：apps/desktop/e2e/reply-layout.spec.ts · reply-parts 验收 7、14: link states and three confirmations without navigation · 「主动聚焦后按 Tab 再按 Esc 关闭」从断言改为只记录：spec 验收 7 只要求「外链仅沿用现有确认与关闭行为」，正常打开后按 Esc 关闭仍断言；Tab 后 Esc 失效来自 Streamdown 面板阻止键盘事件冒泡，属既有行为，不在本 spec 验收内。
+
+## owner 决定 · 2026-12-16 · 令牌例外修订
+
+- owner 原话（2026-12-16 对话）：「reply-parts 令牌例外按推荐修订」。所指推荐：九份 UI 规格草稿（shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu、max-effort-notice）各自的开放问题都写到「reply-parts 仍为 ready，局部令牌例外只覆盖回复」，建议由协调者统一修订本份，范围只放到各份负责的区域。
+- 落实：§对 presentation-r1 §00 的两条「设计令牌的值」的替换放宽到八份规格各自的区域，在相应规格 ready 后生效：shell-chrome（侧栏、顶栏、会话菜单，用户气泡和排队气泡的外层定位）、question-cards（提问卡与答完汇总）、approval-card-look（审批卡与降档提示）、dialogs-turn-end（设置窗口与结束卡）、settings-pages（设置页）、restore-dialog（还原框及其遮罩）、list-and-model-menu（全部会话页与模型菜单）、max-effort-notice（最高强度提醒框）。window-history 不涉及令牌，未列。验收 1 改为只要求用户气泡本身样式不变，外层定位归 shell-chrome。修订记录记一行。
+- 这是放宽，已有 owner 点名批准；不改契约、IPC、Tape、权限语义。
