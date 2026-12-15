@@ -2,13 +2,13 @@
 
 ## 当前 / 需要你
 
-当前：draft，第 2 步。第一轮评审未通过。已修订勾选框与标签的待批样式和验收 5、11，仍为 14 条。待协调者提交后复审。
-需要你：核对原型差异与三种待批变体，特别是「用量最大」的不透明混色底。协调者统一核对后，改 ready 需另行点名本规格。
+当前：draft，第 2 步。前两轮评审已结束，第二轮通过。7 条开放问题已按 owner 决定落实，保留 14 条验收。下一步由协调者核对本次修订并安排复核评审。
+需要你：复核后请点名 list-and-model-menu 改 ready。实施前须在设计系统逐项批准待批变体并重新导出。
 
 ## 步骤
 
 - [x] 1. 核对画面 9.7–9.9、10.9、组件导出、现有行为与旧条款，整理草稿、决策和回链。
-- [ ] 2. 协调者核对外壳归属、局部令牌范围与公共索引，完成独立评审。取得设计系统变体、画面差异及本规格 ready 的点名批准后再实施。
+- [ ] 2. 协调者核对外壳归属、局部令牌范围与公共索引，复核评审本次修订后请 owner 点名改 ready。实施前核对设计系统批准及重新导出的结果。
 - [ ] 3. 在 `apps/desktop/src/renderer/src/components/shell/SessionsPage.tsx` 的 SessionsPage 和 `SessionsPageRow.tsx` 的 SessionsPageRow 对齐页头与行，补验收 1、2、4。与 shell-chrome 按 `apps/desktop/src/renderer/src/App.tsx` 的 App 已有 pageOpen 联验第 3 条，不重复改外壳。
   - [ ] 3.1 核对 `apps/desktop/e2e/helpers/sessions.ts` 的 currentKeys 与 `apps/desktop/e2e/session-basics-page.spec.ts` 的验收 20、24。页面打开时改用后台消息和返回后的会话核对未切换，同时检查侧栏唯一当前项，保留停止调用次数断言。改动旧期望时在 log.md 登记。
 - [ ] 4. 同目录 `SessionsSelectBar.tsx` 的 SessionsSelectBar 配合 SessionsPage 的 closeSearch 和 SessionsPageRow，补多选、搜索和焦点测试，覆盖验收 5–8。
@@ -19,9 +19,8 @@
 
 ## 交接
 
-2026-12-15 · `docs/ui-menus` 的初稿为 `fe62bf95`，第一轮意见与处置见 log.md。本轮修订未提交。从第 2 步接手，复核两套主题的勾色与标签对比度。已按设计系统导出复算，未改原型、导出或应用，实窗待实施后验证。
+2026-12-16 · `docs/ui-menus`，基于 `25df8f6d`。PR #162 为草稿，该提交的 draft-ok 通过。本次修订未提交。从第 2 步接手，协调者核对外壳联验、局部令牌修订和待批清单第 19 项，复核评审后再请 owner 点名改 ready。原问题去处见 log.md。
 
 ## Open
 
-- 定稿前由 owner 对照 spec「开放问题」核对列表和菜单的画面差异，三种变体以批准后的设计系统导出为准。
-- 协调者合稿时按外壳和 reply-parts 的最终条款核对页面标识与各自令牌范围。
+（无）
