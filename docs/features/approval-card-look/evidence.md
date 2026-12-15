@@ -4,7 +4,7 @@
 
 ### E1 · 样式和操作的边界
 
-原型 4.1、4.2、6.1–6.7、7.4 与可点击窗口给出卡间距 8px、圆角 14px、长参数预览 100px 和左右分开的按钮。原型折叠会隐藏整个卡身，旗标只有占位动作。设计系统 [ApprovalCard](../../ux/design-system/components/ApprovalCard/README.md) 明示其按键与范围方案尚未生效。[Button](../../ux/design-system/components/Button/README.md) 已有灰钮、危险按钮与键帽。
+原型 4.1、4.2、6.1–6.7、7.4 与可点击窗口给出卡间距 8px、圆角 14px、长参数预览 100px 和左右分开的按钮。其中 100px 只是原型取值，审批参数不采用。原型折叠会隐藏整个卡身，旗标只有占位动作。设计系统 [ApprovalCard](../../ux/design-system/components/ApprovalCard/README.md) 明示其按键与范围方案尚未生效。[Button](../../ux/design-system/components/Button/README.md) 已有灰钮、危险按钮与键帽。
 
 什么时候重核：owner 批准折叠态或更新上述画面、组件导出时。
 
@@ -16,7 +16,9 @@
 
 ### E3 · 原因、后果与预览各有来源
 
-`lib/approval-card.ts` → `titleKey`、`whyKey`、`undoKey`、`changeView` 分别选标题、原因、后果和改动。检查失败不推出撤不回，命令说明还看主任务整树快照。连接器参数默认展开，写与改默认收起。`components/ui/clamped-pre.tsx` → `ClampedPre` 已按实际溢出控制渐隐。见 03「连接器卡」、04「界面」、05「硬链接、保护名单与选文件夹」、06「界面」和 command-undo-copy「对 presentation-r1 §审批卡 的替换」。
+`lib/approval-card.ts` → `titleKey`、`whyKey`、`undoKey`、`changeView` 分别选标题、原因、后果和改动。检查失败不推出撤不回，命令说明还看主任务整树快照。写与改默认收起。连接器参数区虽默认展开，现有 `components/ui/clamped-pre.tsx` → `ClampedPre` 仍会在 240px 后渐隐。按 02 §最小审批卡⑤、验收 36，审批时应默认给出完整参数。标题受 command-undo-copy §一直要成立的规矩约束，保留中英原文。见 03「连接器卡」、04「界面」、05「硬链接、保护名单与选文件夹」、06「界面」和 command-undo-copy「对 presentation-r1 §审批卡 的替换」。
+
+04 §不变量第 18 条和 `packages/kernel/src/permission/grants.ts` → `answerScope` 区分绑定重跑与普通命令。前者只允许一次，沙箱不可用本身不构成仅一次条件。
 
 什么时候重核：原因分类、保护名单、快照覆盖、命令后果或连接器身份来源变化时。
 
