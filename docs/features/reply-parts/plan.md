@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 9 步已按 owner 裁决修复不可见图片前的软换行，待协调者单点核对验收 11、12。
-需要你：无。
+当前：下一步第 10 步现场走查，核对本机朗读与六个画面。启动真实窗口前需 owner 同意。
+需要你：请确认是否同意第 10 步打开真实窗口走查并现场听音。
 
 ## 步骤
 
@@ -22,17 +22,17 @@
 - [x] 6. 已合入行内路径识别、独占点击区、长路径提示和复制路径菜单（`48e5573a`），覆盖 8、14。
 - [x] 7. 已合入操作栏、整轮提取与本机朗读（`f0af4309`），按两路查询、轮界与结束卡判断显隐，覆盖 9–12、14，13 留现场。
 - [x] 8. 已在助手正文接入代码块和链接外文件名，核对公共样式、双语键和整轮纯文本，补集成单测、旧 e2e 期望与 NOTICE，检查结果见 log.md。
-- [ ] 9. 依赖 8。独立评审三轮（最后一轮通过），最后一轮 1 条 major 交 owner。owner 裁决现在修，已修，待协调者单点核对。同步 `docs/architecture/overview.md` 模块和依赖、`docs/ux/tokens.md` 和 `docs/ux/components.md`。按队列跑格式、lint、typecheck、构建、许可证、相关单测和 spec-check，Vitest 限两个 worker。核对 1–12、14 的 CI 结果，独立评审记录进 log.md。
+- [x] 9. 独立评审三轮，最后一轮通过，owner 裁决「现在修」的软换行问题已修复并经协调者单点核对，架构总览、设计令牌和组件文档已同步，E2E 待 CI。
 - [ ] 10. 依赖 9。按 spec 确认逐项授权和证据，13、15 现场听音、对照六个画面，真实窗口另获同意。验收 7 的外链差异单列。逐项记入 log.md，不额外启动本机 e2e。
 - [ ] 11. 依赖 10。核对 1–15、预算与旧测试改动，清理临时材料，复核本目录、入口页和 spec-check。涉及实现修订时重验对应编号及 e2e。
 - [ ] 12. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `6dbcec52`。第 9 步第三轮评审通过后，owner 对图片前软换行问题裁决「现在修」，原话已追加到 log.md。修复和两条回归测试留在工作区，未提交。离线核对可见文字后接图片仍为 4000 码元，夹在文字间的图片两侧软换行合为一个空格。
+2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `b85d684b`。第三轮评审审过 `70e839f1`。协调者在旧实现上复现复制、朗读两条边界测试失败，在 `b85d684b` 上确认通过，`reply-speech` 与 `renderer-message-text` 共 63 条通过。处置更新已追加到 log.md。第 9 步文档已同步，未提交。spec-check 仍拦最后一轮评审之后的实现、测试和本次同步的三份文档。协调者的单点核对不计入独立评审。
 
-下一步由协调者单点核对验收 11、12，按队列补跑 `reply-speech.test.ts`、`renderer-message-text.test.ts` 和 `renderer-streamdown-text.test.ts`，在下一条处置更新记录修复提交。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
+第 10 步先确认真实窗口授权，再按验收 13、15 现场听音、对照六个画面，验收 7 的中英文外链框差异单列。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
 
 ## Open
 
-- 外链确认框的实窗差异等第 9 步 CI 和第 10 步现场核对，交 owner 判定，不直接改框。
+- 外链确认框的实窗差异等 CI 和第 10 步现场核对，交 owner 判定，不直接改框。
