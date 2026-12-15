@@ -1123,6 +1123,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 
 2026-10-23 按 owner 的选择写入，原话「以后再说按推荐 R 收」（R 是私有笔记里那份 29 条推荐清单的名字；98 条候选也在那里）。格式：什么事 · 谁做 · 什么时候做或挡着什么 · 出处。
 
+- 订阅后核对末条消息时，末条为助手消息会让 `packages/kernel/src/session/service.ts` → `withCalls` 分页读取全部 Tape · 桌面端负责人 · 长会话恢复变慢时，或下次改会话读取接口时 · [reply-parts 评审](../features/reply-parts/log.md#评审--2026-12-15--审过-e07d3381)（2026-12-15，审过 `e07d3381`）
 - 赞、踩、反馈框和本机保存整体延期，重启时带上 M1–M4、m1 及 Codex 的选档判断（若保留空表覆盖旧说明、随会话永久删除，数据无法恢复，须升 heavy） · 桌面端负责人 · owner 决定重启反馈时，起草前先核对留存和删除范围 · [reply-parts 评审](../features/reply-parts/log.md#评审--2026-12-15--审过-a3cda22d)（2026-12-15，审过 `a3cda22d`，B1、M1–M4、m1）
 - file-actions（heavy）合做「在访达中显示」和「打开文件」，核对路径信任边界、用户意图、受保护位置、文件身份竞态与错误脱敏 · 桌面端负责人 · owner 启动文件操作规格时，接入任何系统文件动作前 · 2026-12-15 owner「拆成三份」及 [reply-parts 评审](../features/reply-parts/log.md) B2、B3、M3
 - [auto-tier-hardening](../features/auto-tier-hardening/spec.md)：沙箱补拦 .git 转向文件（§对 04 的增补）；外带检查认连接器为来源与出口（§对 02 的增补）；core.hooksPath 与常见钩子工具进自动执行名单（§对 05 的增补）

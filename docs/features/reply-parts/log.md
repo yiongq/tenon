@@ -126,3 +126,12 @@ owner 回复：全部 · 「reply-parts 改 ready；M7 现在修；第二轮交 
 - [major] 回复首行文件小块上方空白命中不足 · 证据：`ReplyFile.tsx` → `inMargin` 要求目标在助手消息内，首行上方 3–4px 落在消息间空白 · 已修 7afd6148，允许同一线程相邻空白命中已注册按钮；`e2e/reply-file.spec.ts` 补首行边缘外 1–5px，待 CI。
 - [建议] 两钮操作栏与原型的左缘和上方间距不一致 · 证据：原型 8.3、13.6 内缩 16px、间隔 12px，实现为 0、8px · 已修 7afd6148，按原型调整并在 `e2e/reply-actions.spec.ts` 补测量。
 - [建议] 既有外链确认框与原型有版式差异 · 证据：最大宽 448 对 440，说明和地址条字号、圆角、内距不同 · 不修：spec §链接与文件名 规定本次不重做框，第 10 步走查记录差异交 owner。
+
+## 评审 · 2026-12-15 · 审过 e07d3381
+
+结论：不通过。评审者为另一个只读 Codex 会话，复核第一轮九条处置和 7afd6148 的修复，离线运行构建后的 worker 复现，未跑 Electron 实窗。第一轮九条均确认修复成立。未开自动合并。
+
+突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
+
+- [major] 整轮复制和朗读把换行两侧的内容拼在一起 · 证据：`lib/reply-speech.ts` → `visible` 丢弃纯换行文本节点，`**10**\n**20**` 得到 `1020`，两行行内代码路径粘连，违反验收 11 · 已修 b52e1af5，行内软换行按正文 `whitespace-normal` 折叠为空格，块级换行照旧；`test/reply-speech.test.ts` 补复制、朗读两条，旧实现上红过。
+- [建议] 订阅后核对末条消息会额外遍历整个会话 · 证据：`session-store.ts` → `#checkOpeningTail` 请求 `limit: 1`，末条为助手消息时 `packages/kernel/src/session/service.ts` → `withCalls` 仍分页读取全部 Tape · 不修：要改 kernel 的会话读取，超出本 spec 范围，已登记总参考「以后再说」。

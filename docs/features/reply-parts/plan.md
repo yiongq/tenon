@@ -22,16 +22,16 @@
 - [x] 6. 已合入行内路径识别、独占点击区、长路径提示和复制路径菜单（`48e5573a`），覆盖 8、14。
 - [x] 7. 已合入操作栏、整轮提取与本机朗读（`f0af4309`），按两路查询、轮界与结束卡判断显隐，覆盖 9–12、14，13 留现场。
 - [x] 8. 已在助手正文接入代码块和链接外文件名，核对公共样式、双语键和整轮纯文本，补集成单测、旧 e2e 期望与 NOTICE，检查结果见 log.md。
-- [ ] 9. 依赖 8。独立评审第一轮不通过，已修 7afd6148，待复审。同步 `docs/architecture/overview.md` 模块和依赖、`docs/ux/tokens.md` 和 `docs/ux/components.md`。按队列跑格式、lint、typecheck、构建、许可证、相关单测和 spec-check，Vitest 限两个 worker。核对 1–12、14 的 CI 结果，独立评审记录进 log.md。
+- [ ] 9. 依赖 8。独立评审两轮：第一轮不通过已修 7afd6148，复审不通过已修 b52e1af5。同步 `docs/architecture/overview.md` 模块和依赖、`docs/ux/tokens.md` 和 `docs/ux/components.md`。按队列跑格式、lint、typecheck、构建、许可证、相关单测和 spec-check，Vitest 限两个 worker。核对 1–12、14 的 CI 结果，独立评审记录进 log.md。
 - [ ] 10. 依赖 9。按 spec 确认逐项授权和证据，13、15 现场听音、对照六个画面，真实窗口另获同意。验收 7 的外链差异单列。逐项记入 log.md，不额外启动本机 e2e。
 - [ ] 11. 依赖 10。核对 1–15、预算与旧测试改动，清理临时材料，复核本目录、入口页和 spec-check。涉及实现修订时重验对应编号及 e2e。
 - [ ] 12. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `e07d3381`。第 9 步第二轮独立评审不通过。验收 11 的软换行修复留在工作区，未提交。`lib/reply-speech.ts` 的 `visible` 按正文的空白折叠规则保留行内分隔，区分块间换行和硬换行。`test/reply-speech.test.ts` 分别补复制、朗读回归用例。已离线复现两处拼接，修后核对数字、路径、列表、表格及软硬换行。格式、lint、typecheck 通过。修前修后定向单测均在启动前被沙箱共享队列锁拦截。订阅后核对末条消息可能遍历整份 Tape，涉及 kernel，本轮按范围暂不处理。
+2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `b52e1af5`。第 9 步两轮独立评审均不通过，记录已追加到 log.md。复审审过 `e07d3381`，确认第一轮九条处置，新增的验收 11 软换行问题已在 `b52e1af5` 修复并补复制、朗读回归测试。末条为助手消息时核对会遍历全部 Tape，已登记总参考「以后再说」。
 
-下一步按队列补跑 `reply-speech.test.ts`、`renderer-message-text.test.ts` 和 `renderer-streamdown-text.test.ts`，记录复审处置，对修复提交再做独立复审。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
+下一步对 `b52e1af5` 独立复审，核对软换行修复和定向单测结果。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
 
 ## Open
 
