@@ -1,6 +1,7 @@
 # 全部会话页与模型菜单
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-16 · 「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」 · 对话
 Tier: standard — 列表、外壳、模型菜单和双语样式跨组件，呈现可逆。批量删除只改入口图标颜色，保留确认和删除范围。用量选择另立 heavy 规格。
 Changes: session-basics §全部会话页（替换：普通与多选页头）；session-basics §全部会话页（增补：列表、操作栏及搜索呈现）
 Changes: session-basics §侧栏（替换：当前行高亮的适用范围）；session-basics §行菜单与快捷键（替换：顶栏菜单的显示范围）；session-basics §渲染端（替换：仅「改名、归档、删除」中顶栏标题的显示范围）

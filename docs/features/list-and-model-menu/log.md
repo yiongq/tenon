@@ -43,3 +43,9 @@
 突变：0 个。只改规格文字。
 
 - [建议] plan.md「当前」「交接」仍写待协调者提交 · 证据：plan.md · 已修：改为已提交并指向本节
+
+## owner 决定 · 2026-12-16 · 改 ready
+
+- 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
+- 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
+- 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。
