@@ -23,3 +23,12 @@
 
 - `apps/desktop/src/renderer/src/runtime/session-store.ts` → `SessionStore.open` 等待查询结束后仍按打开时的参数续跑。延迟待答查询，解除订阅前后分别记录到零次、一次续跑调用。`packages/kernel/src/loop/mailbox.ts` → `resumeFirst` 仍会核实该根会话能否续跑。验收 9 仅约束消息尚未读回、目标尚未打开的情形。
 - `apps/desktop/src/renderer/src/App.tsx` → `App` 的停止回调先关框，收到答复才执行原切换。模拟运行状态已结束、停止答复尚未返回时新建，答复返回后原目标仍被打开。验收 7 只覆盖等待期间没有其他导航的正常切换。
+
+## 评审 · 2026-12-15 · 审过 4facb958
+
+结论：不通过。评审者为另一个只读的 Codex 会话，第二轮。
+
+突变：0 个。spec 阶段不跑突变
+
+- [major] 迟到续跑的“不放大”要求仍无验收覆盖 · 证据：`docs/features/window-history/spec.md` §一直要成立的规矩、验收 8、9；`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.open` 在待答查询结束后仍会调用续跑，修订后的验收 9 只覆盖消息读回前的切换 · 补测消息已读回、待答查询迟到时再次切走，对比箭头与点行的续跑次数，确保历史导航不增加调用。 · 已修 b4704bc0
+- [major] 停止请求在途时的历史分支仍未验证 · 证据：`docs/features/window-history/spec.md` §访问顺序、验收 7、9；`apps/desktop/src/renderer/src/App.tsx` 的 `App` 在停止返回后才执行旧切换，修订后的验收 7 明确排除了期间另行导航的情形 · 补测等待停止返回期间主动新建，明确旧回调返回后的实际页面、历史位置和续跑次数，验证新增导航没有放大原有缺陷。 · 已修 b4704bc0

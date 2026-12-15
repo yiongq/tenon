@@ -18,3 +18,9 @@
 - [建议] 遗漏归档当前会话时的原型差异 · 证据：原型 `window/index.html` 的 `archive` 会跳到新对话，`docs/features/session-basics/spec.md` §改名、归档、删除要求原会话留在屏幕且任务继续，`docs/features/shell-chrome/spec.md` §开放问题未明确这项差异 · 补记差异，并明确归档当前会话不新增历史站点。 · 已修 eb89f4ce
 
 验收 11 回归 session-basics 的长首句、只载入会话尾部与用户改名。归档当前会话沿用原行为，访问顺序的验证见 window-history 验收 4。
+
+## 评审 · 2026-12-15 · 审过 4facb958
+
+结论：通过。评审者为另一个只读的 Codex 会话，第二轮。
+
+突变：0 个。spec 阶段不跑突变
