@@ -21,3 +21,9 @@
 
 - [major] 手填模型重开规则与已有兼容测试冲突 · 证据：`docs/features/settings-pages/spec.md`「对 01 §desktop 接线的增补」新增「仅表外 ID 按手填项重开」，但 `apps/desktop/test/renderer-provider-model-selection.test.ts`「claude-5-5-models 验收 17」要求保留已存 `source: 'user'` 的表内 ID，只读复现亦如此 · 将等价规则限定为本次按当前目录新保存的选择，保留历史配置的读取行为。 · 已修 017e10ef
 - [建议] 空白删除验收漏掉主机不匹配的已存密钥 · 证据：`docs/features/settings-pages/spec.md`「验收标准」第 4、5 条，内存凭据复现 `provider-routes.ts` 的 `configure`，字段 `configured: false` 时保存普通或全角空格仍会删除已存密钥，现有验收无法发现提示判断残留 `key.configured` 条件 · 补一例主机不匹配时编辑为空白，核对保存前警告、取消保留及保存后实际删除。 · 已修 017e10ef
+
+## 评审 · 2026-12-15 · 审过 ef50032d
+
+结论：通过。评审者为另一个只读 Codex 会话，第三轮，也是本 spec 的最后一轮；第二轮 major 与建议复核已修，未发现新问题。
+
+突变：0 个。spec 阶段不跑突变。
