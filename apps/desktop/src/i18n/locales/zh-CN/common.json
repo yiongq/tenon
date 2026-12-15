@@ -1272,6 +1272,7 @@
       "uncertain": "{count} 步可能已执行"
     },
     "needsYou": "需要你处理",
+    "elapsed": "· {duration}",
     "uncertain": "可能已执行"
   }
 }

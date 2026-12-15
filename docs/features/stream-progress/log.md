@@ -2169,3 +2169,29 @@ owner 原话（2026-12-15，Claude Code 对话）：「stream-progress：规矩�
 7. Status：owner 批 implemented，页头记 Approved。
 
 - owner 回复：一条思考加一个工具调用的组，收起行漏写结局和「撤不回」 · 「首轮 blocker 知道了」
+
+## 更正 · 2026-12-15 · 进行中秒数前的「·」
+
+上面「owner 回复 · 2026-12-15」第 3 条写「代码就是这样，不改」，这句记错了。当时代码（`StepGroup.tsx` 的 `Seconds`）在秒数前没有「·」，e2e 还断言了不带「·」。2026-12-15 的原型对照发现了这处不一致，这里改正，spec 正文不动。
+
+- 改法：进行中的行写的是一个动作时，秒数前加「·」，写成「运行 pnpm test · 12 秒」「失败：运行 pnpm test · 12 秒」/ "· 12s"，新文案键 `step.elapsed`；组行和单步行都一样。依据是 spec §给你看的一页的示意图和例子，以及 owner 原话「进行中照 spec 写『运行 X · 12 秒』」。
+- 不加「·」的两处：
+  - 组行写轮换词时，照旧写「琢磨中 12 秒」，和等待行写法相同。验收 3 要求等待行交给组行时这个词不变，所以这一行跟着等待行走。上面「秒数写法」那条（词后空一格、不带「·」）对这两行仍然成立，只是不再适用于写动作的行。
+  - 等待行照旧不带「·」：spec §状态行「等待行」没有写「·」。
+  - 这是按字面做的取舍。owner 如果要轮换词那一行也带「·」，再改。
+- 先红后绿：`renderer-step-group.test.ts` 改成断言「· N 秒」后，「验收 2: 进行中」下的 4 个用例先跑红，改代码后转绿；新加的「失败：」带秒数那条断言，在旧代码上也是红的。
+- 测试改动：apps/desktop/test/renderer-step-group.test.ts · 验收 2 的三个用例与「draws a lone call in progress…」 · 期望值加「· 」，比原来更严，没有放宽；另新加一个用例，断言「失败：」那行带「·」、轮换词那行不带。
+- 测试改动：apps/desktop/e2e/message-craft.spec.ts · 进行中组行的秒数用例 · 正则改成必须以「· 」开头，比原来更严，没有放宽。
+
+## 评审 · 2026-12-15 · 审过 6f08bb24
+结论：通过    评审：独立评审 Opus 5.5（claude-opus-5-5），新上下文，只读；范围：6ca47671..6f08bb24（6a55e8f9 加「·」，6f08bb24 收窄到写动作的行并重写更正条目）；不开自动合并：本仓库 PR 由 owner 合并
+突变：本次改动不登记新突变块，也不需要。新分支的三种改法都已被单测杀掉：组行 `dot` 恒为 true（即 6a55e8f9 的代码）让新用例「writes the seconds after 「失败：」 with a 「·」…」变红；恒为 false（即 6ca47671 的代码）让验收 2 下 5 条变红；单步行去掉 `dot` 让「draws a lone call in progress…」变红
+发现：
+- [建议] 文案 `step.elapsed` 是 `"· {duration}"`，「·」左边的空隙来自组行与单步行按钮的 flex `gap-1.5`，右边是一个文字空格，两侧宽度可能不对称；需要对照 §给你看的一页的「运行 pnpm test · 12 秒」在真机上看一眼 · 证据：`apps/desktop/src/i18n/locales/{en,zh-CN}/common.json` 的 `step.elapsed`；`StepGroup.tsx` 组行按钮 `gap-1.5`，`StepRow.tsx` 的 `tool-row-line` 也是 `gap-1.5`；单测里 textContent 是「运行 pnpm test· 12 秒」（间距不在文字里） · 交 owner：真机对照示意图时看间距，要调再改
+- [建议] e2e 只走单步行（`message-craft.spec.ts` 进行中秒数用例，正则 `^· \d+(s| 秒)$`），合并前看 CI 上 en、zh-CN 两次都过；轮换词行不带「·」由等待行的 e2e（`chat-polish-thread.spec.ts` 的 `^\d+ 秒$`）与新单测守 · 证据：e2e 本机没跑（仓库规矩） · 不修：断言本身对，只需在 CI 上确认通过
+- 已核（无问题）：spec 没有一处说不要「·」；§步骤组「进行中」和验收 2 只写「加秒数」，「·」出自 §给你看的一页与页头 owner 原话。轮换词行跟着等待行不带「·」，交接时词与写法都不变，符合验收 3，也和走查场景 1 第 2 站 owner 答「对，继续」的样子一致。秒数仍在 `aria-hidden` 的 span 里，屏读不变；`formatDuration` 的其他调用处（`thinking.took`、`thinking.live`、`StatusLine` 的 `WaitingLine`）没动；英文读作 "Run pnpm test · 12s"，与已有的 "Thinking · 9s" 一致；`copy-coverage`、`stream-progress-copy` 全绿。更正条目所说属实：6ca47671 的 `Seconds` 不带「·」、e2e 断言了不带「·」；用新测试套旧代码（vite load 钩子替换 `StepGroup.tsx`，不改文件）实测 6ca47671 红 5 条（验收 2 下原有 4 条加新用例），6a55e8f9 红 1 条（新用例），6f08bb24 的 `renderer-step-group.test.ts` 47 条全绿 · 证据：`git diff 6ca47671..6f08bb24`；`TENON_SANDBOX_TESTS=skip pnpm -s vitest run test/renderer-step-group.test.ts --maxWorkers=2`
+
+## owner 回复 · 2026-12-15 · 轮换词那一行不带「·」
+
+- 问：组行写轮换词时照等待行写「琢磨中 12 秒」、不带「·」，只有写动作的行带「·」，可以吗？（上面「更正 · 2026-12-15」里的取舍）
+- owner 回复：「可以」（2026-12-15，Claude Code 对话）。照 6f08bb24，不再改。

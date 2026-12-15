@@ -459,9 +459,9 @@ for (const locale of ['en', 'zh-CN'] as const) {
       const group = page.getByTestId('step-group')
       await expect(group).toHaveAttribute('data-state', 'running')
       await expect(line).toHaveCount(0)
-      // It counts, from 8 s on: before that nothing says how long.
+      // It counts, from 8 s on, after a 「·」: before that nothing says how long.
       const seconds = group.getByTestId('step-group-seconds')
-      await expect(seconds).toHaveText(/^\d+(s| 秒)$/, { timeout: 15_000 })
+      await expect(seconds).toHaveText(/^· \d+(s| 秒)$/, { timeout: 15_000 })
       // A screen reader hears the words, never the counter ticking.
       await expect(seconds).toHaveAttribute('aria-hidden', 'true')
       hold.resolve()
