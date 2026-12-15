@@ -8,3 +8,7 @@
 - 名字 `t-ui`，说明 `t-ui-sm`、`t-text-muted`。说明写它会带来什么，不重复名字。
 - 右边只放一个控件：开关、下拉、输入框或描边小按钮。
 - 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`settings/sections.tsx`。
+
+## 已批变体（2026-12-16）
+
+- 添加网站：右侧输入框 340 × 32 加描边按钮高 28，间隔 12；窄窗先缩输入框，保留添加和移除。来自 settings-pages。
