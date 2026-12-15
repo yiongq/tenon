@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 2 步进行中。第三轮评审通过，2026-12-16 的 owner 决定已写入草稿，仍为 draft。下一步由协调者核对本次改动并复核评审，再请 owner 点名将 approval-card-look 改为 ready。走查并入最后的统一走查。
-需要你：窄卡须显示真实键位和完整期限，确实放不下时交 owner 核定窄版。实施前须 owner 在设计系统逐项批准并重新导出，实施授权另核。
+当前：第 2 步进行中。owner 决定已随 `129246ec` 提交。复核未通过，已补窄卡验收和样例核准时点，待协调者提交并复核。仍为 draft。走查并入最后的统一走查。
+需要你：转 ready 前请分别核准真实命令、有快照的删除、不可逆的删除、写入与编辑默认收起和隔离凭据对照样例，再点名将 approval-card-look 改为 ready。窄卡须显示真实键位和完整期限，确实放不下时交 owner 核定窄版。实施前须 owner 在设计系统逐项批准并重新导出，实施授权另核。
 
 ## 步骤
 
@@ -22,7 +22,7 @@
 
 ## 交接
 
-2026-12-16 · `docs/ui-cards`，修改前 HEAD `70d323ad`，草稿 PR #159 的该提交 `draft-ok` 通过。第三轮审过 `cfb27958`。本次只改文档，未提交、未实施、未改状态。协调者按验收 2–5、7–10、13–15 核对分开的样例、风险颜色、窄卡提示及降档条件，复核评审后再请 owner 点名改 ready。统一走查前按 evidence.md 准备同状态样例。矩阵是拟测清单，尚未跑突变。
+2026-12-16 · `docs/ui-cards`，本轮 owner 决定的修订已提交 `129246ec`，草稿 PR #159 仍在 `70d323ad`，新提交 CI 未核实。复核意见的修订待协调者提交。请复核验收 14 的实测宽度、键帽及期限断言，并在转 ready 前核对验收 15 各指定样例的 owner 核准记录。未实施，尚未跑桌面用例或突变。
 
 ## Open
 
@@ -47,5 +47,5 @@
 | 11     | 单元<br>e2e<br>e2e | approval-card-look 验收 11: 防误点时长为 400ms<br>approval-card-look 验收 11: 换卡 400ms 边界和输入框发送<br>approval-card-look 验收 11: 重判归顶、警告可见与重新防误点 | test<br>test:e2e<br>test:e2e | —    | 任意<br>Linux、macOS<br>Linux、macOS |
 | 12     | e2e                | approval-card-look 验收 12: 等待小签与拒绝间距                                                                                                                          | test:e2e                     | —    | Linux、macOS                         |
 | 13     | 单元<br>e2e        | approval-card-look 验收 13: 连续、累计、子任务降档与执行失败<br>approval-card-look 验收 13: 横幅、降档提示、知道了和重开                                                | test<br>test:e2e             | —    | 任意<br>Linux、macOS                 |
-| 14     | e2e                | approval-card-look 验收 14: 双语窄窗长对象、键位、期限与焦点                                                                                                            | test:e2e                     | —    | Linux、macOS                         |
+| 14     | e2e<br>e2e         | approval-card-look 验收 14: 双语窄窗长对象、键位、期限与焦点<br>approval-card-look 验收 14: 卡内可用宽度低于 448px 时键帽可见、期限完整                                 | test:e2e<br>test:e2e         | —    | Linux、macOS<br>Linux、macOS         |
 | 15     | 你用               | approval-card-look 验收 15（人工）                                                                                                                                      | —                            | —    | macOS                                |
