@@ -8,6 +8,7 @@ Changes: 00 §HostAdapter（增补）；00 §本地持久化布局（增补）�
 Changed by: auto-tier-hardening（§硬链接、保护名单与选文件夹）；auto-tier-hardening（§已知限制与代价）
 Changed by: 06（§给 06 的接口）
 Changed by: stream-progress（§对 presentation-r1 §工具行「收起时的标记」的替换）
+Changed by: restore-dialog（§一键还原）
 
 ## 给你看的一页
 
