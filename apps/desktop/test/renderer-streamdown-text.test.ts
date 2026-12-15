@@ -144,3 +144,24 @@ describe('code blocks and tables have no height of their own', () => {
     }
   })
 })
+
+it('reply-parts 验收 7: only the reply opts in, both Markdown contexts keep link confirmation and reject relative links and images', async () => {
+  const text =
+    '[safe](https://example.com) [relative](./file.txt) ![image](https://example.com/a.png)'
+  const reply = await render(text)
+  const thinking = renderToStaticMarkup(
+    createElement(
+      I18nextProvider,
+      { i18n },
+      createElement(Markdown, { text, className: '', running: false, fade: false }),
+    ),
+  )
+  expect(reply).toContain('reply-prose')
+  expect(thinking).not.toContain('reply-prose')
+  for (const markup of [reply, thinking]) {
+    expect(markup).toMatch(/<button\b[^>]*data-streamdown="link"[^>]*>safe<\/button>/)
+    expect(markup).toContain('relative')
+    expect(markup.match(/<button\b[^>]*data-streamdown="link"/g)).toHaveLength(1)
+    expect(markup).not.toMatch(/<a\b[^>]*\bhref=|<img\b|as="image"/)
+  }
+})

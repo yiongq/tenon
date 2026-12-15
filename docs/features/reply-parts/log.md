@@ -93,3 +93,8 @@ M1–M4、m1 随赞、踩、反馈框和本机保存一起登记到[总参考「
 - [建议] 交接落后于实际提交 · 证据：plan 仍写当前提交 `0947e3c2`、七条待协调者补记 · 已修 a049c9ab，plan「当前 / 需要你」「交接」按三轮评审重写，索引已刷新。
 
 owner 回复：全部 · 「reply-parts 改 ready；M7 现在修；第二轮交 owner 的七项全部按第三轮复核结果处理」 · 2026-12-15 · 对话。覆盖第二轮记录的七项（按第三轮复核结果处理）和第三轮的 M7（现在修，修订记在 spec「修订记录」）。
+
+## 实施 · 2026-12-15
+
+测试改动：apps/desktop/test/session-store.test.ts · answers with every question by its text, and the widget goes once the call has its result · 验收 10 要求同一问题重查也发布 loading、ready，改为核对两次读取状态、问题对象引用不变和最终快照全部内容相同。
+执行授权：2026-12-15 · 「reply-parts 开始实施」 · 对话

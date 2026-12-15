@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：第 2 步已完成。owner 已点名批准 reply-parts 为 ready，已按裁决把 M7 写入规格。下一步是实施第 3 步，实施授权另核。
+当前：第 3 步代码和单测已写，待协调者补跑单测、审后提交。下一步第 4–7 步从该提交各开独立工作树并行。
 需要你：无。
 
 ## 步骤
@@ -16,7 +16,7 @@
   - [x] 2.2.1 第二轮修订已提交，第三轮复审已结束。修订 m3 的点击范围及 m2 的交接，按最后一轮规则将 M7 交 owner。
   - [x] 2.2.2 协调者已提交两项 blocker 的修订（`a049c9ab`），保留原处置并追加第三轮记录（`a7e4489e`）。
   - [x] 2.3 owner 已点名批准 ready，回复第二轮七项并裁决 M7 现在修。已核对批准页头与 log.md 的回复，修订快照、操作栏判断和验收 10，更新修订记录、阶段表和索引。
-- [ ] 3. 依赖 2.3，实施授权另核。在 `runtime/session-store.ts` 分开维护待答、可续跑查询与失效轮界。`SessionStore.refreshResumable` 同步发布 `resumeRead`、`resumable` 和 `listRulesOutWait`，供第 7 步读取。在 `test/session-store.test.ts` 用空 current 和 0、19、20、19 条其他会话的 resume 验证快照，覆盖本会话等待、加载、失败、恢复重查、乱序和旧结果迟到。配合 `runtime/thread-model.ts` 识别未匹配的用户事件，核对 `runtime/ChatProvider.tsx` 的重挂载入口。与 `test/renderer-thread-model.test.ts` 一起覆盖翻页和另一窗口发言。线程 `StreamdownText.tsx` 区分正文与思考，核对 `block-registry.tsx`。在 `i18n/locales/{zh-CN,en}/common.json` 补齐双语键。单测 7、10–12、14。第 4–7 步均从这一步的同一提交起，各用独立工作树，可并行。各自写 e2e 和跑可独立执行的单测，集成后才跑 e2e。
+- [x] 3. 依赖 2.3。已实现两路读取状态、轮界失效与翻页定位、正文入口和双语文案，已补对应单测。在 `runtime/session-store.ts` 分开维护待答、可续跑查询与失效轮界。`SessionStore.refreshResumable` 同步发布 `resumeRead`、`resumable` 和 `listRulesOutWait`，供第 7 步读取。在 `test/session-store.test.ts` 用空 current 和 0、19、20、19 条其他会话的 resume 验证快照，覆盖本会话等待、加载、失败、恢复重查、乱序和旧结果迟到。配合 `runtime/thread-model.ts` 识别未匹配的用户事件，核对 `runtime/ChatProvider.tsx` 的重挂载入口。与 `test/renderer-thread-model.test.ts` 一起覆盖翻页和另一窗口发言。线程 `StreamdownText.tsx` 区分正文与思考，核对 `block-registry.tsx`。在 `i18n/locales/{zh-CN,en}/common.json` 补齐双语键。单测 7、10–12、14。第 4–7 步均从这一步的同一提交起，各用独立工作树，可并行。各自写 e2e 和跑可独立执行的单测，集成后才跑 e2e。
 - [ ] 4. 依赖 3。排版与链接。在 `styles/tokens.css`、线程 `StepGroup.tsx`、`Message.tsx`、`Thread.tsx` 落实正文和小结的缩进、宽度与间距，给第 5 步保留独立代码块宽度。写 `test/renderer-streamdown-text.test.ts`、`e2e/ux-foundation.spec.ts` 和 `e2e/reply-layout.spec.ts`，覆盖 1、2、7、14。链接框只记录版式和焦点差异。
 - [ ] 5. 依赖 3。代码块。在 `apps/desktop/package.json`、`pnpm-lock.yaml` 管依赖，核对许可证。写线程 `ReplyCode.tsx`、`lib/reply-highlight.ts`、`lib/reply-highlight.worker.ts`、`test/reply-highlight.test.ts`、`e2e/reply-code.spec.ts`，覆盖 3–6、14。与 4 的宽度配合、插件注册和实窗测量在 8。
 - [ ] 6. 依赖 3。文件名。在 `lib/reply-file.ts` 和线程 `ReplyFile.tsx` 实现识别、独占至少 24×24px 的点击区和四周 4px 外扩、长路径省略与全文提示、单项菜单和复制。写 `test/reply-file.test.ts`、`e2e/reply-file.spec.ts`，覆盖 8、14。行内代码覆盖与链接共存由 8 接入验证。
@@ -29,7 +29,9 @@
 
 ## 交接
 
-2026-12-15 · 分支 `docs/reply-parts`，HEAD 为 `a7e4489e`。三轮审过 `a3cda22d`、`0947e3c2`、`9a64201d`，均为「改完再批」，第三轮为最后一轮。第二轮修订在 `2b24b04c`，第三轮两项 blocker 已在 `a049c9ab` 修复。owner 已批 ready，第二轮七项按第三轮复核结果处理，M7 已按裁决修订规格。批准记录和本轮文档修订尚未提交，PR 与 CI 未核实。下一步核实实施授权后从第 3 步开始，尚未改代码或运行实施测试。
+2026-12-15 · 分支 `feat/reply-parts-state` 基于 `b29b70a2`（本地 `origin/dev`，合入规格 PR #155），本步未提交，远端 PR、CI 未核实。格式、lint、typecheck 已过。沙箱无法打开共享队列锁，单测未启动，协调者补跑并评审后提交。普通 spec-check 拦 1 条，缺绑定实施提交号的独立评审记录，按第 9 步补齐。第 4–7 步从同一提交并行，第 8 步集成后跑 e2e。
+
+第 4–7 步共用 `runtime/session-store.ts` 的 `SessionSnapshot`。第 7 步按 `model.turns` 下标看 `uncertainFrom`，页首缺用户的轮还要单独核对起点，`persistedUser` 标出已确认的用户气泡。线程 `StreamdownText.tsx` 的 `Markdown` 只有正文传 `reply`，思考沿用默认。新增键为 `code.view`、`code.notAvailable`、`file.copyPath`，以及 `message` 下的 `readAloud`、`stopReading`、`copyFailed`、`copyTooLong`、`extractTimeout`、`noLocalVoice`、`speechTooLong`、`speechFailed`。
 
 ## Open
 

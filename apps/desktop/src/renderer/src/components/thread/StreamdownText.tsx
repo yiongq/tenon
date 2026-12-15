@@ -110,6 +110,8 @@ const ANIMATED: AnimateOptions = {
  *    the font size vanishes from the rendered class list.
  */
 export function Markdown(props: {
+  /** Only blockRegistry.Text opts in. Thinking details keep the plain Markdown renderer. */
+  readonly reply?: boolean
   readonly text: string
   readonly running: boolean
   readonly fade?: boolean
@@ -134,7 +136,7 @@ export function Markdown(props: {
   )
   return (
     <Streamdown
-      className={props.className}
+      className={props.reply ? `reply-prose ${props.className}` : props.className}
       mode="streaming"
       parseIncompleteMarkdown
       animated={props.fade === false ? false : ANIMATED}
@@ -162,6 +164,7 @@ export function Markdown(props: {
 export const StreamdownText: TextMessagePartComponent = ({ text, status }): JSX.Element => (
   <div data-testid="assistant-text" data-streaming={status.type === 'running'}>
     <Markdown
+      reply
       text={text}
       running={status.type === 'running'}
       className="font-serif text-[length:var(--t-size-body)] leading-[var(--t-leading-body)] text-text-primary"

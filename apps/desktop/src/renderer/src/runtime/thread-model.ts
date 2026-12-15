@@ -69,6 +69,8 @@ export interface Turn {
   readonly createdAt: number
   /** A user turn sent from this window and not yet written: its id is still a local one. */
   readonly optimistic?: boolean
+  /** Only a stored row or a user-message event can establish a round, never a settled local echo. */
+  readonly persistedUser?: true
   /**
    * Sent while a question waited, so most likely its typed answer, which is no message
    * (§插话与输入框状态表「等提问」): not drawn until the kernel says what it became — the answer takes
@@ -97,6 +99,8 @@ export interface RunTrack {
 
 export interface ThreadModel {
   readonly turns: readonly Turn[]
+  /** Sticky live gap. A partial first page alone is not a gap: its user may still be paged in. */
+  readonly uncertainFrom?: number
   /** The assistant turn that takes the next delta, or null (a new one starts). */
   readonly draft: string | null
   readonly run: RunTrack
@@ -139,6 +143,7 @@ export function threadFromRows(rows: readonly MessageRowContract[]): ThreadModel
       return {
         id: row.messageId,
         role: row.role,
+        ...(row.role === 'user' ? { persistedUser: true as const } : {}),
         parts,
         status:
           row.status === 'aborted' ? 'aborted' : row.status === 'error' ? 'error' : 'complete',
@@ -241,6 +246,29 @@ export function applyEvent(model: ThreadModel, event: ChatEvent, ctx: ApplyConte
   }
 }
 
+/** A missing user could join the next reply to the preceding round. Never heal it from live events. */
+function missingBoundary(model: ThreadModel): ThreadModel {
+  const start = model.turns.findLastIndex((turn) => turn.persistedUser === true)
+  const uncertainFrom = Math.max(0, start)
+  if (model.uncertainFrom !== undefined && model.uncertainFrom <= uncertainFrom) return model
+  return { ...model, uncertainFrom }
+}
+
+/** Prepend to the live model, following a split round back to its user if the page supplies it. */
+export function prependRows(model: ThreadModel, rows: readonly MessageRowContract[]): ThreadModel {
+  const earlier = threadFromRows(rows).turns
+  const turns = [...earlier, ...model.turns]
+  if (model.uncertainFrom === undefined) return { ...model, turns }
+  const split = model.uncertainFrom === 0 && model.turns[0]?.role === 'assistant'
+  const uncertainFrom = split
+    ? Math.max(
+        0,
+        earlier.findLastIndex((turn) => turn.persistedUser === true),
+      )
+    : earlier.length + model.uncertainFrom
+  return { ...model, turns, uncertainFrom }
+}
+
 function userMessage(
   model: ThreadModel,
   event: Extract<ChatEvent, { type: 'user-message' }>,
@@ -248,29 +276,36 @@ function userMessage(
 ): ThreadModel {
   const known = model.turns.find((turn) => turn.id === event.messageId)
   if (known !== undefined) {
-    // A resend the kernel wrote as the same message (01 spec.md:395): the echo 「重试」 showed goes.
+    // A resend can only name the current round's unique, persistent user. Never match a local id.
+    if (
+      known.persistedUser !== true ||
+      model.turns.findLast((turn) => turn.persistedUser === true) !== known ||
+      model.turns.findLast((turn) => turn.id === event.messageId) !== known
+    )
+      return missingBoundary(model)
+    // The id has established the boundary. Text only removes the extra bubble shown by retry.
     const echo = model.turns.findIndex(
       (turn) => turn.optimistic === true && textOf(turn) === textOf(known),
     )
-    const turns = echo < 0 ? model.turns : model.turns.filter((_, i) => i !== echo)
-    return { ...model, turns }
+    return echo < 0 ? model : { ...model, turns: model.turns.filter((_, i) => i !== echo) }
   }
   if (event.queuedId === null) {
-    // The oldest message this window sent and has not seen written: the mailbox writes sends in
-    // the order they arrived, so this is its id on the Tape.
+    // Keep mailbox order for display, but multiple possible senders cannot prove a boundary.
     const index = model.turns.findIndex((turn) => turn.optimistic === true)
-    if (index < 0) return model
+    const turn = model.turns[index]
+    if (turn === undefined) return missingBoundary(model)
+    const source = index === model.turns.length - 1 ? model : missingBoundary(model)
     const turns = [...model.turns]
-    const turn = turns[index] as Turn
-    turns[index] = { ...shown(turn), id: event.messageId }
-    return { ...model, turns }
+    turns[index] = { ...shown(turn), id: event.messageId, persistedUser: true }
+    return { ...source, turns, draft: null }
   }
   const text = ctx.queuedText(event.queuedId)
-  if (text === undefined) return model
+  if (text === undefined || text === '') return missingBoundary(model)
   // A queued message went in at a batch boundary (after the results, before the next reply), or
   // out with a new message — ahead of the ones this window is still sending, shown at the end.
   const turn: Turn = {
     id: event.messageId,
+    persistedUser: true,
     role: 'user',
     parts: [{ kind: 'text', text }],
     status: 'complete',
