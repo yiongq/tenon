@@ -86,3 +86,28 @@ owner 回复：确认 A 主机后，历史仍能发往未经确认的 B 主机 �
 ## 实施 · 2026-12-16 · PR #157 菜单 Esc
 
 - `49ef9773` 的 Linux CI 在第一次 Esc 后菜单仍可见。`apps/desktop/e2e/model-menu.spec.ts` 的验收 1、2 重开用例始于 `8a876a0a`。此时 `apps/desktop/e2e/helpers/sessions.ts` 的 `holdRoute` 仍暂停选择，`ModelMenu.choose` 尚未收到 `needs-confirm`。高亮行的主机提示由高亮状态控制，Base UI 默认截住 Esc，菜单收不到关闭事件。`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `ModelRowItem` 仅对提示的 `escape-key` 允许继续传播。未改测试。用 Node 模拟高亮行，调用实际的 Base UI `useDismiss`，修前事件停在提示，修后同一次 Esc 触发菜单关闭。相关 Vitest 4 个文件共 191 条、oxfmt、lint 和强制类型检查通过。本地未启动 Electron，待 CI 复验。
+
+## 评审 · 2026-12-16 · 审过 a841e964
+
+评审者：第 2 轮，新上下文，只读，Codex。
+结论：不通过
+突变：0 个（本轮未跑，由 CI 的 mutants 跑）
+
+- [blocker] 提问续跑把本机历史发往未经确认的 B · 证据：本机提问暂停后确认 A 再改为 B，直接回答、审批答复和重启恢复后回答均能绕过预建复核。修复：`packages/kernel/src/loop/mailbox.ts` 的 `openResumed` 与 `prebuild` 共用去向检查，先核对冻结模型，再在会话队列外装配，核对通过才同批写入答复和实际去向。否则保留暂停，通过 `queue-held` 补问。 · 已修 67909ce7
+- [blocker] 排队中的确认授权了点击之后才改出的新端口 · 证据：同主机换端口后原确认仍能写选择并放出队列。修复：`apps/desktop/src/main/model-routes.ts` 的 `registerModelRoutes` 在首次等待前读取厂商设置变更计数，`packages/kernel/src/loop/mailbox.ts` 的 `selectModelTurn` 出队时核对。计数缺失或过期均重问，不写选择、不放行。 · 已修 67909ce7
+- [major] 待发刷新期间发起的旧选择仍能关闭新确认页 · 证据：新确认显示后旧预判仍提交，迟到的成功或失败回包仍关菜单。修复：`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `commit` 和 `choose` 在预判后、提交前和处理任一回包前核对发起视图与待发序号。取消确认返回列表也使先前操作失效。 · 已修 67909ce7
+
+## 实施 · 2026-12-16 · 第 2 轮处置
+
+- 仅收紧和澄清 draft 的接口说明、对 02 的增补与验收 2。主进程接收时的计数只在进程内传递。受去向检查的续跑把装配提前到写答复之前，仍在会话队列外，首次发请求才取 provider。打字回答保留为待发项，确认后继续原提问。卡片答复保持待答，确认后重答。未新增 IPC 字段、持久化或界面。
+- 在 `a841e964` 上先写复现并观察失败。续跑未拦截，排队换端口仍成功，旧选择在预判后多提交一次，迟到的成功、unknown-provider 和 IPC 失败回包关闭确认页。原 needs-confirm 分支通过。补查取消后回到列表时也复现了旧提交。修复后相关 Vitest 17 个文件共 457 条通过，oxfmt、lint、强制类型检查和差异空白检查通过。本地未启动 Electron。
+
+测试改动：apps/desktop/test/model-selection.test.ts · 提问续跑直接回答、审批答复、重启恢复、装配中改址、同主机换端口 · 用本机提问和真实选择路由核对目标零请求、暂停与 Tape 不变、补确认后仅发一次。
+
+测试改动：apps/desktop/test/model-selection.test.ts · 排队中的确认不能授权点击后才改出的端口 · 分别暂停启动恢复与会话出队，核对计数失效时保留队列、重新确认才发往新端口。
+
+测试改动：packages/kernel/test/session/model-choice.test.ts · 预建失败保留确认，成功发送用掉一次，清空会话作废 · 正常确认带主进程计数，补充缺少计数必须重问的断言，原有断言保留。
+
+测试改动：packages/kernel/test/loop/question.test.ts · 续跑复核期间停止不等装配 · 确保等待装配时仍可停止，不写答复或新去向，租约释放后下一条命令能执行。
+
+测试改动：apps/desktop/test/renderer-model-menu-race.test.ts · 待发刷新期间的旧选择不能提交或关闭新确认页 · 控制预判和回包顺序，覆盖提交前、取消后、成功、unknown-provider、needs-confirm 和 IPC 失败，原菜单端到端断言不变。
