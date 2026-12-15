@@ -217,6 +217,7 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 | `--t-fill-brand-quiet` | `#d2ddd8` | bg→A(16) | `#19352d` | text→A(40) | 强调淡底：选中 Chip、引用高亮 |
 | `--t-fill-accent` | `#1d5644` | A→text(12) | `#6b9487` | A→bg(36) | 主按钮实心底 |
 | `--t-fill-accent-hover` | `#1c4d3e` | A→text(24) | `#7ca094` | A→bg(44) | 主按钮 hover / active |
+| `--t-fill-accent-pressed` | `#163c30` | 设计系统导出 | `#92b0a5` | A→bg(54) | 主按钮、发送键按下时，以及助手正文链接悬停时（reply-parts） |
 | `--t-fill-neutral` | `#d9dbd9` | N12 | `#303334` | D12 | 次要按钮 / IconButton 底 |
 | `--t-fill-neutral-hover` | `#d0d2d0` | N16 | `#393c3d` | D16 | 次要按钮 hover |
 | `--t-fill-danger` | `#ab363a` | HSL(358, 52%, 44%) | `#ab363a` | 同 | 破坏性按钮实心底 |

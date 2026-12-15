@@ -41,7 +41,7 @@ export function AssistantMessage(): JSX.Element {
       className="group/msg flex w-full flex-col items-start gap-2"
     >
       <h3 className="sr-only">{t('thread.assistant')}</h3>
-      {/* reply-parts 第 4 步：分组可能把整条消息的步骤画在前一条，空容器不占间距。 */}
+      {/* 分组可能把整条消息的步骤画在前一条，空容器不占间距。 */}
       <div className="reply-parts flex w-full flex-col gap-2 text-text-primary empty:hidden">
         <MessagePrimitive.Parts components={blockRegistry} />
       </div>

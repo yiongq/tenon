@@ -4,29 +4,74 @@ import { useMemo } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
-import type { AnimateOptions, ControlsConfig, StreamdownProps, UrlTransform } from 'streamdown'
+import type {
+  AllowElement,
+  AnimateOptions,
+  ControlsConfig,
+  StreamdownProps,
+  UrlTransform,
+} from 'streamdown'
+import { replyFile } from '@/lib/reply-file'
+import { replyHighlight } from '@/lib/reply-highlight'
+import { ReplyCode } from './ReplyCode'
+import { ReplyFile } from './ReplyFile'
 
-const PLUGINS = { cjk }
 const DISALLOWED_ELEMENTS = ['img']
 // Match main/navigation.ts EXTERNAL_SCHEMES without importing privileged main code.
 const LINK_PROTOCOLS = ['https:', 'http:', 'mailto:']
-const REHYPE_PLUGINS: NonNullable<StreamdownProps['rehypePlugins']> = Object.entries(
-  defaultRehypePlugins,
-).map(([name, plugin]) =>
-  name === 'harden' && Array.isArray(plugin)
-    ? [
-        plugin[0],
-        {
-          allowedImagePrefixes: [],
-          allowDataImages: false,
-          allowedLinkPrefixes: ['*'],
-          allowedProtocols: LINK_PROTOCOLS,
-          imageBlockPolicy: 'remove',
-          linkBlockPolicy: 'text-only',
-        },
-      ]
-    : plugin,
-)
+
+// Walk the sanitized tree while even blocked links still have their <a> ancestor.
+// Leave all other code nodes to Streamdown, including paths nested in formatted links.
+function markReplyFiles(parent: NonNullable<Parameters<AllowElement>[2]>): void {
+  for (const node of parent.children) {
+    if (node.type !== 'element' || node.tagName === 'a' || node.tagName === 'pre') continue
+    if (node.tagName !== 'code') {
+      markReplyFiles(node)
+      continue
+    }
+    const [text] = node.children
+    if (node.children.length !== 1 || text?.type !== 'text') continue
+    const file = replyFile(text.value)
+    if (!file) continue
+    node.tagName = 'reply-file'
+    node.properties = file
+    node.children = []
+  }
+}
+
+function rehypePlugins(reply: boolean): NonNullable<StreamdownProps['rehypePlugins']> {
+  const plugins: NonNullable<StreamdownProps['rehypePlugins']> = []
+  for (const [name, plugin] of Object.entries(defaultRehypePlugins)) {
+    if (name !== 'harden' || !Array.isArray(plugin)) {
+      plugins.push(plugin)
+      continue
+    }
+    if (reply) plugins.push(() => markReplyFiles)
+    plugins.push([
+      plugin[0],
+      {
+        allowedImagePrefixes: [],
+        allowDataImages: false,
+        allowedLinkPrefixes: ['*'],
+        allowedProtocols: LINK_PROTOCOLS,
+        imageBlockPolicy: 'remove',
+        linkBlockPolicy: 'text-only',
+      },
+    ])
+  }
+  return plugins
+}
+
+const PLAIN = { plugins: { cjk }, rehypePlugins: rehypePlugins(false) }
+const REPLY = {
+  plugins: { cjk, code: replyHighlight },
+  components: {
+    pre: ReplyCode,
+    'reply-file': ({ label }: Record<string, unknown>) =>
+      typeof label === 'string' ? <ReplyFile label={label} /> : null,
+  },
+  rehypePlugins: rehypePlugins(true),
+} satisfies StreamdownProps
 
 // Harden adds protocols to a built-in list; this public transform enforces our exact list.
 // Relative hrefs, including GFM footnote anchors, are intentionally dropped too.
@@ -90,16 +135,11 @@ const ANIMATED: AnimateOptions = {
  *   does not flash raw punctuation.
  * - CJK parsing recognises emphasis next to Chinese punctuation and numbers. Images never render
  *   (including raw HTML and blob URLs); only three link schemes survive. CSP is a second defence.
- * - `controls` leaves one control on: the code block's copy button (header row, next to the
- *   language name). It copies through `navigator.clipboard`, the same write seam as the failure
- *   card's 「复制诊断信息」, which main allows to the app's own document only. Streamdown disables the
- *   button while the message is still streaming.
+ * - Replies use ReplyCode with on-demand highlighting and a single-block copy action.
+ *   Thinking keeps Streamdown's own copy button. Both disable copying while streaming.
  * - Code blocks and tables have no height of their own (`codeBlockMaxHeight`, `tableMaxHeight` 0):
  *   they take the room their content needs and only scroll sideways, so there is never a scroll
  *   box inside the thread's own scrolling.
- * - Syntax colours are off on purpose: Streamdown 2.x highlights only through its separate code
- *   plugin, which brings in shiki and its grammars — a heavy dependency for a colour the block does
- *   not need to be readable.
  *
  * TWO MEASURED GOTCHAS:
  * 1. Streamdown DROPS unknown props — a `data-testid` handed to <Streamdown> never reaches
@@ -144,8 +184,7 @@ export function Markdown(props: {
       codeBlockMaxHeight={0}
       tableMaxHeight={0}
       controls={CONTROLS}
-      plugins={PLUGINS}
-      rehypePlugins={REHYPE_PLUGINS}
+      {...(props.reply ? REPLY : PLAIN)}
       disallowedElements={DISALLOWED_ELEMENTS}
       urlTransform={transformUrl}
       lineNumbers={false}

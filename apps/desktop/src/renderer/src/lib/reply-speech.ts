@@ -45,11 +45,27 @@ class Output {
   }
 }
 
+// A bracket in a code span belongs to the label, even when it looks like its end.
+function codeEnd(text: string, from: number, size: number): number {
+  const ticks = /`+/gu
+  ticks.lastIndex = from
+  for (let run = ticks.exec(text); run; run = ticks.exec(text)) {
+    if (run[0].length === size) return run.index
+  }
+  return -1
+}
+
 function closing(text: string, at: number, left: string, right: string): number {
   let depth = 1
   for (let i = at + 1; i < text.length; i++) {
     if (text[i] === '\\') i++
-    else if (text[i] === left) depth++
+    else if (left === '[' && text[i] === '`') {
+      const start = i
+      while (text[i + 1] === '`') i++
+      const size = i - start + 1
+      const end = codeEnd(text, i + 1, size)
+      if (end >= 0) i = end + size - 1
+    } else if (text[i] === left) depth++
     else if (text[i] === right && --depth === 0) return i
   }
   return -1
@@ -128,7 +144,7 @@ function inline(value: string, output: Output, references: Set<string>): void {
       }
     } else {
       const code = token.startsWith('`')
-      const end = value.indexOf(token, from)
+      const end = code ? codeEnd(value, from, token.length) : value.indexOf(token, from)
       const innerWord =
         token[0] === '_' &&
         /[\p{L}\d]/u.test(value[at - 1] ?? '') &&
@@ -137,9 +153,12 @@ function inline(value: string, output: Output, references: Set<string>): void {
         output.append(token)
       } else {
         const inside = value.slice(from, end)
-        if (code)
-          output.append(/^ .* $/u.test(inside) && /\S/u.test(inside) ? inside.slice(1, -1) : inside)
-        else inline(inside, output, references)
+        if (code) {
+          const literal = inside.replaceAll('\n', ' ')
+          output.append(
+            /^ .* $/u.test(literal) && /\S/u.test(literal) ? literal.slice(1, -1) : literal,
+          )
+        } else inline(inside, output, references)
         from = end + token.length
       }
     }
@@ -159,7 +178,7 @@ function tableRow(line: string, width: number, output: Output, references: Set<s
   const row = cells(line)
   for (let i = 0; i < width; i++) {
     if (i) output.append('\t')
-    inline(row[i]?.trim() ?? '', output, references)
+    inline(row[i]?.trim().replaceAll('\\|', '|') ?? '', output, references)
   }
   output.separate('\n')
 }
@@ -167,6 +186,31 @@ function tableRow(line: string, width: number, output: Output, references: Set<s
 const DEFINITION = /^ {0,3}\[([^\]]+)\]:\s+\S+/u
 const FENCE = /^ {0,3}(`{3,}|~{3,})/u
 const LIST = /^\s*(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?/u
+
+// Remove only the enclosing quote markers and the opening fence's indentation.
+// A greater-than sign within the code itself is literal.
+function fencedText(lines: string[], start: number, fence: string, output: Output): number {
+  const opening = lines[start]!
+  const quotes = opening.match(/^(?: {0,3}> ?)+/u)?.[0] ?? ''
+  const depth = quotes.split('>').length - 1
+  const indent = opening.indexOf(fence) - quotes.length
+  const close = new RegExp('^ {0,3}' + fence[0] + '{' + fence.length + ',}\\s*$', 'u')
+  output.separate('\n\n')
+  for (let i = start + 1; i < lines.length; i++) {
+    let line = lines[i]!
+    for (let level = 0; level < depth; level++) {
+      const marker = /^ {0,3}> ?/u.exec(line)
+      if (!marker) return i - 1
+      line = line.slice(marker[0].length)
+    }
+    if (close.test(line)) return i
+    if (i > start + 1) output.append('\n')
+    let offset = 0
+    while (offset < indent && line[offset] === ' ') offset++
+    output.append(line.slice(offset))
+  }
+  return lines.length - 1
+}
 
 function blockText(source: string, output: Output): void {
   const lines = source.split(/\r\n?|\n/u)
@@ -181,13 +225,7 @@ function blockText(source: string, output: Output): void {
     const line = lines[i]!.replace(/^(?: {0,3}> ?)+/u, '')
     const fence = FENCE.exec(line)?.[1]
     if (fence) {
-      output.separate('\n\n')
-      const close = new RegExp('^ {0,3}' + fence[0] + '{' + fence.length + ',}\\s*$', 'u')
-      const start = i + 1
-      while (++i < lines.length && !close.test(lines[i]!)) {
-        if (i > start) output.append('\n')
-        output.append(lines[i]!)
-      }
+      i = fencedText(lines, i, fence, output)
       paragraph = false
       list = false
       continue

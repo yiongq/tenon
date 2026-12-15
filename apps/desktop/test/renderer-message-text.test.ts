@@ -259,3 +259,20 @@ it('reply-parts 验收 11: wrapped destinations and image labels stay hidden, es
     text: 'caption end\n\nreturn "**literal**"\n  + 2\n\na * b & src/a_b.ts:42',
   })
 })
+
+it('reply-parts 验收 11 复现：链接名内的行内代码保留括号，表格里的竖线不带转义符', () => {
+  expect(
+    convertReply(
+      ['[use `]` here](https://hidden.invalid)', '| A | B |\n| - | - |\n| `a\\|b` | `c` |'],
+      262144,
+    ),
+  ).toEqual({ ok: true, text: 'use ] here\n\nA\tB\na|b\tc' })
+})
+
+it('reply-parts 验收 11 复现：引用和缩进围栏只取代码，保留代码自己的空格和后续段落', () => {
+  const source = '>   ```ts\n>   const n = 1  \n>     return n\n>   ```\n\nEnd'
+  expect(convertReply([source], 262144)).toEqual({
+    ok: true,
+    text: 'const n = 1  \n  return n\n\nEnd',
+  })
+})

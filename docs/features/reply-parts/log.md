@@ -98,3 +98,15 @@ owner 回复：全部 · 「reply-parts 改 ready；M7 现在修；第二轮交 
 
 测试改动：apps/desktop/test/session-store.test.ts · answers with every question by its text, and the widget goes once the call has its result · 验收 10 要求同一问题重查也发布 loading、ready，改为核对两次读取状态、问题对象引用不变和最终快照全部内容相同。
 执行授权：2026-12-15 · 「reply-parts 开始实施」 · 对话
+
+## 实施 · 2026-12-15
+
+第 8 步。已核对第 3 步和第 4–7 步合入后的公共文件。线程 `StreamdownText.tsx` → `Markdown` 仅为正文注册 `ReplyCode` 和 `replyHighlight`。在清洗后、链接过滤前识别独立行内路径，跳过链接和整块代码，保留思考详情、CJK、禁图及三种外链确认。代码框共用正文外层缩进，最大宽 736px，保留单框与横滚渐隐。消息根节点、结束卡顺序和两份语言目录已有的键保持不变。NOTICE 补桌面应用的图标来源。
+
+静态渲染对照了长路径、链接内代码、列表、围栏、表格和思考详情。发现链接名内代码含右方括号时整轮文本带出隐藏网址、表格代码多出转义符、引用或缩进围栏混入标记等差异。已补验收 11 复现用例并修正 `lib/reply-speech.ts` → `convertReply`，复查样例的纯文本与显示相符。集成用例见 `apps/desktop/test/renderer-streamdown-text.test.ts` 验收 3、7、8、11。
+
+测试改动：apps/desktop/e2e/ux-foundation.spec.ts · Markdown headings step down from the body · D1 将助手正文从 16px 调为 15px，保留各级标题大小顺序与字重检查。
+测试改动：apps/desktop/e2e/message-craft.spec.ts · user text and age, plain reply copy after completion, and stable layout · D7 要求助手整轮复制可见纯文本，改为逐字核对去掉标记的结果，保留用户原文、时间、流式隐藏与布局检查。
+测试改动：apps/desktop/e2e/text-fit-02-rest.spec.ts · the user timestamp, reply actions and the link dialog fit at 1280x800 · 验收 9 取消助手时间，时间从两处改为仅用户一处，核对完整日期提示、助手两钮的双语名称和无时间，保留外链框测量。
+
+第 8 步格式、lint、typecheck 通过。共享队列锁受沙箱限制，相关单测和构建均未启动。未启动桌面或 Electron e2e。第 9 步补跑并核对打包分块、许可证和实际提交的 CI 结果，补独立评审记录。

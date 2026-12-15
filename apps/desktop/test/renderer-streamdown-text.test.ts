@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
+import { convertReply } from '../src/renderer/src/lib/reply-speech.js'
 // A literal specifier, so that `vitest related` reaches this file; the test project sets no `--jsx`,
 // so the type check does not resolve a .tsx module (as in session-basics-error-views.test.ts).
 // @ts-expect-error TS6142: the module is only rendered, never type-checked from here
@@ -212,3 +213,36 @@ it.each([
     })
   },
 )
+
+it('reply-parts 验收 3、7、8、11: only replies enhance fenced code and standalone paths, preserving link labels and source text', async () => {
+  const path = './src/' + '文'.repeat(200) + '.ts:42'
+  const code = '  const file = "src/example.ts"  '
+  const text = [
+    '**See** `' + path + '` and [**`docs/read.md`**](https://example.invalid/hidden).',
+    '- `a + b`\n- [`src/blocked.ts`](./relative)',
+    '```ts\n' + code + '\n```',
+    '| A | B |\n| - | - |\n| 1 | 2 |',
+  ].join('\n\n')
+  const reply = await render(text)
+  expect(reply.match(/data-reply-file=/g)).toHaveLength(1)
+  expect(reply).toContain(`aria-label="${path}"`)
+  expect(reply).toMatch(/data-streamdown="link"[^>]*>.*?docs\/read\.md.*?<\/button>/)
+  expect(reply).toContain('data-streamdown="inline-code">a + b</code>')
+  expect(reply.match(/data-streamdown="code-block"/g)).toHaveLength(1)
+  expect(reply).toContain('aria-label="查看代码"')
+  expect(reply).toContain('<code>  const file = &quot;src/example.ts&quot;  \n</code>')
+  const thinking = renderToStaticMarkup(
+    createElement(
+      I18nextProvider,
+      { i18n },
+      createElement(Markdown, { text, className: '', running: false, fade: false }),
+    ),
+  )
+  expect(thinking).not.toMatch(/data-reply-file=|aria-label="查看代码"/)
+  expect(thinking).toContain(path)
+  expect(thinking).toContain('data-streamdown="code-block"')
+  expect(convertReply([text], 262144)).toEqual({
+    ok: true,
+    text: `See ${path} and docs/read.md.\n\na + b\nsrc/blocked.ts\n\n${code}\n\nA\tB\n1\t2`,
+  })
+})

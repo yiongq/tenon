@@ -233,7 +233,7 @@ const COPY: Record<Locale, { message: string; justNow: string; copied: string }>
 }
 
 for (const locale of ['en', 'zh-CN'] as const) {
-  test(`a message copies its words and shows its age, a reply's bar waits for the end, and none jumps the layout (${locale})`, async () => {
+  test(`reply-parts 验收 9、11: user text and age, plain reply copy after completion, and stable layout (${locale})`, async () => {
     const copy = COPY[locale]
     const hold = deferred()
     fake = await startFakeAnthropic({
@@ -261,6 +261,9 @@ for (const locale of ['en', 'zh-CN'] as const) {
       const bar = page.getByTestId('assistant-actions')
       await expect(bar).toHaveCount(1)
 
+      await expect(bar.getByRole('button')).toHaveCount(2)
+      await expect(bar.locator('time')).toHaveCount(0)
+
       // The newest message keeps its bar up; the user's waits for the pointer.
       expect(await opacityOf(bar)).toBe('1')
       const userBar = page.getByTestId('user-actions')
@@ -281,9 +284,10 @@ for (const locale of ['en', 'zh-CN'] as const) {
         await userBar.getByRole('button', { name: copy.message }).click()
         await expect.poll(read).toBe('First *question*')
         await expect(userBar.getByTestId('copy-message-status')).toHaveText(copy.copied)
-        // The reply's source text, the markdown the model wrote.
+        // Copy the reply as displayed, without Markdown delimiters.
         await bar.getByRole('button', { name: copy.message }).click()
-        await expect.poll(read).toBe('First **reply** with `code`.')
+        await expect.poll(read).toBe('First reply with code.')
+        await expect(bar.getByTestId('copy-message-status')).toHaveText(copy.copied)
       })
 
       // A second round: the first round's bar goes down to a hidden trigger, back on hover.

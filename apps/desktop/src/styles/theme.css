@@ -324,9 +324,12 @@ html[data-lang='zh'] {
   font-weight: var(--t-weight-semibold);
 }
 
-/* reply-parts 第 4 步：整列先给代码框留 16 / 736，只有文字再内缩一格并限宽。 */
+/* 回复列的左右内距同时确定代码框的起点，只有文字再内缩一格。 */
 .reply-prose {
   padding-inline: calc(4 * var(--t-space-unit));
+}
+.reply-prose > [data-streamdown='code-block'] {
+  max-width: 736px;
 }
 .reply-prose > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) {
   margin-inline-start: var(--t-space-unit);
@@ -450,7 +453,7 @@ html[data-lang='zh'] {
   }
 }
 
-/* 代码块：一个框，头栏一行。
+/* 正文由 ReplyCode 直接画单框，工具放在头栏内。思考详情保留下面的 Streamdown 布局。
    Streamdown 默认给代码块「外框（描边 + 底 + 内边距）里面再套一层带描边的框」，语言标签漂在两层
    之间；压成单框：外框描边与底不变，里层去掉描边、底和圆角，代码贴着外框的内边距起笔。
    头栏（语言名）与复制钮同在一行：复制钮的容器本是浮在头栏右端的 sticky 浮层（-mt-10 是头栏高度
