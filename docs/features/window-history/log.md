@@ -32,3 +32,11 @@
 
 - [major] 迟到续跑的“不放大”要求仍无验收覆盖 · 证据：`docs/features/window-history/spec.md` §一直要成立的规矩、验收 8、9；`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.open` 在待答查询结束后仍会调用续跑，修订后的验收 9 只覆盖消息读回前的切换 · 补测消息已读回、待答查询迟到时再次切走，对比箭头与点行的续跑次数，确保历史导航不增加调用。 · 已修 b4704bc0
 - [major] 停止请求在途时的历史分支仍未验证 · 证据：`docs/features/window-history/spec.md` §访问顺序、验收 7、9；`apps/desktop/src/renderer/src/App.tsx` 的 `App` 在停止返回后才执行旧切换，修订后的验收 7 明确排除了期间另行导航的情形 · 补测等待停止返回期间主动新建，明确旧回调返回后的实际页面、历史位置和续跑次数，验证新增导航没有放大原有缺陷。 · 已修 b4704bc0
+
+## 评审 · 2026-12-15 · 审过 9f17fee3
+
+结论：通过。评审者为另一个只读 Codex 会话，第三轮，也是本 spec 的最后一轮；第二轮两条 major 复核已修。剩一条 major 按最后一轮规则交 owner。
+
+突变：0 个。spec 阶段不跑突变。
+
+- [major] 验收 11 的前进组允许回到已截断的历史目标 · 证据：`docs/features/window-history/spec.md` §访问顺序、§验收标准。乙→甲→后退到乙，等待停止期间主动新建后，甲已从前进段移除，但对照规则仍允许箭头随旧回调回到甲，与箭头只能沿原顺序移动的要求冲突。 · 交 owner，建议：前进组要求留在新对话、后退回乙、前进禁用，点行组保留既有行为作为对照。
