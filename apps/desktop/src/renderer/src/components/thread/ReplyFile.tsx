@@ -193,7 +193,10 @@ export function ReplyFile({ label }: { readonly label: string }) {
           render={<TooltipTrigger />}
           data-reply-file=""
           aria-label={label}
-          className="group/file inline-flex h-(--t-h-control-nested) w-max max-w-full min-w-6 cursor-pointer items-center align-top focus-visible:outline-2 focus-visible:outline-border-focus"
+          className="group/file inline-flex h-(--t-h-control-nested) w-max max-w-full min-w-6 cursor-pointer items-center align-top focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-border-focus"
+          // Blink's 1px hit rectangle can overlap the next line. A path tests the actual
+          // point against this button's full box, including both 2px strips around the face.
+          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)' }}
           onPointerDown={(event) => {
             start.current = { x: event.clientX, y: event.clientY }
             event.preventBaseUIHandler()

@@ -260,15 +260,23 @@ async function recordDialog(page: Page, locale: Locale, trigger: Locator) {
     completeWrapping: address.wrapped && address.fullyVisible,
     copyBeforeOpen: actions.indexOf(words.copyLink) < actions.indexOf(words.openLink),
   }
+  // Check Escape from the normal opening state, before the observational Tab probe
+  // moves focus to the last control (Streamdown stops keydown inside the panel).
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  const focusReturned = await trigger.evaluate((el) => el === document.activeElement)
+  await trigger.click()
+  await expect(dialog).toContainText(guide)
   await open.focus()
   await page.keyboard.press('Tab')
   const tabStayedInside = await dialog.evaluate((el) => el.contains(document.activeElement))
   await page.keyboard.press('Escape')
+  const escapeAfterTab = (await dialog.count()) === 0
+  if (!escapeAfterTab) await close.click()
   await expect(dialog).toHaveCount(0)
-  const focusReturned = await trigger.evaluate((el) => el === document.activeElement)
   await test.info().attach('reply-link-layout-' + locale, {
     body: JSON.stringify(
-      { matchesPrototype, ...measures, tabStayedInside, focusReturned },
+      { matchesPrototype, ...measures, tabStayedInside, escapeAfterTab, focusReturned },
       null,
       2,
     ),

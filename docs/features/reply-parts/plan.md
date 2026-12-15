@@ -29,9 +29,11 @@
 
 ## 交接
 
-2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `b9928b3b`。第四轮窄评审覆盖 `70e839f1` 之后的修复和文档同步，通过。协调者核对的 63 条单测通过。链接包裹图片的相邻空白问题已登记总参考「以后再说」。spec-check 无拦截，评审超三轮的警告交 owner 裁决。
+2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `f85a8257`。按 PR #156 在 `6dbcec52` 的 CI 报告修复，未提交。五份导入浏览器模块的测试移交 Web 项目做类型检查，Node 项目不再载入 DOM、WebWorker 全局类型。强制编译先复现三处 TS2322，改后 `pnpm exec tsc -b --force`、格式和 lint 通过。单测队列锁受沙箱限制，未跑。未启动 Electron。
 
-第 10 步先确认真实窗口授权，再按验收 13、15 现场听音、对照六个画面，验收 7 的中英文外链框差异单列。PR、CI 未核实。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。按实际提交跑非 live e2e，重点看 `reply-actions.spec.ts` 的漏消息、整轮转换、双语操作栏间距，`reply-code.spec.ts` 的嵌套围栏和按需加载，`reply-file.spec.ts` 的首行 1–5px，兼看 `reply-layout.spec.ts`、`message-craft.spec.ts`、`text-fit-02-rest.spec.ts`、`ux-foundation.spec.ts`、`chat-polish-thread.spec.ts`。
+待 CI 重跑 shard 3 的十个失败用例。核对有滚动条时操作栏和代码框仍相对输入框内缩 16px，文件按钮各自命中 576 点，嵌套围栏闭合后才有着色脚本。外链确认框正常打开后仍逐协议断言 Esc 关闭，另开一次记录 Tab 后焦点和 Esc 实况。未改门禁或收集脚本。第四轮审过 `b9928b3b`，本次九份文件的改动触发 review 拦截，超三轮待 owner 裁决。
+
+第 10 步仍需 owner 同意启动真实窗口，按验收 13、15 现场听音、对照六个画面，验收 7 的中英文外链框差异单列。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。
 
 ## Open
 

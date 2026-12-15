@@ -4,10 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
 import { convertReply } from '../src/renderer/src/lib/reply-speech.js'
-// A literal specifier, so that `vitest related` reaches this file; the test project sets no `--jsx`,
-// so the type check does not resolve a .tsx module (as in session-basics-error-views.test.ts).
-// @ts-expect-error TS6142: the module is only rendered, never type-checked from here
-import { Markdown, StreamdownText } from '../src/renderer/src/components/thread/StreamdownText.tsx'
+import { Markdown, StreamdownText } from '../src/renderer/src/components/thread/StreamdownText.js'
 
 let i18n: Awaited<ReturnType<typeof createI18n>>
 

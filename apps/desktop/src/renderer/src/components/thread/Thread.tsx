@@ -66,10 +66,10 @@ function StopOnEscape(): null {
 }
 
 /**
- * The widest the transcript and the composer under it get, and the same for both so a message and the
- * box it answers share their edges. `mx-auto` centres it; the side padding is the parents'.
+ * Measure both columns against the thread, with six space units on each side. Symmetric
+ * gutters keep the centre fixed when a classic scrollbar takes space in the viewport.
  */
-const COLUMN = 'mx-auto w-full max-w-[768px]'
+const COLUMN = 'mx-auto w-[calc(100cqw-12*var(--t-space-unit))] max-w-[min(100%,768px)]'
 
 /**
  * No assistant-ui stylesheet is imported anywhere: every visual is a Tailwind utility whose
@@ -82,7 +82,7 @@ export function Thread(): JSX.Element {
   return (
     <ThreadPrimitive.Root
       data-testid="thread"
-      className="flex h-full flex-col bg-surface-0 text-text-primary"
+      className="@container flex h-full flex-col bg-surface-0 text-text-primary"
     >
       <FollowOnSend />
       <StopOnEscape />
@@ -92,7 +92,7 @@ export function Thread(): JSX.Element {
       <ThreadPrimitive.Viewport
         ref={viewport}
         data-testid="thread-viewport"
-        className="edge-mask-y relative flex-1 overflow-y-auto overflow-x-hidden px-6 pt-8 pb-6"
+        className="edge-mask-y relative flex-1 overflow-y-auto overflow-x-hidden pt-8 pb-6 [scrollbar-gutter:stable_both-edges]"
       >
         {/* 24px between items, 8px within a round. Skip shells whose parts the first step
             already drew, keeping any end card or actions. A summary immediately before prose
@@ -130,7 +130,7 @@ export function Thread(): JSX.Element {
 
       {/* `relative`: the 「回到最新」 button is positioned against this block's top edge, over the
           transcript, and takes no room. */}
-      <div className="relative px-6 pb-6">
+      <div className="relative pb-6">
         <ScrollToLatest viewport={viewport} />
         <div className={COLUMN}>
           <ComposerSlots />

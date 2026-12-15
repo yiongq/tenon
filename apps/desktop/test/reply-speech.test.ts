@@ -1,4 +1,3 @@
-/// <reference lib="dom" />
 import { messageRowSchema, sessionMessages } from '@tenon-app/contracts'
 import type { MessageRowContract } from '@tenon-app/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'

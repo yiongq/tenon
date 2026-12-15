@@ -1,4 +1,3 @@
-/// <reference lib="webworker" />
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { I18nextProvider } from 'react-i18next'
@@ -8,8 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createI18n } from '../src/i18n/create-instance.js'
 import en from '../src/i18n/locales/en/common.json'
 import zh from '../src/i18n/locales/zh-CN/common.json'
-// @ts-expect-error TS6142: the node test project does not compile JSX
-import { ReplyCode } from '../src/renderer/src/components/thread/ReplyCode.tsx'
+import { ReplyCode } from '../src/renderer/src/components/thread/ReplyCode.js'
 import { replyHighlight, withinHighlightLimits } from '../src/renderer/src/lib/reply-highlight.js'
 import { markCode } from '../src/renderer/src/lib/reply-highlight.worker.js'
 import type { HighlightRequest, Mark } from '../src/renderer/src/lib/reply-highlight.worker.js'

@@ -121,16 +121,35 @@ async function checkPalette(frame: Locator): Promise<void> {
   ])
 }
 
-function highlightResources(page: Page) {
-  return page.evaluate(() =>
-    performance
-      .getEntriesByType('resource')
-      .map((r) => r.name)
-      .filter((name) =>
-        /\/(reply-highlight\.worker|typescript|javascript|shellscript|json|python)-[^/]+\.js$/.test(
-          name,
-        ),
+// Electron loads the built renderer via file://, which Resource Timing doesn't list.
+// Enabling Debugger reports already parsed modules, including imports made before this probe.
+async function highlightResources(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    const scripts = new Set<string>()
+    cdp.on('Debugger.scriptParsed', ({ url }) => scripts.add(url))
+    await cdp.send('Debugger.enable')
+    const entry = await page
+      .locator('script[type="module"][src]')
+      .first()
+      .evaluate((el) => el.getAttribute('src')!)
+    expect(scripts.has(new URL(entry, page.url()).href)).toBe(true)
+    return [...scripts].filter((name) =>
+      /\/(reply-highlight\.worker|typescript|javascript|shellscript|json|python)-[^/]+\.js$/.test(
+        name,
       ),
+    )
+  } finally {
+    await cdp.detach()
+  }
+}
+
+async function expectTypeScriptOnly(page: Page) {
+  const loaded = await highlightResources(page)
+  expect(loaded).toContainEqual(expect.stringMatching(/reply-highlight\.worker-/))
+  expect(loaded).toContainEqual(expect.stringMatching(/typescript-/))
+  expect(loaded).not.toContainEqual(
+    expect.stringMatching(/\/(javascript|shellscript|python|json)-/),
   )
 }
 
@@ -160,7 +179,7 @@ test('reply-parts 验收 5、6 复现：引用列表里的流式围栏闭合后�
     hold.resolve()
     await expect(frame).not.toHaveAttribute('data-incomplete', 'true')
     await expect(frame.locator('code span').first()).toBeVisible()
-    expect(await highlightResources(page)).toContainEqual(expect.stringMatching(/typescript-/))
+    await expectTypeScriptOnly(page)
   } finally {
     hold.resolve()
     await app.close()
@@ -197,12 +216,7 @@ test('reply-parts 验收 3、5: one frame, two themes, lazy colours and unchange
     page.on('worker', (worker) => workerStarts.push(worker.url()))
     await checkTheme('dark')
     expect(workerStarts).toEqual([])
-    expect(await highlightResources(page)).toContainEqual(
-      expect.stringMatching(/reply-highlight\.worker-/),
-    )
-    expect(await highlightResources(page)).not.toContainEqual(
-      expect.stringMatching(/\/(javascript|shellscript|python|json)-/),
-    )
+    await expectTypeScriptOnly(page)
   } finally {
     await app.close()
   }
