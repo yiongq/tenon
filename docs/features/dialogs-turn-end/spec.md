@@ -1,6 +1,7 @@
 # 弹框、设置窗口与回合结束卡
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-16 · 「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」 · 对话
 Tier: standard — 会话、设置、消息流和双语显示跨模块，调整可逆。删除只改确认框外观，筛选只看入口名。不改数据、凭据、权限、沙箱、Tape 或提示层。依据 AGENTS.md §Project defaults 和项目补充第 2 条。
 Changes: session-basics §改名、归档、删除（增补）；session-basics §未读、上翻、错误边界（替换：只换消息区的标题排版和按钮次序）；03 §设置弹窗的「连接器」栏（替换：只换左栏排布）；02 §失败卡与结束原因（增补）；presentation-r1 §失败卡（增补）；presentation-r1 §00 的两条（替换：仅设计令牌的取值范围）
 Related: [reply-parts](../reply-parts/spec.md) §对旧规格的替换、§操作栏与朗读，[04](../../architecture/04-sandbox/spec.md) §界面，[02](../../architecture/02-agent-loop/spec.md) §重试与「继续」
