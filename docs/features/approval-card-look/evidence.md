@@ -1,0 +1,33 @@
+# 审批卡外观与自动档提示 · 核对依据
+
+2026-12-15 · 核对 Tenon 原型、导出、已生效的规格和 `8cc87577` 源码。渲染端相对 `apps/desktop/src/renderer/src/`。下列为静态结论，未启动桌面、未读取真实凭据、未做第三方探针。
+
+### E1 · 样式和操作的边界
+
+原型 4.1、4.2、6.1–6.7、7.4 与可点击窗口给出卡间距 8px、圆角 14px、长参数预览 100px 和左右分开的按钮。原型折叠会隐藏整个卡身，旗标只有占位动作。设计系统 [ApprovalCard](../../ux/design-system/components/ApprovalCard/README.md) 明示其按键与范围方案尚未生效。[Button](../../ux/design-system/components/Button/README.md) 已有灰钮、危险按钮与键帽。
+
+什么时候重核：owner 批准折叠态或更新上述画面、组件导出时。
+
+### E2 · 当前卡的事实与键位
+
+`components/composer/ComposerSlots.tsx` → `CardSlot` 按请求换卡，按半窗限制高度。`components/thread/ApprovalCard.tsx` → `ApprovalCard`、`ObjectLine` 分别渲染说明、完整对象、改动与按钮。`lib/approval-card.ts` → `keyAnswer`、`keyHints`、`defaultButton` 区分卡本身、允许钮和其他控件。`lib/approval-keys.ts` → `scopeKey` 有五种期限，`APPROVAL_CLICK_GUARD_MS` 为 400。危险与否只看可逆性。见 [02 §最小审批卡](../../architecture/02-agent-loop/spec.md#最小审批卡)。
+
+什么时候重核：这些函数、审批契约、键位或期限规则变化时。
+
+### E3 · 原因、后果与预览各有来源
+
+`lib/approval-card.ts` → `titleKey`、`whyKey`、`undoKey`、`changeView` 分别选标题、原因、后果和改动。检查失败不推出撤不回，命令说明还看主任务整树快照。连接器参数默认展开，写与改默认收起。`components/ui/clamped-pre.tsx` → `ClampedPre` 已按实际溢出控制渐隐。见 03「连接器卡」、04「界面」、05「硬链接、保护名单与选文件夹」、06「界面」和 command-undo-copy「对 presentation-r1 §审批卡 的替换」。
+
+什么时候重核：原因分类、保护名单、快照覆盖、命令后果或连接器身份来源变化时。
+
+### E4 · 等待与降档
+
+`components/thread/StepGroup.tsx` → `GroupLine`、`components/thread/StepRow.tsx` → `ToolStepRow` 分别负责组行与单步。原型 7.5–7.6 只示范了连续拦截。06「熔断」「界面」另含整轮累计和子任务情形。`lib/approval-mode.ts` → `downgradeOf` 依赖自动转手动的前后事实和结束原因，`components/composer/ComposerBanner.tsx` → `DowngradeLine` 在输入框上方，`runtime/session-store.ts` → `SessionStore.dismissDowngrade` 清除本次提示。
+
+什么时候重核：审批档、熔断计数、重开恢复、关闭逻辑或步骤组设计变更时。
+
+### E5 · 尚缺同状态画面的部分
+
+原型 6.1、6.3、6.5、6.7、7.4、7.5 与调研中的应用画面未能逐一匹配。已有分支和 `apps/desktop/e2e/` 下的 `approval.spec.ts`、`sandbox.spec.ts`、`write-card.spec.ts`、`approval-mode.spec.ts` 可供设计复核用例，不能据此判定界面验收通过。
+
+什么时候重核：统一走查取得隔离假数据下的同状态画面时。
