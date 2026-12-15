@@ -153,9 +153,14 @@ export function App(): JSX.Element {
    * Every way out of the session on screen: through the leave dialog when its Run is in progress
    * (as main says — `run.state`, never assistant-ui's `running`), at once when it is paused or idle.
    */
-  const leave = useCallback((move: () => void) => {
-    if (runStateOf(current.current).running) setLeaving(() => move)
-    else move()
+  const leave = useCallback((move: (id: number) => void) => {
+    // A later choice wins even while chat.stop is pending, before the first tail read.
+    const id = (moves.current += 1)
+    if (runStateOf(current.current).running) {
+      setLeaving(() => () => {
+        if (id === moves.current) move(id)
+      })
+    } else move(id)
   }, [])
 
   const startFresh = useCallback(() => leave(() => show(freshConversation())), [leave, show])
@@ -175,10 +180,7 @@ export function App(): JSX.Element {
    */
   const openById = useCallback(
     (sessionId: string, again: boolean) =>
-      leave(() => {
-        // Taken now, while its tail is read: a New Chat or another 「回去」 in the meantime wins,
-        // and this one neither shows nor resumes (§离开会话 第 1、4 条).
-        const move = (moves.current += 1)
+      leave((move) => {
         void invokeRoute(window.tenon, sessionMessages, { sessionId, limit: RESTORE_LIMIT }).then(
           (result) => {
             if (move !== moves.current) return
@@ -325,6 +327,8 @@ export function App(): JSX.Element {
    * on. The user is looking at it again, so an unread mark on it (a Run ended behind the page) is read.
    */
   const closePage = useCallback(() => {
+    // Returning to this session supersedes a pending switch without starting a new read.
+    moves.current += 1
     setPageOpen(false)
     applyUnread({ type: 'opened', sessionId: current.current })
   }, [applyUnread])
@@ -337,6 +341,10 @@ export function App(): JSX.Element {
       } else if (step === 'switch') {
         arriving.current = { sessionId, by }
         switchTo(sessionId)
+      } else {
+        // Reselecting the current sidebar row cancels an earlier choice without reopening it.
+        moves.current += 1
+        arriving.current = null
       }
     },
     [switchTo, closePage],

@@ -1332,3 +1332,23 @@ plan 的 Open 里另有两条不是待办、是写法上的教训，不进「以
 |---|---|---|---|
 | 1 | minor | AGENTS.md 新加的那条比教训宽：先写测试时模块还没有，变量路径的动态导入是故意的，现有测试里也还有 | 改：限定成「被测模块写出来之后改成静态导入」 |
 | 2 | 建议 | log 里写的「探针 P2、P3」在 evidence.md 里不是节名 | 更正：是「探针」一节下面的「P2 · …」「P3 · …」两小节 |
+
+## 修复 · 2026-12-16 · 会话切换时的迟到答复
+
+恢复「对 02 的增补」中「离开会话」和验收 8。基线 `8cc87577` 上两个复现用例均失败。
+
+- `复现：session-basics 验收 8 · 离开会话后迟到的待答查询不能续跑旧会话`（`apps/desktop/test/session-store.test.ts`）。切到乙后，甲的待答查询返回，原来会再对甲发一次 `approval.resume`。`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.open` 在续跑前核对当前订阅，解除订阅的甲不再续跑，同一个会话在 StrictMode 下重新挂载仍只续跑一次。
+- `复现：session-basics 验收 8 · 离开会话等待停止时新建对话，迟到的停止答复不能打开旧目标`（`apps/desktop/test/session-basics-switch.test.ts`）。原来停止答复返回后，旧目标覆盖了新对话。`apps/desktop/src/renderer/src/App.tsx` 的 `App` 在发起切换时就记录序号，停止和读取消息返回时都核对。新建、点另一行、从全部会话点回当前行（验收 20）均可使旧切换失效。
+
+本地复测两个用例通过，另覆盖读消息时新建对话。没有改旧断言、续跑条件、授权或 IPC。
+
+复核时补测了「全部会话」的「返回」和 Esc 共用的回调。修前同样会被旧目标覆盖，现由 `App` 的 `closePage` 统一使旧切换失效。四个相关文件共 136 例通过。另有一种先后次序发生在甲仍在屏幕上、乙的消息尚未读回时，按既有问题记入总参考「以后再说」。
+
+## 评审 · 2026-12-16 · 审过 edcedc52
+
+结论：不通过（新上下文，只读，Codex）。真实 React 生产模式与模拟 IPC 复现两条问题。
+
+突变：0 个（本轮不跑，由 CI 的 mutants 跑）。
+
+- [major] 乙完成布局后、甲的普通 effect 清理前，甲的待答查询返回仍会触发续跑。 `apps/desktop/src/renderer/src/runtime/ChatProvider.tsx` 的 `ChatProvider` 改在布局阶段解除旧订阅，复测仅乙续跑一次，保留 StrictMode 断言。处置：已修 c209707f。
+- [major] 等待停止答复时点侧栏当前行甲，旧目标乙仍会打开并续跑。 `apps/desktop/src/renderer/src/App.tsx` 的 `App` 在点当前行时使旧切换失效，复测留在甲，不重载、不续跑。处置：已修 c209707f。

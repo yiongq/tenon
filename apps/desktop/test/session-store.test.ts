@@ -1238,6 +1238,40 @@ describe('reads that answer out of order', () => {
 })
 
 describe('opening a session', () => {
+  it('复现：session-basics 验收 8 · 离开会话后迟到的待答查询不能续跑旧会话', async () => {
+    const fake = fakeBridge()
+    const current = Promise.withResolvers<null>()
+    fake.handle(approvalCurrent, ({ sessionId }) =>
+      sessionId === SESSION ? current.promise : null,
+    )
+    fake.handle(approvalList, () => [{ sessionId: SESSION, waitKind: 'resume' as const }])
+    const rows = [row('u1', 'user', 'first', 1)]
+    fake.handle(sessionMessages, () => rows)
+    const first = new SessionStore(SESSION, fake.bridge, rows)
+    const detach = first.attach()
+    const opening = first.open({ resume: true })
+    await settle()
+    expect(first.getSnapshot()).toMatchObject({ pendingRead: 'loading', resumable: true })
+    detach()
+
+    const next = new SessionStore(OTHER, fake.bridge, [])
+    // StrictMode immediately reattaches the same store. This opening still resumes once.
+    const unmount = next.attach()
+    const switching = next.open({ resume: true })
+    unmount()
+    const leave = next.attach()
+    try {
+      await Promise.all([switching, next.open({ resume: true })])
+      const shown = next.getSnapshot()
+      current.resolve(null)
+      await opening
+      expect(fake.calls(approvalResume)).toEqual([{ sessionId: OTHER }])
+      expect(next.getSnapshot()).toBe(shown)
+    } finally {
+      leave()
+    }
+  })
+
   it('opens once per store: a second open, even a concurrent one, reads and resumes nothing', async () => {
     // §离开会话 第 4 条: exactly one `approval.resume` — React's StrictMode runs the effect twice.
     const fake = fakeBridge()
