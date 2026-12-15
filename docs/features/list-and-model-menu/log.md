@@ -49,3 +49,13 @@
 - 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
 - 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
 - 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。
+
+## 实施 · 2026-12-16 · 第 3、4 步
+
+- `SessionsPage` 分标题与操作两行，页签改为下划线，搜索行独立保留，框内清除后回焦当前模式的搜索钮。`SessionsPageRow` 对齐 768px 内容列、52px 行高、行间线和两侧各 10px 外延，去掉列表行的当前页标记。保留行菜单调用。
+- `SessionsSelectBar` 与行共用 `SessionCheck`。表头原生三态，行保留单个复选目标及未读描述，批量删除图标改为中性色。未改确认框、批量范围、请求和持久化。
+- `apps/desktop/e2e/list-and-model-menu.spec.ts` 覆盖验收 1–8 的页头与行测量、外壳联验、焦点、勾选和筛选、两种搜索截图、模拟部分删除失败和两页签读取失败重试。`apps/desktop/e2e/session-basics-page.spec.ts` 复用并加强任务、草稿、焦点、逐层 Esc、批量动作和迟到答复检查。
+- 测试改动：apps/desktop/e2e/session-basics-page.spec.ts · session-basics 验收 20、24 · 全部会话页打开时用「查看全部」的唯一当前页标记、后台首条消息和返回后的会话核对未切换，保留停止任务调用次数。其余相关用例补验收号或焦点断言。
+- 构建、格式、lint、强制类型检查通过。相关单测 13 个文件 155 项通过，涵盖 session-basics 的 page、page-flow、pages、select、focus、menu、copy-page、boxes、list-ops、unread，以及 renderer-row-click-focus、renderer-composer-focus 和 theme-css。Playwright 在上述两文件收集 23 项，未在本机启动 Electron，实际结果与截图交 CI。
+- PR #162 的 `ecd2bd59` 上 spec-check 和 draft-ok 失败，E2E 跳过。本地 spec-check 提示既有评审处置、评审后变更和本轮未提交实现待审。协调者合入外壳后联验、提交并安排正式评审。第 5 步和验收 9–14 下一轮，未改规格状态。
+- 本地 spec-check 共 87 条阻断，全部来自 review，其中 18 条对应本轮 6 个未提交文件在三份旧评审后的变更。另有 21 条警告，包括同一 PR 已有四条规格评审记录，超轮次待 owner 裁决。新上下文只读预审核对了 6 个文件的哈希及验收 1–8 用例，未发现新增阻断或重大问题。未跑突变，预审不替代最终提交评审。

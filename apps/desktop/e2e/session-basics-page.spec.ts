@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ElectronApplication } from '@playwright/test'
+import type { ElectronApplication, Page } from '@playwright/test'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { FIXTURE } from '../test/support/session-list-fixture.js'
@@ -78,6 +78,15 @@ function dedicatedFolder(folderOfHome: string, key: FixtureKey): string {
 async function followsHome(app: ElectronApplication, wanted: string): Promise<boolean> {
   const actual = await app.evaluate(({ app: electron }) => electron.getPath('home'))
   return actual === wanted
+}
+
+// The sidebar marks the page. The message under it identifies the actual session.
+async function expectPageOverCurrent(page: Page): Promise<void> {
+  await expect(pageOf(page)).toBeVisible()
+  await expect(page.getByTestId('sidebar-view-all')).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('[aria-current="page"]')).toHaveCount(1)
+  expect(await currentKeys(page)).toEqual([])
+  await expect(page.getByTestId('user-text').first()).toHaveText(FIXTURE.CUR.firstText)
 }
 
 test('session-basics 验收 20: the all-sessions page lists rows with times and dots, switches and returns to the open session', async () => {
@@ -184,7 +193,7 @@ test('session-basics 验收 20: the all-sessions page lists rows with times and 
   }
 })
 
-test('session-basics 验收 20: with a task running the page asks before a row of another session or 「新对话」 moves the window, and the open session’s own row only returns to it', async () => {
+test('list-and-model-menu 验收 4 · session-basics 验收 20: with a task running the page asks before a row of another session or 「新对话」 moves the window, and the open session’s own row only returns to it', async () => {
   const hold = deferred()
   fake = await startFakeAnthropic({ replies: [heldReply('还在写', hold.promise, '，写完了。')] })
   const userData = freshProfile('page-leave')
@@ -213,8 +222,10 @@ test('session-basics 验收 20: with a task running the page asks before a row o
     await expect(leave).toBeVisible()
     await leave.getByTestId('leave-stay').click()
     await expect(leave).toBeHidden()
-    expect(await currentKeys(page)).toEqual(['CUR'])
+    await expectPageOverCurrent(page)
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
+
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
 
     // The page's own 「新对话」 asks the same.
     await openAllSessions(page)
@@ -222,7 +233,7 @@ test('session-basics 验收 20: with a task running the page asks before a row o
     await expect(leave).toBeVisible()
     await leave.getByTestId('leave-stay').click()
     await expect(leave).toBeHidden()
-    expect(await currentKeys(page)).toEqual(['CUR'])
+    await expectPageOverCurrent(page)
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
 
@@ -338,7 +349,7 @@ test('session-basics 验收 26: a Run that ended behind the page is read once �
   }
 })
 
-test('session-basics 验收 20: a session the sidebar does not list, switched to from the page, leaves the focus on 「查看全部」', async () => {
+test('list-and-model-menu 验收 4 · session-basics 验收 20: a session the sidebar does not list, switched to from the page, leaves the focus on 「查看全部」', async () => {
   const userData = freshProfile('page-focus')
   const { app, page } = await launchSessions(userData)
   try {
@@ -386,7 +397,7 @@ test('session-basics 验收 20: with the page open, what is done on a row of the
   }
 })
 
-test('session-basics 验收 20: the page has a way out: 「返回」 and Esc go back to the open session, its draft kept, Esc taking search and select mode first', async () => {
+test('list-and-model-menu 验收 4、8 · session-basics 验收 20: the page has a way out: 「返回」 and Esc go back to the open session, its draft kept, Esc taking search and select mode first', async () => {
   const userData = freshProfile('page-exit')
   const { app, page } = await launchSessions(userData)
   try {
@@ -456,6 +467,7 @@ test('session-basics 验收 20: the page has a way out: 「返回」 and Esc go 
     await expect(page.getByTestId('sessions-select-bar')).toBeHidden()
     await expect(pageOf(page)).toBeVisible()
 
+    await expect(toggle).toBeFocused()
     // Nothing left to put away: the page closes, and the draft is still there.
     await page.keyboard.press('Escape')
     await expect(pageOf(page)).toBeHidden()
@@ -466,7 +478,7 @@ test('session-basics 验收 20: the page has a way out: 「返回」 and Esc go 
   }
 })
 
-test('session-basics 验收 20: a tooltip on a batch button takes the Esc: it closes, select mode and the page stay', async () => {
+test('list-and-model-menu 验收 8 · session-basics 验收 20: a tooltip on a batch button takes the Esc: it closes, select mode and the page stay', async () => {
   const userData = freshProfile('page-tooltip-esc')
   const { app, page } = await launchSessions(userData)
   try {
@@ -502,7 +514,7 @@ test('session-basics 验收 20: a tooltip on a batch button takes the Esc: it cl
   }
 })
 
-test('session-basics 验收 22: both empty tabs say so on screen and hide Select', async () => {
+test('list-and-model-menu 验收 6、8 · session-basics 验收 22: both empty tabs say so on screen and hide Select', async () => {
   const userData = freshProfile('page-empty')
   const { app, page } = await launchSessions(userData)
   try {
@@ -540,6 +552,7 @@ test('session-basics 验收 22: both empty tabs say so on screen and hide Select
     await expect(page.getByTestId('sessions-select-count')).toHaveText('10 项已选')
     await batchButton(page, 'archive').click()
     await expect(empty).toHaveText('还没有对话')
+    await expect(pageOf(page)).toBeFocused()
     await expect(select).toHaveCount(0)
     await expect(page.getByTestId('sidebar-group')).toHaveCount(0)
     await expect(page.getByTestId('sidebar-chats-empty')).toHaveCount(0)
@@ -614,6 +627,7 @@ test('session-basics 验收 23: search filters the current tab by title without 
     await expect(input).toBeHidden()
     await expect.poll(() => pageKeys(page)).toEqual(ACTIVE_ORDER)
 
+    await expect(toggle).toBeFocused()
     // Esc does the same from inside the box.
     await toggle.click()
     await input.fill('周报')
@@ -628,7 +642,7 @@ test('session-basics 验收 23: search filters the current tab by title without 
   }
 })
 
-test('session-basics 验收 24: select mode checks rows, has a tri-state header and sets batch actions', async () => {
+test('list-and-model-menu 验收 5、6 · session-basics 验收 24: select mode checks rows, has a tri-state header and sets batch actions', async () => {
   const userData = freshProfile('page-select')
   const { app, page } = await launchSessions(userData)
   try {
@@ -660,7 +674,7 @@ test('session-basics 验收 24: select mode checks rows, has a tri-state header 
     await pageRow(page, 'UNR').click()
     await expect(count).toHaveText('1 项已选')
     expect(await pickedKeys(page)).toEqual(['UNR'])
-    expect(await currentKeys(page)).toEqual(['CUR'])
+    await expectPageOverCurrent(page)
     await expect(pageOf(page)).toBeVisible()
     expect(await checkState(all)).toBe('mixed')
     expect((await batchActions(page)).map((button) => button.enabled)).toEqual([
@@ -698,6 +712,7 @@ test('session-basics 验收 24: select mode checks rows, has a tri-state header 
     // The × leaves it too; 「已归档」 has its own buttons, and ARCH ticked makes them pressable.
     await page.getByTestId('sessions-select-exit').click()
     await expect(bar).toBeHidden()
+    await expect(toggle).toBeFocused()
     await openTab(page, 'archived')
     await toggle.click()
     expect(await batchActions(page)).toEqual([
@@ -887,7 +902,7 @@ test('session-basics 验收 10: single keys on a row of the page act outside sel
   }
 })
 
-test('session-basics 验收 25: batch delete confirms N sessions, deletes them in one request and keeps the folder', async () => {
+test('list-and-model-menu 验收 7 · session-basics 验收 25: batch delete confirms N sessions, deletes them in one request and keeps the folder', async () => {
   home = makeFolderTree('page-delete-home', {})
   const userData = freshProfile('page-delete')
   let launched = await launchSessions(userData, { env: { HOME: home.real } })
@@ -954,7 +969,7 @@ test('session-basics 验收 25: batch delete confirms N sessions, deletes them i
   }
 })
 
-test('session-basics 验收 25: a batch delete answered after the user closed its box leaves the focus where the user is', async () => {
+test('list-and-model-menu 验收 7 · session-basics 验收 25: a batch delete answered after the user closed its box leaves the focus where the user is', async () => {
   const userData = freshProfile('page-delete-late')
   const { app, page } = await launchSessions(userData)
   try {
