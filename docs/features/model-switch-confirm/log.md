@@ -82,3 +82,7 @@ owner 回复：确认 A 主机后，历史仍能发往未经确认的 B 主机 �
 
 - 收尾自查。oxfmt、lint、强制类型检查和 `git diff --check` 通过。spec-check 的 21 条拦截均属 review，第一轮结论不通过 1 条、待回填修复提交号 3 条、审后提交及本轮工作树改动 17 条。另有 15 条提醒。未提交、未推送。
 - 补记：上文第一轮评审三条处置里的「已修，待协调者提交」都指提交 `8a876a0a`（专用目录复现补验收号、菜单 needs-confirm 分支的 e2e、装配期间改址复核）。
+
+## 实施 · 2026-12-16 · PR #157 菜单 Esc
+
+- `49ef9773` 的 Linux CI 在第一次 Esc 后菜单仍可见。`apps/desktop/e2e/model-menu.spec.ts` 的验收 1、2 重开用例始于 `8a876a0a`。此时 `apps/desktop/e2e/helpers/sessions.ts` 的 `holdRoute` 仍暂停选择，`ModelMenu.choose` 尚未收到 `needs-confirm`。高亮行的主机提示由高亮状态控制，Base UI 默认截住 Esc，菜单收不到关闭事件。`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `ModelRowItem` 仅对提示的 `escape-key` 允许继续传播。未改测试。用 Node 模拟高亮行，调用实际的 Base UI `useDismiss`，修前事件停在提示，修后同一次 Esc 触发菜单关闭。相关 Vitest 4 个文件共 191 条、oxfmt、lint 和强制类型检查通过。本地未启动 Electron，待 CI 复验。

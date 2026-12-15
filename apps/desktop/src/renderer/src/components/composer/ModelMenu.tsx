@@ -92,7 +92,13 @@ function ModelRowItem({
         {...props}
         aria-describedby={descriptionId}
         render={(itemProps, state) => (
-          <Tooltip open={state.highlighted}>
+          <Tooltip
+            open={state.highlighted}
+            onOpenChange={(_, details) => {
+              // The hint follows the highlight. Let the menu handle Esc even while a pick is pending.
+              if (details.reason === 'escape-key') details.allowPropagation()
+            }}
+          >
             <TooltipTrigger render={<div {...itemProps} aria-describedby={descriptionId} />} />
             {/* The highlighted row already anchors this hint. Its decorative arrow otherwise
                 extends 5px below the popup's scroll box, despite the text fitting on one line. */}
