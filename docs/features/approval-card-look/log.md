@@ -14,3 +14,13 @@
 - [blocker] 新审批标题违反另一份已冻结规格的逐字约束 · 证据：`docs/features/command-undo-copy/spec.md` §一直要成立的规矩要求审批标题及①②③与改动前逐字相同；`docs/features/approval-card-look/spec.md` §对 02 §最小审批卡的替换与增补修改了普通标题，但页头只列 `Related`，旧稿也没有对应回链 · 补齐双向替换声明，仅放宽可拆分的呈现条款，保留原有权限语义。 · 已修 8363f709
 - [major] 重跑命令与沙箱不可用的授权期限缺少对照验收 · 证据：`docs/features/approval-card-look/spec.md` §对象和说明、验收 4；`docs/architecture/04-sandbox/spec.md` §不变量第 18 条允许沙箱不可用时复用同条件下的会话授权，实际调用 `grants.ts` 的 `answerScope` 得到 `elevated → once`、普通 `command + unavailable → session` · 分开写明两种卡的风险句和期限，分别断言按钮文字与真实授权范围。 · 已修 8363f709
 - [major] heavy 验收矩阵遗漏单元测试门禁 · 证据：`docs/features/approval-card-look/plan.md` §验收矩阵将验收 4、6、8–11、13 全列为 `test:e2e`，但 `spec.md` §验收标准明确引用渲染端单测，尤其验收 10 的不可逆连接器组合只能通过构造渲染输入验证 · 补列对应的 `test` 门禁和用例名，区分可由 CI 重放的单元突变与手跑桌面突变。 · 已修 8363f709
+
+## 评审 · 2026-12-15 · 审过 adf34bcb
+
+结论：不通过。评审者为另一个只读的 Codex 会话，第二轮。
+
+突变：0 个。spec 阶段不跑突变
+
+发现：
+
+- [blocker] 长命令重新判定换卡后，新增风险警告可能留在视口外 · 证据：`docs/features/approval-card-look/spec.md` §外壳与折叠、§命令风险与期限、验收 11；`ComposerSlots.tsx` 的 `CardSlot` 只给内层卡设置请求键，外层滚动容器复用，长命令滚到底后若重判为沙箱不可用，新卡顶部的警告可能不可见，400ms 后仍可批准 · 要求换请求时滚动位置归顶，补测旧卡滚到底、重判新增警告、换卡后警告可见且防误点重新生效。 · 已修 ce664002
