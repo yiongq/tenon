@@ -4,7 +4,7 @@
 
 - **分层**按 §8.5 定的语义层：surface / text / border / fill / alpha / radius / h-control / weight / ease / dur / z，亮暗两套，壳层背景独立一层。`space` / `type` / `role` 三层是本文在 §8.5 之外自己加的（间距单位、字号行高、别名层），§8.5 没列，也没禁。
 - **键名**用 `--t-` 前缀、kebab-case；层名与层内的一部分档位名沿用 §8.5 允许保留的那套语义分层——§8.5 的原话是「键名可进，**值不进**」，键名稳定正是换装只改一处的前提。
-- **值**全部是 Tenon 自己的。颜色：种子是下面三个临时皮肤色（2026-10-15 起；此前取 §8.1 借来的赤陶奶油，那三个值不再生效，§8.1 的表是历史记录），其余每一个颜色值都由下面四条派生规则算出来，算式写在表里。字族与两档字号：§8.1 与 [spec 的「国际化」一节](../architecture/00-foundation/spec.md)的原值。几何与节奏（radius、h-control、dur、z、weight、alpha 不透明度、字号倍率）：§8.1 只给了 4px 单位和两档圆角，其余是本文按写明的算式自己推的，各表里注明。这句只说本表；目标值看 [design-system](design-system/README.md)。
+- **值**全部是 Tenon 自己的。颜色：种子是下面三个临时皮肤色（2026-10-15 起；此前取 §8.1 借来的赤陶奶油，那三个值不再生效，§8.1 的表是历史记录），派生色按下面四条规则计算。直接采用设计系统导出值的，算式列注明来源。字族与两档字号：§8.1 与 [spec 的「国际化」一节](../architecture/00-foundation/spec.md)的原值。几何与节奏（radius、h-control、dur、z、weight、alpha 不透明度、字号倍率）：§8.1 只给了 4px 单位和两档圆角，其余是本文按写明的算式自己推的，各表里注明。这句只说本表；目标值看 [design-system](design-system/README.md)。
 - **暗色是暂定反相**，§8.3 定稿时整套重算，见末尾「怎么换装」。2026-10-15 换种子时暗色里有几档按对比度挪了步长，记在那一节。
 
 ## 种子与派生规则
@@ -58,8 +58,8 @@ L   20 #f6f7f5  40 #f8f9f8  70 #fcfcfb        B  20 #111415  40 #0d0f10
 
 | 键 | 值 | 算式 | 用在哪 |
 |---|---|---|---|
-| `--t-h-control-inline` | `20px` | leading-ui ＋ 0 | 嵌在文本行里的小钮，与界面行高齐平不撑行（消息动作条，阶段 2） |
-| `--t-h-control-nested` | `24px` | leading-micro ＋ 2×4 | 控件内部再嵌的控件 |
+| `--t-h-control-inline` | `20px` | leading-ui ＋ 0 | 行内文件小块的可见高度 |
+| `--t-h-control-nested` | `24px` | leading-micro ＋ 2×4 | 控件内部再嵌的控件、行内文件按钮、助手操作栏和代码工具按钮 |
 | `--t-h-control-compact` | `28px` | leading-ui-sm ＋ 2×4 | 侧栏行、Menu item、Chip |
 | `--t-h-control` | `36px` | leading-ui ＋ 2×8 | 默认 Button / IconButton |
 | `--t-h-control-lg` | `44px` | leading-body ＋ 2×8 | Composer 发送键、主按钮 |
@@ -70,7 +70,11 @@ L   20 #f6f7f5  40 #f8f9f8  70 #fcfcfb        B  20 #111415  40 #0d0f10
 |---|---|
 | `--t-space-unit` | `4px`（§8.1 原值） |
 
-所有间距是它的整数倍，不另立 `--t-space-1..n`——Tailwind 的 `--spacing` 接这一个值就能生成整条 `p-*` / `gap-*` 梯级（见下文）。
+Tailwind 的 `--spacing` 接 `--t-space-unit`，生成 `p-*` / `gap-*` 梯级。助手正文另有随字号缩放的局部段距，见下表。
+
+| 作用域 | 键 | 值 | 用在哪 |
+|---|---|---|---|
+| `.reply-prose` | `--t-space-paragraph` | `0.75em` | 非末项的顶层段落下边距（`.reply-prose > p:not(:last-child)`） |
 
 ### type
 
@@ -90,17 +94,24 @@ L   20 #f6f7f5  40 #f8f9f8  70 #fcfcfb        B  20 #111415  40 #0d0f10
 >
 > 打包发布时需要随应用附上每款字体的 OFL 1.1 全文（OFL 要求字体的每份拷贝都附许可证；woff2 里只有许可证 URL，name 表 ID 14，没有 ID 13 的正文），版权行用 `NOTICE` 列出的、取自字体文件的那一行，不照搬 fontsource 包的 `LICENSE`；现在没有打包流程，所以这件事记在 `NOTICE`，不在代码里。
 
-字号与行高。`ui`（14 / 20）与 `body`（16 / 28）是 spec 的原值——`zh-CN` 下「谁在说话」靠这两档的排版差异承担；其余按 `body` 的倍率推——倍率是本文挑的，spec 只给了 14 / 20 与 16 / 28 两档；行高一律取 ≥ 字号 1.3 倍的最小 4 倍数（`body` 例外，正文有意更松）。
+全局字号与行高。`ui`（14 / 20）与 `body`（16 / 28）是 spec 的原值——`zh-CN` 下「谁在说话」靠这两档的排版差异承担；其余按 `body` 的倍率推——倍率是本文挑的，spec 只给了 14 / 20 与 16 / 28 两档；行高一律取 ≥ 字号 1.3 倍的最小 4 倍数（`body` 例外，正文有意更松）。
 
 | 键 | 字号 | 行高键 | 行高 | 算式 | 用在哪 |
 |---|---|---|---|---|---|
 | `--t-size-micro` | `12px` | `--t-leading-micro` | `16px` | body × 0.75 | 相对时间、角标 |
 | `--t-size-ui-sm` | `13px` | `--t-leading-ui-sm` | `20px` | body × 0.8125 | 行内代码、次级界面文字 |
 | `--t-size-ui` | `14px` | `--t-leading-ui` | `20px` | spec 原值 | 界面基准 |
-| `--t-size-body` | `16px` | `--t-leading-body` | `28px` | spec 原值 | 助手正文（衬线） |
+| `--t-size-body` | `16px` | `--t-leading-body` | `28px` | spec 原值 | 全局正文档，用户气泡沿用此档 |
 | `--t-size-h3` | `18px` | `--t-leading-h3` | `28px` | body × 1.125 | 正文子节标题 |
 | `--t-size-h2` | `20px` | `--t-leading-h2` | `28px` | body × 1.25 | 正文节标题 |
 | `--t-size-h1` | `24px` | `--t-leading-h1` | `32px` | body × 1.5 | 正文章标题 |
+
+助手正文在 `apps/desktop/src/styles/tokens.css` 局部覆盖正文档，字族仍用 `--t-font-serif`。用户气泡和思考详情不套用这组覆盖。文件按钮高 `--t-h-control-nested`，英文中有文件按钮的行会被撑到 24px。见 [reply-parts「排版和小结」](../features/reply-parts/spec.md#排版和小结)。
+
+| 作用域 | `--t-size-body` | `--t-leading-body` |
+|---|---|---|
+| `.reply-prose`（默认，含中文） | `15px` | `24px` |
+| `:root:lang(en) .reply-prose` | 沿用 `15px` | `21px` |
 
 Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，**h4 与正文同号**（见下面 weight 表，靠字重区分）。Streamdown 写死的类名是 `text-3xl` / `2xl` / `xl` / `lg`，`theme.css` 把这四档依次接到这四档上。
 ### weight
@@ -170,9 +181,9 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 | 键 | 亮 | 亮算式 | 暗 | 暗算式 | 用在哪 |
 |---|---|---|---|---|---|
 | `--t-surface-0` | `#f4f5f3` | 种子 bg | `#15191a` | 种子 text | 内容列底 |
-| `--t-surface-1` | `#f8f9f8` | L40 | `#272b2b` | D08 | 抬起一层：卡片、空态卡、表格容器 |
+| `--t-surface-1` | `#f8f9f8` | L40 | `#272b2b` | D08 | 抬起一层：卡片、空态卡、表格容器、助手正文代码块底 |
 | `--t-surface-2` | `#ebecea` | N04 | `#1e2223` | D04 | 沉一档：用户气泡、行内代码、表头、Chip |
-| `--t-surface-3` | `#d9dbd9` | N12 | `#303334` | D12 | 沉两档：代码块底、内容列内选中块 |
+| `--t-surface-3` | `#d9dbd9` | N12 | `#303334` | D12 | 沉两档：默认代码块底、内容列内选中块 |
 | `--t-surface-panel` | `#f6f7f5` | L20 | `#111415` | B20 | 右侧面板底（阶段 0 留空，键先立） |
 | `--t-surface-overlay` | `#fcfcfb` | L70 | `#393c3d` | D16 | Popover / Menu / Modal 容器 |
 | `--t-surface-inverse` | `#15191a` | N100 | `#f4f5f3` | D100 | Tooltip 底；Toast 底（阶段 0 不做，键先立） |
@@ -200,6 +211,8 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 >
 > 现在的 `accent`（`#1e5e4a`）在亮色底面上有 7.0:1，本身就能承载文字；`--t-text-accent` 仍取它的 24% 加深版（8.8:1），与 `--t-fill-accent-hover` 同一档，链接和主按钮 hover 是同一个颜色。暗色下 accent 比底面还暗（对 `--t-surface-0` 只有 2.2:1），所以暗色的 accent 族（`border-focus` / `fill-accent-hover` 取 A→bg(44)，`text-accent` 取 A→bg(54)，`fill-accent` 取 A→bg(36)，`fill-brand` 取 A→bg(24)）都是向 `bg` 提亮的版本，实心强调底上放深字（`--t-text-on-accent` ＝ `text` 种子）。暗色 `text-accent` 比焦点环再亮一档，是因为链接也出现在弹窗和菜单的 `surface-overlay` 上：A→bg(44) 在那里只有 3.9:1，A→bg(54) 是 4.7:1。
 
+助手正文中能打开确认框的链接（`.reply-prose button[data-streamdown="link"]`）保留衬线和下划线。常态用 `--t-text-accent`，悬停用 `--t-fill-accent-pressed` 并将下划线加粗到 2px，按下用 `--t-text-primary`。暗色下常态和悬停同为 `#92b0a5`，靠线粗区分。
+
 ### border
 
 | 键 | 亮 | 亮算式 | 暗 | 暗算式 | 用在哪 |
@@ -217,6 +230,7 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 | `--t-fill-brand-quiet` | `#d2ddd8` | bg→A(16) | `#19352d` | text→A(40) | 强调淡底：选中 Chip、引用高亮 |
 | `--t-fill-accent` | `#1d5644` | A→text(12) | `#6b9487` | A→bg(36) | 主按钮实心底 |
 | `--t-fill-accent-hover` | `#1c4d3e` | A→text(24) | `#7ca094` | A→bg(44) | 主按钮 hover / active |
+| `--t-fill-accent-pressed` | `#163c30` | 设计系统导出 | `#92b0a5` | A→bg(54) | 主按钮、发送键按下时，以及助手正文链接悬停时（reply-parts） |
 | `--t-fill-neutral` | `#d9dbd9` | N12 | `#303334` | D12 | 次要按钮 / IconButton 底 |
 | `--t-fill-neutral-hover` | `#d0d2d0` | N16 | `#393c3d` | D16 | 次要按钮 hover |
 | `--t-fill-danger` | `#ab363a` | HSL(358, 52%, 44%) | `#ab363a` | 同 | 破坏性按钮实心底 |
@@ -243,6 +257,8 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 | `--t-role-code-bg` | `var(--t-surface-3)` | `var(--t-surface-3)` |
 | `--t-role-tooltip-bg` | `var(--t-surface-inverse)` | `var(--t-surface-inverse)` |
 | `--t-role-tooltip-fg` | `#f4f5f3` | `#15191a` |
+
+助手正文的 `ReplyCode` 只在代码框内将 `--t-role-code-bg` 指向 `--t-surface-1`，亮暗主题相同。代码用等宽字 14/23。着色沿用 `--t-text-success`（关键字等）、`--t-text-warning`（字符串）和 `--t-text-accent`（数字），其余用 `--t-text-primary`。
 
 ## 接到 Tailwind 4
 
@@ -308,7 +324,7 @@ Markdown 标题按级别落档：h1 → `--t-size-h1`、h2 → h2、h3 → h3，
 - **必改，且只改这两个文件**：`apps/desktop/src/styles/tokens.css`（三个块里的值）和本文（表 + 派生规则里的种子行）。两者必须同一个 PR 里改，否则这张表立刻失真。
 - **不改**：`theme.css` 的 `@theme inline` 映射（键名稳定，这正是这套键名存在的理由）、任何组件文件、`components.md`。
 - **换装流程**：换三个种子 → 按派生规则重算两条梯级和强调 / 语义色 → 校验每个 `--t-text-*` 在自己那一套的 `--t-surface-0` 上 ≥ 4.5:1（`--t-text-disabled` 除外）、每个 `on-fill` 在对应实心底上 ≥ 4.5:1 → 换字族 → 重跑验收 12 的 Playwright 双语言截图，更新基线。
-- **换装时不能动的**：「界面无衬线 + 助手正文衬线」的区分（§8.1 唯一不可动条款）；`zh-CN` 下正文 16/28 与界面 14/20 的排版差（字族在中文字符上不区分，靠它承担「谁在说话」）；壳层背景是独立一层，不能并进 surface 梯级。
+- **换装时不能动的**：「界面无衬线 + 助手正文衬线」的区分（§8.1 唯一不可动条款）；`zh-CN` 下助手正文 15/24 与界面 14/20 的排版差（字族在中文字符上不区分，靠它承担「谁在说话」）；壳层背景是独立一层，不能并进 surface 梯级。
 - **暗色**现在是纯反相（`D(p) = N(100 − p)`），定稿时**必须重新配**，不能继续反相：反相后的暖色底在暗色下会偏脏，语义色的明度也要重新按暗底反推。这是 §8.3 的交付物之一。
 - 遗留冲突：旧种子的 `accent #c96442` 与 `warning` 色相只差 25°，视觉上区分不足；换成绿色主色后这一对消失了，但出现同类的一对——`accent` 色相 161° 与 `success` 148° 只差 13°，两个都是绿。现在 `success` 只出现在带图标和文字的完成态里，`accent` 是链接与按钮，位置不重叠，暂不处理；定稿时若两者会并排出现，`success` 要另换色相。
 
@@ -340,3 +356,4 @@ owner 决定离开 Claude 式的赤陶奶油，先换一组临时种子（`bg #f
 - 2026-12-06 · §组件不许写生色：禁用清单与第 2 道拦按 `scripts/check-colors.mjs` 写全（加 `oklab(`、`color-mix(`、`black` / `white`、带透明度的调色板类、查哪些前缀、注释不查） · 原文比脚本窄，读文档的人会以为这些写法能过 · PR #135
 - 2026-12-13 · 行为说明和令牌键表的来源改用证据编号 · 避免在公开仓库暴露本机资料路径 · `9a8e647b`
 - 2026-12-13 · fill 表加 `--t-fill-warning` · 设计系统已有、应用没誊进来，stream-progress 的「需要你处理」圆点要用 · 本次提交
+- 2026-12-15 · 区分全局正文档和助手正文的局部字号、行高、段距，补链接三态、代码框局部底色与着色用键 · [reply-parts](../features/reply-parts/spec.md) plan 第 9 步

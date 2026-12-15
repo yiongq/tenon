@@ -45,6 +45,8 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 import type { TenonBridge } from '../src/preload/index.js'
+import { availableReply } from '../src/renderer/src/lib/message-text.js'
+import { RESTORE_LIMIT } from '../src/renderer/src/runtime/restore.js'
 import { listenForQueue } from '../src/renderer/src/runtime/queue-state.js'
 import { listenForRunState } from '../src/renderer/src/runtime/run-state.js'
 import { MODEL_BLOCK_KEY, switchTarget } from '../src/renderer/src/lib/send-block.js'
@@ -1862,10 +1864,15 @@ describe('a question (plan step 26; §答复与投递, §插话与输入框状�
     const detach = store.attach()
     await store.open({ resume: false })
     expect(store.getSnapshot().pending).toEqual(question())
-    // Read again — a `paused` end, a push — it is the same question: nothing changes.
+    // A fresh read publishes progress but must preserve the same question and its widget.
     const before = store.getSnapshot()
-    await store.refreshPending()
-    expect(store.getSnapshot()).toBe(before)
+    const reading = store.refreshPending()
+    expect(store.getSnapshot().pendingRead).toBe('loading')
+    expect(store.getSnapshot().pending).toBe(before.pending)
+    await reading
+    expect(store.getSnapshot().pendingRead).toBe('ready')
+    expect(store.getSnapshot().pending).toBe(before.pending)
+    expect(store.getSnapshot()).toEqual(before)
 
     current = null
     const answers = { 'Which colour?': ['blue'] }
@@ -2698,5 +2705,355 @@ describe('06 approval mode (§界面「说明条」「降档提示」)', () => {
 
   it('06 验收 34: the consecutive count the renderer restates is the kernel’s', () => {
     expect(CONSECUTIVE_BLOCK_CAP).toBe(MACHINE_DENIAL_CAP)
+  })
+})
+
+function failedRead(): never {
+  throw new Error('read failed')
+}
+
+describe('reply-parts session snapshot', () => {
+  const rows = [row('u1', 'user', 'same', 1), row('a1', 'assistant', 'one', 2)]
+  const ready = {
+    pendingRead: 'ready',
+    resumeRead: 'ready',
+    pending: null,
+    resumable: false,
+    listRulesOutWait: true,
+  }
+
+  it('reply-parts 验收 10: empty current and 0, 19, 20, 19 other roots publish the list verdict atomically', async () => {
+    const fake = fakeBridge()
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    expect(store.getSnapshot()).toMatchObject({
+      pendingRead: 'loading',
+      resumeRead: 'loading',
+      listRulesOutWait: false,
+    })
+    const seen: unknown[] = []
+    store.subscribe(() => {
+      const { resumeRead, resumable, listRulesOutWait } = store.getSnapshot()
+      seen.push([resumeRead, resumable, listRulesOutWait])
+    })
+    await store.open({ resume: false })
+    expect(store.getSnapshot()).toMatchObject(ready)
+    const checkList = async (size: number, expected: boolean) => {
+      const roots = Array.from({ length: size }, () => ({
+        sessionId: randomUUID(),
+        waitKind: 'resume' as const,
+      }))
+      fake.handle(approvalList, () => roots)
+      seen.length = 0
+      await store.refreshResumable()
+      expect(seen).toEqual([
+        ['loading', false, false],
+        ['ready', false, expected],
+      ])
+      expect(store.getSnapshot()).toMatchObject({ ...ready, listRulesOutWait: expected })
+    }
+    await checkList(19, true)
+    await checkList(20, false)
+    await checkList(19, true)
+  })
+
+  it.each(['resume', 'question', 'approval'] as const)(
+    'reply-parts 验收 10: a %s row for this session prevents ruling out a wait even with empty current',
+    async (waitKind) => {
+      const fake = fakeBridge()
+      const store = new SessionStore(SESSION, fake.bridge, rows)
+      fake.handle(approvalList, () => [
+        { sessionId: OTHER, waitKind: 'resume' as const },
+        { sessionId: SESSION, waitKind },
+      ])
+      await store.open({ resume: false })
+      expect(store.getSnapshot()).toMatchObject({
+        ...ready,
+        resumable: waitKind === 'resume',
+        listRulesOutWait: false,
+      })
+    },
+  )
+
+  it('reply-parts 验收 10: repeated cards retain their guard and both kinds of wait reach ready', async () => {
+    const fake = fakeBridge()
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    fake.handle(approvalCurrent, () => card(R1))
+    await store.open({ resume: false })
+    const first = store.getSnapshot()
+    expect(first).toMatchObject({ ...ready, pending: card(R1) })
+    vi.setSystemTime(30_000)
+    await store.refreshPending()
+    expect(store.getSnapshot().pending).toBe(first.pending)
+    expect(store.getSnapshot()).toMatchObject({ pendingRead: 'ready', pendingSince: 10_000 })
+    fake.handle(approvalCurrent, () => ({
+      waitKind: 'question' as const,
+      sessionId: SESSION,
+      requestId: R2,
+      callKey: CALL,
+      toolRequestId: 'ask',
+    }))
+    await store.refreshPending()
+    expect(store.getSnapshot()).toMatchObject({
+      pendingRead: 'ready',
+      pending: { waitKind: 'question' },
+    })
+  })
+
+  it('reply-parts 验收 10: a failed current response removes the card as before, without reporting a successful empty read', async () => {
+    const fake = fakeBridge()
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    const child = card(R1, { card: { ...card(R1).card, sessionId: OTHER } })
+    const input = { file_path: '/a', content: 'change' }
+    const childRow: MessageRowContract = {
+      ...row('child', 'assistant', '', 1),
+      sessionId: OTHER,
+      content: [{ type: 'tool-request', id: 'child-write', name: 'Write', input }],
+      calls: [{ callKey: child.callKey, outcome: null }],
+    }
+    fake.handle(approvalCurrent, () => child)
+    fake.handle(sessionMessages, () => [childRow])
+    await store.open({ resume: false })
+    const shown = store.getSnapshot().pending
+    expect(shown).toEqual(child)
+    expect(store.getSnapshot().pendingCall).toEqual({ name: 'Write', input })
+    vi.spyOn(fake.bridge, 'invoke').mockRejectedValueOnce(new Error('offline'))
+    await store.refreshPending()
+    expect(store.getSnapshot().pendingRead).toBe('failed')
+    expect(store.getSnapshot().pending).toBe(shown)
+    fake.handle(approvalCurrent, failedRead)
+    await store.refreshPending()
+    expect(store.getSnapshot()).toMatchObject({
+      ...ready,
+      pendingRead: 'failed',
+      pendingCall: null,
+      pendingSince: 0,
+    })
+    fake.handle(approvalCurrent, () => null)
+    await store.refreshPending()
+    expect(store.getSnapshot()).toMatchObject(ready)
+  })
+
+  it('reply-parts 验收 10: a late list failure cannot revoke a newer successful empty result', async () => {
+    const fake = fakeBridge()
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    const slow = Promise.withResolvers<RouteResponse<typeof approvalList>>()
+    fake.handle(approvalList, () => slow.promise)
+    const opening = store.open({ resume: false })
+    fake.handle(approvalList, () => [])
+    await store.refreshResumable()
+    slow.reject(new Error('stale'))
+    await opening
+    expect(store.getSnapshot()).toMatchObject(ready)
+  })
+
+  it('reply-parts 验收 10: a rejected bridge call fails each read independently, even after success', async () => {
+    const fake = fakeBridge()
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    await store.open({ resume: false })
+    const invoke = vi.spyOn(fake.bridge, 'invoke')
+    invoke.mockRejectedValueOnce(new Error('offline'))
+    const current = store.refreshPending()
+    expect(store.getSnapshot()).toMatchObject({ ...ready, pendingRead: 'loading' })
+    await current
+    expect(store.getSnapshot()).toMatchObject({ ...ready, pendingRead: 'failed' })
+    await store.refreshPending()
+    invoke.mockRejectedValueOnce(new Error('offline'))
+    const list = store.refreshResumable()
+    expect(store.getSnapshot()).toMatchObject({
+      ...ready,
+      resumeRead: 'loading',
+      listRulesOutWait: false,
+    })
+    await list
+    expect(store.getSnapshot()).toMatchObject({
+      ...ready,
+      resumeRead: 'failed',
+      listRulesOutWait: false,
+    })
+    await store.refreshResumable()
+    expect(store.getSnapshot()).toMatchObject(ready)
+  })
+
+  it('reply-parts 验收 10: done and error publish loading with the end, late reads cannot undo newer results', async () => {
+    const fake = fakeBridge()
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    const detach = store.attach()
+    await store.open({ resume: false })
+    const oldCurrent = Promise.withResolvers<PendingCard | null>()
+    const oldList = Promise.withResolvers<RouteResponse<typeof approvalList>>()
+    fake.handle(approvalCurrent, () => oldCurrent.promise)
+    fake.handle(approvalList, () => oldList.promise)
+    const ends: unknown[] = []
+    let seq = 0
+    store.subscribe(() => {
+      const snap = store.getSnapshot()
+      if (snap.model.run.seq === seq) return
+      seq = snap.model.run.seq
+      ends.push([snap.pendingRead, snap.resumeRead, snap.listRulesOutWait])
+    })
+    fake.emit(chatEvent, { type: 'done', sessionId: SESSION, stopReason: 'end-turn' })
+    expect(ends).toEqual([['loading', 'loading', false]])
+    oldCurrent.resolve(null)
+    await settle()
+    expect(store.getSnapshot()).toMatchObject({
+      ...ready,
+      resumeRead: 'loading',
+      listRulesOutWait: false,
+    })
+    const late = Promise.withResolvers<PendingCard | null>()
+    fake.handle(approvalCurrent, () => late.promise)
+    const pending = store.refreshPending()
+    const newest = Promise.withResolvers<PendingCard | null>()
+    fake.handle(approvalCurrent, () => newest.promise)
+    fake.handle(approvalList, () => [])
+    fake.emit(chatEvent, { type: 'error', sessionId: SESSION, code: 'auth' })
+    expect(ends[1]).toEqual(['loading', 'loading', false])
+    await settle()
+    expect(store.getSnapshot()).toMatchObject({ ...ready, pendingRead: 'loading' })
+    newest.resolve(null)
+    await settle()
+    expect(store.getSnapshot()).toMatchObject(ready)
+    oldList.resolve([{ sessionId: SESSION, waitKind: 'resume' }])
+    late.reject(new Error('stale'))
+    await pending
+    await settle()
+    expect(store.getSnapshot()).toMatchObject(ready)
+    expect(fake.calls(approvalResume)).toHaveLength(0)
+    detach()
+  })
+
+  it('reply-parts 验收 10: failed envelopes survive focus and repeat open, switching back reads both again', async () => {
+    const fake = fakeBridge()
+    fake.handle(approvalCurrent, failedRead)
+    fake.handle(approvalList, failedRead)
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    await store.open({ resume: false })
+    const failed = {
+      ...ready,
+      pendingRead: 'failed',
+      resumeRead: 'failed',
+      listRulesOutWait: false,
+    }
+    expect(store.getSnapshot()).toMatchObject(failed)
+    await store.refreshModel()
+    await store.open({ resume: true })
+    expect(store.getSnapshot()).toMatchObject(failed)
+    expect(fake.calls(approvalCurrent)).toHaveLength(1)
+    expect(fake.calls(approvalList)).toHaveLength(1)
+    fake.handle(approvalCurrent, () => null)
+    fake.handle(approvalList, () => [])
+    await new SessionStore(OTHER, fake.bridge, []).open({ resume: false })
+    const back = new SessionStore(SESSION, fake.bridge, rows)
+    await back.open({ resume: true })
+    expect(back.getSnapshot()).toMatchObject(ready)
+    expect(fake.calls(approvalResume)).toEqual([{ sessionId: SESSION }])
+  })
+
+  it('reply-parts 验收 11：订阅后核对失败，旧订阅的成功结果迟到也不能解除轮界保护', async () => {
+    const fake = fakeBridge()
+    const old = Promise.withResolvers<MessageRowContract[]>()
+    fake.handle(sessionMessages, () => old.promise)
+    const store = new SessionStore(SESSION, fake.bridge, rows)
+    const detach = store.attach()
+    detach()
+    fake.handle(sessionMessages, failedRead)
+    const leave = store.attach()
+    try {
+      await store.open({ resume: false })
+      old.resolve(rows.slice(-1))
+      await settle()
+      expect(store.getSnapshot()).toMatchObject({ ...ready, uncertainFrom: 0 })
+      expect(availableReply(store.getSnapshot(), 'a1')).toBeNull()
+    } finally {
+      leave()
+    }
+  })
+
+  it('reply-parts 验收 11 复现：中途加入流式会话，缺开头的片段结束后仍不可用', async () => {
+    const fake = fakeBridge()
+    const off = listenForRunState(fake.bridge)
+    fake.emit(runStateEvent, { sessionId: SESSION, running: true, runId: 'mid-stream' })
+    const tail = [...rows, row('u2', 'user', 'same', 3)]
+    fake.handle(sessionMessages, () => tail.slice(-1))
+    const store = new SessionStore(SESSION, fake.bridge, tail)
+    const detach = store.attach()
+    try {
+      await store.open({ resume: false })
+      fake.emit(chatEvent, { type: 'text-delta', sessionId: SESSION, delta: 'suffix' })
+      fake.emit(chatEvent, { type: 'done', sessionId: SESSION, stopReason: 'end-turn' })
+      fake.emit(runStateEvent, { sessionId: SESSION, running: false, runId: null })
+      await settle()
+      const snap = store.getSnapshot()
+      expect(snap).toMatchObject({ ...ready, running: false, uncertainFrom: 2 })
+      expect(availableReply(snap, 'a1')).not.toBeNull()
+      expect(availableReply(snap, snap.model.turns.at(-1)!.id)).toBeNull()
+    } finally {
+      detach()
+      off()
+    }
+  })
+
+  it('reply-parts 验收 11: only the window missing the same-text user bubble loses the previous boundary until reload', async () => {
+    const fake = fakeBridge()
+    fake.handle(sessionMessages, () => rows.slice(-1))
+    const here = new SessionStore(SESSION, fake.bridge, rows)
+    const sender = new SessionStore(SESSION, fake.bridge, rows)
+    const detach = here.attach()
+    const leave = sender.attach()
+    await sender.send('same')
+    fake.emit(chatEvent, {
+      type: 'user-message',
+      sessionId: SESSION,
+      messageId: 'u2',
+      queuedId: null,
+    })
+    expect(here.getSnapshot().uncertainFrom).toBe(0)
+    expect(sender.getSnapshot().uncertainFrom).toBeNull()
+    fake.emit(chatEvent, { type: 'text-delta', sessionId: SESSION, delta: 'two' })
+    fake.emit(chatEvent, { type: 'done', sessionId: SESSION, stopReason: 'end-turn' })
+    await settle()
+    expect(here.getSnapshot()).toMatchObject({ ...ready, uncertainFrom: 0 })
+    expect(thread(here)).toEqual(['user: same', 'assistant: one', 'assistant: two'])
+    expect(thread(sender)).toEqual(['user: same', 'assistant: one', 'user: same', 'assistant: two'])
+    detach()
+    leave()
+    const restored = new SessionStore(SESSION, fake.bridge, [
+      ...rows,
+      row('u2', 'user', 'same', 3),
+      row('a2', 'assistant', 'two', 4),
+    ])
+    expect(restored.getSnapshot().uncertainFrom).toBeNull()
+    expect(thread(restored)).toEqual(thread(sender))
+  })
+
+  it('reply-parts 验收 11: failed and late pages preserve live replies and keep a gap on the same user', async () => {
+    const fake = fakeBridge()
+    const tail = Array.from({ length: RESTORE_LIMIT }, (_, i) =>
+      row(`a${i + 3}`, 'assistant', 'part', i + 3),
+    )
+    tail[1] = row('current', 'user', 'second', 4)
+    const store = new SessionStore(SESSION, fake.bridge, tail)
+    const detach = store.attach()
+    fake.handle(sessionMessages, failedRead)
+    await store.loadEarlier()
+    expect(store.getSnapshot().earlier).toBe('failed')
+    expect(store.getSnapshot().model.turns[0]?.role).toBe('assistant')
+    const page = Promise.withResolvers<MessageRowContract[]>()
+    fake.handle(sessionMessages, () => page.promise)
+    const loading = store.loadEarlier()
+    fake.emit(chatEvent, {
+      type: 'user-message',
+      sessionId: SESSION,
+      messageId: 'missing',
+      queuedId: 'absent',
+    })
+    expect(store.getSnapshot().uncertainFrom).toBe(1)
+    fake.emit(chatEvent, { type: 'text-delta', sessionId: SESSION, delta: 'live' })
+    page.resolve(rows)
+    await loading
+    expect(store.getSnapshot().uncertainFrom).toBe(3)
+    expect(store.getSnapshot().model.turns[3]?.id).toBe('current')
+    expect(thread(store).at(-1)).toBe('assistant: live')
+    detach()
   })
 })

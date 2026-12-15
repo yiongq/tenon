@@ -140,7 +140,12 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
         data-testid="step-group-line"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex min-h-(--t-h-control-compact) min-w-0 max-w-full items-center gap-1.5 self-start text-left font-sans text-body text-text-muted"
+        className={cn(
+          'flex min-h-(--t-h-control-compact) min-w-0 items-center gap-1.5 self-start text-left font-sans text-text-muted',
+          group.state === 'done' && !open
+            ? 'reply-summary ml-5 mr-4 max-w-[min(680px,100%-9*var(--t-space-unit))] py-1 text-ui'
+            : 'max-w-full text-body',
+        )}
       >
         <GroupLine group={group} open={open} />
         <ChevronRight

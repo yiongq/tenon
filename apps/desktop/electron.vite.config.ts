@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -12,6 +13,12 @@ const workspaceDeps = ['@tenon-app/kernel', '@tenon-app/contracts', '@cfworker/j
 // Node 24.21 / Chrome 152; revisit these targets on every Electron major bump.
 const nodeTarget = 'node24'
 const chromeTarget = 'chrome152'
+
+// The browser entry uses document.createElement. Use the package's DOM-free decoder
+// for both Streamdown and the module worker (also during Vite dependency optimization).
+const remark = createRequire(import.meta.resolve('streamdown')).resolve('remark-parse')
+const markdown = createRequire(remark).resolve('mdast-util-from-markdown')
+const decoder = createRequire(markdown).resolve('decode-named-character-reference')
 
 export default defineConfig({
   main: {
@@ -40,8 +47,10 @@ export default defineConfig({
   },
   renderer: {
     root: 'src/renderer',
+    worker: { format: 'es' },
     resolve: {
       alias: {
+        'decode-named-character-reference': decoder,
         '@': resolve(__dirname, 'src/renderer/src'),
         '@renderer': resolve(__dirname, 'src/renderer/src'),
       },

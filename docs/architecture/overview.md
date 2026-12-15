@@ -49,6 +49,9 @@
 | main · 错误日志 | 主进程自己的警告与错误写进 `logs/main.jsonl`：脱敏（登记值、通用格式）、每来源限量、轮转、文件只有本人能读、运行标记；进程退出与没接住的错各记一行；启动失败的提示框；「打开日志文件夹」 | 只有 `log/` 写终端与日志文件（lint 与静态扫描守） | `apps/desktop/src/main/log/` |
 | preload | 给窗口一个 `window.tenon`：`invoke` / `on` 只放行 contracts 登记的通道，外加启动语言与平台 | 载荷校验（main、renderer 两端做） | `apps/desktop/src/preload` |
 | renderer | React 界面：对话流（长会话往上翻读更早的消息）、工具行与拦截回执、审批卡、结算行与还原清单、输入框与文件夹、档位菜单与自动档横幅、文件夹授权框、侧栏会话列表与全部会话页（改名、置顶、标未读、归档、删除确认）、消息区与整窗两层错误边界、设置（模型、连接器、权限与网络）；中英两种语言 | Node、electron 与钥匙串（由 lint 禁）；任何特权操作 | `apps/desktop/src/renderer` |
+| renderer · 回复操作 | `SessionStore` 核对等待状态和轮界，`Turn.persistedUser` 标明已持久化的用户消息，`availableReply` 判断哪条消息显示操作栏。整轮复制和本机朗读共用 `plainReply` | 不把临时气泡当作轮次起点，不把正文里的文件名交给主进程 | `apps/desktop/src/renderer/src/runtime/session-store.ts`、`lib/message-text.ts`、`components/thread/MessageActions.tsx` |
+| renderer · 着色 worker | `replyHighlight` 按语言加载本地语法，`markCode` 在工作线程里用 Shiki 标出原文区间和颜色类别 | 不返回 HTML，不下载语法，不改变代码原文 | `apps/desktop/src/renderer/src/lib/reply-highlight.ts`、`reply-highlight.worker.ts` |
+| renderer · 整轮纯文本 worker | `convertReply` 用 Streamdown 解析预检通过的正文片段，从清理后的语法树提取可见文字 | 不读取 DOM、文件或图片，不接收整份会话。剪贴板写入和语音播放留在窗口 | `apps/desktop/src/renderer/src/lib/reply-speech.ts` |
 | server（占位） | 只放 Tape 的 Postgres 版表结构，供 `tape:check` 与 SQLite 版逐项对照，从不执行 | 任何运行代码 | `apps/server/sql` |
 
 ## 数据流
@@ -62,6 +65,7 @@
 5. 拒绝：kernel 自己写收口。要问：Run 以暂停结束，`HostConfirm.request` 经 `confirm.request` 事件把卡送到窗口；`approval.respond` 写 `tool/approval_resolved`，Run 接着跑。允许：先写 `execution/dispatch_committed`，落盘后才执行。
 6. 执行：文件工具经 `HostAdapter.fs`，判定用解过链接的真实路径；Bash 经 `HostSandbox.wrap`（srt 按档位包好 argv）→ `HostProcess.spawn` → `afterExit` → `violations`，违规变成拦截回执；WebFetch 经 `network.fetchUntrusted`；连接器工具经连接池调 `tools/call`。
 7. 结果写 `tool/result` 与 `execution/tool_outcome`（超过 3 万字符的先落盘到 `<profileDir>/tool-output/<sessionId>/`），再发下一轮。Run 结束写 `execution/run_terminal`，窗口收到结束事件。
+8. 窗口在流式显示正文时先画单色代码。支持的语言在围栏闭合后才进入着色队列，每次处理限 2 秒，失败或超时保留原文。点击整轮复制或朗读时，窗口先按 128 条助手消息、1024 个原始片段和 262144 个 UTF-16 码元预检。历史恢复过滤隐藏内容时，`Turn.originalPartCount` 保留过滤前的数量。预检、转换和输出共用 500 毫秒，输出也限 262144 个码元。超时终止 worker，轮界失效时取消操作。朗读另限 4000 个码元，只用与界面语言匹配的本机声音。
 
 ### MCP（连接器）
 
@@ -76,8 +80,10 @@
 2. 改名与标记：`session.rename`、`session.mark` 先用 `rootSessionIds` 筛出已有的根会话，再 `writeSessionMeta`（改名先经 `normalizeTitle` 规整，规整后为空就是回到默认标题）。只写 `session_meta`、不往 Tape 写事实；归档同时清掉置顶，已归档的不能置顶。
 3. 删除：确认框打开时 renderer 发 `session.deletePreview`（专用文件夹已建出几个、有没有还没收尾的 Run），点「删除」才发 `session.delete`。main 先把这批 id 记成「删除中」（发送类请求与新 Run 都拒），用一次 `childSessionsOf` 找出整批的子会话，再逐个根走 `SessionRemoval.delete`：作废它还没答的文件夹授权 token（06 D42；「以后都允许」记下的不动），停 Run（`user-stop`）并等租约收尾，kernel 的 `deleteSession` 在根的 `removalTurn` 里逐个删子会话、最后删根（每个一个事务，同一事务删它的 `session_meta` 行，提交后截断 WAL），之后经快照宿主删 `snapshots/<id>/`、删根与各子会话的 `tool-output/` 目录。删完清掉它在发送队列里的排队与 held（`DesktopQueue.dropRoot`），id 记进本次运行的「已删除」集合，此后发往它的发送类请求由 `refuseWhileRemoving` 拒收。专用文件夹和用户选的文件夹都不碰。
 4. 孤儿目录清扫（`session-removal.ts` → `sweepOrphanFolders`）：每次 `session.delete` 之后跑一次，每次启动在快照宿主 `ready` 之后跑一次（不挡启动恢复的闸）。`snapshots/` 与 `tool-output/` 下名字是 canonical UUID、本租户没有 head 的目录算孤儿，前者交 `DesktopSnapshots.removeSession` 删，后者直接删；`snapshots/` 下本次运行里快照宿主配过工作区的（选了文件夹、还没发第一句的新对话）不算孤儿。删不掉记一行，下次再扫。
-5. 长会话往上翻：开窗只读尾部 200 条；离顶部不到一屏时 `SessionStore.loadEarlier` 用 `session.messages` 的 `beforeOrderSeq`（眼下显示的最旧一行的 `orderSeq`）读前 200 条接上，不满一页就是到头了。
-6. 出错：renderer 有两层 `ErrorBoundary`。消息区一层的 key 是「会话 id:重新载入次数」，换会话或重新载入都重来，出错只换掉消息区，「重新载入」过离开确认后按 id 重新打开这个会话；整窗一层是 `main.tsx` 里最外层的 `ErrorBoundary`（在语言与主题的 provider 里面），「重新载入」重载整个窗口，main 随之停下这个窗口里正在跑的 Run。接住的错误由 `createRoot` 的 `onCaughtError` 记一行，经已有的界面报错日志记成 `renderer.error`。
+5. 历史分页。开窗先读尾部 200 条。离顶部不到一屏时 `SessionStore.loadEarlier` 用 `session.messages` 的 `beforeOrderSeq`（眼下显示的最旧一行的 `orderSeq`）读前 200 条接上，不满一页就是到头了。
+6. 载入非空历史后，`SessionStore.attach` 先订阅事件，再用 `session.messages` 核对末条的消息号、顺序和修订号。`SessionSnapshot.uncertainFrom` 是首个轮界不可靠的起点在 `turns` 中的下标，无缺口时为 `null`。核对期间隐藏受影响轮次的操作栏。核对失败、末条不符或中途加入运行时，保留已收到的增量，重新打开会话再核对。
+7. `SessionSnapshot` 的 `pendingRead`、`resumeRead` 分别记录 `approval.current`、`approval.list` 的读取状态（`loading`、`failed`、`ready`）。列表成功返回少于 20 条且没有本会话时，`listRulesOutWait` 才为真。末轮还要求两路均就绪、`pending` 为空且 `resumable` 为假。更早的已完成轮独立判断。
+8. 出错：renderer 有两层 `ErrorBoundary`。消息区一层的 key 是「会话 id:重新载入次数」，换会话或重新载入都重来，出错只换掉消息区，「重新载入」过离开确认后按 id 重新打开这个会话；整窗一层是 `main.tsx` 里最外层的 `ErrorBoundary`（在语言与主题的 provider 里面），「重新载入」重载整个窗口，main 随之停下这个窗口里正在跑的 Run。接住的错误由 `createRoot` 的 `onCaughtError` 记一行，经已有的界面报错日志记成 `renderer.error`。
 
 ### 配置与密钥
 
@@ -122,7 +128,8 @@
 | TypeScript | 7.0.2 | 原生编译器，`tsc -b` 就是整仓类型检查（引用列表漏一项会静默变绿）；没有 tsserver，编辑器要走 TS 7 的语言服务，否则「编辑器绿、CI 红」 | 00 §技术选型 |
 | React | 19.3.0 | 窗口界面 | 00 §技术选型 |
 | assistant-ui | 0.15.20 | 消息流骨架，接 Tenon 自己的会话存储 | 00 §技术选型 |
-| Streamdown | 2.6.0 | 助手回答的 markdown 流式渲染 | 00 §技术选型 |
+| Streamdown + `@streamdown/cjk` | 2.6.0 + 1.0.4 | 助手正文流式渲染和整轮纯文本转换共用 Markdown 解析规则。转换 worker 用 `react-dom/server` 的静态渲染入口，Vite 为两边选用不依赖 DOM 的字符实体解码器 | 00 §技术选型、[reply-parts](../features/reply-parts/spec.md) §操作栏与朗读 |
+| Shiki（`@shikijs/core`、`@shikijs/engine-javascript`、`@shikijs/langs`） | 均为 3.22.0 | 用 JavaScript 正则引擎，按需加载 TypeScript、JavaScript、Python、Shell 和 JSON 语法。着色 worker 作为 renderer 的独立 ES 分包，依赖进入构建许可证汇总 | [reply-parts](../features/reply-parts/spec.md) §代码 |
 | Base UI + Tailwind | 1.8.0 + 4.3.3 | 组件底座（shadcn 生成）；颜色只走设计令牌（由 `colors:check` 守） | 00 §技术选型 |
 | i18next（ICU 格式） | 26.4.2 | 界面文案 zh-CN、en 两套，缺键由 `i18n:check` 拦 | 00 §国际化 |
 | zod | 4.6.5 | 一份 schema 同时定义 IPC 的请求、响应和事件，两端都校验 | 00 §契约层 |
@@ -141,6 +148,8 @@
 | lefthook + commitlint | 2.1.14 + 21.2.2 | 提交前跑 spec-check 与格式、lint、类型检查；提交说明守 Conventional Commits | 00 §技术选型 |
 
 「在哪定的」写 00 §技术选型 的，那一节只定了用哪个工具；具体版本最早钉在 00 plan 的「交接」里，之后的升级记在各自 PR 的说明里。
+
+回复使用的图标取自 `@openai/apps-sdk-ui` 0.2.2。除依赖汇总 `licenses/THIRD-PARTY-LICENSES.txt` 外，`apps/desktop/electron-builder.yml` 的 `extraResources` 还把 `apps/desktop/resources/licenses/MIT-OpenAI.txt` 原样复制到 macOS 和 Linux 包资源目录的 `licenses/MIT-OpenAI.txt`。随包的 `NOTICE` 标明出处和 MIT 全文位置。
 
 ## 信任边界
 
@@ -188,3 +197,4 @@
 - 2026-11-27 · 06 实现时同步：模块表（审批档与切档、关机闸、第 7 层的自动档、外带检查含命令、inspector 回执放行、文件夹授权、档位界面）、信任边界「渲染进程」「模型输出」 · 06 §文档同步
 - 2026-11-09 · auto-tier-hardening implemented 时同步：沙箱与文件工具另把 git 的转向文件与钩子位置算作受保护位置，外带检查把连接器算作来源与出口；细节见 [auto-tier-hardening](../features/auto-tier-hardening/spec.md)
 - 2026-12-06 · session-basics 实现时同步：模块表（列根会话与级联删除、会话元数据端口与 `session_meta` 表、`secure_delete` 与删后截断 WAL、五条会话路由与孤儿目录清扫、侧栏会话列表与全部会话页、上翻、两层错误边界）、数据流「会话列表与删除」、配置与密钥里的 `sessions.db`、信任边界「渲染进程」、术语「会话元数据」 · [session-basics](../features/session-basics/spec.md) plan 第 6 步
+- 2026-12-15 · 同步回复操作的会话快照、着色和整轮纯文本两个 worker、Shiki 依赖及随包图标许可 · [reply-parts](../features/reply-parts/spec.md) plan 第 9 步

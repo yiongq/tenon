@@ -300,7 +300,7 @@ const LINK_DIALOG: Record<Locale, { title: string; copy: string; open: string }>
 }
 
 for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
-  test(`the status line, live thinking, 「展开全部」 and 「收起」, message ages and the link dialog fit at 1280x800 in ${locale} (验收 37)`, async () => {
+  test(`the status line, live thinking, 「展开全部」 and 「收起」, the user timestamp, reply actions and the link dialog fit at 1280x800 in ${locale} (验收 37)`, async () => {
     const LINES = 150
     const folders = makeFolderTree(`fit-02-craft-${locale}`, {
       'ws/long.txt': Array.from({ length: LINES }, (_, i) => `line ${String(i + 1)}`).join('\n'),
@@ -370,15 +370,21 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await expect(page.getByTestId('assistant-text').last()).toHaveText('Read it.')
       await expect(line).toHaveCount(0)
 
-      // 「刚刚」 under the user's message and under the reply, each measured where a user sees it.
-      const times = page.getByTestId('message-time')
-      await expect(times).toHaveCount(2)
-      for (const time of await times.all()) {
-        // oxlint-disable-next-line no-await-in-loop -- one scroll position at a time
-        await time.scrollIntoViewIfNeeded()
-        // oxlint-disable-next-line no-await-in-loop -- measure after scrolling it into view
-        await expectSingleLineUnclipped(time)
-      }
+      // Only the user keeps the timestamp. The completed reply has two icon buttons.
+      const time = page.getByTestId('user-actions').getByTestId('message-time')
+      await expect(page.getByTestId('message-time')).toHaveCount(1)
+      await time.scrollIntoViewIfNeeded()
+      await expectSingleLineUnclipped(time)
+      await expect(time).toHaveAttribute('title', /\d/)
+      const actions = page.getByTestId('assistant-actions')
+      await expect(actions.getByRole('button')).toHaveCount(2)
+      await expect(actions.getByTestId('copy-message')).toHaveAccessibleName(
+        locale === 'en' ? 'Copy' : '复制',
+      )
+      await expect(actions.getByTestId('read-message')).toHaveAccessibleName(
+        locale === 'en' ? 'Read aloud' : '朗读',
+      )
+      await expect(actions.locator('time')).toHaveCount(0)
 
       // 「展开全部（N 行）」, then 「收起」.
       const row = page.getByTestId('tool-row').first()

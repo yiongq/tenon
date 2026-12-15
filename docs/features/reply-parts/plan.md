@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 2 步已完成。owner 已点名批准 reply-parts 为 ready，已按裁决把 M7 写入规格。下一步是实施第 3 步，实施授权另核。
-需要你：无。
+当前：第五轮窄评审通过，超轮次待 owner 裁决。下一步为第 10 步现场走查。
+需要你：请裁决超出三轮的评审是否接受，并确认是否同意第 10 步打开真实窗口走查并现场听音。
 
 ## 步骤
 
@@ -16,21 +16,23 @@
   - [x] 2.2.1 第二轮修订已提交，第三轮复审已结束。修订 m3 的点击范围及 m2 的交接，按最后一轮规则将 M7 交 owner。
   - [x] 2.2.2 协调者已提交两项 blocker 的修订（`a049c9ab`），保留原处置并追加第三轮记录（`a7e4489e`）。
   - [x] 2.3 owner 已点名批准 ready，回复第二轮七项并裁决 M7 现在修。已核对批准页头与 log.md 的回复，修订快照、操作栏判断和验收 10，更新修订记录、阶段表和索引。
-- [ ] 3. 依赖 2.3，实施授权另核。在 `runtime/session-store.ts` 分开维护待答、可续跑查询与失效轮界。`SessionStore.refreshResumable` 同步发布 `resumeRead`、`resumable` 和 `listRulesOutWait`，供第 7 步读取。在 `test/session-store.test.ts` 用空 current 和 0、19、20、19 条其他会话的 resume 验证快照，覆盖本会话等待、加载、失败、恢复重查、乱序和旧结果迟到。配合 `runtime/thread-model.ts` 识别未匹配的用户事件，核对 `runtime/ChatProvider.tsx` 的重挂载入口。与 `test/renderer-thread-model.test.ts` 一起覆盖翻页和另一窗口发言。线程 `StreamdownText.tsx` 区分正文与思考，核对 `block-registry.tsx`。在 `i18n/locales/{zh-CN,en}/common.json` 补齐双语键。单测 7、10–12、14。第 4–7 步均从这一步的同一提交起，各用独立工作树，可并行。各自写 e2e 和跑可独立执行的单测，集成后才跑 e2e。
-- [ ] 4. 依赖 3。排版与链接。在 `styles/tokens.css`、线程 `StepGroup.tsx`、`Message.tsx`、`Thread.tsx` 落实正文和小结的缩进、宽度与间距，给第 5 步保留独立代码块宽度。写 `test/renderer-streamdown-text.test.ts`、`e2e/ux-foundation.spec.ts` 和 `e2e/reply-layout.spec.ts`，覆盖 1、2、7、14。链接框只记录版式和焦点差异。
-- [ ] 5. 依赖 3。代码块。在 `apps/desktop/package.json`、`pnpm-lock.yaml` 管依赖，核对许可证。写线程 `ReplyCode.tsx`、`lib/reply-highlight.ts`、`lib/reply-highlight.worker.ts`、`test/reply-highlight.test.ts`、`e2e/reply-code.spec.ts`，覆盖 3–6、14。与 4 的宽度配合、插件注册和实窗测量在 8。
-- [ ] 6. 依赖 3。文件名。在 `lib/reply-file.ts` 和线程 `ReplyFile.tsx` 实现识别、独占至少 24×24px 的点击区和四周 4px 外扩、长路径省略与全文提示、单项菜单和复制。写 `test/reply-file.test.ts`、`e2e/reply-file.spec.ts`，覆盖 8、14。行内代码覆盖与链接共存由 8 接入验证。
-- [ ] 7. 依赖 3 的两路查询状态、`listRulesOutWait` 和轮界。线程 `MessageActions.tsx` → `AssistantActionBar` 读取快照，计算末轮的 `pendingRound` 传给 `showsAssistantBar`，复用 `lib/end-card.ts` 判断结束卡。在 `lib/message-text.ts`、`lib/reply-speech.ts` 拼接前限制消息数、片段和长度，按总时限取消转换。完整结果按轮次复核后才复制或朗读。写 `test/renderer-message-text.test.ts`、`test/reply-speech.test.ts` 和 `e2e/reply-actions.spec.ts`，覆盖 9–12、14。单测验证待答时隐藏，并用两个 store 模拟同会话广播，验证两个动作不串轮。第 8 步集成后跑 e2e，核对恢复时 current 为空、list 返回其他会话 0、19、20、19 条时末轮显、显、隐、显，任一路加载或失败时隐藏。另验重开、超限文案、剪贴板及与 6 合并后的长路径全文。13 留现场。
-- [ ] 8. 等 4–7。由一人合并线程 `StreamdownText.tsx`、`Message.tsx`、`styles/theme.css` 和两份 common.json 的公共改动。更新 `e2e/message-craft.spec.ts`、`e2e/text-fit-02-rest.spec.ts`，保留用户时间、单框、复制、外链和卡片保护。改弱旧期望逐条记「测试改动」。集成后跑 1–12、14，非 live e2e 在 CI 验证确切提交。
-- [ ] 9. 依赖 8。同步 `docs/architecture/overview.md` 模块和依赖、`docs/ux/tokens.md` 和 `docs/ux/components.md`。按队列跑格式、lint、typecheck、构建、许可证、相关单测和 spec-check，Vitest 限两个 worker。核对 1–12、14 的 CI 结果，独立评审记录进 log.md。
+- [x] 3. 依赖 2.3。已实现两路读取状态、轮界失效与翻页定位、正文入口和双语文案，已补对应单测。在 `runtime/session-store.ts` 分开维护待答、可续跑查询与失效轮界。`SessionStore.refreshResumable` 同步发布 `resumeRead`、`resumable` 和 `listRulesOutWait`，供第 7 步读取。在 `test/session-store.test.ts` 用空 current 和 0、19、20、19 条其他会话的 resume 验证快照，覆盖本会话等待、加载、失败、恢复重查、乱序和旧结果迟到。配合 `runtime/thread-model.ts` 识别未匹配的用户事件，核对 `runtime/ChatProvider.tsx` 的重挂载入口。与 `test/renderer-thread-model.test.ts` 一起覆盖翻页和另一窗口发言。线程 `StreamdownText.tsx` 区分正文与思考，核对 `block-registry.tsx`。在 `i18n/locales/{zh-CN,en}/common.json` 补齐双语键。单测 7、10–12、14。第 4–7 步均从这一步的同一提交起，各用独立工作树，可并行。各自写 e2e 和跑可独立执行的单测，集成后才跑 e2e。
+- [x] 4. 已合入排版和链接（`05fcb2bf`），正文与收起小结对齐，保留代码独立宽度、链接三态和确认框核对，覆盖 1、2、7、14。
+- [x] 5. 已合入单框代码、按需着色、原文回退和单块复制（`cc9fadec`），覆盖 3–6、14。
+- [x] 6. 已合入行内路径识别、独占点击区、长路径提示和复制路径菜单（`48e5573a`），覆盖 8、14。
+- [x] 7. 已合入操作栏、整轮提取与本机朗读（`f0af4309`），按两路查询、轮界与结束卡判断显隐，覆盖 9–12、14，13 留现场。
+- [x] 8. 已在助手正文接入代码块和链接外文件名，核对公共样式、双语键和整轮纯文本，补集成单测、旧 e2e 期望与 NOTICE，检查结果见 log.md。
+- [x] 9. 独立评审五轮，owner 裁决「现在修」的软换行问题已修复并经协调者单点核对，架构总览、设计令牌和组件文档已同步。首次完整 CI 的三类失败已修（1894ba39、25ec4c75），第三次 CI 全量 E2E 通过，窄评审通过。
 - [ ] 10. 依赖 9。按 spec 确认逐项授权和证据，13、15 现场听音、对照六个画面，真实窗口另获同意。验收 7 的外链差异单列。逐项记入 log.md，不额外启动本机 e2e。
 - [ ] 11. 依赖 10。核对 1–15、预算与旧测试改动，清理临时材料，复核本目录、入口页和 spec-check。涉及实现修订时重验对应编号及 e2e。
 - [ ] 12. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-15 · 分支 `docs/reply-parts`，HEAD 为 `a7e4489e`。三轮审过 `a3cda22d`、`0947e3c2`、`9a64201d`，均为「改完再批」，第三轮为最后一轮。第二轮修订在 `2b24b04c`，第三轮两项 blocker 已在 `a049c9ab` 修复。owner 已批 ready，第二轮七项按第三轮复核结果处理，M7 已按裁决修订规格。批准记录和本轮文档修订尚未提交，PR 与 CI 未核实。下一步核实实施授权后从第 3 步开始，尚未改代码或运行实施测试。
+2026-12-15 · 分支 `feat/reply-parts-state`，HEAD `25ec4c75`。PR #156 第三次 CI 的全量 E2E 五片、ci 和 macOS 均通过。第五轮窄评审核对了 `b9928b3b` 后的两次 CI 修复，结论通过。评审和外链确认测试改动已记录在 log.md。超出三轮待 owner 裁决，未开自动合并。
+
+第 10 步仍需 owner 同意启动真实窗口，按验收 13、15 现场听音、对照六个画面，验收 7 的中英文外链框差异单列。核对两平台安装包的 `licenses/MIT-OpenAI.txt` 与设计系统原件一致。
 
 ## Open
 
-- 外链确认框的实窗差异等第 8 步 CI 和第 10 步现场核对，交 owner 判定，不直接改框。
+- 外链确认框的实窗差异等 CI 和第 10 步现场核对，交 owner 判定，不直接改框。

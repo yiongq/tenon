@@ -4,29 +4,99 @@ import { useMemo } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
-import type { AnimateOptions, ControlsConfig, StreamdownProps, UrlTransform } from 'streamdown'
+import type {
+  AllowElement,
+  AnimateOptions,
+  ControlsConfig,
+  StreamdownProps,
+  UrlTransform,
+} from 'streamdown'
+import { replyFile } from '@/lib/reply-file'
+import { replyHighlight } from '@/lib/reply-highlight'
+import { ReplyCode } from './ReplyCode'
+import { ReplyFile } from './ReplyFile'
 
-const PLUGINS = { cjk }
 const DISALLOWED_ELEMENTS = ['img']
 // Match main/navigation.ts EXTERNAL_SCHEMES without importing privileged main code.
 const LINK_PROTOCOLS = ['https:', 'http:', 'mailto:']
-const REHYPE_PLUGINS: NonNullable<StreamdownProps['rehypePlugins']> = Object.entries(
-  defaultRehypePlugins,
-).map(([name, plugin]) =>
-  name === 'harden' && Array.isArray(plugin)
-    ? [
-        plugin[0],
-        {
-          allowedImagePrefixes: [],
-          allowDataImages: false,
-          allowedLinkPrefixes: ['*'],
-          allowedProtocols: LINK_PROTOCOLS,
-          imageBlockPolicy: 'remove',
-          linkBlockPolicy: 'text-only',
-        },
-      ]
-    : plugin,
-)
+
+type Parent = NonNullable<Parameters<AllowElement>[2]>
+
+// Streamdown's block-level flag misses fences inside lists and quotes. The parser locates
+// the opener after container markers. A closing line belongs to the source range but not
+// the code body (which remark emits with one newline per line, including its last line).
+function incompleteFence(node: Parent, source: string): boolean | undefined {
+  const position = node.position
+  const code = node.children[0]
+  if (!position || code?.type !== 'element' || code.tagName !== 'code') return undefined
+  const { start, end } = position
+  const raw = source.slice(start.offset, end.offset)
+  const opener = /^ {0,3}(`{3,}|~{3,})/u.exec(raw)?.[1]
+  if (!opener) return undefined
+  if (start.line === end.line || !raw.trimEnd().endsWith(opener)) return true
+  const body = code.children[0]
+  const lines = body?.type === 'text' ? (body.value.match(/\r\n?|\n/gu)?.length ?? 0) : 0
+  return end.line - start.line <= lines
+}
+
+// Walk the sanitized tree while even blocked links still have their <a> ancestor.
+// Leave all other code nodes to Streamdown, including paths nested in formatted links.
+function markReplyParts(parent: Parent, source: string): void {
+  for (const node of parent.children) {
+    if (node.type !== 'element' || node.tagName === 'a') continue
+    if (node.tagName === 'pre') {
+      const incomplete = incompleteFence(node, source)
+      if (incomplete !== undefined) node.properties.replyIncomplete = incomplete
+      continue
+    }
+    if (node.tagName !== 'code') {
+      markReplyParts(node, source)
+      continue
+    }
+    const [text] = node.children
+    if (node.children.length !== 1 || text?.type !== 'text') continue
+    const file = replyFile(text.value)
+    if (!file) continue
+    node.tagName = 'reply-file'
+    node.properties = file
+    node.children = []
+  }
+}
+
+function rehypePlugins(reply: boolean): NonNullable<StreamdownProps['rehypePlugins']> {
+  const plugins: NonNullable<StreamdownProps['rehypePlugins']> = []
+  for (const [name, plugin] of Object.entries(defaultRehypePlugins)) {
+    if (name !== 'harden' || !Array.isArray(plugin)) {
+      plugins.push(plugin)
+      continue
+    }
+    if (reply)
+      plugins.push(() => (tree: Parent, file: unknown) => markReplyParts(tree, String(file)))
+    plugins.push([
+      plugin[0],
+      {
+        allowedImagePrefixes: [],
+        allowDataImages: false,
+        allowedLinkPrefixes: ['*'],
+        allowedProtocols: LINK_PROTOCOLS,
+        imageBlockPolicy: 'remove',
+        linkBlockPolicy: 'text-only',
+      },
+    ])
+  }
+  return plugins
+}
+
+const PLAIN = { plugins: { cjk }, rehypePlugins: rehypePlugins(false) }
+const REPLY = {
+  plugins: { cjk, code: replyHighlight },
+  components: {
+    pre: ReplyCode,
+    'reply-file': ({ label }: Record<string, unknown>) =>
+      typeof label === 'string' ? <ReplyFile label={label} /> : null,
+  },
+  rehypePlugins: rehypePlugins(true),
+} satisfies StreamdownProps
 
 // Harden adds protocols to a built-in list; this public transform enforces our exact list.
 // Relative hrefs, including GFM footnote anchors, are intentionally dropped too.
@@ -90,16 +160,11 @@ const ANIMATED: AnimateOptions = {
  *   does not flash raw punctuation.
  * - CJK parsing recognises emphasis next to Chinese punctuation and numbers. Images never render
  *   (including raw HTML and blob URLs); only three link schemes survive. CSP is a second defence.
- * - `controls` leaves one control on: the code block's copy button (header row, next to the
- *   language name). It copies through `navigator.clipboard`, the same write seam as the failure
- *   card's 「复制诊断信息」, which main allows to the app's own document only. Streamdown disables the
- *   button while the message is still streaming.
+ * - Replies use ReplyCode with on-demand highlighting and a single-block copy action.
+ *   Thinking keeps Streamdown's own copy button. Both disable copying while streaming.
  * - Code blocks and tables have no height of their own (`codeBlockMaxHeight`, `tableMaxHeight` 0):
  *   they take the room their content needs and only scroll sideways, so there is never a scroll
  *   box inside the thread's own scrolling.
- * - Syntax colours are off on purpose: Streamdown 2.x highlights only through its separate code
- *   plugin, which brings in shiki and its grammars — a heavy dependency for a colour the block does
- *   not need to be readable.
  *
  * TWO MEASURED GOTCHAS:
  * 1. Streamdown DROPS unknown props — a `data-testid` handed to <Streamdown> never reaches
@@ -110,6 +175,8 @@ const ANIMATED: AnimateOptions = {
  *    the font size vanishes from the rendered class list.
  */
 export function Markdown(props: {
+  /** Only blockRegistry.Text opts in. Thinking details keep the plain Markdown renderer. */
+  readonly reply?: boolean
   readonly text: string
   readonly running: boolean
   readonly fade?: boolean
@@ -134,7 +201,7 @@ export function Markdown(props: {
   )
   return (
     <Streamdown
-      className={props.className}
+      className={props.reply ? `reply-prose ${props.className}` : props.className}
       mode="streaming"
       parseIncompleteMarkdown
       animated={props.fade === false ? false : ANIMATED}
@@ -142,8 +209,7 @@ export function Markdown(props: {
       codeBlockMaxHeight={0}
       tableMaxHeight={0}
       controls={CONTROLS}
-      plugins={PLUGINS}
-      rehypePlugins={REHYPE_PLUGINS}
+      {...(props.reply ? REPLY : PLAIN)}
       disallowedElements={DISALLOWED_ELEMENTS}
       urlTransform={transformUrl}
       lineNumbers={false}
@@ -162,6 +228,7 @@ export function Markdown(props: {
 export const StreamdownText: TextMessagePartComponent = ({ text, status }): JSX.Element => (
   <div data-testid="assistant-text" data-streaming={status.type === 'running'}>
     <Markdown
+      reply
       text={text}
       running={status.type === 'running'}
       className="font-serif text-[length:var(--t-size-body)] leading-[var(--t-leading-body)] text-text-primary"

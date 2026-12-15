@@ -21,5 +21,13 @@
     "vitest.config.ts",
     "electron.vite.config.ts"
   ],
+  // These tests import browser modules and are checked in tsconfig.web.json.
+  "exclude": [
+    "test/renderer-message-text.test.ts",
+    "test/renderer-streamdown-text.test.ts",
+    "test/reply-highlight.test.ts",
+    "test/reply-speech.test.ts",
+    "test/session-store.test.ts"
+  ],
   "references": [{ "path": "../../packages/kernel" }, { "path": "../../packages/contracts" }]
 }

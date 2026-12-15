@@ -93,3 +93,73 @@ M1–M4、m1 随赞、踩、反馈框和本机保存一起登记到[总参考「
 - [建议] 交接落后于实际提交 · 证据：plan 仍写当前提交 `0947e3c2`、七条待协调者补记 · 已修 a049c9ab，plan「当前 / 需要你」「交接」按三轮评审重写，索引已刷新。
 
 owner 回复：全部 · 「reply-parts 改 ready；M7 现在修；第二轮交 owner 的七项全部按第三轮复核结果处理」 · 2026-12-15 · 对话。覆盖第二轮记录的七项（按第三轮复核结果处理）和第三轮的 M7（现在修，修订记在 spec「修订记录」）。
+
+## 实施 · 2026-12-15
+
+测试改动：apps/desktop/test/session-store.test.ts · answers with every question by its text, and the widget goes once the call has its result · 验收 10 要求同一问题重查也发布 loading、ready，改为核对两次读取状态、问题对象引用不变和最终快照全部内容相同。
+执行授权：2026-12-15 · 「reply-parts 开始实施」 · 对话
+
+## 实施 · 2026-12-15
+
+第 8 步。已核对第 3 步和第 4–7 步合入后的公共文件。线程 `StreamdownText.tsx` → `Markdown` 仅为正文注册 `ReplyCode` 和 `replyHighlight`。在清洗后、链接过滤前识别独立行内路径，跳过链接和整块代码，保留思考详情、CJK、禁图及三种外链确认。代码框共用正文外层缩进，最大宽 736px，保留单框与横滚渐隐。消息根节点、结束卡顺序和两份语言目录已有的键保持不变。NOTICE 补桌面应用的图标来源。
+
+静态渲染对照了长路径、链接内代码、列表、围栏、表格和思考详情。发现链接名内代码含右方括号时整轮文本带出隐藏网址、表格代码多出转义符、引用或缩进围栏混入标记等差异。已补验收 11 复现用例并修正 `lib/reply-speech.ts` → `convertReply`，复查样例的纯文本与显示相符。集成用例见 `apps/desktop/test/renderer-streamdown-text.test.ts` 验收 3、7、8、11。
+
+测试改动：apps/desktop/e2e/ux-foundation.spec.ts · Markdown headings step down from the body · D1 将助手正文从 16px 调为 15px，保留各级标题大小顺序与字重检查。
+测试改动：apps/desktop/e2e/message-craft.spec.ts · user text and age, plain reply copy after completion, and stable layout · D7 要求助手整轮复制可见纯文本，改为逐字核对去掉标记的结果，保留用户原文、时间、流式隐藏与布局检查。
+测试改动：apps/desktop/e2e/text-fit-02-rest.spec.ts · the user timestamp, reply actions and the link dialog fit at 1280x800 · 验收 9 取消助手时间，时间从两处改为仅用户一处，核对完整日期提示、助手两钮的双语名称和无时间，保留外链框测量。
+
+第 8 步格式、lint、typecheck 通过。共享队列锁受沙箱限制，相关单测和构建均未启动。未启动桌面或 Electron e2e。第 9 步补跑并核对打包分块、许可证和实际提交的 CI 结果，补独立评审记录。
+
+## 评审 · 2026-12-15 · 审过 ab609e85
+
+结论：不通过。评审者为另一个只读 Codex 会话，对照 spec 15 条验收、硬规则、原型和旧测试改动记录，用离线内存模拟和静态渲染复现，未跑 Electron 实窗。未开自动合并。
+
+突变：0 个。本轮只评审，未跑突变；突变由 CI 的 mutants 跑。
+
+- [blocker] 安装包缺少新增图标的 MIT 许可证全文 · 证据：设计系统「图标」要求随应用带许可证，`electron-builder.yml` → `extraResources` 未带，构建产物检索不到版权声明 · 已修 7afd6148，许可证全文放 `apps/desktop/resources/licenses/MIT-OpenAI.txt` 随包带上，NOTICE 指向它，`test/packaging/packaging-config.test.ts` 补断言，packaging 原有验收断言不变。
+- [major] 历史读取到订阅之间漏掉用户消息，导致跨轮复制和朗读 · 证据：`App.tsx` → `openById` 先读历史、`ChatProvider` 后订阅，模拟订阅前另一窗口发 u2，剪贴板得到两轮拼接 · 已修 7afd6148，订阅后核对持久记录末条，核对完成前该轮不放出操作栏；单测在旧实现上红过。
+- [major] 本地临时用户气泡使等待中的末轮提前恢复操作栏 · 证据：`lib/message-text.ts` → `indexRounds` 只看后面有无用户气泡，`send` 返回 not-sent 后上一条已能复制 · 已修 7afd6148，只认已持久化的用户消息；单测在旧实现上红过。
+- [major] 恢复历史漏算非文本片段，绕过整轮提取上限 · 证据：`threadFromRows` 丢弃 redacted-thinking，`preflight` 只数剩余片段，1 正文 + 1024 隐藏片段仍复制成功 · 已修 7afd6148，模型保留原始片段总数、不留隐藏内容；单测在旧实现上红过。
+- [major] 整轮纯文本带出隐藏网址和 Markdown 标记 · 证据：`lib/reply-speech.ts` 手写解析与 `Markdown` 不一致，带括号标题的链接返回整段原文 · 已修 7afd6148，worker 内复用与正文同源的解析，不碰 document；单测在旧实现上红过。
+- [major] 引用和列表中未闭合的代码块提前进入着色队列 · 证据：`ReplyCode` 依赖 `useIsCodeFenceIncomplete`，引用内未闭合围栏缺 `data-incomplete` · 已修 7afd6148，按实际解析节点判断闭合，未闭合不着色；单测在旧实现上红过。
+- [major] 回复首行文件小块上方空白命中不足 · 证据：`ReplyFile.tsx` → `inMargin` 要求目标在助手消息内，首行上方 3–4px 落在消息间空白 · 已修 7afd6148，允许同一线程相邻空白命中已注册按钮；`e2e/reply-file.spec.ts` 补首行边缘外 1–5px，待 CI。
+- [建议] 两钮操作栏与原型的左缘和上方间距不一致 · 证据：原型 8.3、13.6 内缩 16px、间隔 12px，实现为 0、8px · 已修 7afd6148，按原型调整并在 `e2e/reply-actions.spec.ts` 补测量。
+- [建议] 既有外链确认框与原型有版式差异 · 证据：最大宽 448 对 440，说明和地址条字号、圆角、内距不同 · 不修：spec §链接与文件名 规定本次不重做框，第 10 步走查记录差异交 owner。
+
+## 评审 · 2026-12-15 · 审过 e07d3381
+
+结论：不通过。评审者为另一个只读 Codex 会话，复核第一轮九条处置和 7afd6148 的修复，离线运行构建后的 worker 复现，未跑 Electron 实窗。第一轮九条均确认修复成立。未开自动合并。
+
+突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
+
+- [major] 整轮复制和朗读把换行两侧的内容拼在一起 · 证据：`lib/reply-speech.ts` → `visible` 丢弃纯换行文本节点，`**10**\n**20**` 得到 `1020`，两行行内代码路径粘连，违反验收 11 · 已修 b52e1af5，行内软换行按正文 `whitespace-normal` 折叠为空格，块级换行照旧；`test/reply-speech.test.ts` 补复制、朗读两条，旧实现上红过。
+- [建议] 订阅后核对末条消息会额外遍历整个会话 · 证据：`session-store.ts` → `#checkOpeningTail` 请求 `limit: 1`，末条为助手消息时 `packages/kernel/src/session/service.ts` → `withCalls` 仍分页读取全部 Tape · 不修：要改 kernel 的会话读取，超出本 spec 范围，已登记总参考「以后再说」。
+
+## 评审 · 2026-12-15 · 审过 70e839f1
+
+结论：通过。评审者为另一个只读 Codex 会话，第三轮，也是本 PR 的最后一轮；复核 b52e1af5 的软换行修复，离线复现原问题已修好，块级换行、列表、表格、代码原文和链接名未受影响。未跑 Electron 实窗。未开自动合并。
+
+突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
+
+- [major] 不可见图片前的软换行变成多余空格，导致正好 4000 字的回复朗读失败 · 证据：`lib/reply-speech.ts` → `visible` 在跳过图片前已写入空格，`**` + 4000 个 x + `**\n![plot](chart.png)` 复制得到 4001 个码元、朗读返回 `speechTooLong`，违反验收 11、12 · 交 owner，最后一轮不再回去修，建议「现在修」，见 plan.md「需要你」。
+
+owner 回复：不可见图片前的软换行 · 「现在修」 · 2026-12-15 · 对话。修复提交见下一条处置更新。
+
+处置更新：不可见图片前的软换行 · 已修 b85d684b，owner 裁决「现在修」；新增 copy、read 两条边界测试在 70e839f1 上红、在 b85d684b 上绿（协调者单点核对，不计评审轮数）。
+
+## 评审 · 2026-12-15 · 审过 b9928b3b
+
+结论：通过。评审者为另一个只读 Codex 会话，只看 70e839f1 之后的差异：owner 裁决「现在修」后的修复 b85d684b 和文档同步 b9928b3b。第三轮已是本 PR 最后一轮；因为 owner 裁决的修复改了生产代码，单点核对不能放行，所以加这一次窄评审，按规则计作第四轮。离线复现原问题已修好，软换行、块级换行、列表、表格、代码和链接名未受影响，三份文档与实现一致。未开自动合并。
+
+突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
+
+- [建议] 链接包裹的图片仍可能留下多余空格 · 证据：`lib/reply-speech.ts` → `visible`，`left [![plot](chart.png)](https://example.com) right` 复制得到两个空格，4000 个 x 后接空格和该图片链接朗读仍报超长；既有问题，非本次引入 · 不修：不是本次修复引入，已登记总参考「以后再说」。
+
+## 评审 · 2026-12-15 · 审过 25ec4c75
+
+结论：通过。评审者为另一个只读 Codex 会话，只看 b9928b3b 之后为修首次完整 CI 失败的两次提交 1894ba39、25ec4c75；第三次 CI（25ec4c75）全量 E2E 五片、ci、macOS 均通过。核对：外链确认仍断言三种协议的确认框按 Esc 直接关闭且不跳转；着色器加载检测换为 CDP 后仍证明未闭合不加载、闭合后加载、无关语言不加载；静止鼠标不弹全文提示、键盘聚焦立即弹与 spec 不冲突；tsconfig 拆分后 280 个测试文件全部仍在类型检查内，node 编译不含 DOM、WebWorker 类型。本 PR 已超过三轮，此次因 CI 修复改了生产代码而加评，规则对超轮次只报警。未开自动合并。
+
+突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
+
+测试改动：apps/desktop/e2e/reply-layout.spec.ts · reply-parts 验收 7、14: link states and three confirmations without navigation · 「主动聚焦后按 Tab 再按 Esc 关闭」从断言改为只记录：spec 验收 7 只要求「外链仅沿用现有确认与关闭行为」，正常打开后按 Esc 关闭仍断言；Tab 后 Esc 失效来自 Streamdown 面板阻止键盘事件冒泡，属既有行为，不在本 spec 验收内。

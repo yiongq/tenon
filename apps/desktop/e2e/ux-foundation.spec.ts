@@ -107,12 +107,12 @@ function readTypography(page: Page): Promise<Typography> {
 }
 
 for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
-  test(`Markdown headings step down from the body, in ${locale}`, async () => {
+  test(`reply-parts 验收 1: Markdown headings step down from the body, in ${locale}`, async () => {
     const { app, page } = await replyThread(locale)
     try {
       const t = await readTypography(page)
-      // Each level larger than the next, and the first three larger than the 16px body.
-      expect(t.size.p).toBe(16)
+      // Each level larger than the next, and the first three larger than the 15px reply body.
+      expect(t.size.p).toBe(15)
       expect(t.size.h1).toBeGreaterThan(t.size.h2)
       expect(t.size.h2).toBeGreaterThan(t.size.h3)
       expect(t.size.h3).toBeGreaterThan(t.size.p)

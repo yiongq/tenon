@@ -24,6 +24,7 @@ import { createI18n } from '../src/i18n/create-instance.js'
 import {
   EMPTY_THREAD,
   applyEvent,
+  prependRows,
   retryable,
   summaryBefore,
   threadFromRows,
@@ -437,6 +438,74 @@ describe('applyEvent: user-message', () => {
       ['user', 'text:sent now'],
     ])
     expect(d.turns.map((turn) => turn.id).slice(2)).toEqual(['u2', 'u3'])
+  })
+})
+
+describe('reply-parts round boundaries', () => {
+  it('reply-parts 验收 11: same words do not pair rounds, a current id can repeat but an older one cannot', () => {
+    const d = new Driver()
+    d.send('again')
+    d.apply(userMessage('u1'), text('one'), done(COMPLETED))
+    d.send('again')
+    d.apply(userMessage('u2'), text('two'), done(COMPLETED), userMessage('u2'))
+    expect(d.model.uncertainFrom).toBeUndefined()
+    d.apply(userMessage('u1'))
+    expect(d.model.uncertainFrom).toBe(2)
+    d.queued.set('q', 'again')
+    d.apply(userMessage('u3', 'q'), text('three'), done(COMPLETED), userMessage('missing'))
+    expect(d.model.uncertainFrom).toBe(2)
+    expect(d.turns[2]?.id).toBe('u2')
+  })
+
+  it('reply-parts 验收 11: missing queue text, conflicting ids and ambiguous echoes invalidate before the delta', () => {
+    const base = threadFromRows([
+      row({ messageId: 'u1', role: 'user' }),
+      row({ messageId: 'a1', orderSeq: 2 }),
+    ])
+    const queued = new Driver(base)
+    queued.queued.set('q', 'queued')
+    queued.apply(userMessage('u2', 'q'))
+    expect(queued.model.uncertainFrom).toBeUndefined()
+    queued.apply(userMessage('u3', 'lost'))
+    expect(queued.model.uncertainFrom).toBe(2)
+    expect(new Driver(base).apply(userMessage('a1')).uncertainFrom).toBe(0)
+    const duplicate = new Driver(
+      threadFromRows([
+        row({ messageId: 'u1', role: 'user' }),
+        row({ messageId: 'u1', role: 'user', orderSeq: 2 }),
+      ]),
+    )
+    expect(duplicate.apply(userMessage('u1')).uncertainFrom).toBeDefined()
+    const collision = new Driver(
+      threadFromRows([
+        row({ messageId: 'u1', role: 'user' }),
+        row({ messageId: 'u1', role: 'assistant', orderSeq: 2 }),
+      ]),
+    )
+    expect(collision.apply(userMessage('u1')).uncertainFrom).toBe(0)
+    const local = new Driver(base)
+    const id = local.send('again')
+    expect(local.apply(userMessage(id)).uncertainFrom).toBe(0)
+    const ambiguous = new Driver(base)
+    ambiguous.send('same')
+    ambiguous.send('same')
+    expect(ambiguous.apply(userMessage('new')).uncertainFrom).toBe(0)
+  })
+
+  it('reply-parts 验收 11: paging supplies a missing start but never repairs a live gap in that round', () => {
+    const tail = threadFromRows([row({ messageId: 'a2', orderSeq: 4 })])
+    const earlier = [
+      row({ messageId: 'u1', role: 'user' }),
+      row({ messageId: 'a1', orderSeq: 2 }),
+      row({ messageId: 'u2', role: 'user', orderSeq: 3 }),
+    ]
+    expect(tail.turns.some((turn) => turn.persistedUser)).toBe(false)
+    const whole = prependRows(tail, earlier)
+    expect(whole.turns[2]).toMatchObject({ id: 'u2', persistedUser: true })
+    expect(whole.uncertainFrom).toBeUndefined()
+    const missing = new Driver(tail).apply(userMessage('u3'), text('next'))
+    expect(missing.uncertainFrom).toBe(0)
+    expect(prependRows(missing, earlier).uncertainFrom).toBe(2)
   })
 })
 

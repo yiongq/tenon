@@ -17,7 +17,12 @@
     "src/renderer/**/*.ts",
     "src/renderer/**/*.tsx",
     "src/preload/index.d.ts",
-    "src/i18n/**/*.ts"
+    "src/i18n/**/*.ts",
+    "test/renderer-message-text.test.ts",
+    "test/renderer-streamdown-text.test.ts",
+    "test/reply-highlight.test.ts",
+    "test/reply-speech.test.ts",
+    "test/session-store.test.ts"
   ],
   "references": [{ "path": "../../packages/kernel" }, { "path": "../../packages/contracts" }]
 }

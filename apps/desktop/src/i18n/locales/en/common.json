@@ -770,9 +770,22 @@
   "message": {
     "copy": "Copy",
     "copied": "Copied",
+    "readAloud": "Read aloud",
+    "stopReading": "Stop reading",
+    "copyFailed": "Couldn’t copy. Try again.",
+    "copyTooLong": "Reply too long to copy in full. Select the text you need and copy it.",
+    "extractTimeout": "Processing the reply timed out. Try again.",
+    "noLocalVoice": "No local voice available.",
+    "speechTooLong": "Reply too long to read aloud.",
+    "speechFailed": "Couldn’t read aloud. Try again.",
     "justNow": "Just now"
   },
+  "file": {
+    "copyPath": "Copy path"
+  },
   "code": {
+    "view": "View code",
+    "notAvailable": "Not available yet",
     "copy": "Copy code",
     "copied": "Copied"
   },

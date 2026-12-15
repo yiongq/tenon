@@ -25,6 +25,7 @@ import type {
   ApprovalMode,
   ChatEvent,
   MessageRowContract,
+  RouteResponse,
   SessionFactsResponse,
   ProviderEntryContract,
   SessionModelChoice,
@@ -44,6 +45,7 @@ import { runSinceOf, runStateOf, subscribeRunState } from './run-state'
 import {
   EMPTY_THREAD,
   applyEvent,
+  prependRows,
   threadFromRows,
   withSentText,
   withSettled,
@@ -53,17 +55,12 @@ import type { ThreadModel } from './thread-model'
 
 export type { QueuedItem }
 
+type Pending = NonNullable<RouteResponse<typeof approvalCurrent>>
+
 /** What `approval.current` answers for an approval, as the card reads it. */
-export type PendingCard = Extract<
-  NonNullable<Awaited<ReturnType<typeof readCurrent>>>,
-  { waitKind: 'approval' }
->
+export type PendingCard = Extract<Pending, { waitKind: 'approval' }>
 /** What `approval.current` answers for a question (plan step 26): the call; its input holds the rest. */
-export type PendingQuestion = Extract<
-  NonNullable<Awaited<ReturnType<typeof readCurrent>>>,
-  { waitKind: 'question' }
->
-type Pending = NonNullable<Awaited<ReturnType<typeof readCurrent>>>
+export type PendingQuestion = Extract<Pending, { waitKind: 'question' }>
 
 /** The decision a card or a question stands for: what an answer names, and what dedupes a read. */
 function requestIdOf(pending: Pending): string {
@@ -82,6 +79,8 @@ export interface SessionSnapshot {
   readonly providers: readonly ProviderEntryContract[] | null
   readonly modelChoice: SessionModelChoice | null
   readonly model: ThreadModel
+  /** First round that may include a reply from another round, indexed in model.turns. */
+  readonly uncertainFrom: number | null
   readonly queue: readonly QueuedItem[]
   readonly held: { readonly host: string } | null
   /** Bumped by each round held for a public host (a queue push or 「继续」): the menu's confirmation. */
@@ -91,6 +90,10 @@ export interface SessionSnapshot {
     readonly input: Readonly<Record<string, unknown>>
   } | null
   readonly pending: Pending | null
+  readonly pendingRead: 'loading' | 'failed' | 'ready'
+  readonly resumeRead: 'loading' | 'failed' | 'ready'
+  /** A successful list short enough to rule out an unseen wait for this root. */
+  readonly listRulesOutWait: boolean
   /** When the current card arrived: clicks within `APPROVAL_CLICK_GUARD_MS` do nothing. */
   readonly pendingSince: number
   /** Keyed by the row the card hung under (`anchorCallKey`), where the collapsed line shows. */
@@ -130,9 +133,8 @@ export interface SessionSnapshot {
 }
 
 function readCurrent(bridge: TenonBridge, sessionId: string) {
-  return invokeRoute(bridge, approvalCurrent, { sessionId }).then((result) =>
-    result.ok ? result.data : null,
-  )
+  // Keep an explicit failure response distinct from both a rejected call and a successful null.
+  return invokeRoute(bridge, approvalCurrent, { sessionId }).catch(() => undefined)
 }
 
 /** Whether the call has its outcome in the thread already (live or redrawn). */
@@ -202,6 +204,8 @@ export class SessionStore {
    * read from the store counts, never a turn this window made live.
    */
   #oldest: number | null
+  readonly #openingTail: Pick<MessageRowContract, 'messageId' | 'orderSeq' | 'entryId'> | null
+  #checkingTail = false
 
   constructor(
     sessionId: string,
@@ -212,6 +216,10 @@ export class SessionStore {
     this.sessionId = sessionId
     this.#bridge = bridge
     this.#oldest = rows[0]?.orderSeq ?? null
+    const tail = rows.at(-1)
+    this.#openingTail = tail
+      ? { messageId: tail.messageId, orderSeq: tail.orderSeq, entryId: tail.entryId }
+      : null
     const run = runStateOf(sessionId)
     const queued = queueOf(sessionId)
     for (const item of queued.items) this.#queuedTexts.set(item.queuedId, item.text)
@@ -222,8 +230,12 @@ export class SessionStore {
       queue: queued.items,
       held: queued.held,
       heldSeq: queued.heldSeq,
+      uncertainFrom: null,
       pendingCall: null,
       pending: null,
+      pendingRead: 'loading',
+      resumeRead: 'loading',
+      listRulesOutWait: false,
       pendingSince: 0,
       answered: new Map(),
       answeredHosts: new Map(),
@@ -250,7 +262,9 @@ export class SessionStore {
   }
 
   #set(next: Partial<SessionSnapshot>): void {
-    this.#snapshot = { ...this.#snapshot, ...next }
+    const model = next.model ?? this.#snapshot.model
+    const uncertainFrom = this.#checkingTail ? this.#openingGap(model) : model.uncertainFrom
+    this.#snapshot = { ...this.#snapshot, ...next, uncertainFrom: uncertainFrom ?? null }
     if ('providers' in next || 'modelChoice' in next || 'facts' in next) {
       const { providers, modelChoice, facts } = this.#snapshot
       if (providers !== null && modelChoice !== null) {
@@ -309,6 +323,39 @@ export class SessionStore {
     if (textOnlyTask !== this.#snapshot.textOnlyTask) this.#set({ textOnlyTask })
   }
 
+  // Anchor the check to the original tail even if earlier pages or new turns arrive meanwhile.
+  #openingGap(model: ThreadModel): number {
+    const end = model.turns.findIndex((turn) => turn.id === this.#openingTail?.messageId)
+    const start = model.turns.findLastIndex((turn, i) => i <= end && turn.persistedUser === true)
+    return Math.min(model.uncertainFrom ?? Infinity, Math.max(0, start))
+  }
+
+  /** Subscribe first, then compare the stable order and revision of the newest persisted row.
+   * Never replace live deltas with a second history read. A run already underway may have lost
+   * its first deltas even if the last persisted row still matches. Only reopening can repair it. */
+  async #checkOpeningTail(signal: AbortSignal): Promise<void> {
+    const tail = this.#openingTail
+    if (!tail) return
+    const joiningRun = this.#snapshot.running || runStateOf(this.sessionId).running
+    this.#checkingTail = true
+    this.#set({})
+    const page = await invokeRoute(this.#bridge, sessionMessages, {
+      sessionId: this.sessionId,
+      limit: 1,
+    }).catch(() => null)
+    if (signal.aborted) return
+    this.#checkingTail = false
+    const last = page?.ok ? page.data.at(-1) : undefined
+    const model = this.#snapshot.model
+    const verified =
+      !joiningRun &&
+      last?.sessionId === this.sessionId &&
+      last.messageId === tail.messageId &&
+      last.orderSeq === tail.orderSeq &&
+      last.entryId === tail.entryId
+    this.#set(verified ? {} : { model: { ...model, uncertainFrom: this.#openingGap(model) } })
+  }
+
   /** Subscribes to the pushes of this session; returns the undo. */
   attach(): () => void {
     attachedStores.add(this)
@@ -326,6 +373,8 @@ export class SessionStore {
       this.#bridge.on(confirmRequestEvent.channel, () => void this.refreshPending()),
       subscribeRunState(() => this.#readRunState()),
     ]
+    const check = new AbortController()
+    void this.#checkOpeningTail(check.signal)
     // What the tables heard between this store's construction (during render) and now (an effect):
     // a push in that gap reached only them.
     this.#readRunState()
@@ -334,6 +383,7 @@ export class SessionStore {
       this.#onQueue(queued.items, queued.held)
     }
     return () => {
+      check.abort()
       attachedStores.delete(this)
       for (const off of offs) off()
     }
@@ -379,7 +429,13 @@ export class SessionStore {
       queuedText: (queuedId) =>
         this.#queuedTexts.get(queuedId) ?? queuedTextOf(this.sessionId, queuedId),
     })
-    if (model !== this.#snapshot.model) this.#set({ model })
+    const terminal = event.type === 'done' || event.type === 'error'
+    if (terminal) {
+      // Subscribers must never see a finished reply with the preceding round's successful reads.
+      this.#set({ model, pendingRead: 'loading', resumeRead: 'loading', listRulesOutWait: false })
+    } else if (model !== this.#snapshot.model) {
+      this.#set({ model })
+    }
     const pending = this.#snapshot.pending
     if (event.type === 'tool-outcome') {
       void this.#refreshChildren()
@@ -397,13 +453,13 @@ export class SessionStore {
         pending?.waitKind === 'approval' &&
         (event.callKey === pending.callKey || event.callKey === pending.anchorCallKey)
       ) {
-        this.#set({ pending: null, pendingSince: 0 })
+        this.#set({ pending: null, pendingRead: 'loading', pendingSince: 0 })
         void this.refreshPending()
       }
       // The question has its result — answered, typed, or 「未作答」 after a stop: the widget goes,
       // and the summary card under its row reads the result (§阶段 2 做的组件 `AskSummaryCard`).
       if (pending?.waitKind === 'question' && event.callKey === pending.callKey) {
-        this.#set({ pending: null, pendingSince: 0 })
+        this.#set({ pending: null, pendingRead: 'loading', pendingSince: 0 })
         void this.refreshPending()
       }
       const asked = this.#snapshot.asked
@@ -419,7 +475,7 @@ export class SessionStore {
       // The first message establishes the session: the mode is fixed from here (§界面范围 ModeSwitch).
       if (this.#snapshot.facts?.established === false) void this.refreshFacts()
     }
-    if (event.type === 'done' || event.type === 'error') {
+    if (terminal) {
       void this.#refreshChildren()
       // A Run that paused left a card to fetch (§答复与投递); any end may have cleared one.
       void this.refreshPending()
@@ -491,7 +547,7 @@ export class SessionStore {
     // this window's live Runs stay after it.
     const model = this.#snapshot.model
     this.#set({
-      model: { ...model, turns: [...threadFromRows(page).turns, ...model.turns] },
+      model: prependRows(model, page),
       earlier: page.length < RESTORE_LIMIT ? 'start' : 'idle',
     })
     // An Agent call on the page has child rows to read, as one of the tail does.
@@ -539,8 +595,19 @@ export class SessionStore {
 
   async refreshPending(): Promise<void> {
     const asked = (this.#asked.pending += 1)
-    const pending = await readCurrent(this.#bridge, this.sessionId)
+    if (this.#snapshot.pendingRead !== 'loading') this.#set({ pendingRead: 'loading' })
+    const result = await readCurrent(this.#bridge, this.sessionId)
     if (asked !== this.#asked.pending) return
+    if (!result?.ok) {
+      // As before, a failure response takes the old card away. A rejected call supplied no update.
+      this.#set(
+        result === undefined
+          ? { pendingRead: 'failed' }
+          : { pendingRead: 'failed', pending: null, pendingSince: 0 },
+      )
+      return
+    }
+    const pending = result.data
     const before = this.#snapshot.pending
     const same =
       before !== null &&
@@ -552,16 +619,17 @@ export class SessionStore {
         before.card.sessionId === pending.card.sessionId)
     // By `requestId`: the same card delivered twice is one card (§HostConfirm 可重复投递), and a
     // question read again is the same question — its widget keeps what was chosen so far.
-    if (
-      same &&
-      (pending?.waitKind !== 'approval' ||
-        pending.card.sessionId === this.sessionId ||
-        this.#snapshot.pendingCall !== null)
-    )
-      return
-    if (before === null && pending === null) return
-    if (!same)
-      this.#set({ pending, pendingCall: null, pendingSince: pending === null ? 0 : Date.now() })
+    if (same || (before === null && pending === null)) {
+      this.#set({ pendingRead: 'ready' })
+      if (this.#snapshot.pendingCall !== null) return
+    } else {
+      this.#set({
+        pendingRead: 'ready',
+        pending,
+        pendingCall: null,
+        pendingSince: pending === null ? 0 : Date.now(),
+      })
+    }
     if (pending?.waitKind !== 'approval' || pending.card.sessionId === this.sessionId) return
     // A forwarded card belongs to the child: read its actual arguments, never the parent Agent's.
     const response = await invokeRoute(this.#bridge, sessionMessages, {
@@ -570,6 +638,7 @@ export class SessionStore {
     })
     const current = this.#snapshot.pending
     if (
+      asked !== this.#asked.pending ||
       current?.waitKind !== 'approval' ||
       current.card.requestId !== pending.card.requestId ||
       current.card.sessionId !== pending.card.sessionId ||
@@ -641,12 +710,23 @@ export class SessionStore {
 
   async refreshResumable(): Promise<void> {
     const asked = (this.#asked.resumable += 1)
-    const list = await invokeRoute(this.#bridge, approvalList, { limit: APPROVAL_LIST_LIMIT })
-    if (asked !== this.#asked.resumable || !list.ok) return
-    const resumable = list.data.some(
-      (row) => row.sessionId === this.sessionId && row.waitKind === 'resume',
-    )
-    if (resumable !== this.#snapshot.resumable) this.#set({ resumable })
+    if (this.#snapshot.resumeRead !== 'loading') {
+      this.#set({ resumeRead: 'loading', listRulesOutWait: false })
+    }
+    const list = await invokeRoute(this.#bridge, approvalList, {
+      limit: APPROVAL_LIST_LIMIT,
+    }).catch(() => null)
+    if (asked !== this.#asked.resumable) return
+    if (!list?.ok) {
+      this.#set({ resumeRead: 'failed', listRulesOutWait: false })
+      return
+    }
+    const own = list.data.filter((row) => row.sessionId === this.sessionId)
+    this.#set({
+      resumeRead: 'ready',
+      resumable: own.some((row) => row.waitKind === 'resume'),
+      listRulesOutWait: list.data.length < APPROVAL_LIST_LIMIT && own.length === 0,
+    })
   }
 
   async resume(): Promise<void> {
@@ -691,7 +771,7 @@ export class SessionStore {
       this.#set({
         model,
         asked,
-        ...(answeredHere ? { pending: null, pendingSince: 0 } : {}),
+        ...(answeredHere ? { pending: null, pendingRead: 'loading', pendingSince: 0 } : {}),
       })
       await this.refreshPending()
       return
@@ -784,7 +864,13 @@ export class SessionStore {
         typeof host === 'string' && pending.card.target.type === 'url'
           ? new Map(this.#snapshot.answeredHosts).set(pending.anchorCallKey, host)
           : this.#snapshot.answeredHosts
-      this.#set({ answered: collapsed, answeredHosts: hosts, pending: null, pendingSince: 0 })
+      this.#set({
+        answered: collapsed,
+        answeredHosts: hosts,
+        pending: null,
+        pendingRead: 'loading',
+        pendingSince: 0,
+      })
     }
     // `stale` shows the new card; anything else re-reads what waits.
     await this.refreshPending()
@@ -810,7 +896,9 @@ export class SessionStore {
       }
       this.#set({
         asked,
-        ...(this.#snapshot.pending === pending ? { pending: null, pendingSince: 0 } : {}),
+        ...(this.#snapshot.pending === pending
+          ? { pending: null, pendingRead: 'loading', pendingSince: 0 }
+          : {}),
       })
     }
     await this.refreshPending()

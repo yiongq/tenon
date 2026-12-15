@@ -271,3 +271,19 @@ it('packaging 工具: the copyright line of the config is the second line of NOT
 it('packaging 验收 8: the release notes template the draft reads exists and is not empty', () => {
   expect(readRepoText('apps/desktop/packaging/release-notes.md').trim().length).toBeGreaterThan(0)
 })
+
+it('reply-parts 复现：两个安装包都随附 OpenAI 图标的完整 MIT 许可', () => {
+  const source = 'resources/licenses/MIT-OpenAI.txt'
+  const license = readRepoText(`apps/desktop/${source}`)
+  expect(license).toBe(readRepoText('docs/ux/design-system/ICONS-LICENSE'))
+  expect(readRepoText('NOTICE')).toContain('licenses/MIT-OpenAI.txt')
+  expect(license).toContain('Copyright 2025 OpenAI')
+  expect(license).toContain('Permission is hereby granted, free of charge')
+  expect(license.trim()).toMatch(/OTHER DEALINGS IN THE\s+SOFTWARE\.$/)
+  for (const platform of ['mac', 'linux'] as const) {
+    expect(extraResources(platform)).toContainEqual({
+      from: source,
+      to: 'licenses/MIT-OpenAI.txt',
+    })
+  }
+})
