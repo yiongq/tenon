@@ -155,3 +155,11 @@ owner 回复：不可见图片前的软换行 · 「现在修」 · 2026-12-15 �
 突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
 
 - [建议] 链接包裹的图片仍可能留下多余空格 · 证据：`lib/reply-speech.ts` → `visible`，`left [![plot](chart.png)](https://example.com) right` 复制得到两个空格，4000 个 x 后接空格和该图片链接朗读仍报超长；既有问题，非本次引入 · 不修：不是本次修复引入，已登记总参考「以后再说」。
+
+## 评审 · 2026-12-15 · 审过 25ec4c75
+
+结论：通过。评审者为另一个只读 Codex 会话，只看 b9928b3b 之后为修首次完整 CI 失败的两次提交 1894ba39、25ec4c75；第三次 CI（25ec4c75）全量 E2E 五片、ci、macOS 均通过。核对：外链确认仍断言三种协议的确认框按 Esc 直接关闭且不跳转；着色器加载检测换为 CDP 后仍证明未闭合不加载、闭合后加载、无关语言不加载；静止鼠标不弹全文提示、键盘聚焦立即弹与 spec 不冲突；tsconfig 拆分后 280 个测试文件全部仍在类型检查内，node 编译不含 DOM、WebWorker 类型。本 PR 已超过三轮，此次因 CI 修复改了生产代码而加评，规则对超轮次只报警。未开自动合并。
+
+突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
+
+测试改动：apps/desktop/e2e/reply-layout.spec.ts · reply-parts 验收 7、14: link states and three confirmations without navigation · 「主动聚焦后按 Tab 再按 Esc 关闭」从断言改为只记录：spec 验收 7 只要求「外链仅沿用现有确认与关闭行为」，正常打开后按 Esc 关闭仍断言；Tab 后 Esc 失效来自 Streamdown 面板阻止键盘事件冒泡，属既有行为，不在本 spec 验收内。
