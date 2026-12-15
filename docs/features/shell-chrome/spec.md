@@ -1,6 +1,7 @@
 # 外壳与会话菜单
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-16 · 「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」 · 对话
 Tier: standard — 侧栏、顶栏、会话状态与对话列跨模块。只用已有数据和操作，显示可逆，不增加删除或放行入口，不碰存储及提示层。
 Changes: 00 §UI 最小集（替换：壳层一条）；presentation-r1 §00 的两条（替换：设计令牌的值一条）
 Changes: session-basics §侧栏（替换：空列表、组名与行尾）；session-basics §行菜单与快捷键（替换：顶栏触发钮）；session-basics §改名、归档、删除（替换：顶栏触发钮）

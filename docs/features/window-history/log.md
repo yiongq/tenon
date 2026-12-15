@@ -59,3 +59,9 @@
 
 - [建议] 交接仍写「未提交」 · 证据：plan.md「交接」 · 已修：改为已提交并指向本节
 - [建议] 正文写两个时序缺陷「已另行修复」，评审时修复分支还没有提交 · 证据：spec「一直要成立的规矩」 · 已修：改为「另行修复，合入后照修复后的行为验收」；修复已提交为 `edcedc52`（分支 `fix/session-switch-timing`）
+
+## owner 决定 · 2026-12-16 · 改 ready
+
+- 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
+- 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
+- 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。
