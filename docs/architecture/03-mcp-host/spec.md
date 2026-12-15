@@ -1,6 +1,7 @@
 # 03 · MCP host 完整版
 
 Status: implemented
+Changed by: dialogs-turn-end（§设置弹窗的「连接器」栏）
 Clauses replaced by: [presentation-r1](../../features/presentation-r1/spec.md)（2026-10-22：§卡片与工具行 的可逆性刻度与 ToolRow 副作用段、验收 45 两处）
 Amended by: [04-sandbox](../04-sandbox/spec.md)（2026-10-09：§地址与出网 的 DNS 判定所用的地址表加 100.64.0.0/10，公网 server 的跨源发现地址解析到 CGNAT 时同样拒绝（点名 (ii)）。MCP stdio server 的档位、确认框与验收 9 不变（04 的 Q11 A）。只增不改，全文在该 spec）
 Phase: 3 of the roadmap in [master-reference §13](../master-reference.md)
