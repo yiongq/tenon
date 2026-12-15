@@ -10,7 +10,7 @@
 
 ### E2 · 当前卡的事实与键位
 
-`components/composer/ComposerSlots.tsx` → `CardSlot` 按请求换卡，按半窗限制高度。`components/thread/ApprovalCard.tsx` → `ApprovalCard`、`ObjectLine` 分别渲染说明、完整对象、改动与按钮。`lib/approval-card.ts` → `keyAnswer`、`keyHints`、`defaultButton` 区分卡本身、允许钮和其他控件。`lib/approval-keys.ts` → `scopeKey` 有五种期限，`APPROVAL_CLICK_GUARD_MS` 为 400。危险与否只看可逆性。见 [02 §最小审批卡](../../architecture/02-agent-loop/spec.md#最小审批卡)。
+`components/composer/ComposerSlots.tsx` → `CardSlot` 仅给内层卡设置请求键，限制半窗高度的外层滚动容器可被复用。旧卡滚到底后换卡不能靠内层重建保证归顶。`components/thread/ApprovalCard.tsx` → `ApprovalCard`、`ObjectLine` 分别渲染说明、完整对象、改动与按钮。`lib/approval-card.ts` → `keyAnswer`、`keyHints`、`defaultButton` 区分卡本身、允许钮和其他控件。`lib/approval-keys.ts` → `scopeKey` 有五种期限，`APPROVAL_CLICK_GUARD_MS` 为 400。`runtime/session-store.ts` → `SessionStore.refreshPending` 按新请求更新 `pendingSince`，同卡重复投递保留原起点。危险与否只看可逆性。见 [02 §最小审批卡](../../architecture/02-agent-loop/spec.md#最小审批卡)。
 
 什么时候重核：这些函数、审批契约、键位或期限规则变化时。
 
