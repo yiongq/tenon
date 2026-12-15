@@ -135,3 +135,11 @@ owner 回复：全部 · 「reply-parts 改 ready；M7 现在修；第二轮交 
 
 - [major] 整轮复制和朗读把换行两侧的内容拼在一起 · 证据：`lib/reply-speech.ts` → `visible` 丢弃纯换行文本节点，`**10**\n**20**` 得到 `1020`，两行行内代码路径粘连，违反验收 11 · 已修 b52e1af5，行内软换行按正文 `whitespace-normal` 折叠为空格，块级换行照旧；`test/reply-speech.test.ts` 补复制、朗读两条，旧实现上红过。
 - [建议] 订阅后核对末条消息会额外遍历整个会话 · 证据：`session-store.ts` → `#checkOpeningTail` 请求 `limit: 1`，末条为助手消息时 `packages/kernel/src/session/service.ts` → `withCalls` 仍分页读取全部 Tape · 不修：要改 kernel 的会话读取，超出本 spec 范围，已登记总参考「以后再说」。
+
+## 评审 · 2026-12-15 · 审过 70e839f1
+
+结论：通过。评审者为另一个只读 Codex 会话，第三轮，也是本 PR 的最后一轮；复核 b52e1af5 的软换行修复，离线复现原问题已修好，块级换行、列表、表格、代码原文和链接名未受影响。未跑 Electron 实窗。未开自动合并。
+
+突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
+
+- [major] 不可见图片前的软换行变成多余空格，导致正好 4000 字的回复朗读失败 · 证据：`lib/reply-speech.ts` → `visible` 在跳过图片前已写入空格，`**` + 4000 个 x + `**\n![plot](chart.png)` 复制得到 4001 个码元、朗读返回 `speechTooLong`，违反验收 11、12 · 交 owner，最后一轮不再回去修，建议「现在修」，见 plan.md「需要你」。
