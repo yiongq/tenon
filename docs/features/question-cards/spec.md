@@ -1,6 +1,7 @@
 # 提问卡与答完汇总
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-16 · 「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」 · 对话
 Tier: standard — 按 AGENTS.md §Project defaults，消息流、输入框槽位与答题交互跨模块，改动可逆。沿用原有答复与恢复契约，不改权限、Tape 或提示层。
 Changes: 02 §阶段 2 做的组件（替换：提问位置与汇总显示）；02 §提问工具 AskUserQuestion（增补：界面提交时机）
 Changes: stream-progress §步骤组（增补：提问行）；stream-progress §审批卡的位置与排队（替换：先后中的提问位置）；stream-progress §对 02 §阶段 2 做的组件 的改动（替换：提问槽位）；stream-progress §开放问题（增补：第 2 项的显示位置）
