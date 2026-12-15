@@ -17,7 +17,7 @@
 - [custom-vendors](features/custom-vendors/spec.md) · implemented · 自定义厂商（M6） · 需要你：—
 - [error-logs](features/error-logs/spec.md) · implemented · 把 Tenon 今天只打到控制台的报错写进本地日志文件，写之前去掉机密；启动失败时告诉你日志在哪。 · 需要你：无。验收之后的补测试与走查报告的作答位在 PR #108（评审通过）。
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
-- [model-switch-confirm](features/model-switch-confirm/spec.md) · draft · 即使在本机模型准备第一条请求时切到公网模型，也要在历史发出前确认目标主机。 · 需要你：目前无。协调者另派评审，完成挑刺和可测性试译后再请 owner 点名批准 ready。
+- [model-switch-confirm](features/model-switch-confirm/spec.md) · draft · 即使在本机模型准备第一条请求时切到公网模型，也要在历史发出前确认目标主机。 · 需要你：验收 2 要求「给对主机后可切换，随后同主机改档无需再确认」。请 owner 决定是否只在会话内存保留已核准的 `co…
 - [packaging](features/packaging/spec.md) · implemented · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：无必须做的。可选：草稿要不要点「发布」；仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D…
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
 - [reply-parts](features/reply-parts/spec.md) · ready · 照原型整理助手回复里的小结、正文、代码、链接、文件名和操作栏。不改原型。 · 需要你：请裁决超出三轮的评审是否接受，并确认是否同意第 10 步打开真实窗口走查并现场听音。

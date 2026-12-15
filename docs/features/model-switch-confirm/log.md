@@ -17,3 +17,49 @@
 测试改动：packages/contracts/test/model-choice-types.test.ts · 模型选择请求 · 单独检查可选确认主机的类型和校验，原有选择字段仍与 kernel 双向一致。
 
 - 整理记录时只补充了三条测试的验收号和文件头说明，断言不变。按配置检查的 12 个 TypeScript 文件格式通过，Markdown 由仓库配置忽略。lint 通过，模型选择和工作区两份测试的体量提醒留给评审。规格检查唯一拦截为缺少新规格的正式独立评审记录。
+
+## 实施 · 2026-12-15
+
+- 先写复现再改代码。只读核对 dev `8cc87577`，默认模型先按本机地址解析，装配时若保存了 B，`apps/desktop/src/main/provider.ts` 的 `readSettledInputs` 会重读并以 B 创建客户端，原预建未复核就放行。放出待发消息后也走同一条路径。未在旧提交执行测试。
+- `packages/kernel/src/loop/mailbox.ts` 的 `selectModelTurn` 不允许显式提交的旧主机被同厂商豁免。`releaseHeld` 经 `autoSend` 传递本次核准的主机。`prebuild` 在写入新一轮之前核对客户端固定地址，若需补问则沿用待发流程。普通显式发送仍只能看见预建开始时的地址，跨请求改址尚未解决。
+- 另一个规格提到的竞态成立。`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `commit` 读取事实时，立即发送可先打开新待发确认。现在按已有的 `heldSeq` 丢弃过期的预判、写入回包和待发刷新结果。
+- 用例名先以文本检查确认缺号，补号后与规格标题逐字核对。未运行 Vitest、Electron 或突变，未提交。
+
+测试改动：apps/desktop/test/model-selection.test.ts · 确认 A 后改址 B、默认装配改址、放出待发消息时取队列和装配改址 · 新增复现，核对首轮独有原文、主机、请求数、选择和队列，保留已有断言。
+
+测试改动：apps/desktop/e2e/model-menu.spec.ts · 后台补问后重新打开菜单、迟到的改档预判覆盖待发确认 · 新增受控时序，核对重问、取消、重选、最终档位与请求数，已有用例不变。
+
+测试改动：packages/kernel/test/session/workspace.test.ts · 复现：预存链接把未授权目录变成专用工作区（02 验收 32、§工作区、§内置工具的默认档位） · 只补验收号，与规格同步，未改断言。
+
+## 评审 · 2026-12-15 · 审过 42fc53c5
+
+评审者：另一个只读 Codex 会话，第一轮。
+结论：不通过
+突变：提出 6 个，未执行。另有 1 个 E2E 建议，未执行。
+
+- [blocker] 确认 A 主机后，历史仍能发往未经确认的 B 主机 · 证据：`apps/desktop/src/main/run-assembly.ts` 的 `confirmationHost`、`resolveChoice`、`assemble` 和 `packages/kernel/src/loop/mailbox.ts` 的 `selectModelTurn`。只读内存复现中，本机首发后确认 Ollama 公网主机 A，再修改地址为 B，仍携带 A 的确认发起选择，返回成功，B 收到了首轮原文。新检查把厂商当前主机当成此前确认过的主机，违反验收 2，符合「普通操作使历史未经确认发往公网」的定级 · 将确认绑定到实际确认过的主机，发送前复核最终装配地址，涉及新增状态的方案交 owner 批准。 · 交 owner：显式带错主机已拒绝，放出待发消息时只传本次核准的主机。分两次调用时仍无从核实旧确认，需要 owner 决定是否允许会话内存保留已确认主机。未修完，挡合并。
+- [blocker] 专用目录新增复现用例缺少验收号 · 证据：`packages/kernel/test/session/workspace.test.ts` 的「复现：预存链接把未授权目录变成专用工作区」只写了节名，违反 `docs/spec-driven-dev.md` 第 7 条「standard 起，测试用例名带『spec 编号或名字 + 验收号』」，第 8 条规定违反成文规则按 blocker 报 · 补上「02 验收 32」，同步规格中的用例名称。 · 已修，待协调者提交
+- [建议] 后台要求补确认的菜单分支缺少自动化覆盖 · 证据：`apps/desktop/test/model-selection.test.ts` 验收 1 直接调用路由，`apps/desktop/e2e/model-menu.spec.ts` 现有测试由菜单预判或待发事件触发确认，未覆盖 `ModelMenu.choose` 收到 `needs-confirm` 后重新打开菜单的分支 · 补测后台拒绝、目标变化后重问、取消和再次选择。 · 已修，待协调者提交
+- [建议] heavy 规格的批准前检查尚未完成 · 证据：`docs/features/model-switch-confirm/plan.md` 第 3 步尚未完成，`log.md` 缺少挑刺评审和可测性试译记录 · 保持 draft，在请 owner 批准 ready 前补齐时序验证和两项记录。 · 不修：本轮为代码评审，保持 draft。独立挑刺、时序验证和可测性试译按计划第 3 步在请批 ready 前另做。
+
+**既有问题，不计入本轮结论**
+
+- [blocker] 默认模型和待发消息在装配期间改址，仍会向新主机发送历史 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `prebuild`、`releaseHeld` 和 `apps/desktop/src/main/provider.ts` 的 `readSettledInputs`。只读复现中，暂停装配读取配置，保存公网地址 B 后恢复，默认发送和已确认 A 的待发消息均把首轮原文发给 B。基线已有相同的检查与装配分离逻辑 · 将最终地址复核覆盖普通发送和自动发送，列入 owner 安全事项。 · 已修，待协调者提交
+
+**已核实的安全边界**
+
+- [建议] `confirmedHost` 无法证明真人确认 · 证据：`apps/desktop/src/main/model-routes.ts` 的 `registerModelRoutes` 和 `packages/kernel/src/loop/mailbox.ts` 的 `selectModelTurn`。内存复现中直接提交匹配的主机字符串即可成功，规格「不防什么」已明确接受此限制 · 请 owner 验收时明确知悉该限制。 · 不修：沿用已批准的主机字符串，无法验证真人操作。已在规格「不防什么」和计划「需要你」列明。
+- [建议] 专用目录延迟创建期间仍可被链接抢占 · 证据：`packages/kernel/src/tools/builtin/bash.ts` 的 `bashExecutor` 在沙箱包装前调用 `mkdirp`。内存复现中，选用后插入上级链接，首次创建就在链接目标下生成了目录。预存链接已正确拒绝，选用后的替换属于规格明列的限制 · 记录后续由宿主在实际创建时复核目录身份的需求。 · 不修：协调者要求本轮只记录。已在规格和总参考「以后再说」登记，交 owner 知悉。
+
+**建议突变（仅提出，未执行）**
+
+| 编号 | 验收 | 文件与函数 | 突变内容 |
+|---|---|---|---|
+| M1 | model-switch-confirm 1 | `mailbox.ts` · `selectModelTurn` | 将传入 `confirmationHost` 的 `previousOriginOf(facts)` 改为 `null` |
+| M2 | model-switch-confirm 2 | `mailbox.ts` · `selectModelTurn` | 将 `host !== q.confirmedHost` 改为 `!q.confirmedHost` |
+| M3 | model-switch-confirm 3 | `session.ts` · `sessionSelectModel` | 将 `confirmedHost` 的 `z.string().min(1).optional()` 改为 `z.string().optional()` |
+| M4 | model-switch-confirm 2 | `run-assembly.ts` · `confirmationHost` | 保留 `chosen !== null`，删除同主机相等判断 |
+| M5 | 02 验收 32 | `mailbox.ts` · `dedicatedWorkspace` | 遇到非目录时将抛错改为 `break` |
+| M6 | 02 验收 32 | `mailbox.ts` · `dedicatedWorkspace` | 将 `real !== dedicated` 改为 `real === null` |
+
+以上六项建议使用 `test` 门禁。另建议在 E2E 层删除 `ModelMenu` 确认按钮传入的 `view.host`，验证能否检出反复要求确认的问题。

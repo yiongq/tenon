@@ -7,6 +7,7 @@ import type { Config, IpcResult } from '@tenon-app/contracts'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { LaunchedApp } from './helpers/launch.js'
 import { COUNT_ROUTES, routeCalls } from './helpers/navigation.js'
+import { heldRouteArrived, holdRoute } from './helpers/sessions.js'
 import { named, tapeFacts } from './helpers/tape.js'
 import { expect, test } from './helpers/test.js'
 import {
@@ -253,6 +254,66 @@ test('asks before history on this computer goes to a public host, and can open a
     // A new, empty chat on the new model; the old one sent nothing more anywhere.
     await expect(page.getByTestId('thread-empty')).toBeVisible()
     await expect(page.getByTestId('model-menu-current')).toHaveText('GLM-5.3 Flash · Max')
+    expect(ollama.requests).toHaveLength(1)
+  } finally {
+    await app.close()
+  }
+})
+
+test('model-switch-confirm 验收 1、2: needs-confirm reopens the menu, rechecks a moved host and allows cancelling and choosing again', async () => {
+  ollama = await startFakeOpenAI({ chunks: ['local answer'] })
+  const userData = makeUserDataDir('model-reopen')
+  seedConfig(userData, {
+    locale: 'en',
+    provider: { id: 'ollama', modelId: LOCAL_MODEL },
+    providerConfig: { ollama: { baseURL: ollama.baseURL } },
+  })
+  const { app, page } = await launchTenon({
+    userData,
+    env: originMap({
+      'https://first.example.com': ollama.baseURL,
+      'https://second.example.com': ollama.baseURL,
+    }),
+  })
+  const move = async (host: string) => {
+    expect(
+      await page.evaluate(
+        (baseURL) =>
+          window.tenon.invoke('provider.configure', { id: 'ollama', values: { baseURL } }),
+        `https://${host}/v1/`,
+      ),
+    ).toEqual({ ok: true, data: { ok: true } })
+  }
+  try {
+    await send(page, 'keep this local')
+    await expect(page.getByTestId('assistant-text')).toHaveText('local answer')
+    const trigger = page.getByTestId('model-menu-trigger')
+    const menu = page.getByTestId('model-menu')
+    const row = page.getByTestId('model-row-ollama-qwen3:8b')
+    const confirm = page.getByTestId('model-confirm')
+    const release = await holdRoute(app, 'session.selectModel')
+    await trigger.click()
+    await row.click()
+    await expect.poll(() => heldRouteArrived(app)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    // The menu saw a local row. Only the main-process refusal can open it again.
+    await move('first.example.com')
+    await release()
+    await expect(confirm).toContainText('Earlier messages will be sent to first.example.com')
+    await move('second.example.com')
+    await page.getByTestId('model-confirm-switch').click()
+    await expect(confirm).toContainText('Earlier messages will be sent to second.example.com')
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    expect(named(tapeFacts(userData), 'session/model_choice_set')).toHaveLength(0)
+    await trigger.click()
+    await expect(row).toContainText('second.example.com')
+    await row.click()
+    await expect(confirm).toContainText('Earlier messages will be sent to second.example.com')
+    await page.getByTestId('model-confirm-switch').click()
+    await expect(menu).toBeHidden()
+    expect(named(tapeFacts(userData), 'session/model_choice_set')).toHaveLength(1)
     expect(ollama.requests).toHaveLength(1)
   } finally {
     await app.close()
@@ -509,6 +570,40 @@ test('「立即发送」 on the held message is held again for the same host, an
     await bubble.getByTestId('queued-send-now').click()
     await expect(page.getByTestId('model-confirm')).toContainText(HELD_FOR_ZHIPU)
     await expect(bubble).toContainText('and this?')
+    expect(server.requests).toHaveLength(1)
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：model-switch-confirm 验收 2 迟到的改档预判覆盖已打开的待发确认', async () => {
+  const { app, page, server } = await launchHeld('model-stale-effort')
+  try {
+    await heldRound(page, server)
+    await page.getByTestId('model-menu-trigger').click()
+    await page.getByTestId('model-effort').hover()
+    await expect(page.getByTestId('model-effort-high')).toBeVisible()
+    const release = await holdRoute(app, 'session.facts')
+    await page.getByTestId('model-effort-high').click()
+    await expect.poll(() => heldRouteArrived(app)).toBe(true)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('model-menu')).toBeHidden()
+    await page.getByTestId('queued-send-now').click()
+    await expect(page.getByTestId('model-confirm')).toContainText(HELD_FOR_ZHIPU)
+    await release()
+    // Wait for the earlier facts reply and the renderer's next paint before accepting the hold.
+    await page.evaluate(async () => {
+      const latest = (await window.tenon.invoke('session.latest', { limit: 1 })) as {
+        data: { sessionId: string }
+      }
+      await window.tenon.invoke('session.facts', { sessionId: latest.data.sessionId })
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    })
+    await page.getByTestId('model-confirm-switch').click()
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('zhipu')
+    await expect(page.getByTestId('model-menu-current')).toHaveText('GLM-5.3 Flash · Max')
+    expect(zhipu?.requests).toHaveLength(1)
     expect(server.requests).toHaveLength(1)
   } finally {
     await app.close()

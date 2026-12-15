@@ -31,7 +31,7 @@ import type {
 } from '@tenon-app/kernel'
 import type { IpcMainLike, ProviderEntryContract } from '@tenon-app/contracts'
 import { createCounterIds, createTestLoopPorts, fakeNetwork } from '@tenon-app/kernel/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { endpointOf } from '../src/main/endpoint.js'
 import { readConfig, writeConfig } from '../src/main/host/profile.js'
 import { registerModelRoutes } from '../src/main/model-routes.js'
@@ -1694,6 +1694,130 @@ it('02 验收 34、model-switch-confirm 验收 2: private history requires confi
     await h.r.call('session.selectModel', { ...choice, intent: 'effort', effort: 'high' }),
   ).toEqual(saved)
   expect(h.network.callCount).toBe(1)
+})
+
+describe('moving an Ollama endpoint with local history', () => {
+  const choice = { sessionId: SESSION, providerId: 'ollama', modelId: 'qwen3:8b', effort: null }
+  const saved = { ok: true, data: { ok: true } }
+  const a = 'first.example.com'
+  const b = 'second.example.com'
+  type Harness = Awaited<ReturnType<typeof runningModels>>
+
+  const firstText = 'only in the first local turn'
+
+  async function localHistory() {
+    const h = await runningModels({ local: 'builtin' })
+    const sent = await h.sessions.send({ sessionId: SESSION, origin: null, text: firstText })
+    if (sent.status !== 'started') throw new Error('local Run did not start')
+    expect((await h.loop.runEnded({ runId: sent.runId })).reason.code).toBe('completed')
+    expect(endpointOf(h.network.requests[0]?.url)?.reach).toBe('loopback')
+    expect(h.network.requests[0]?.bodyText).toContain(firstText)
+    return h
+  }
+
+  const move = (h: Harness, host: string) =>
+    writeConfig(h.host.fs, h.host.identity, {
+      providerConfig: { [choice.providerId]: { baseURL: `https://${host}/v1/` } },
+    })
+
+  // Let a real save land during readSettledInputs. Its first read returns the old file and
+  // the generation change makes it retry, so the provider is built for B.
+  function moveDuringRead(h: Harness, skip: number): void {
+    const fs = h.host.fs
+    const read = fs.readFile.bind(fs)
+    fs.readFile = async (path, options) => {
+      const contents = await read(path, options)
+      if (path.endsWith('/config.json') && skip-- === 0) {
+        fs.readFile = read
+        await move(h, b)
+      }
+      return contents
+    }
+  }
+
+  it('复现：model-switch-confirm 验收 2 确认 A 后同一厂商改址 B，旧确认仍能换模型和发送历史', async () => {
+    const h = await localHistory()
+    await move(h, a)
+    const select = (confirmedHost: string) =>
+      h.r.call('session.selectModel', { ...choice, confirmedHost })
+    expect(await select(a)).toEqual(saved)
+    await move(h, b)
+    const before = await h.tape.readRange({ sessionId: SESSION, limit: 1000 })
+    const refused = {
+      ok: true,
+      data: { ok: false, code: 'needs-confirm', host: b },
+    }
+    expect.soft(await select(a)).toEqual(refused)
+    expect.soft(await h.r.call('session.selectModel', choice)).toEqual(refused)
+    expect.soft(await h.tape.readRange({ sessionId: SESSION, limit: 1000 })).toEqual(before)
+    expect.soft(await h.sendModel()).toMatchObject({ status: 'held' })
+    expect(h.network.callCount).toBe(1)
+    expect(h.loop.recorded).toContainEqual(expect.objectContaining({ type: 'queue-held', host: b }))
+    expect(await select(b)).toEqual(saved)
+    expect((await h.loop.runEnded()).reason.code).toBe('completed')
+    expect(h.network.callCount).toBe(2)
+    expect(endpointOf(h.network.requests[1]?.url)?.host).toBe(b)
+    expect(h.network.requests[1]?.bodyText).toContain(firstText)
+    expect(h.loop.queued(SESSION)).toEqual([])
+  })
+
+  it('复现：model-switch-confirm 验收 2 默认模型装配期间改址，次轮把本机历史发往 B', async () => {
+    const h = await localHistory()
+    moveDuringRead(h, 1) // resolveChoice first reads the local default.
+    const sent = await h.sendModel()
+    expect((await readConfig(h.host.fs, h.host.identity)).providerConfig.ollama?.baseURL).toBe(
+      `https://${b}/v1/`,
+    )
+    expect.soft(sent).toMatchObject({ status: 'held' })
+    expect(h.network.callCount).toBe(1)
+    expect(h.loop.recorded).toContainEqual(expect.objectContaining({ type: 'queue-held', host: b }))
+    expect(await h.selected()).toHaveLength(1)
+    expect(h.loop.queued(SESSION)).toHaveLength(1)
+  })
+
+  it.each(['取队列', '装配'] as const)(
+    '复现：model-switch-confirm 验收 2 放出待发消息时%s期间改址，确认 A 却发往 B',
+    async (during) => {
+      const h = await localHistory()
+      await move(h, a)
+      expect(await h.sendModel()).toMatchObject({ status: 'held' })
+      const queued = h.loop.queued(SESSION)
+      expect(queued).toHaveLength(1)
+      if (during === '取队列') {
+        const peek = h.loop.queue.peek.bind(h.loop.queue)
+        h.loop.queue.peek = async (root) => {
+          h.loop.queue.peek = peek
+          await move(h, b)
+          return peek(root)
+        }
+      } else {
+        moveDuringRead(h, 0) // Explicit choice, held confirmation writes no defaults.
+      }
+      expect(
+        await h.r.call('session.selectModel', { ...choice, intent: 'confirm', confirmedHost: a }),
+      ).toEqual(saved)
+      await vi.waitFor(() => expect(h.loop.liveLease(SESSION)).toBeNull())
+      expect(h.network.callCount).toBe(1)
+      expect(h.loop.recorded).toContainEqual(
+        expect.objectContaining({ type: 'queue-held', host: b }),
+      )
+      expect(h.loop.queued(SESSION)).toEqual(queued)
+      expect(await h.selected()).toHaveLength(1)
+      // A second attempt before answering B must not turn the prior confirmation of A into one of B.
+      expect(
+        await h.sessions.send({ sessionId: SESSION, origin: null, text: 'still local' }),
+      ).toMatchObject({ status: 'held' })
+      expect(h.network.callCount).toBe(1)
+      expect(
+        await h.r.call('session.selectModel', { ...choice, intent: 'confirm', confirmedHost: b }),
+      ).toEqual(saved)
+      expect((await h.loop.runEnded()).reason.code).toBe('completed')
+      expect(h.loop.queued(SESSION)).toHaveLength(0)
+      expect(h.network.callCount).toBe(2)
+      expect(endpointOf(h.network.requests[1]?.url)?.host).toBe(b)
+      expect(h.network.requests[1]?.bodyText).toContain(firstText)
+    },
+  )
 })
 
 describe('claude-5-5-models persisted session choices', () => {

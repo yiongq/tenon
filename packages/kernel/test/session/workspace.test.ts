@@ -929,7 +929,7 @@ it('05 验收 13: removing the final picked folder refuses a dedicated directory
   expect((await h.service.sessionFacts({ sessionId: SESSION })).workspace?.folders).toEqual([X])
 })
 
-it('复现：预存链接把未授权目录变成专用工作区（02-agent-loop §工作区、§内置工具的默认档位）', async () => {
+it('复现：预存链接把未授权目录变成专用工作区（02 验收 32、§工作区、§内置工具的默认档位）', async () => {
   const h = await harness()
   await h.host.fs.mkdirp(absolutePath(DEDICATED.slice(0, DEDICATED.lastIndexOf('/'))))
   h.host.symlink(DEDICATED, X)

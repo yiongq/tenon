@@ -156,6 +156,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
     if (held === null || heldSeq === 0) return
     void store.refreshModel().then(() => {
       const loaded = store.getSnapshot()
+      if (loaded.heldSeq !== heldSeq || loaded.held === null) return
       const choice = loaded.modelChoice
       if (choice === null) return
       const target = loaded.providers?.find((entry) => entry.id === choice.providerId)?.endpoint
@@ -180,6 +181,8 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
       intent,
       confirmedHost,
     })
+    // A newer hold owns the menu, including one raised while releasing a queued message.
+    if (store.getSnapshot().heldSeq !== heldSeq) return false
     if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
       setView({ kind: 'confirm', host: written.data.host, choice, intent })
       setOpen(true)
@@ -242,6 +245,8 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   ): Promise<boolean> => {
     const target = entryOf(choice.providerId)?.endpoint
     const { last, confirmed } = await sentAndConfirmed()
+    // A late preflight must neither replace a held confirmation nor submit the old choice.
+    if (store.getSnapshot().heldSeq !== heldSeq) return false
     const host = confirmHostFor(last, target, hasHistory, confirmed)
     if (host !== null) {
       setView({ kind: 'confirm', host, choice, intent })
