@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 2 步进行中。第二轮评审未通过，已核对现有查询路径并收窄恢复承诺，待协调者提交后做第三轮（最后一轮）复审。仍为 draft。走查并入最后的统一走查。
-需要你：验收 10 只保证已有查询恢复同一请求时保留草稿、不自动重投。连续失败后若要主动恢复，建议另批失败提示里的「重试」，只查待答，需补入口与失败样式。维持现状时静置可能一直无卡，切走重开可能丢草稿。另核对 spec「开放问题」和设计系统缺态。确认设计并完成草稿评审后，转 ready 需另行点名 question-cards。
+当前：第 2 步进行中。第三轮评审通过，2026-12-16 的 owner 决定已写入草稿，仍为 draft。下一步由协调者核对本次改动并复核评审，再请 owner 点名将 question-cards 改为 ready。走查并入最后的统一走查。
+需要你：「重试」已按决定纳入草稿，失败样式和按钮位置见设计系统待批清单第 6 项。实施前须 owner 在设计系统逐项批准并重新导出，实施授权另核。
 
 ## 步骤
 
@@ -11,8 +11,9 @@
 - [ ] 2. 依赖 1。协调者与输入框、外壳、审批卡核对位置和令牌，合并时同步总参考、索引并核对总览。独立评审草稿，记录处置，核对设计批准与 owner 点名 ready，另核实施授权。
   - [x] 2.1 第一轮草稿修订。保留提问详情入口，补齐提交和重查连续失败后同一请求恢复的验收。评审原文和处置见 log.md。
   - [x] 2.2 第二轮草稿修订。核实没有保留草稿的手动重查入口，列入开放问题，验收 10 按已有广播触发的查询验证。
-- [ ] 3. 依赖 2。先写回归，核对 `apps/desktop/e2e/ask.spec.ts` 原来末题跳过即提交、逐题下一步及「无偏好」的断言，改期望逐项在 log.md 记「测试改动」。`apps/desktop/src/renderer/src/components/thread/ToolRow.tsx` → `ToolRow` 接提问，保留卡下 `ToolDetails` 开合入口，`components/composer/ComposerSlots.tsx` → `SlotContent`、`lib/composer-slots.ts` → `composerSlot` 撤去重复入口，`components/thread/ScrollToLatest.tsx` → `ScrollToLatest` 协调返回，覆盖验收 1–3、15。
-- [ ] 4. 依赖 3。其余路径相对 `apps/desktop/src/renderer/src/`。`components/composer/AskWidget.tsx` → `AskWidget`、`lib/ask.ts` → `withPick`、`withOther`、`answerOf`、`answersOf` 核对翻页和草稿，`runtime/session-store.ts` → `SessionStore.answerQuestion` 核对一次发送和失败重试，先复现提交失败、重查明确失败、同一请求恢复时丢草稿的问题，再验证恢复后未自动重投，覆盖 4–11。
+  - [x] 2.3 已记录第三轮结论，落实 owner 对六条开放问题的决定。去处见 log.md「owner 决定 · 2026-12-16」。
+- [ ] 3. 依赖 2。先为 dev 已有的丢草稿缺陷写失败回归测试，再改提问卡。按验收 10 在 `apps/desktop/test/session-store.test.ts` 和 `apps/desktop/e2e/ask.spec.ts` 覆盖提交失败、重查也失败、原请求恢复，先复现各页草稿丢失。核对 `apps/desktop/e2e/ask.spec.ts` 原来末题跳过即提交、逐题下一步及「无偏好」的断言，改期望逐项在 log.md 记「测试改动」。`apps/desktop/src/renderer/src/components/thread/ToolRow.tsx` → `ToolRow` 接提问，保留卡下 `ToolDetails` 开合入口，`components/composer/ComposerSlots.tsx` → `SlotContent`、`lib/composer-slots.ts` → `composerSlot` 撤去重复入口，`components/thread/ScrollToLatest.tsx` → `ScrollToLatest` 协调返回，覆盖验收 1–3、15。
+- [ ] 4. 依赖 3。其余路径相对 `apps/desktop/src/renderer/src/`。`components/composer/AskWidget.tsx` → `AskWidget`、`lib/ask.ts` → `withPick`、`withOther`、`answerOf`、`answersOf` 核对翻页和草稿，`runtime/session-store.ts` → `SessionStore.answerQuestion`、`SessionStore.refreshPending` 核对提交和重查。修复连续失败后丢草稿的问题，补「重试」只查一次、零次提交的单测和桌面用例，验证同一请求恢复及已结束两条路径，覆盖 4–11。
 - [ ] 5. 依赖 4。`components/thread/AskSummaryCard.tsx` → `AskSummaryCard`、`lib/ask.ts` → `summaryOf` 核对重画与长文本，更新 `apps/desktop/src/i18n/locales/{zh-CN,en}/common.json`，覆盖 11–13、15。
 - [ ] 6. 依赖 5。按仓库入口跑格式、lint、类型、相关单测和 spec-check。桌面用例交 CI，核对准确提交结果。新上下文独立评审，结论和复核进 log.md。
 - [ ] 7. 对照验收逐条核对 1–15。走查并入最后的统一走查，先核对执行授权，再用假数据现场录制、逐项确认，确认 README 命令与预算。
@@ -21,8 +22,8 @@
 
 ## 交接
 
-2026-12-15 · `docs/ui-cards`，第二轮审过 HEAD `adf34bcb`，远端 dev 为 `8cc87577`。本分支未见开放 PR，当前提交 CI 未核实。只改草稿，未提交、未实施、未改状态。协调者提交后请最后一轮复审核对验收 10 的条件与 log.md 所记限制。手动重查仍待 owner 决定，勿据此新增入口。
+2026-12-16 · `docs/ui-cards`，修改前 HEAD `70d323ad`，草稿 PR #159 的该提交 `draft-ok` 通过。第三轮审过 `cfb27958`。本次只改文档，未提交、未实施、未改状态。第三轮交 owner 的主动恢复入口已落到「发送失败和恢复」与验收 10、14。协调者核对「重试」调用次数、草稿保留、返回浮钮互斥及输入框占位文案分工，复核评审后再请 owner 点名改 ready。
 
 ## Open
 
-- 第 2 步先核对是否另批失败提示里的「重试」。按 spec「开放问题」逐项核对末题、回看、其他和失败图，凭 owner 批准的组件状态定稿。同步确认外壳对返回浮钮的归属与 reply-parts 局部例外。
+（无）

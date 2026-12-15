@@ -2,15 +2,16 @@
 
 ## 当前 / 需要你
 
-当前：第 2 步进行中。第二轮评审未通过，已补重判换卡的显示和计时要求，待协调者提交后做第三轮（最后一轮）复审。仍为 draft。走查并入最后的统一走查。
-需要你：核对折叠、风险颜色、窄卡键帽和原型缺态。设计与评审问题处置后，转 ready 需另行点名 approval-card-look。
+当前：第 2 步进行中。第三轮评审通过，2026-12-16 的 owner 决定已写入草稿，仍为 draft。下一步由协调者核对本次改动并复核评审，再请 owner 点名将 approval-card-look 改为 ready。走查并入最后的统一走查。
+需要你：窄卡须显示真实键位和完整期限，确实放不下时交 owner 核定窄版。实施前须 owner 在设计系统逐项批准并重新导出，实施授权另核。
 
 ## 步骤
 
 - [x] 1. 全文核对调研、原型、设计系统、实现与旧条款，按 C1–C4 起草 spec、决策卡、依据和计划，补旧规格页头回链。只改文档。
-- [ ] 2. 依赖 1。协调者核对折叠与窄版设计、令牌例外、权限边界和各路回链，合并时同步总参考、索引并核对总览。新上下文做挑刺评审，至少含安全和测试视角，核对换卡、焦点、降档时序。处置后另派未参与起草者做可测性试译。按审过的提交将两轮结论和处置追加到 log.md。
+- [ ] 2. 依赖 1。协调者核对折叠与窄版设计、令牌例外、权限边界和各路回链，合并时同步总参考、索引并核对总览。新上下文做挑刺评审，至少含安全和测试视角，核对换卡、焦点、降档时序。处置后另派未参与起草者做可测性试译。按审过的提交将各轮结论和处置追加到 log.md。
   - [x] 2.1 第一轮草稿修订。保留原审批标题和完整参数，补齐两类命令的期限对照及单测矩阵。评审原文和处置见 log.md。
   - [x] 2.2 第二轮草稿修订。收紧新请求归顶和防误点起点，验收 11 单列重判换卡用例，见 log.md。
+  - [x] 2.3 已记录第三轮结论，落实 owner 对六条开放问题的决定。去处见 log.md「owner 决定 · 2026-12-16」。
 - [ ] 3. 依赖 2。核对设计批准、owner 点名 ready 和执行授权。先在 `apps/desktop/e2e/composer-card.spec.ts` 复现长命令重判后警告留在视口外，再按验收 11 修正换卡滚动位置并核对防误点。改旧断言逐条记「测试改动」。下列组件路径相对 `apps/desktop/src/renderer/src/components/`。`composer/ComposerSlots.tsx` → `CardSlot`、`thread/ApprovalCard.tsx` → `ApprovalCard` 和 `ObjectLine` 做外壳、标题旁开合和事实分块，保留标题原文，对照重跑与沙箱不可用的真实授权，覆盖验收 1–6。
 - [ ] 4. 依赖 3。在 `thread/ApprovalCard.tsx` → `ApprovalCard` 核对连接器参数默认完整可读，其他 `ui/clamped-pre.tsx` → `ClampedPre` 用途保持不变，`ui/button.tsx` → `buttonVariants` 核对现有按钮，保留 `apps/desktop/src/renderer/src/lib/approval-card.ts` → `keyAnswer`、`keyHints`、`defaultButton` 和 `lib/approval-keys.ts` → `scopeKey` 的行为，覆盖 7–11。
 - [ ] 5. 依赖 3。`thread/StepGroup.tsx` → `GroupLine`、`thread/StepRow.tsx` → `ToolStepRow` 调等待签和前缀，`composer/ComposerBanner.tsx` → `DowngradeLine` 调降档条。更新 `apps/desktop/src/i18n/locales/{zh-CN,en}/common.json`，覆盖 12–14。
@@ -21,11 +22,11 @@
 
 ## 交接
 
-2026-12-15 · `docs/ui-cards`，第二轮审过 HEAD `adf34bcb`，远端 dev 为 `8cc87577`。本分支未见开放 PR，当前提交 CI 未核实。只改草稿，未提交、未实施、未改状态。协调者提交后请最后一轮复审对照 log.md 核对验收 11 的外层归顶、警告可见及 400ms 边界，再按第 2 步核对可测性。矩阵是拟测清单，尚未跑突变。
+2026-12-16 · `docs/ui-cards`，修改前 HEAD `70d323ad`，草稿 PR #159 的该提交 `draft-ok` 通过。第三轮审过 `cfb27958`。本次只改文档，未提交、未实施、未改状态。协调者按验收 2–5、7–10、13–15 核对分开的样例、风险颜色、窄卡提示及降档条件，复核评审后再请 owner 点名改 ready。统一走查前按 evidence.md 准备同状态样例。矩阵是拟测清单，尚未跑突变。
 
 ## Open
 
-- 第 2 步按 spec「开放问题」核定待批组件、权限提示、旧规格局部例外和窄卡键帽，凭 owner 确认及双语窄窗样例定稿。统一走查前按 evidence.md 准备同状态样例。
+（无）
 
 ## 验收矩阵
 
@@ -40,11 +41,11 @@
 | 5      | e2e                | approval-card-look 验收 5: 凭据与普通同名路径                                                                                                                           | test:e2e                     | —    | Linux、macOS                         |
 | 6      | 单元<br>e2e        | approval-card-look 验收 6: 网络原因、主机与后果互斥<br>approval-card-look 验收 6: 搜索后端与规范化主机                                                                  | test<br>test:e2e             | —    | 任意<br>Linux、macOS                 |
 | 7      | e2e                | approval-card-look 验收 7: 连接器身份与默认展开全部参数                                                                                                                 | test:e2e                     | —    | Linux、macOS                         |
-| 8      | 单元<br>e2e        | approval-card-look 验收 8: 检查失败与不可逆分别判定<br>approval-card-look 验收 8: 检查失败与不可逆四种组合                                                              | test<br>test:e2e             | —    | 任意<br>Linux、macOS                 |
+| 8      | 单元<br>e2e        | approval-card-look 验收 8: 检查失败与不可逆分别判定<br>approval-card-look 验收 8: 四种组合的检查失败句与后果颜色                                                        | test<br>test:e2e             | —    | 任意<br>Linux、macOS                 |
 | 9      | 单元<br>e2e        | approval-card-look 验收 9: 五种授权期限的双语映射<br>approval-card-look 验收 9: 双语五种期限与键帽                                                                      | test<br>test:e2e             | —    | 任意<br>Linux、macOS                 |
 | 10     | 单元<br>e2e        | approval-card-look 验收 10: 不可逆连接器焦点与回车拒绝<br>approval-card-look 验收 10: 默认焦点与各控件按键                                                              | test<br>test:e2e             | —    | 任意<br>Linux、macOS                 |
 | 11     | 单元<br>e2e<br>e2e | approval-card-look 验收 11: 防误点时长为 400ms<br>approval-card-look 验收 11: 换卡 400ms 边界和输入框发送<br>approval-card-look 验收 11: 重判归顶、警告可见与重新防误点 | test<br>test:e2e<br>test:e2e | —    | 任意<br>Linux、macOS<br>Linux、macOS |
 | 12     | e2e                | approval-card-look 验收 12: 等待小签与拒绝间距                                                                                                                          | test:e2e                     | —    | Linux、macOS                         |
-| 13     | 单元<br>e2e        | approval-card-look 验收 13: 连续、累计、子任务降档与执行失败<br>approval-card-look 验收 13: 降档提示与知道了                                                            | test<br>test:e2e             | —    | 任意<br>Linux、macOS                 |
-| 14     | e2e                | approval-card-look 验收 14: 双语窄窗长对象与焦点                                                                                                                        | test:e2e                     | —    | Linux、macOS                         |
+| 13     | 单元<br>e2e        | approval-card-look 验收 13: 连续、累计、子任务降档与执行失败<br>approval-card-look 验收 13: 横幅、降档提示、知道了和重开                                                | test<br>test:e2e             | —    | 任意<br>Linux、macOS                 |
+| 14     | e2e                | approval-card-look 验收 14: 双语窄窗长对象、键位、期限与焦点                                                                                                            | test:e2e                     | —    | Linux、macOS                         |
 | 15     | 你用               | approval-card-look 验收 15（人工）                                                                                                                                      | —                            | —    | macOS                                |
