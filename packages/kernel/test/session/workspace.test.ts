@@ -3,7 +3,7 @@
  * §会话形态「建立前暂存」, §工作区, §会话事实, §提示层「组装」「环境说明」; plan step 18: 旧 180–183, the
  * draft cases of open question 16, 旧 225's system half, 旧 151's language half).
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   ProviderConfigMissingError,
   absolutePath,
@@ -927,6 +927,60 @@ it('05 验收 13: removing the final picked folder refuses a dedicated directory
     }),
   ).rejects.toThrow(/dedicated workspace/)
   expect((await h.service.sessionFacts({ sessionId: SESSION })).workspace?.folders).toEqual([X])
+})
+
+it('复现：预存链接把未授权目录变成专用工作区（02-agent-loop §工作区、§内置工具的默认档位）', async () => {
+  const h = await harness()
+  await h.host.fs.mkdirp(absolutePath(DEDICATED.slice(0, DEDICATED.lastIndexOf('/'))))
+  h.host.symlink(DEDICATED, X)
+
+  await expect(cowork(h)).rejects.toThrow(/dedicated workspace/)
+  expect((await h.service.sessionFacts({ sessionId: SESSION })).workspace).toBeNull()
+})
+
+it('复现：移除最后一个所选目录时，专用目录上级的链接让工作区改道（02 验收 32）', async () => {
+  const h = await harness()
+  await cowork(h)
+  await h.service.setWorkspace({
+    sessionId: SESSION,
+    change: { kind: 'add', folders: [X] },
+    dedicated: DEDICATED,
+  })
+  await send(h, 'first')
+  const before = await entries(h.store)
+  const home = DEDICATED.split('/Tenon/')[0]!
+  await h.host.fs.mkdirp(absolutePath(home))
+  h.host.symlink(absolutePath(`${home}/Tenon`), Y)
+  const realpath = vi.spyOn(h.host.fs, 'realpath')
+  const identity = vi.spyOn(h.host.fs, 'identity')
+  await expect(
+    h.service.setWorkspace({
+      sessionId: SESSION,
+      change: { kind: 'remove', folder: X },
+      dedicated: DEDICATED,
+    }),
+  ).rejects.toThrow(/dedicated workspace/)
+  expect(identity).toHaveBeenCalledWith(`${home}/Tenon`)
+  expect(identity).not.toHaveBeenCalledWith(`${home}/Tenon/workspaces`)
+  expect(realpath).not.toHaveBeenCalledWith(DEDICATED)
+  expect((await h.service.sessionFacts({ sessionId: SESSION })).workspace).toEqual({
+    folders: [X],
+    origin: 'picked',
+  })
+  expect(await entries(h.store)).toEqual(before)
+})
+
+it('02 验收 32: an existing real dedicated directory is accepted only at the expected path', async () => {
+  const h = await harness()
+  await h.host.fs.mkdirp(DEDICATED)
+  const realpath = h.host.fs.realpath.bind(h.host.fs)
+  h.host.fs.realpath = async (path) => (path === DEDICATED ? X : realpath(path))
+  await expect(cowork(h)).rejects.toThrow(/dedicated workspace/)
+  h.host.fs.realpath = realpath
+  expect(await cowork(h)).toMatchObject({
+    ok: true,
+    workspace: { folders: [DEDICATED], origin: 'dedicated' },
+  })
 })
 
 it.each(['root', 'volume'] as const)(

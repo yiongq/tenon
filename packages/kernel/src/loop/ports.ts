@@ -31,6 +31,12 @@ export interface RunConnector {
   // desktop 的 run-assembly.ts 实现
   /** 同步、不读密钥：同批写 session/model_selected 时用（§执行日志与恢复表 同批规则 2、3） */
   endpointOrigin(providerId: ProviderId): string | null
+  /** Synchronous check at menu commit, using the host's current endpoint snapshot (§模型选择). */
+  confirmationHost?(
+    previousOrigin: string | null,
+    target: ProviderId,
+    chosen: ProviderId | null,
+  ): string | null
   /**
    * M6, 02 修补 4 (T13): at most this many tools in one request for this provider — the
    * definition's `maxToolsPerRequest`. Synchronous, reads no secret; absent or null = no cap by count.

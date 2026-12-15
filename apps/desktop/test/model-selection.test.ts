@@ -2,6 +2,7 @@
  * Choosing a model (spec 02 §模型选择, §表外模型与不发工具, 01 修补 6; plan step 19): the five layers
  * and the data-flow check in the Run connector (旧 107, 旧 184's connector half), the key bound to
  * its host (旧 49, 旧 109), what `provider.list` gives the menu, and the two session routes.
+ * The in-memory host stores per-provider keys and records request URLs and bodies without sending them.
  */
 import {
   ANTHROPIC_PROVIDER_ID,
@@ -31,11 +32,13 @@ import type {
 import type { IpcMainLike, ProviderEntryContract } from '@tenon-app/contracts'
 import { createCounterIds, createTestLoopPorts, fakeNetwork } from '@tenon-app/kernel/testing'
 import { describe, expect, it } from 'vitest'
+import { endpointOf } from '../src/main/endpoint.js'
 import { readConfig, writeConfig } from '../src/main/host/profile.js'
 import { registerModelRoutes } from '../src/main/model-routes.js'
 import { registerProviderRoutes } from '../src/main/provider-routes.js'
 import { createProviderView } from '../src/main/custom-vendors/registry.js'
 import { createRunConnector } from '../src/main/run-assembly.js'
+import { confirmHostFor } from '../src/renderer/src/lib/data-flow.js'
 import { PLAIN_TEXT_FRAMES as ANTHROPIC_TEXT } from '../../../packages/kernel/test/provider/fixtures/anthropic-sse.js'
 import { PLAIN_TEXT_FRAMES as OPENAI_TEXT } from '../../../packages/kernel/test/provider/fixtures/openai-sse.js'
 import { startFakeAnthropic } from './support/fake-anthropic.js'
@@ -1597,8 +1600,101 @@ async function runningModels(
     (await tape.readRange({ sessionId: SESSION, limit: 1000 })).entries.filter(
       (entry) => entry.name === 'session/model_selected',
     )
-  return { host, tape, loop, network, sessions, r, sendModel, selected }
+  return { host, tape, loop, network, sessions, r, sendModel, selected, connector }
 }
+
+it('复现：本机首发预建中切到公网，下一轮未经确认携带首轮原文（02-agent-loop 验收 34、model-switch-confirm 验收 1）', async () => {
+  const h = await runningModels({ local: 'builtin' })
+  await h.host.secrets.set(secretKey(h.host, ZHIPU_PROVIDER_ID, 'apiKey'), KEY)
+  const target = entryOf(await h.r.list(), ZHIPU_PROVIDER_ID)
+  expect(target).toMatchObject({ configured: true, endpoint: { reach: 'public' } })
+
+  // Pause only the first assembly, before the mailbox records the local endpoint.
+  const reached = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const assemble = h.connector.assemble
+  h.connector.assemble = async (q) => {
+    h.connector.assemble = assemble
+    reached.resolve()
+    await release.promise
+    return assemble(q)
+  }
+  const text = 'local-only-first-turn'
+  const first = h.sessions.send({ sessionId: SESSION, origin: null, text })
+  await reached.promise
+  const facts = await h.sessions.sessionFacts({ sessionId: SESSION })
+  expect(facts).toMatchObject({ profile: 'chat', established: false, chosen: null })
+  const last = endpointOf(facts.lastEndpointOrigin ?? undefined)
+  // The composer already shows the sent text, but no endpoint has been recorded yet.
+  expect(confirmHostFor(last, target.endpoint, true, null)).toBeNull()
+  const choice = {
+    sessionId: SESSION,
+    providerId: target.id,
+    modelId: 'glm-5.3-flash',
+    effort: null,
+    intent: 'row',
+  }
+  const pick = h.r.call('session.selectModel', choice)
+  release.resolve()
+  const started = await first
+  if (started.status !== 'started') throw new Error('local Run did not start')
+  expect.soft(await pick).toEqual({
+    ok: true,
+    data: { ok: false, code: 'needs-confirm', host: target.endpoint.host },
+  })
+  expect((await h.loop.runEnded({ runId: started.runId })).reason.code).toBe('completed')
+  expect(endpointOf(h.network.requests[0]?.url)?.reach).toBe('loopback')
+  expect(h.network.requests[0]?.bodyText).toContain(text)
+  expect.soft((await h.sessions.sessionFacts({ sessionId: SESSION })).chosen).toBeNull()
+  expect.soft((await readConfig(h.host.fs, h.host.identity)).provider?.id).toBe('ollama')
+
+  await h.sendModel()
+  const outbound = h.network.requests.filter(
+    (r) => endpointOf(r.url)?.host === target.endpoint.host,
+  )
+  expect.soft(outbound.some((r) => r.bodyText?.includes(text))).toBe(false)
+  expect(outbound).toHaveLength(0)
+
+  expect(
+    await h.r.call('session.selectModel', { ...choice, confirmedHost: target.endpoint.host }),
+  ).toEqual({ ok: true, data: { ok: true } })
+  expect((await readConfig(h.host.fs, h.host.identity)).provider?.id).toBe(target.id)
+  await h.sendModel()
+  expect(endpointOf(h.network.requests.at(-1)?.url)?.host).toBe(target.endpoint.host)
+  expect(h.network.requests.at(-1)?.bodyText).toContain(text)
+})
+
+it('02 验收 34、model-switch-confirm 验收 2: private history requires confirmation of the exact public host, once', async () => {
+  const h = await runningModels({ local: 'builtin' })
+  await writeConfig(h.host.fs, h.host.identity, {
+    providerConfig: { ollama: { baseURL: 'http://192.168.1.20:11434/v1/' } },
+  })
+  await h.sendModel()
+  expect(endpointOf(h.network.requests[0]?.url)?.reach).toBe('private')
+  const choice = {
+    sessionId: SESSION,
+    providerId: 'zhipu',
+    modelId: 'glm-5.3-flash',
+    effort: null,
+    intent: 'row',
+  }
+  const before = await readConfig(h.host.fs, h.host.identity)
+  const refused = { ok: true, data: { ok: false, code: 'needs-confirm', host: 'open.bigmodel.cn' } }
+  expect(await h.r.call('session.selectModel', { ...choice, confirmedHost: 'other.test' })).toEqual(
+    refused,
+  )
+  expect(await h.r.call('session.selectModel', { ...choice, intent: 'confirm' })).toEqual(refused)
+  expect(await readConfig(h.host.fs, h.host.identity)).toEqual(before)
+  expect((await h.sessions.sessionFacts({ sessionId: SESSION })).chosen).toBeNull()
+  const saved = { ok: true, data: { ok: true } }
+  expect(
+    await h.r.call('session.selectModel', { ...choice, confirmedHost: 'open.bigmodel.cn' }),
+  ).toEqual(saved)
+  expect(
+    await h.r.call('session.selectModel', { ...choice, intent: 'effort', effort: 'high' }),
+  ).toEqual(saved)
+  expect(h.network.callCount).toBe(1)
+})
 
 describe('claude-5-5-models persisted session choices', () => {
   it.each(['builtin', 'user'] as const)(
@@ -1696,6 +1792,7 @@ describe('claude-5-5-models persisted session choices', () => {
           modelId: pinned.modelId,
           effort: null,
           intent: 'confirm',
+          confirmedHost: 'api.anthropic.com',
         }),
       ).toEqual({ ok: true, data: { ok: true } })
       expect((await loop.runEnded()).reason.code).toBe('completed')

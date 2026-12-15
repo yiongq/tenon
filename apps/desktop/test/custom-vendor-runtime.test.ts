@@ -368,7 +368,7 @@ async function harness(
 async function choose(
   h: Harness,
   modelId: string,
-  o: { providerId?: string; sessionId?: string } = {},
+  o: { providerId?: string; sessionId?: string; confirmedHost?: string } = {},
 ): Promise<void> {
   expect(
     await h.ok('session.selectModel', {
@@ -376,6 +376,7 @@ async function choose(
       providerId: o.providerId ?? ID,
       modelId,
       effort: null,
+      confirmedHost: o.confirmedHost,
     }),
   ).toEqual({ ok: true })
 }
@@ -1154,7 +1155,7 @@ describe('验收 20: an instance’s host and 02’s data-flow check', () => {
     expect(h.network.callCount).toBe(1)
 
     // The menu's choice confirms it: the held message goes to the instance's host.
-    await choose(h, TOOL_ROW.id)
+    await choose(h, TOOL_ROW.id, { confirmedHost: 'vendor.test' })
     expect((await readConfig(h.host.fs, h.host.identity)).provider).toEqual({
       id: ID,
       modelId: TOOL_ROW.id,

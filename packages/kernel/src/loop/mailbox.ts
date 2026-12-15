@@ -385,9 +385,15 @@ export type WorkspaceResult =
 export interface SelectModelQuery {
   readonly sessionId: string
   readonly choice: ModelChoiceSetPayload
+  /** The host shown when the user confirmed this switch. Never part of the choice on Tape. */
+  readonly confirmedHost?: string
   /** The document that chose: a held round it releases begins with it (「间接切公网」). */
   readonly origin: RunOrigin | null
 }
+
+export type SelectModelResult =
+  | { readonly profile: Profile }
+  | { readonly needsConfirm: { readonly host: string } }
 
 export interface Loop {
   setApprovalMode: SessionService['setApprovalMode']
@@ -400,7 +406,7 @@ export interface Loop {
    * exists; releases what a switch to a public host held. Answers the profile it was made in, which
    * the host writes `defaultModelByProfile` under.
    */
-  selectModel(q: SelectModelQuery): Promise<{ readonly profile: Profile }>
+  selectModel(q: SelectModelQuery): Promise<SelectModelResult>
   /** `session.modelChoice`: the choice in force for the session's next Run, by the five layers. */
   effectiveModelChoice(q: { sessionId: string }): Promise<ModelChoice>
   /** A session's profile and workspace: the draft's before it is established (open question 16). */
@@ -3222,11 +3228,19 @@ export function createLoop(deps: LoopDeps): Loop {
     ports: LoopPorts,
     box: RootBox,
     q: SelectModelQuery,
-  ): Promise<{ readonly profile: Profile }> {
+  ): Promise<SelectModelResult> {
     const facts = await readSessionFacts(tape, q.sessionId)
     let profile: Profile
     const head = facts.established ? await tape.head(q.sessionId) : null
     if (head !== null) {
+      // A send ahead of this choice may have opened a local Run since the menu read session.facts.
+      // Refuse before writing ① or releasing a held round: every later send trusts that choice.
+      const host = connector.confirmationHost?.(
+        previousOriginOf(facts),
+        q.choice.providerId,
+        facts.modelChoice?.providerId ?? null,
+      )
+      if (host != null && host !== q.confirmedHost) return { needsConfirm: { host } }
       await tape.appendEntries({
         sessionId: q.sessionId,
         incarnationId: head.incarnationId,
@@ -3313,11 +3327,19 @@ export function createLoop(deps: LoopDeps): Loop {
     }
   }
 
-  /** The dedicated folder as the workspace: resolved like any root, though it may not exist yet (D8). */
+  /** No picker granted an alias here. Check each existing entry without following its leaf link. */
   async function dedicatedWorkspace(dedicated: AbsolutePath): Promise<WorkspaceSetPayload> {
+    const parts = pathParts(dedicated)
+    for (let i = 1; i <= parts.segments.length; i += 1) {
+      const prefix = fromParts({ ...parts, segments: parts.segments.slice(0, i) })
+      // oxlint-disable-next-line no-await-in-loop -- never descend through an unchecked parent
+      const entry = await deps.host.fs.identity(prefix)
+      if (entry === null) break // First use may still have to create the remaining directories.
+      if (entry.kind !== 'dir') throw new Error('Invalid dedicated workspace path')
+    }
     const real = await acceptedFolder(dedicated, true)
     // selectProfile's contract has no root-folder: throw so its route returns handler-failed.
-    if (real === null) throw new Error('A dedicated workspace cannot be a root or volume root')
+    if (real !== dedicated) throw new Error('Invalid dedicated workspace location')
     return { folders: [real], origin: 'dedicated' }
   }
 
@@ -3525,7 +3547,7 @@ export function createLoop(deps: LoopDeps): Loop {
       return factsView(q.sessionId)
     },
 
-    selectModel(q): Promise<{ readonly profile: Profile }> {
+    selectModel(q): Promise<SelectModelResult> {
       const ports = bound
       if (ports === null) return Promise.reject(new Error('selectModel() before bindLoop()'))
       if (!isCanonicalUuid(q.sessionId)) {

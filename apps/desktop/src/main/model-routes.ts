@@ -65,8 +65,9 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
     const keepDefaults = q.intent === 'effort' || q.intent === 'confirm'
     // Outside the lock: the command waits behind a send still prebuilding, whose keychain read may
     // be a prompt on an unsigned build, and that must not hold every save (provider.ts).
-    const { profile } = await sessions.selectModel({
+    const selected = await sessions.selectModel({
       sessionId: q.sessionId,
+      ...(q.confirmedHost === undefined ? {} : { confirmedHost: q.confirmedHost }),
       choice: {
         providerId: q.providerId,
         modelId: q.modelId,
@@ -75,6 +76,14 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
       },
       origin: originOf(event),
     })
+    if ('needsConfirm' in selected) {
+      return {
+        ok: false as const,
+        code: 'needs-confirm' as const,
+        host: selected.needsConfirm.host,
+      }
+    }
+    const { profile } = selected
     if (keepDefaults) return SAVED
     await withConfigLock(host.identity, async () => {
       const config = await readConfig(host.fs, host.identity)

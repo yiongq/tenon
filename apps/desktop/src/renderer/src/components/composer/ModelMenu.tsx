@@ -169,16 +169,27 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
     })
   }, [heldSeq, store])
 
-  const choose = async (choice: Choice, intent: SelectionIntent): Promise<void> => {
+  const choose = async (
+    choice: Choice,
+    intent: SelectionIntent,
+    confirmedHost?: string,
+  ): Promise<boolean> => {
     const written = await invokeRoute(window.tenon, sessionSelectModel, {
       sessionId,
       ...choice,
       intent,
+      confirmedHost,
     })
+    if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
+      setView({ kind: 'confirm', host: written.data.host, choice, intent })
+      setOpen(true)
+      return true
+    }
     setOpen(false)
     setView(LIST)
     setHighlightChoice(null)
     if (written.ok) await reload()
+    return false
   }
 
   /** 「用新模型开新会话」: a new session whose draft already holds the choice; none of the old content. */
@@ -236,8 +247,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
       setView({ kind: 'confirm', host, choice, intent })
       return true
     }
-    await choose(choice, intent)
-    return false
+    return choose(choice, intent)
   }
 
   const pick = (entry: ProviderEntryContract, row: { id: string }): Promise<boolean> =>
@@ -384,7 +394,8 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
               </DropdownMenuLabel>
               <DropdownMenuItem
                 data-testid="model-confirm-switch"
-                onClick={() => void choose(view.choice, view.intent)}
+                closeOnClick={false}
+                onClick={() => void choose(view.choice, view.intent, view.host)}
               >
                 {t('model.confirm.switch')}
               </DropdownMenuItem>

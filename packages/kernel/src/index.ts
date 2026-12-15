@@ -497,6 +497,7 @@ export type { PendingApproval, PendingCard, PendingQuestion, PendingRoot } from 
 // Plan step 18: the home page's choices and the workspace, as the session service answers them.
 export type {
   SelectModelQuery,
+  SelectModelResult,
   SelectProfileQuery,
   SelectProfileResult,
   SessionFactsView,
