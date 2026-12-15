@@ -1,6 +1,7 @@
 # 回复里的东西
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-15 · 「reply-parts 改 ready；M7 现在修；第二轮交 owner 的七项全部按第三轮复核结果处理」 · 对话
 Tier: standard — 按 AGENTS.md §Project defaults 低风险自动选档。渲染、样式和会话快照跨模块，变更可逆。文件名只复制文字，不新增文件访问、IPC 或持久化，不改权限、沙箱、Tape 或提示层。见项目补充第 2 条。
 Changes: 00 §国际化（替换：字体按语言回落一条）；presentation-r1 §00 的两条（替换：设计令牌的值一条）
 Related: [00](../../architecture/00-foundation/spec.md) §国际化、§契约层；[02](../../architecture/02-agent-loop/spec.md) §失败卡与结束原因、§留到后续阶段；[presentation-r1](../presentation-r1/spec.md) §00 的两条、§失败卡；[stream-progress](../stream-progress/spec.md) §接口、§步骤组；[session-basics](../session-basics/spec.md) §全部会话页、§改名、归档、删除；[third-party-licenses](../third-party-licenses/spec.md) §一直要成立的规矩
@@ -49,6 +50,7 @@ Related: [00](../../architecture/00-foundation/spec.md) §国际化、§契约�
 export interface SessionSnapshot {
   readonly pendingRead: 'loading' | 'failed' | 'ready'
   readonly resumeRead: 'loading' | 'failed' | 'ready'
+  readonly listRulesOutWait: boolean // 列表足以排除本会话仍在等待
   readonly uncertainFrom: number | null // 首个归属不明的轮次起点在 turns 中的下标
 }
 
@@ -77,7 +79,8 @@ export declare function replyFile(inlineCode: string): { label: string } | null
 ### 待答和可续跑
 
 - `apps/desktop/src/renderer/src/runtime/session-store.ts` → `SessionStore.refreshPending` 读 `approval.current`，`refreshResumable` 读 `approval.list`。分别维护 pendingRead 和 resumeRead。每次请求开始即 loading，只接纳同一会话实例、同一查询的最新结果。拒绝、异常或失败为 failed，成功才为 ready，空结果和与上次相同的结果也要更新读取状态。`readCurrent` 不把失败折成成功的 null。保留既有卡片行为。
-- 两项都 ready、`pending` 为空、`resumable` 为假且列表中没有本会话的任何等待行时，才可解除末轮的 `pendingRound`。本会话的 `waitKind: 'resume'` 即等待继续，即使 current 为空也隐藏。任一项未知、失败或仍等待时持续隐藏，包括 `ThreadExtras.tsx` → `ResumeRow` 显示「上次没做完 · 继续」时。其他会话的 resume 不算。列表达到请求上限且查不到本会话时无法排除遗漏，末轮保持隐藏。更早的已完成轮独立判断。
+- `SessionStore` 将 `listRulesOutWait` 初始化为 false。每当 `resumeRead` 变为 loading 或 failed，同步将该字段重置为 false。`refreshResumable` 成功时，仅当返回条数小于请求上限（`APPROVAL_LIST_LIMIT`，现为 20）且没有任何一行的 `sessionId` 属于本会话时写 true。满额时即使没有本会话也写 false，查询仍为 ready。与 `resumeRead`、`resumable` 一次发布，即使 `resumable` 没变也要更新快照。
+- `MessageActions.tsx` → `AssistantActionBar` 读取快照。仅当 `pendingRead` 和 `resumeRead` 都为 ready、`pending` 为空、`resumable` 为 false 且 `listRulesOutWait` 为 true 时，才向 `showsAssistantBar` 传入末轮的 `pendingRound: false`，否则传 true 隐藏末轮。本会话的 `waitKind: 'resume'` 仍表示等待继续，即使 current 为空也隐藏，保留 `ThreadExtras.tsx` → `ResumeRow` 的「上次没做完 · 继续」。更早的已完成轮独立判断。
 - 实际重查入口为 `SessionStore.#onEvent` 收到 done 或 error 后发起的两次查询（发布终态快照时就把两项标为加载中，避免短暂显示按钮），以及从会话 A 切到 B 再切回 A。`apps/desktop/src/renderer/src/App.tsx` → `openById` 重读历史，`runtime/ChatProvider.tsx` → `ChatProvider` 按会话号新建 store，首次 `open` 重查两项。焦点事件只调 `refreshModel`，同一 store 再调 `open` 会提前返回，两者均不能解除隐藏。沿用原来的续跑时机，查询重试不得额外发起续跑。
 
 ### 整轮边界
@@ -177,7 +180,7 @@ export declare function replyFile(inlineCode: string): { label: string } | null
 8. （单元测试 + e2e）按 §链接与文件名验证有无行号、非法边界、链接、围栏、超长和普通代码。对照 8.2 核对图标、行号、菜单位置和 20px 视觉高度。四周有足够空白时，边外 1–4px 均能打开，5px 处不触发。邻字点击、拖选、邻链接和相邻小块不误开。鼠标和键盘仅见「复制路径」，Esc 回焦不复制，选中才逐字复制，失败提示。无路径 IPC 或文件探测。
    - 英文界面同段连续三行各放一个等宽、内容不同的超长合法文件名，前后各加一行普通文字。用 DOM 测量普通行高 21px、含小块行高 24px、小块视觉高度 20px。以每个小块的中心为基准，取 24×24 CSS 像素区域，用 `document.elementFromPoint` 逐像素检查中心点，576 点均须命中本按钮或其子元素。分别点击中间行独占区上下边界内侧 0.5px，每次只打开该行菜单，复制结果均为中间文件的完整路径。
 9. （单元测试 + e2e）跨多消息一轮只在末尾有一排两钮，顺序正确，最新常驻，旧条悬停或聚焦才显且等高。无赞踩、重试和时间，用户时间及完整日期提示仍在。
-10. （单元测试 + e2e）空白、流式、暂停和截断卡下无栏。恢复有正文的会话，分别延迟、拒绝两项查询，交换完成顺序并让旧结果迟到。待审批、待回答、current 空但 list 含本会话 resume、列表满且归属不明时末轮无栏，早先完成轮保留。首次失败后聚焦及原 store 再 open 均不重查，切到别的会话再切回，断言两路实际重发。done、error 也触发重查，双方成功且均无等待才恢复判断，其他会话 resume 不误挡。步数用尽、失败和停止卡下无栏，历史按实际卡判断，截断卡仍能继续，续完只一栏，失败卡重试条件不变。
+10. （单元测试 + e2e）恢复有正文且其余显示条件满足的会话。current 成功返回空，list 依次返回 0、19、20、19 条其他会话的 resume。每次两路均为 ready，`resumable` 始终为 false，`listRulesOutWait` 依次为 true、true、false、true，末轮操作栏依次显示、显示、隐藏、显示。分别延迟、拒绝两路查询，对应的 `pendingRead` 或 `resumeRead` 分别为 loading、failed，末轮均隐藏。list 加载或失败时 `listRulesOutWait` 均为 false。交换完成顺序，旧结果迟到不得覆盖新状态。待审批、待回答或 current 为空但 list 含本会话 resume 时末轮隐藏，早先完成轮保留。首次失败后聚焦及原 store 再 open 均不重查，切走再切回、done、error 均重查两路。空白、流式、暂停及截断、步数用尽、失败、停止卡下无栏，历史按实际卡判断，截断卡仍能继续，续完只一栏，失败卡重试条件不变。
 11. （单元测试 + e2e）跨两条助手消息复制含强调、列表、链接、代码和表格的回复，逐字核对纯文本、段间空行、列表换行和表格制表符，不含思考、工具或相邻轮，单块复制独立。双窗口同会话先有 u1、a1，再由另一窗口发 u2、a2。本窗口缺 u2 气泡时，两钮从受影响轮起隐藏，即使 a2 已结束也不得合并复制或朗读，旧点击迟到无副作用。重开失败、页首缺起点仍不可用，重读补齐后分别只得 a1、a2，含同文不同轮和排队缺消息。
 12. （单元测试 + e2e）复制和朗读分别验证消息、片段、输入和输出各上限的前一值、等值、后一值，含大量小代码块和分隔符。预检超限不启动转换。用可控时钟验证 499ms 完成、500ms 超时及迟到结果。用模拟转换器单独验证输出上限，避免输入先超限。超限、超时均提示，原文和剪贴板不变，无成功勾或部分播放。模拟声音列表，核对中英文选择和纯文本。同条再点停止、换条先停、切会话停止、读完复原，迟到回调不干扰。朗读 4000 码元完整读，4001 不读但仍能完整复制。无本机声音或出错均提示，不调远程声音。
 13. （人工）有本机声音的设备听一段假回复，核对播放选中色、再次点击和切走后确实静音。
@@ -190,4 +193,4 @@ export declare function replyFile(inlineCode: string): { label: string } | null
 
 ## 修订记录
 
-从 ready 起记录。
+2026-12-15 · §接口「待答和可续跑」、验收 10 · 快照新增 `listRulesOutWait`，让操作栏区分列表满额与已排除等待，补测 19/20 条边界 · 依据为 owner 原话「M7 现在修」（对话）和 [log.md](log.md) 第三轮评审（审过 `9a64201d`）。
