@@ -15,10 +15,15 @@ import {
   send,
   startTask,
   textReply,
+  waitingApproval,
 } from './helpers/tools.js'
 import type { FolderTree } from './helpers/tools.js'
 
 /**
+ * Fake Anthropic streams scripted tool calls. For rejudgement, approval.respond returns stale and
+ * approval.current supplies a new request with the same command and a sandbox warning. The second
+ * answer is recorded and applied without running either command.
+ *
  * stream-progress §审批卡的位置与排队 in the real shell: the card waits right above the composer, at
  * most half the window high with its buttons in view, over the approval mode's strips; a message sent
  * or a stop while it waits closes it and the calls behind it as not run.
@@ -133,6 +138,113 @@ test('stream-progress 验收 12、27: at 800×520 a 2000-character command and a
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
     await page.getByTestId('approval-deny').click()
     await expect(page.getByTestId('approval-card')).toHaveCount(0)
+  } finally {
+    await app.close()
+  }
+})
+
+test('approval-card-look 验收 11: 复现重判归顶、警告可见与重新防误点', async () => {
+  const command = `printf '%s' '${'x'.repeat(2000)}'`
+  fake = await startFakeAnthropic({ replies: [callsReply(bashCall('toolu_rejudge', command))] })
+  tree = makeFolderTree('composer-card-rejudge', { 'ws/a.txt': 'alpha\n' })
+  const userData = makeUserDataDir('composer-card-rejudge')
+  seedConfig(userData, { locale: 'en' })
+  const { app, page } = await launchTenon({
+    userData,
+    env: providerEnv(fake.baseURL),
+    contentSize: { width: 800, height: 520 },
+  })
+  try {
+    await startTask(app, page, join(tree.real, 'ws'))
+    await send(page, 'print a long string')
+    const pending = await waitingApproval(page)
+    const card = page.getByTestId('approval-card')
+    const box = page.getByTestId('composer-card')
+    const allow = card.getByTestId('approval-allow')
+    const warning = card.getByTestId('approval-unavailable')
+    const requestId = pending.card.requestId
+    const rejudgedId = `${requestId}-rejudged`
+    const oldAnswer = { requestId, decision: 'allow' }
+    const newAnswer = { requestId: rejudgedId, decision: 'allow' }
+    await expect(card).toHaveAttribute('data-request-id', requestId)
+    await expect(warning).toHaveCount(0)
+    const bottom = await box.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+      return element.scrollTop
+    })
+    expect(bottom).toBeGreaterThan(0)
+
+    await app.evaluate(
+      ({ ipcMain }, { originalPending, replacementId }) => {
+        const table = (ipcMain as unknown as Record<string, unknown>)['_invokeHandlers'] as Map<
+          string,
+          (...args: unknown[]) => unknown
+        >
+        const original = table.get('approval.current')
+        if (original === undefined || !table.has('approval.respond'))
+          throw new Error('no approval routes')
+        const state = globalThis as {
+          rejudgeReplies?: Array<{ requestId: string; decision: string }>
+        }
+        const replies: NonNullable<typeof state.rejudgeReplies> = []
+        state.rejudgeReplies = replies
+        const rejudged = {
+          ...originalPending,
+          allowScope: 'session',
+          card: {
+            ...originalPending.card,
+            requestId: replacementId,
+            reversibility: 'unknown',
+            facts: { ...originalPending.card.facts, sandbox: 'unavailable' },
+          },
+        }
+        table.set('approval.current', (...args) => {
+          if (replies.length === 0) return original(...args)
+          return { ok: true, data: replies.length === 1 ? rejudged : null }
+        })
+        table.set('approval.respond', (_event, body) => {
+          const answer = body as (typeof replies)[number]
+          replies.push({ requestId: answer.requestId, decision: answer.decision })
+          return {
+            ok: true,
+            data: { status: answer.requestId === replacementId ? 'applied' : 'stale' },
+          }
+        })
+      },
+      { originalPending: pending, replacementId: rejudgedId },
+    )
+    const answers = () =>
+      app.evaluate(() => (globalThis as { rejudgeReplies?: unknown[] }).rejudgeReplies)
+    const clockStart = new Date()
+    await page.clock.install({ time: clockStart })
+    await page.clock.pauseAt(new Date(clockStart.getTime() + 60_000))
+    await allow.evaluate((button) => (button as HTMLButtonElement).click())
+    await expect(card).toHaveAttribute('data-request-id', rejudgedId)
+    expect(await answers()).toEqual([oldAnswer])
+
+    // Inspect geometry before interacting with the card: locator clicks can scroll it themselves.
+    expect(await box.evaluate((element) => element.scrollTop)).toBe(0)
+    await expect(warning).toHaveText(
+      'Sandbox unavailable; this command will run with your permissions',
+    )
+    const warningBox = (await warning.boundingBox())!
+    const cardBox = (await box.boundingBox())!
+    const allowBox = (await allow.boundingBox())!
+    expect(warningBox.y).toBeGreaterThanOrEqual(cardBox.y)
+    expect(warningBox.y + warningBox.height).toBeLessThanOrEqual(allowBox.y)
+
+    await page.clock.fastForward(399)
+    await allow.evaluate((button) => (button as HTMLButtonElement).click())
+    // Wait for a round trip on the same bridge before checking what reached main.
+    await page.evaluate(
+      (sessionId) => window.tenon.invoke('approval.current', { sessionId }),
+      pending.card.sessionId,
+    )
+    expect(await answers()).toEqual([oldAnswer])
+    await page.clock.fastForward(1)
+    await allow.evaluate((button) => (button as HTMLButtonElement).click())
+    await expect.poll(answers).toEqual([oldAnswer, newAnswer])
+    await expect(card).toHaveCount(0)
   } finally {
     await app.close()
   }
