@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 implemented（owner 2026-12-06 批，原话在 spec 页头 `Approved:`）。全部步骤做完：四段代码已合并（#121、#122、#125、#127），实测、走查、验收都记在 log.md。
+当前：已通过 owner 验收，四段代码已合并（#121、#122、#125、#127）。#165 合流后验收 16、25 的回归已在 #165 修补，待复审与 CI，实测见 log.md。
 需要你：无。
 
 ## 分段
@@ -68,12 +68,7 @@
 
 ## 交接
 
-2026-12-06（验收，lead）：只动文档。
-- owner 验收，spec 改 implemented；正文从此冻结，要改就新写一份 spec，用 `Changes` / `Changed by` 连起来。
-- Open 清空：三条挪进总参考「以后再说」的「session-basics 验收时留下的小项」；测试导入写成静态的一条进了 AGENTS.md「Development」；spec 按子阶段分开写、tamper 误报两条进了 `docs/spec-driven-dev.md`「待回流 skill」，owner 已定的三件在 log.md「决定 · 2026-12-06 · 走查之后的三件」。
-- 走查脚本与录像在本机 `.sdd/local/walkthrough/session-basics/`（不进仓库）；这个 PR 合并之后 lead 清掉，不用 owner 做事。
-- spec 里两处文字出入没改、也不再改：侧栏区头代码里是「对话与任务」，修订记录简写成「对话」；删除确认框在 `session.deletePreview` 答回之前「删除」不可点，spec 没写，不矛盾。
-- 下一步：owner 定的顺序是另起一份 spec「后台运行」，再是「消息流与任务进度」；起草要 owner 发话，起草时先估字数、要超就按子阶段分开写。
+2026-12-16 · #165 合流 CI 49729290228 的验收 16、25 回归在 `feat/ui-sessions-page` 分支修补。复审菜单回焦与批量删除答复，跑 CI 复核自动测试。原走查与 owner 批准见 log.md。旧 Open 去处见 log.md「验收记录的更正（评审之后）」。
 
 ## Open
 
@@ -100,7 +95,7 @@
 | 13 | 单元 | session-basics 验收 13: rename normalisation and which ids the routes accept | test | — | 任意 |
 | 14 | e2e | session-basics 验收 14: archiving acts at once, unpins, keeps messages and leaves the open session running | test:e2e | — | Linux |
 | 15 | e2e | session-basics 验收 15: unarchiving returns the row at its old activity position, unpinned | test:e2e | — | Linux |
-| 16 | e2e | session-basics 验收 16: an archived session can be opened and sent to and stays archived | test:e2e | — | Linux |
+| 16 | e2e | session-basics 验收 16: an archived session can be opened and sent to and stays archived（复现） | test:e2e | — | Linux |
 | 17 | 单元 | session-basics 验收 17: startup recovery skips archived sessions and holds the list and delete routes behind the gate | test | — | 任意 |
 | 18 | e2e | session-basics 验收 18: the delete confirmation shows its copy, defaults to cancel and can be dismissed<br>session-basics 验收 18: the delete button shows the work under way, the box can be closed meanwhile, and the session is gone for good | test:e2e | — | Linux |
 | 19 | e2e | session-basics 验收 19: deleting the open session stops its run once without chat.stop and opens a blank session | test:e2e | — | Linux |

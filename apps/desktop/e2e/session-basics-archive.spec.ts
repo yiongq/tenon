@@ -183,7 +183,7 @@ test('session-basics 验收 15: unarchiving returns the row at its old activity 
   }
 })
 
-test('session-basics 验收 16: an archived session can be opened and sent to and stays archived', async () => {
+test('session-basics 验收 16: an archived session can be opened and sent to and stays archived（复现）', async () => {
   fake = await startFakeAnthropic({ replies: [textReply('接着写好了。')] })
   const userData = freshProfile('archive-open')
   const { app, page } = await launchSessions(userData, { baseURL: fake.baseURL })
@@ -204,9 +204,29 @@ test('session-basics 验收 16: an archived session can be opened and sent to an
 
     // An archived session takes a message, and is archived after it, as before.
     await switchTo(page, 'MIDX')
+    // Hold the closing menu until the editor has taken focus; releasing it must not steal Enter.
+    await page.evaluate(() => {
+      const style = document.createElement('style')
+      style.textContent = `
+        @keyframes hold-archive-menu { from { opacity: 1 } to { opacity: 0 } }
+        [data-testid="session-menu"][data-ending-style] {
+          animation: hold-archive-menu 1s paused;
+        }
+      `
+      document.head.append(style)
+    })
     await chooseFromTopBar(page, 'archive')
     await expect(rowOf(page, 'MIDX')).toHaveCount(0)
-    await send(page, '接着写一封。')
+    const input = page.getByTestId('composer-input')
+    await input.fill('接着写一封。')
+    const menu = page.getByTestId('session-menu')
+    await menu.evaluate((el) => {
+      el.getAnimations().forEach((animation) => animation.finish())
+    })
+    await expect(menu).toHaveCount(0)
+    await expect(input).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => routeCalls(app, 'chat.send')).toBe(1)
     await expect(page.getByTestId('assistant-text').last()).toHaveText('接着写好了。')
     await expect.poll(() => endCodes(app)).toEqual(['completed'])
     await expect(rowOf(page, 'MIDX')).toHaveCount(0)
