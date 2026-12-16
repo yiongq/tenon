@@ -49,3 +49,11 @@
 - [建议] 验收 5、6 分开统计首次取消与过期取消刷新次数 · 证据：`apps/desktop/src/renderer/src/lib/snapshots.ts` 的 `RestoreFlow.confirm` 与 `RestoreFlow.cancel` · 已修 81841d6b
 - [建议] 验收 6 用获焦事件与 30 秒定时器观察后台请求 · 证据：`apps/desktop/src/renderer/src/runtime/SnapshotProvider.tsx` 的 `SnapshotProvider` 与组件测试的模拟差异 · 已修 81841d6b
 - [建议] 验收 7 补执行阶段五种业务拒绝 · 证据：`packages/contracts/src/ipc/snapshot.ts` 的 `snapshotRestore` 和 `apps/desktop/src/renderer/src/lib/snapshots.ts` 的 `RestoreFlow.confirm` · 已修 81841d6b
+
+## 实施 · 2026-12-16 · 第 4–6 步
+
+- 依本次任务与 #166 并行。按设计系统 Dialog「已批变体」在 `apps/desktop/src/renderer/src/components/thread/RestoreDialog.tsx` 的 `RestoreLink` 组合现有弹框原语，局部纯压暗、480 宽、内距 24、圆角 18、各阶段无 ×，仅中段滚动。清单逐行展示等宽路径和动作，冲突选择跟随对应行，按原路径提交。两份 common.json 仅新增本框动作。共用弹框、快照流程及接口未动。
+- 先在旧组件上核对新断言，双语动作和冲突条件说明共 3 项失败。实现后 `apps/desktop/test/` 的 `renderer-restore-components.test.ts`、`renderer-snapshots.test.ts`、`renderer-snapshot-views.test.ts`、`renderer-snapshot-refresh.test.ts`、`copy-coverage.test.ts` 共 106 项通过。覆盖空组及跳过原因、冲突改选、执行锁、初次及过期取消刷新次数、再次确认、结果与执行拒绝五码。
+- 测试改动：apps/desktop/e2e/restore.spec.ts · 05 验收 15、29、33 的 restoreFile · 行内新增动作，原整行仅等于路径的期望改为精确核对唯一一行内的完整路径与还原动作，保留实际文件、权限、历史和结果检查。
+- `apps/desktop/e2e/restore.spec.ts` 使用临时 Git 仓库与假文件，手动档触发窗口获焦事件，自动档推进 30 秒定时器，分别统计真实 SnapshotProvider 的后台请求和关框刷新。另用模拟预览与执行回复检查长清单和同名冲突的实际点击、唯一请求。对照框单列在 `apps/desktop/e2e/restore-controls.spec.ts`，依赖 #166。核对原 `approval-mode.spec.ts` 自动档用例，未修改该文件。
+- 格式、lint、强制类型检查通过。共享锁无法以写方式打开，申请提权未成功，改为只读打开原锁并取排他锁，经仓库 call_heavy 串行运行。Playwright 只收集，未启动 Electron。spec-check 被 review 拦截，涉及本份和 settings-pages 的试译标题及结论格式、reply-parts 评审处置与审后改动。保持原记录，未改 Status。待协调者核对评审轮次、安排第 7 步独立评审、突变、CI 及后续现场走查。

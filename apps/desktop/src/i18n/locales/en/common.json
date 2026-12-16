@@ -1169,6 +1169,13 @@
     "keep": "Keep",
     "overwrite": "Overwrite",
     "result": "Restored: {restored}. Removed: {removed}. Kept: {kept}. Skipped: {skipped}. Not completed: {failed}.",
+    "action": {
+      "restore": "Restore",
+      "remove": "Delete",
+      "skipped": "Skip",
+      "overwriteRestore": "Restore if overwritten",
+      "overwriteRemove": "Delete if overwritten"
+    },
     "count": {
       "restore": "To restore: {count}",
       "remove": "New files to remove: {count}",

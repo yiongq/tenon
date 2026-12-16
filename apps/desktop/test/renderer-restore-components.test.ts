@@ -62,6 +62,7 @@ vi.mock('../src/renderer/src/runtime/SnapshotProvider', () => ({
 function content({ children }: { children?: ReactNode }) {
   return createElement('div', null, children)
 }
+vi.mock('@base-ui/react/dialog', () => ({ Dialog: { Popup: content } }))
 vi.mock('../src/renderer/src/components/ui/dialog', () => {
   return {
     Dialog: ({
@@ -77,6 +78,8 @@ vi.mock('../src/renderer/src/components/ui/dialog', () => {
       return open ? content({ children }) : null
     },
     DialogContent: content,
+    DialogPortal: content,
+    DialogOverlay: () => null,
     DialogTitle: content,
     DialogDescription: content,
     DialogFooter: content,
@@ -268,7 +271,7 @@ it.each(
     (['none', 'unavailable', 'failed'] as const).map((background) => ({ result, background })),
   ),
 )(
-  '05 验收 15: $result stays visible until closing refreshes away the restore link (background refresh: $background)',
+  'restore-dialog 验收 6、7 · 05 验收 15: $result stays visible until closing refreshes away the restore link (background refresh: $background)',
   async ({ result, background }) => {
     const { RestoreFlow } = await vi.importActual<typeof Snapshots>(
       '../src/renderer/src/lib/snapshots.js',
@@ -359,7 +362,14 @@ it.each(
     const html = render()
     const error =
       result === 'preview gone' ? 'gone' : result === 'stale then cancel' ? 'stale' : 'failed'
-    expect(html).toContain(result === 'success' ? '已还原 1 个' : i18n.t(`snapshot.error.${error}`))
+    expect(html).toContain(
+      result === 'success'
+        ? '已还原 1 个、删除 0 个、保留 0 个、跳过 0 个；0 个未完成。'
+        : i18n.t(`snapshot.error.${error}`),
+    )
+    expect(html.includes('可还原')).toBe(background === 'none')
+    expect(html.includes('确认还原')).toBe(result === 'stale then cancel')
+    expect(html.includes('已还原')).toBe(result === 'success')
     expect(html).toContain(result === 'stale then cancel' ? '取消' : '关闭')
     expect(refresh).not.toHaveBeenCalled()
     expect(state.dismiss).not.toBeNull()
@@ -435,5 +445,158 @@ it.each([
     ).replace(/<[^>]*>/g, '')
     expect(text).toContain(`${verdictText} · ${sentence}`)
     expect(text).not.toContain('returned an object')
+  },
+)
+
+async function restoreView(locale: 'zh-CN' | 'en' = 'zh-CN') {
+  const i18n = await createI18n(locale, () => {})
+  const render = () =>
+    renderToStaticMarkup(
+      createElement(
+        I18nextProvider,
+        { i18n },
+        createElement(restoreDialogModule.RestoreLink, { roundRunId: 'round', label: null }),
+      ),
+    )
+  return { render, t: i18n.t }
+}
+
+const plainText = (html: string) => html.replace(/<[^>]*>/g, '')
+
+it.each(['zh-CN', 'en'] as const)(
+  'restore-dialog 验收 3: 三组含零、动作与跳过原因 %s',
+  async (locale) => {
+    const { render, t } = await restoreView(locale)
+    const preview = previewReply('plan').data.preview
+    state.flow = { phase: 'preview', error: null, done: null, selected: new Set(), preview }
+    const headings = () => [...render().matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map((m) => m[1])
+    const zh = locale === 'zh-CN'
+    expect(headings()).toEqual(
+      zh
+        ? ['将还原 1 个', '将删除 0 个新建文件', '将跳过 0 个']
+        : ['To restore: 1', 'New files to remove: 0', 'To skip: 0'],
+    )
+    const reasons = ['excluded', 'not-covered', 'hardlink', 'outside-folders'] as const
+    const skipped = reasons.flatMap((reason) => [
+      { path: '/work/' + reason, reason },
+      { path: '/work/promised-' + reason, reason, promised: true as const },
+    ])
+    state.flow = { ...state.flow, preview: { ...preview, remove: ['/work/new'], skipped } }
+    expect(headings()).toEqual(
+      zh
+        ? ['将还原 1 个', '将删除 1 个新建文件', '将跳过 8 个']
+        : ['To restore: 1', 'New files to remove: 1', 'To skip: 8'],
+    )
+    const rows = [...render().matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map((m) => plainText(m[1]!))
+    expect(rows).toEqual([
+      '/work/file' + (zh ? '还原' : 'Restore'),
+      '/work/new' + (zh ? '删除' : 'Delete'),
+      ...skipped.map(
+        (item) =>
+          item.path +
+          (zh ? '跳过' : 'Skip') +
+          t(`snapshot.${item.promised ? 'promisedSkip' : 'skip'}.${item.reason}`),
+      ),
+    ])
+  },
+)
+
+it('restore-dialog 验收 4、5: 冲突动作带条件，改选不变计数，执行锁定控件', async () => {
+  const { render, t } = await restoreView()
+  const preview = {
+    ...previewReply('key').data.preview,
+    remove: ['/work/new'],
+    conflicts: ['/work/file', '/work/new'],
+  }
+  state.flow = { phase: 'preview', error: 'stale', done: null, selected: new Set(), preview }
+  const html = render()
+  expect(html).toContain(t('snapshot.error.stale'))
+  expect(plainText(html)).toContain('/work/file覆盖时还原')
+  expect(plainText(html)).toContain('/work/new覆盖时删除')
+  expect(html.split(t('snapshot.conflict'))).toHaveLength(3)
+  expect(html.match(/checked=""[^>]*\/>保留/g)).toHaveLength(2)
+  state.flow = { ...state.flow, selected: new Set(preview.conflicts) }
+  expect(plainText(render())).toEqual(plainText(html))
+  expect(render().match(/checked=""[^>]*\/>覆盖/g)).toHaveLength(2)
+  state.flow = { ...state.flow, phase: 'applying', error: null }
+  const locked = render()
+  expect(locked).toContain(t('snapshot.applying'))
+  expect(locked.match(/<fieldset[^>]*disabled=""/g)).toHaveLength(2)
+  expect(locked.match(/<button[^>]*disabled=""/g)).toHaveLength(2)
+})
+
+it.each([
+  {
+    restored: 1,
+    removed: 2,
+    kept: 3,
+    skipped: 4,
+    expected: '已还原 1 个、删除 2 个、保留 3 个、跳过 4 个；2 个未完成。',
+  },
+  {
+    restored: 0,
+    removed: 0,
+    kept: 0,
+    skipped: 0,
+    expected: '已还原 0 个、删除 0 个、保留 0 个、跳过 0 个；2 个未完成。',
+  },
+])('restore-dialog 验收 7: 部分完成或全失败 $expected', async ({ expected, ...counts }) => {
+  const { render } = await restoreView()
+  state.flow = {
+    phase: 'done',
+    error: null,
+    preview: null,
+    selected: new Set(),
+    done: { ok: true, undoSnapshotId: 'undo', ...counts, failed: ['/work/a', '/work/b'] },
+  }
+  const html = render()
+  expect(plainText(html)).toContain(expected)
+  expect([...html.matchAll(/<li\b[^>]*>(.*?)<\/li>/gs)].map((m) => plainText(m[1]!))).toEqual([
+    '/work/a',
+    '/work/b',
+  ])
+  expect(html).toContain('关闭')
+  expect(html).not.toContain('确认还原')
+})
+
+it.each([
+  'busy',
+  'gone',
+  'undo-unavailable',
+  'over-budget',
+  'not-cowork',
+  'stale then gone',
+] as const)(
+  'restore-dialog 验收 7: 执行被拒或过期后重读失败 %s，只显示对应错误且不重试',
+  async (code) => {
+    const { RestoreFlow } = await vi.importActual<typeof Snapshots>(
+      '../src/renderer/src/lib/snapshots.js',
+    )
+    const { render, t } = await restoreView()
+    const stale = code === 'stale then gone'
+    const invoke = vi
+      .fn<(channel: string, request: unknown) => Promise<unknown>>()
+      .mockResolvedValueOnce(previewReply('key'))
+      .mockResolvedValueOnce({ ok: true, data: { ok: false, code: stale ? 'stale' : code } })
+    if (stale) invoke.mockResolvedValueOnce({ ok: true, data: { ok: false, code: 'gone' } })
+    const changed = vi.fn<() => void>()
+    const flow = new RestoreFlow({ invoke }, '11111111-1111-4111-8111-111111111111', changed)
+    state.controller = flow
+    await flow.open('22222222-2222-4222-8222-222222222222')
+    await flow.confirm()
+    const html = render()
+    expect(html).toContain('role="alert"')
+    expect(html).toContain(t(`snapshot.error.${stale ? 'gone' : code}`))
+    expect(html).not.toMatch(/已还原|确认还原|aria-live="polite"/)
+    expect(html).toContain('关闭')
+    expect(changed).not.toHaveBeenCalled()
+    state.dismiss!()
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(flow.getSnapshot().phase).toBe('closed')
+    expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
+      'snapshot.preview',
+      'snapshot.restore',
+      ...(stale ? ['snapshot.preview'] : []),
+    ])
   },
 )
