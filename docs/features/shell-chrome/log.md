@@ -135,3 +135,21 @@
 - `pnpm exec oxfmt --write`、`pnpm lint`、`pnpm exec tsc -b --force` 与 `git diff --check` 通过。沿用共享锁排队运行 `python3 .sdd/spec-check.py --local-heavy -- pnpm exec vitest run <相关文件> --maxWorkers=2`，tokens-skin、theme-css、shell-chrome、shell-page、session-basics 系列与 renderer-row-click-focus 共 38 文件、450 条通过。Playwright 仅收集会话页的 15 条用例，未启动 Electron，实际运行待 CI。
 - 独立增量核对（新上下文，只读，未提交补丁 494498d8ed5b）复算相邻底色和交互叠色，核对 #165 联验与 #167 用色，未发现本次增量阻断问题。未提交、未推送。
 - 普通 `python3 .sdd/spec-check.py` 退出 1，共 223 条 review 阻断。本份 27 条涉及第 1 轮不通过及评审后的提交和未提交改动，另有 reply-parts 106 条、window-history 90 条。协调者提交后按实际版本复审。
+
+## 评审 · 2026-12-16 · 审过 96b1b152
+
+结论：通过    评审：Codex 独立子 agent，新上下文只读，standard 第 2 轮，增量：只看 68639f4d..96b1b152。核对上轮五项发现与处置、排除 log.md 和 plan.md 的修复差异及调用方，按核心细则第 8 条和本规格「防谁和怎么定级」判定。未开自动合并，本轮仅授权只读复审。
+
+突变：0 个。上轮没有待复跑的存活突变，本轮未出新突变。
+
+发现：
+
+- [blocker] 暗色菜单删除文字和悬停快捷键对比度不足 · 证据：按 `apps/desktop/src/styles/tokens.css` 两主题实值与 `theme.css` 的 `.session-menu` 复算，暗色删除常态、悬停、按下分别为 5.03、4.72、4.53∶1，普通项快捷键对应 5.04、5.44、6.05∶1。亮色两组最低 4.87∶1。`apps/desktop/test/tokens-skin.test.ts` 的菜单叠色用例通过 · 已修 379471fb
+- [major] 菜单交互底色和暗色阴影未对齐设计 · 证据：`theme.css` 的 `.session-menu` 普通项悬停、按下分别用 alpha-2、alpha-3，删除项按 18%、28% 叠色。`components/ui/dropdown-menu.tsx` 的 `DropdownMenuContent` 仅会话菜单切换到专用阴影，两暗色块均为黑色 44%。`e2e/shell-chrome.spec.ts` 的 `checkMenuInk` 已替换旧 10% 期望，保留对比度下限 · 已修 379471fb
+- [major] 新增图标未采用指定图形 · 证据：`components/shell/ShellIcon.tsx` 的七条图形路径及填充规则逐一匹配设计导出 `Icons/preview.html`，自绘笔记本轮廓尺寸一致，保留 MIT 声明。核对 `Sidebar`、`RunLocation`、`AccountMenu`、`TITLE_ICONS` 和 `ThreadTitleMenu` 的实际引用，行菜单仍无前置图标 · 已修 379471fb
+- [major] 快捷键和多文件夹数量绕过双语资源 · 证据：`Sidebar` 与 `shell-state.ts` 的 `folderLabel` 分别读取中英 `common.json` 的 `sidebar.newChatShortcut` 和 `session.moreFolders`。`test/shell-chrome.test.ts` 在两语言下覆盖三种平台、空值、单个、多个、千位分组及专用文件夹，复跑通过 · 已修 379471fb
+- [建议] 验收 11 缺回归用例编号 · 证据：`test/session-basics-topbar-title.test.ts` 的长首句与 `e2e/session-basics-actions.spec.ts` 的原地改名用例均补上本份编号，保留原编号和断言 · 已修 379471fb
+
+调用方与后续增量：`App.tsx` 的浮层与 `AppShell` 传给 `Sidebar`、`TopBar` 的 `pageOpen` 同源。`test/shell-page.test.ts` 验证开页仅「查看全部」标当前、顶栏保留展开钮、关页按实际会话恢复。`4427cf10` 在 `e2e/session-basics-page.spec.ts` 的两次「留在这里」及多选用例改用 `expectPageOverCurrent`，同时查后台首条消息，未移除任务、选择及关页回归。四枚新增令牌在亮色和两份暗色块中匹配导出，边框对比与 Tailwind 实编译测试通过。未发现本轮修复引入的新退化或未处置的阻断问题。
+
+验证：`python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2 shell-chrome shell-page tokens-skin theme-css` 退出 0，4 文件 39 条通过。`git diff --check` 通过，工作树干净。未运行 Electron、完整门禁及人工走查，未操作远端。按协调者提供的草稿 CI 状态，`spec-check` 和 `draft-ok` 仍红，待追加记录后重核。验收 9 同会话刷新仍按 plan 等 #167，验收 15 留统一走查。本结论仅覆盖本轮增量。
