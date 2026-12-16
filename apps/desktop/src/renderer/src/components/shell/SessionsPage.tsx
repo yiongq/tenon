@@ -344,7 +344,6 @@ export function SessionsPage(): JSX.Element {
               key={row.sessionId}
               row={row}
               now={now}
-              current={row.sessionId === ui.currentId}
               selecting={selection.on}
               picked={pickedIds.has(row.sessionId)}
               onPress={press}
