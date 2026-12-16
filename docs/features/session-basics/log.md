@@ -1371,3 +1371,22 @@ plan 的 Open 里另有两条不是待办、是写法上的教训，不进「以
 测试改动：apps/desktop/test/session-basics-list-ops.test.ts · 验收 6 的 a re-read is not made · #164 运行 49726158083 和 #167 运行 49727747302 在 M28 的相关及全量门禁均返回「测试进程或钩子异常」。去掉首屏守卫后，重读与首读会等待同一个未释放的应答，先等重读会让用例无法走到次数断言。现在发起刷新立即核对读取次数，放行首读后等待两次操作，再检查失败状态、刷新及调用总数。未改实现、超时或门禁。4 个相关文件的 129 项单测通过，历史重放仅交 CI。
 
 单点核对：a54e580c · 核对 `apps/desktop/test/session-basics-list-ops.test.ts` 验收 6、调用链及对应的 log.md 和 plan.md。刷新发起时 `bridgeOf` 同步记下请求，先断言只读一次，再放行首读并等待两项操作，仍检查失败状态和再次刷新后的总次数。4 个文件 129 项单测通过，M28 重放待新提交 CI 验证 · 通过
+
+## 实施 · 2026-12-16 · 验收 28 的拼页顺序突变
+
+撤销突变 M70：#164 的 CI 运行 49731063132 检出 51 个突变，余下的 M70 找不到原文。`b52e9435` 将 `apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.loadEarlier` 中的拼页操作移至 `apps/desktop/src/renderer/src/runtime/thread-model.ts` 的 `prependRows`。M85 在新位置将较早的一页错放到已有消息之后，保留原意及 test 门禁。
+
+独立评审在 `2ebe3184` 的隔离副本核对，原片段出现 0 次，新片段仅出现 1 次。下列测试文件基线 33 项通过，仅施加 M85 后 8 项断言失败、25 项通过，未发生超时或运行异常。验收 28 的三页拼接用例在重试后首条消息应为 `msg-0050`，实际为 `msg-0250`，跨页工具调用和结果也失去相邻关系。还原后 33 项再次通过。
+
+### 突变 M85 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/thread-model.ts
+测试：apps/desktop/test/session-basics-earlier.test.ts
+原文：
+```
+const turns = [...earlier, ...model.turns]
+```
+改成：
+```
+const turns = [...model.turns, ...earlier]
+```
