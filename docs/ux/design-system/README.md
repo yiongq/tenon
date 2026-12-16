@@ -45,7 +45,7 @@
 
 | 层 | 令牌 | 用法 |
 |---|---|---|
-| 壳 | `t-surface-2` | 侧栏。代码里现在用的是 `t-shell-bg`，最后用哪个还没定 |
+| 壳 | `t-surface-2` | 侧栏。侧栏整块用 `t-shell-bg`，2026-12-16 owner 批定它取 `t-surface-2` 的值 |
 | 面 | `t-surface-0`、`t-surface-1`、`t-surface-modal`、`t-surface-overlay` | 消息区 / 输入框、卡片、代码块 / 弹窗和设置 / 菜单、悬停卡。暗色里弹窗不提亮，只有小的浮层提亮 |
 | 叠在面上 | `t-alpha-1` 到 `t-alpha-4` | 指上去用 2，按下和选中用 3；删除那类用浅红；灰按钮从 2 起，按下用 4 |
 | 字 | `t-text-primary` / `secondary` / `muted` | 正文 / 说明 / 时间与小结 |
