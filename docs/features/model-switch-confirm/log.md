@@ -369,3 +369,8 @@ choose(view.choice, view.intent, view.host, view.child)
 ```ts
 choose(view.choice, view.intent, undefined, view.child)
 ```
+
+## 整合 · 2026-12-16 · PR #157
+
+- 独立评审核对 7f40a4b7 的运行 49730961442，12 项检查全部通过，含旧版复现、桌面测试及 ci-ok。任务 153196728942 检出 M2、M3、M5、M6、M7。M1 和适配 M4 仍只计本机结果。合并提交为 4cd45cef。
+- 对照规格「资源预算」复核，确认信息仅按原有根会话和活跃子会话分别保留一份，路径检查按层级提前停止。相关断言、StrykerJS 检出与存活项见前文。统一走查仍须核对两项已知边界。
