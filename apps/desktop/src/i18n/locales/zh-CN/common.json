@@ -1171,6 +1171,13 @@
     "keep": "保留",
     "overwrite": "覆盖",
     "result": "已还原 {restored} 个、删除 {removed} 个、保留 {kept} 个、跳过 {skipped} 个；{failed} 个未完成。",
+    "action": {
+      "restore": "还原",
+      "remove": "删除",
+      "skipped": "跳过",
+      "overwriteRestore": "覆盖时还原",
+      "overwriteRemove": "覆盖时删除"
+    },
     "count": {
       "restore": "将还原 {count} 个",
       "remove": "将删除 {count} 个新建文件",
