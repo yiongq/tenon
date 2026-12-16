@@ -59,3 +59,4 @@
 - 格式、lint、强制类型检查通过。共享锁无法以写方式打开，申请提权未成功，改为只读打开原锁并取排他锁，经仓库 call_heavy 串行运行。Playwright 只收集，未启动 Electron。spec-check 被 review 拦截，涉及本份和 settings-pages 的试译标题及结论格式、reply-parts 评审处置与审后改动。保持原记录，未改 Status。待协调者核对评审轮次、安排第 7 步独立评审、突变、CI 及后续现场走查。
 
 - 更正（协调者，2026-12-16）：上面「审过 5b709d0e」那节原标题写成「评审 · 2026-12-16 · 可测性试译」、结论写成「先澄清再开工」，是协调者任务说明给错了格式，检查器认不出；只改了标题和结论一行的写法，内容和处置不变。
+- 测试改动：apps/desktop/test/renderer-history-refresh.test.ts · 05 验收 18 两条 · 还原框改用底层弹框的 Popup 和 DialogPortal、DialogOverlay，测试替身补上这几个导出（与 renderer-restore-components.test.ts 的替身一致），断言不变。CI 在 400e2432 上发现，协调者补。
