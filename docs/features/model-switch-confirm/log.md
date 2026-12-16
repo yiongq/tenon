@@ -111,3 +111,26 @@ owner 回复：确认 A 主机后，历史仍能发往未经确认的 B 主机 �
 测试改动：packages/kernel/test/loop/question.test.ts · 续跑复核期间停止不等装配 · 确保等待装配时仍可停止，不写答复或新去向，租约释放后下一条命令能执行。
 
 测试改动：apps/desktop/test/renderer-model-menu-race.test.ts · 待发刷新期间的旧选择不能提交或关闭新确认页 · 控制预判和回包顺序，覆盖提交前、取消后、成功、unknown-provider、needs-confirm 和 IPC 失败，原菜单端到端断言不变。
+
+## 评审 · 2026-12-16 · 审过 8e97a2a3
+
+评审者：第 3 轮（最后一轮），新上下文，只读，Codex。
+结论：不通过
+突变：0 个（本轮未跑，由 CI 跑）
+
+- [blocker] 删除暂停中的本机厂商后，历史可未经确认发往公网 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `openResumed`、`previousOriginOf`。本机提问暂停后删除厂商，再回答，续跑零请求失败却把历史端点写成字符串 `"null"`，随后未确认选择公网厂商成功，请求包含首轮原文。违反验收 2 和 02 验收 34。保留最后有效端点，去向未知时切公网仍须确认。 · 已修 e7a2b984
+- [major] 长回答被拦后，重新确认导致正文丢失 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `answerQuestion`、`openResumed` 和 `packages/kernel/src/loop/spill.ts` 的 `spillChecked`。4 万字符回答在确认前已生成文件，确认后同名写入失败，Tape 只剩 2000 字符预览，队列已清空。 · 交 owner：建议现在修，首次落盘推迟到去向复核通过后。
+- [major] 重启恢复后的可续跑会话会吞掉新消息 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `sendTurn`、`resumeFirst`、`releaseHeld`。本机审批暂停，重启时策略收紧形成可续跑项，改公网后发送返回 `not-sent/config-missing`，队列为空，确认续跑后请求和 Tape 均无新消息。 · 交 owner：建议现在修，拦截时保留新消息，确认后按原续跑顺序放行。
+- [major] 「用新模型开新会话」的迟到回包仍能关闭新确认页 · 证据：`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `newSessionWith`。A 的新会话选择延迟到 B 的确认页显示后返回 IPC 失败，B 的确认页随即关闭。 · 交 owner：建议现在修，核对发起视图和待发序号，补新会话分支交错测试。
+- [major] 子会话审批陷入重复确认 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `holdResume`、`openResumed`、`confirmedHostFor`。子任务等待审批期间改公网，根会话两次确认均成功，重新审批仍返回 `refused`。 · 交 owner：需 owner 定子会话独立确认的授权方式，保持禁止借用根会话确认的约束。
+
+## 实施 · 2026-12-16 · 第 3 轮 blocker
+
+- 在 `8e97a2a3` 先跑复现，续跑写入 `"null"`，未经确认的下一轮返回 `started`，假网络收到公网请求。修复后原本机端点保留，选择返回 `needs-confirm`，确认前对公网零请求，确认后仅一次且含首轮原文。
+- `packages/kernel/src/session/facts.ts` 的 `sessionFactsOf` 在当前会话代次保留最后有效端点，不改旧 Tape。`packages/kernel/src/loop/mailbox.ts` 的 `openResumed` 在装配地址无效时沿用有效历史，`previousOriginOf` 与 `apps/desktop/src/main/run-assembly.ts` 的 `publicSwitchHost` 区分没有历史和去向未知。
+- 同类写入核对。普通轮次、继续和子会话开局共用 `runHead`。预建与续跑首次取客户端共用 `checkedProvider`，无效地址不能发请求。停止或拒绝时 `resumeHead` 收到空选择，不写去向。4 条 major 仅登记。
+- 相关 Vitest 16 个文件、402 条通过。oxfmt、lint、强制类型检查通过。未提交、未推送。
+
+测试改动：apps/desktop/test/custom-vendor-runtime.test.ts · 删除提问暂停中的本机厂商、旧记录无效端点、续跑装配地址无法解析 · 核对零请求失败不改变历史去向，缺乏可用历史端点也须确认，确认后只发送一次。
+
+测试改动：packages/kernel/test/session/model-choice.test.ts · 普通轮次的无效装配地址不能覆盖历史 · 核对装配失败时无新请求，不追加无效去向。
