@@ -134,3 +134,38 @@ owner 回复：确认 A 主机后，历史仍能发往未经确认的 B 主机 �
 测试改动：apps/desktop/test/custom-vendor-runtime.test.ts · 删除提问暂停中的本机厂商、旧记录无效端点、续跑装配地址无法解析 · 核对零请求失败不改变历史去向，缺乏可用历史端点也须确认，确认后只发送一次。
 
 测试改动：packages/kernel/test/session/model-choice.test.ts · 普通轮次的无效装配地址不能覆盖历史 · 核对装配失败时无新请求，不追加无效去向。
+
+## owner 决定 · 2026-12-16 · 第 3 轮 4 条 major
+
+- 原话（对话）：「都按建议修」。回答的是协调者「4 条都按建议现在修，第 3 条按『子会话自己确认、只放行它自己』来做吗？」。
+- 裁决：长回答确认后丢正文、重启恢复吞新消息、新会话迟到回包关确认页三条现在修；子会话遇到公网新主机时自己弹确认，写明是哪个子任务、哪个主机，确认只放行这个子会话一次，不借用也不消耗主会话的确认。
+
+## 实施 · 2026-12-16 · 第 3 轮 major
+
+owner 回复：长回答被拦后，重新确认导致正文丢失 · 「都按建议修」（2026-12-16，对话）。
+owner 回复：重启恢复后的可续跑会话会吞掉新消息 · 「都按建议修」（2026-12-16，对话）。
+owner 回复：子会话审批陷入重复确认 · 「都按建议修」（2026-12-16，对话）。
+owner 回复：「用新模型开新会话」的迟到回包仍能关闭新确认页 · 「都按建议修」（2026-12-16，对话）。
+
+在 `7b98f100` 上先跑四条复现。规格保持 draft，按上述裁决补充子会话的独立确认和失效条件，收紧验收 2。未修改 contracts、IPC 字段、Tape 格式和评审记录。
+
+1. 长回答在被拦前已写入一次，重答时同名文件不可覆盖。`packages/kernel/src/loop/mailbox.ts` 的 `answerQuestion` 将 `questionAnswerFacts` 推迟到 `openResumed` 核对去向后。打字和立即发送保留原文，卡片沿用重答流程。测试核对被拦时零次落盘、放行后完整文件和回答结果各一份。
+2. 重启后策略收紧，首条新消息返回 `not-sent`，队列为空。同文件的 `resumeFirst` 将待确认对象交回 `sendTurn`，入队或复用原项后通知菜单。`releaseHeld` 先开续跑，原批次处理完再按序插入。测试核对两条消息、立即发送、未确认重试和最终请求。
+3. 子任务审批在确认后仍为 `refused`。同文件的 `holdResume`、`selectModelTurn`、`confirmedHostFor`、`openResumed` 按审批所属会话核对冻结模型，分别暂存、消耗父子确认。`releaseHeld` 在父会话另行确认后接收已生成的交接。`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `ModelMenu` 从审批卡取子会话号，用中英文文案标明任务和主机。测试覆盖允许、拒绝、变更计数、重启、停止、根消息与审批交错和父会话单独确认。
+4. 新会话选择成功回包会跳走，失败回包会关闭新确认页。`ModelMenu.tsx` 的 `newSessionWith` 在提交前、回包后核对视图和待发序号，菜单项等当前操作返回再关闭。测试覆盖过期点击、成功、需要确认、全部写入错误、IPC 失败和正常跳转。
+
+同类路径核对：重启后策略收紧可能把子任务审批改成无卡可续跑项。此时 `approval.current` 返回空，`approval.list` 与 `chat.queue` 都只带根会话号。未用根会话代替子会话确认，未扩展字段含义，桌面无卡确认待另定。
+
+测试改动：packages/kernel/test/loop/question.test.ts · 长回答被拦后只在确认通过时落盘一次 · 以 4 万字符覆盖打字、队列立即发送和卡片重答。
+
+测试改动：packages/kernel/test/loop/recovery.test.ts · 恢复后发送被拦，确认先续跑再按序插入新消息 · 核对保留、去重、顺序和请求正文。
+
+测试改动：packages/kernel/test/loop/subagent-run.test.ts · 子任务审批单独确认、父会话另问、重启和停止 · 核对父子隔离、确认失效、交接次数和子会话无选择写入。
+
+测试改动：apps/desktop/test/renderer-model-menu-race.test.ts · 另开会话回包、子任务待发确认和根消息 · 核对跳转、任务名、主机变更和提交的会话号。
+
+测试改动：apps/desktop/test/session-store.test.ts · 根消息待发与下一次同主机审批待发区分 · 防止根消息借用当前子任务卡的会话号。
+
+测试改动：packages/kernel/test/loop/subagent-run.test.ts · 子任务确认后换模型或厂商须重问，清空后旧页失效 · 检查失效后的零请求及旧子会话号被拒。
+
+核对结果：相关 Vitest 23 个文件、613 条通过。oxfmt、lint、强制类型检查和 `git diff --check` 通过。排队锁在工作树外，以只读描述符打开原锁并由原脚本独占排队。未跑 Electron，远端 PR 和 CI 未核实。保留最后一轮评审原结论，待协调者单点核对。
