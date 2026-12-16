@@ -101,3 +101,183 @@
 - 测试改动：apps/desktop/e2e/ux-foundation.spec.ts · 暗色输入框对比度 · 已去掉厂商下拉框，改量当前厂商的输入框，保留对弹框背景至少 3∶1 的要求。
 - 测试改动：apps/desktop/test/provider-routes.test.ts · 厂商路由 · 抽出同一内存夹具供真实表单回归复用，原用例及断言不变。
 - 格式化、lint、类型检查与 3 文件 89 项单测通过。未运行本机 Electron。两份试译记录沿用 #170 的格式更正，尚待正式汇总评审。
+
+## 评审 · 2026-12-16 · 审过 d945cfcf
+
+结论：不通过    评审：#168 实施第 1 轮，heavy。对照规格（GPT-6）、安全、突变（后两者为独立 Codex 子会话，型号未核实），GPT-6 新上下文汇总。两项 major 待处置，桌面测试未核，不开自动合并。
+突变：手工提出 15 项，隔离运行 13 项，首跑断言均失败，存活 0 项，登记 13 项供 CI 重放。桌面 2 项未跑。StrykerJS 另出报告。
+
+机器评审包覆盖 `5b709d0e..b72c8670`，本份实施范围为 `5b709d0e..d945cfcf`。已核对两段 Git 差异及试译标题校正。原始单测输出未标提交号，突变视角在合并范围的隔离副本上确认基线 11 文件 226 项通过。下列 13 项的生产文件和检出用例文件与本份被审版本逐字相同。三视角原文另记。下文代码路径相对 `apps/desktop/`。
+
+发现：
+
+- [major] 撤销文件夹按钮没有关联该行的后果说明，网站移除按钮同样缺少关联。对照规格、安全两视角一致。涉及验收 8、9、10、13，违反「一直要成立的规矩」中「控件名称与说明可关联读取」，按定级表「其他违反验收和规矩」判定。 · 证据：`src/renderer/src/components/settings/FolderAccessSection.tsx` 的 `FolderAccessSection` 将 `folder.access.revokeHint` 放入无 id 的独立段落，按钮名称只含撤销和路径。`src/renderer/src/components/settings/SandboxPane.tsx` 的 `SandboxFields` 中，`sandbox.domainAccess` 和条件出现的 `sandbox.proxyWarning` 所在段落及外层容器均无 id，按钮名称只含移除和地址。三个说明均未与按钮关联。用两条长期授权、普通域名和 localhost:3000 逐个 Tab 聚焦，需在无障碍树核对当前任务仍可访问、下次重选要确认、可上传及代理端口风险。`test/renderer-settings-pages.test.ts` 的 folder list waits for data、`test/renderer-sandbox.test.ts` 的 the pane says the list 只查页面文字，`e2e/approval-mode.spec.ts` 和 `e2e/sandbox.spec.ts` 只核对列表或行内文本，`e2e/settings-layout.spec.ts` 的描述断言只检查密钥框。以上为静态证据，未在 Electron 中复跑，未见扩大授权。
+- [major] 验收 15 指定的「取消后核对内存中原密钥未变」没有实际检查。对照规格视角按定级表「其他违反验收和规矩」判为验收证据缺口，未据此推断实际误删。 · 证据：`e2e/settings-providers.spec.ts` 的「主机匹配 false，空白提示、取消与原值提交」中，`check` 对两种空白点击取消后只比较 `recordEdits` 记录的配置请求，重开仍是未配置，保存后核对请求、状态和圆点。文件有两处 `provider-cancel`，没有 `secrets.get`。`test/provider-routes.test.ts` 的 clearing each kind of blank with $env 使用另一个内存宿主，`clear` 预置假密钥，读状态、列表与原值后直接调用 `provider.configure` 并查到 null。该用例两次读凭据，未触发取消。安全视角亦确认取消不写和后端清空各有测试。需在同一内存宿主按主机不匹配、地址不变的条件，分别输入两普通空格和一全角空格，真实取消后及重开保存后在测试进程内核对同一密钥。
+
+其余核对：
+
+- 规格和安全视角逐条核对了 1–15。厂商切换、未编辑机密省略、错误与忙碌保护、默认模型和历史来源、任务与默认审批档区分、授权撤销及网络列表持久化均有对应断言。只改密钥后的当前会话选项仍待走查。回退占位端到端用 authToken，长短值用 apiKey，apiKey 回退另由路由测试核对。未见新增持久化或特权通道。
+- 三视角复核测试改动，原下拉改查标题、切换行或首字段，选档改在打开菜单后核对，旧常驻说明改由加载后的双语逐行测试承接。未见门禁或硬规则变更。验收 5、15 的 CI 旧码复现、跨平台桌面用例和现场走查未核。
+- 突变视角逐项改动并复原，相关 Vitest 均因断言失败退出 1。验收 1 只覆盖机密提示，13 只覆盖双语说明，14 覆盖既有模型逻辑。桌面未验证项为验收 2 删除 `ProviderSettings.chooseProvider` 的清错操作、6 让保存按钮忽略未加载状态，均未计入存活或检出。
+- StrykerJS 10.1.1 对两份改动共 7 个 TSX 文件的变更片段运行相关单测。本份 197 项中，检出 57 项，局部存活 84 项，未覆盖 56 项。保存按钮禁用、其他厂商筛选和审批下拉文本仍依赖桌面断言，CustomVendorSection 的改动行未生成自动突变。局部报告不能证明全量门禁存活。
+
+### 突变 M1 · settings-pages 验收 1 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/ProviderSettings.tsx
+测试：apps/desktop/test/renderer-settings-pages.test.ts
+原文：
+```
+key.secret && (
+```
+改成：
+```
+!key.secret && (
+```
+
+### 突变 M2 · settings-pages 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/ProviderSettings.tsx
+测试：apps/desktop/test/renderer-settings-pages.test.ts
+原文：
+```
+entry.models.length === 0 ? null : (
+```
+改成：
+```
+entry.models.length !== 0 ? null : (
+```
+
+### 突变 M3 · settings-pages 验收 4 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/ProviderSettings.tsx
+测试：apps/desktop/test/renderer-settings-pages.test.ts
+原文：
+```
+'•'.repeat(16)
+```
+改成：
+```
+'•'.repeat(12)
+```
+
+### 突变 M4 · settings-pages 验收 5 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/ProviderSettings.tsx
+测试：apps/desktop/test/renderer-settings-pages.test.ts
+原文：
+```
+(draft.values[key.name] ?? '').trim() === ''
+```
+改成：
+```
+(draft.values[key.name] ?? '') === ''
+```
+
+### 突变 M5 · settings-pages 验收 7 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/ApprovalDefaultSection.tsx
+测试：apps/desktop/test/renderer-06-mode.test.ts
+原文：
+```
+if (result?.ok) setMode(result.data.approvalMode)
+```
+改成：
+```
+setMode(next)
+```
+
+### 突变 M6 · settings-pages 验收 8 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/FolderAccessSection.tsx
+测试：apps/desktop/test/renderer-settings-pages.test.ts
+原文：
+```
+folders.map((folder) => (
+```
+改成：
+```
+folders.slice(0, 1).map((folder) => (
+```
+
+### 突变 M7 · settings-pages 验收 9 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/SandboxPane.tsx
+测试：apps/desktop/test/renderer-sandbox.test.ts
+原文：
+```
+filter((_, at) => at !== index)
+```
+改成：
+```
+filter((_, at) => at === index)
+```
+
+### 突变 M8 · settings-pages 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/SandboxPane.tsx
+测试：apps/desktop/test/renderer-sandbox.test.ts
+原文：
+```
+n: error.index + 1
+```
+改成：
+```
+n: error.index
+```
+
+### 突变 M9 · settings-pages 验收 11 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/SandboxPane.tsx
+测试：apps/desktop/test/renderer-sandbox.test.ts
+原文：
+```
+{showsSandboxStatus(view) ? (
+```
+改成：
+```
+{view.posture.state === 'degraded' ? (
+```
+
+### 突变 M10 · settings-pages 验收 12 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/SandboxPane.tsx
+测试：apps/desktop/test/renderer-sandbox.test.ts
+原文：
+```
+onChange={() => void onSave({ profile })}
+```
+改成：
+```
+onChange={() => void onSave({ profile: 'workspace-write' })}
+```
+
+### 突变 M11 · settings-pages 验收 13 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/ApprovalDefaultSection.tsx
+测试：apps/desktop/test/renderer-06-mode.test.ts
+原文：
+```
+'approvalMode.settings.defaultAuto'
+```
+改成：
+```
+'approvalMode.auto.description'
+```
+
+### 突变 M12 · settings-pages 验收 14 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/provider-model-selection.ts
+测试：apps/desktop/test/renderer-provider-model-selection.test.ts
+原文：
+```
+saved?.id === entry.id && saved.source === undefined
+```
+改成：
+```
+saved?.id === entry.id
+```
+
+### 突变 M13 · settings-pages 验收 15 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/ProviderSettings.tsx
+测试：apps/desktop/test/renderer-settings-pages.test.ts
+原文：
+```
+if (clearing(key, draft)) return SECRET_STATUS.clearing
+```
+改成：
+```
+if (key.configured && clearing(key, draft)) return SECRET_STATUS.clearing
+```
+
+## 实施 · 2026-12-16 · 首轮处置对应提交
+
+- 撤销文件夹及移除网站缺少关联说明 · 已修 937bb737，测试证据见「设置页联验修复」。
+- 验收 15 没有核对取消后内存值 · 已修 937bb737，同一次组件测试串联关闭回调、内存宿主、重开和保存，点击另由桌面用例核对。以上两条等待独立复审。
