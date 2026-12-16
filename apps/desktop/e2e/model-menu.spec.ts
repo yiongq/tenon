@@ -411,7 +411,7 @@ test('claude-5-5-models 验收 15: a round held for a public host opens the menu
     // The default moves to a public host in the settings card — not through this session's menu.
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
-    await page.getByTestId('provider-select').selectOption('zhipu')
+    await page.getByTestId('provider-switch-zhipu').click()
     await page.getByTestId('model-select').selectOption('glm-5.3-flash')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('provider-settings')).toBeHidden()
@@ -443,7 +443,7 @@ async function heldRound(page: Page, server: FakeOpenAI): Promise<void> {
   await removeLocal(page)
   await page.getByTestId('account-row').click()
   await page.getByTestId('account-providers').click()
-  await page.getByTestId('provider-select').selectOption('zhipu')
+  await page.getByTestId('provider-switch-zhipu').click()
   await page.getByTestId('model-select').selectOption('glm-5.3-flash')
   await page.getByTestId('provider-save').click()
   await expect(page.getByTestId('provider-settings')).toBeHidden()
@@ -525,6 +525,32 @@ async function expectWarningContrast(tag: Locator): Promise<void> {
     contrastOf(`rgb(${ink.slice(0, 3).join(',')})`, `rgb(${background.slice(0, 3).join(',')})`),
   ).toBeGreaterThanOrEqual(4.5)
 }
+
+test('list-and-model-menu 验收 11、14: 复现 the check clears a long model ID in a narrow menu', async () => {
+  const userData = makeUserDataDir('model-long-check')
+  const modelId = 'longmodelidentifierwithoutspaces'.repeat(4)
+  seedConfig(userData, { locale: 'en', provider: { id: 'zhipu', modelId } })
+  const { app, page } = await launchTenon({ userData, env: { ZHIPU_API_KEY: 'e2e-zhipu-key' } })
+  try {
+    await page.setViewportSize({ width: 800, height: 520 })
+    await expect(page.getByTestId('model-menu-current')).toHaveText(modelId)
+    await page.getByTestId('model-menu-trigger').click()
+    const row = page.getByTestId(`model-row-zhipu-${modelId}`)
+    await expect(row).toBeChecked()
+    const label = row.getByText(modelId, { exact: true })
+    const check = row.getByTestId('model-selection-check')
+    await check.scrollIntoViewIfNeeded()
+    await expect(check).toBeInViewport({ ratio: 1 })
+    const textEnd = await label.evaluate((element) => {
+      const text = document.createRange()
+      text.selectNodeContents(element)
+      return text.getBoundingClientRect().right
+    })
+    expect((await check.boundingBox())!.x).toBeGreaterThan(textEnd)
+  } finally {
+    await app.close()
+  }
+})
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`list-and-model-menu 验收 11: right-hand check and stable warning contrast in ${colorScheme}`, async () => {
@@ -1238,7 +1264,7 @@ test('writes the default model only when the card’s model field changed (旧 1
     ).toEqual({ ok: true, data: { ok: true } })
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
-    await page.getByTestId('provider-select').selectOption('zhipu')
+    await page.getByTestId('provider-switch-zhipu').click()
     await page.getByTestId('provider-config-apiKey').fill('e2e-zhipu-key')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('provider-settings')).toBeHidden()
@@ -1253,7 +1279,7 @@ test('writes the default model only when the card’s model field changed (旧 1
     // Changing the field writes both profiles' defaults and `provider`.
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
-    await page.getByTestId('provider-select').selectOption('zhipu')
+    await page.getByTestId('provider-switch-zhipu').click()
     await page.getByTestId('model-select').selectOption('glm-5.3-flash')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('provider-settings')).toBeHidden()
