@@ -8,6 +8,8 @@ Changes: 00 §本地持久化布局（增补：sessions.db 另放会话元数据
 Changed by: row-click-focus（§行菜单与快捷键）；row-click-focus（§全部会话页）
 Changed by: dialogs-turn-end（§改名、归档、删除）；dialogs-turn-end（§未读、上翻、错误边界）
 Changed by: list-and-model-menu（§全部会话页）；list-and-model-menu（§侧栏）；list-and-model-menu（§行菜单与快捷键）；list-and-model-menu（§渲染端）
+Changed by: shell-chrome（§侧栏）；shell-chrome（§行菜单与快捷键）；shell-chrome（§改名、归档、删除）；shell-chrome（§全部会话页）；shell-chrome（§未读、上翻、错误边界）；shell-chrome（§验收标准）
+Changed by: window-history（§对 02 的增补）；window-history（§全部会话页）
 
 ## 给你看的一页
 
