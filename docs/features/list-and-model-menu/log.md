@@ -78,3 +78,15 @@
 - 修前用组件类名和编译后的 CSS 复现按下位移及强制颜色缺失，修后样式检查通过。按令牌复算时间文字对比度，亮色约 5.44∶1、暗色约 6.93∶1。无界面 Chromium 在沙箱内未能启动，未运行 Electron。Playwright 在两个会话页测试文件收集 26 项，实际交互与外壳联验待 CI。
 - oxfmt、构建、lint（含 colors:check）、强制类型检查和相关 Vitest 通过，14 个文件共 171 项。待协调者提交、给前两项补提交号并安排复审。
 - spec-check 仍被评审门禁拦截。第 1 轮结论为不通过，两项已修待填提交号，修复后的工作区需复审。
+
+## 评审 · 2026-12-16 · 审过 0eaea468
+
+结论：不通过    评审：PR #165 第 2 轮，Codex 新上下文独立复审第 3、4 步，增量：只看 2a6d3c37..0eaea468。另核对 #169 的 96b1b152 调用方。未开自动合并。
+突变：0 个。按增量规则不出新突变，上轮无存活突变。
+
+- [major] 搜索框内的 × 按下时跳动 · 证据：`SessionsPage.tsx` 的 SessionsPage 局部覆盖 `ui/button.tsx` 的 buttonVariants。实跑 `lib/utils.ts` 的 cn，按下态只保留负半高位移，编译 CSS 与静止态一致。closeSearch 仍清空、收起并回焦当前搜索钮，验收 8 新增原地按住和松开断言 · 已修 4af5124a
+- [major] 强制颜色下多选空框及键盘焦点消失 · 证据：`SessionCheck.tsx` 的 SessionCheck 在强制颜色下保留系统色实线框，空框 1px，半选和全选 2px。`SessionsSelectBar.tsx` 的 SessionsSelectBar 保留原生框与相邻标记，`SessionsPageRow.tsx` 的 SessionsPageRow 仍由行持有焦点。编译 CSS 两处均有 2px 实线焦点轮廓，未改变普通模式与键盘事件。验收 5 新增键盘切换和框线断言 · 已修 4af5124a
+- [major] 验收 3 外壳联验尚未满足 · 证据：本提交 `Sidebar.tsx` 的 Group 仍按 ui.currentId 标记原行，`TopBar.tsx` 的 TopBar 未接入 pageOpen。#169 的 96b1b152 中 `AppShell.tsx` 的 AppShell 已传入 pageOpen，Sidebar 开页时只标记「查看全部」，TopBar 移除标题与菜单并保留拖动和展开入口。该提交尚未包含在本次被审版本，expectCurrent 与 expectPageOverCurrent 联验断言仍在 · 不修：按规格「页面打开期间的外壳」由 #169 先实现，#165 不重复改外壳，合入后须在整合版本联验
+- [建议] 选中行时间文字对比度线索不成立 · 证据：`SessionsPageRow.tsx` 的 SessionsPageRow 对选中底与悬停底取其一。按编译 CSS 叠加选中底与页面底，再用 `apps/desktop/e2e/helpers/contrast.ts` 的 contrastOf 复算，亮色约 5.44∶1，暗色约 6.93∶1 · 不修：本 PR 选中底已是 bg-alpha-1，两种主题均高于 4.5∶1
+
+共享队列重跑 session-basics-page、session-basics-select，4 个文件 64 项通过。修复及调用方未发现新增退化。未运行 Electron，未核实远端 CI。按细则 8，验收 3 及新增交互断言尚无整合版本全绿证据，须以 #169 合入后的联验结果复核。
