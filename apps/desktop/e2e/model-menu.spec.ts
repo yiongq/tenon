@@ -526,6 +526,32 @@ async function expectWarningContrast(tag: Locator): Promise<void> {
   ).toBeGreaterThanOrEqual(4.5)
 }
 
+test('list-and-model-menu 验收 11、14: the check clears a long model ID in a narrow menu', async () => {
+  const userData = makeUserDataDir('model-long-check')
+  const modelId = 'longmodelidentifierwithoutspaces'.repeat(4)
+  seedConfig(userData, { locale: 'en', provider: { id: 'zhipu', modelId } })
+  const { app, page } = await launchTenon({ userData, env: { ZHIPU_API_KEY: 'e2e-zhipu-key' } })
+  try {
+    await page.setViewportSize({ width: 800, height: 520 })
+    await expect(page.getByTestId('model-menu-current')).toHaveText(modelId)
+    await page.getByTestId('model-menu-trigger').click()
+    const row = page.getByTestId(`model-row-zhipu-${modelId}`)
+    await expect(row).toBeChecked()
+    const label = row.getByText(modelId, { exact: true })
+    const check = row.getByTestId('model-selection-check')
+    await check.scrollIntoViewIfNeeded()
+    await expect(check).toBeInViewport({ ratio: 1 })
+    const textEnd = await label.evaluate((element) => {
+      const text = document.createRange()
+      text.selectNodeContents(element)
+      return text.getBoundingClientRect().right
+    })
+    expect((await check.boundingBox())!.x).toBeGreaterThan(textEnd)
+  } finally {
+    await app.close()
+  }
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`list-and-model-menu 验收 11: right-hand check and stable warning contrast in ${colorScheme}`, async () => {
     const userData = makeUserDataDir(`model-colors-${colorScheme}`)

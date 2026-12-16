@@ -727,6 +727,8 @@ html[data-lang='zh'] {
 }
 
 .model-menu-model {
+  /* Keep the check after even a hand-typed ID as the menu scrolls horizontally. */
+  min-width: max-content;
   align-items: start;
   justify-content: space-between;
   min-height: var(--t-h-control-lg);
