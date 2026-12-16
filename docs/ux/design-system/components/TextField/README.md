@@ -10,3 +10,7 @@
 - 命令、地址、标识这类内容用等宽 `t-code-inline`。
 - 你要提供：左边或上面的名字；占位文字只举例子，不代替名字。
 - 代码里的位置（都在 `apps/desktop/src/renderer/src/components/` 下）：`ui/input.tsx`。
+
+## 已批变体（2026-12-16）
+
+- 密钥：340 × 32，只显示固定圆点占位，不反映真实长度；已配置、输入替换、清空待删除三种状态照 settings-pages。来自 settings-pages。

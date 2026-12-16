@@ -1108,6 +1108,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 6（原 4d） | [session-basics](../features/session-basics/spec.md) | 会话与基础可用：侧栏置顶与最近、全部会话页（搜标题、多选）、改名、置顶、未读、归档、真删除、历史上翻、出错不白屏 | implemented | 2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份 |
 | 6 | [stream-progress](../features/stream-progress/spec.md) | 消息流与任务进度：步骤组（进行中一行、做完一行小结、点开看每步），审批卡挪到输入框上方、一次一张、答完即消失 | implemented | 2026-12-11 owner：卡的位置照对话页实拍，授权信息挪进详情（stream-progress D5、D6）；2026-12-12 owner：一次一张、后面的不显示（D7） |
 | 6 | [reply-parts](../features/reply-parts/spec.md) | 小结与正文、代码块、链接与文件名、操作栏 | ready | 路径只复制，操作栏先做复制和朗读（2026-12-15 owner 拆分决定） |
+| 6 | [model-switch-confirm](../features/model-switch-confirm/spec.md) | 从本机或私网切到公网模型时确认数据去向 | ready | 选择生效前复核最新历史端点，沿用菜单确认页 |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
 | 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | implemented | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
@@ -1118,12 +1119,15 @@ Claude Desktop 的概念 → Tenon 的实现：
 | spec | 依赖 |
 |---|---|
 | [reply-parts](../features/reply-parts/spec.md) | [stream-progress](../features/stream-progress/spec.md)、[session-basics](../features/session-basics/spec.md) |
+| [model-switch-confirm](../features/model-switch-confirm/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[claude-5-5-models](../features/claude-5-5-models/spec.md) |
 
 ## 以后再说
 
 2026-10-23 按 owner 的选择写入，原话「以后再说按推荐 R 收」（R 是私有笔记里那份 29 条推荐清单的名字；98 条候选也在那里）。格式：什么事 · 谁做 · 什么时候做或挡着什么 · 出处。
 
 - 从甲切到乙时，若乙的消息尚未读回、甲仍在屏幕上，此时甲可能开始续跑，乙的消息返回时没有再次确认离开 · 桌面端负责人 · 下次改会话导航时，先验证甲开始运行和乙消息返回的先后次序，再定如何重新确认 · [session-basics](../features/session-basics/spec.md)「离开会话」与验收 8，2026-12-16 代码复核
+- 默认模型、待发消息在装配时改址可能误发历史，修复后须验证改址到确认前零请求 · 桌面端负责人 · PR #157 合并前核实既有漏洞的回归结果 · [model-switch-confirm 第一轮评审](../features/model-switch-confirm/log.md#评审--2026-12-15--审过-42fc53c5)
+- 专用目录选用后到首次创建前仍可被链接抢占，宿主需在实际创建时复核目录身份 · 桌面端负责人 · 下次改专用目录创建前交 owner 审定防护范围 · [model-switch-confirm 第一轮评审](../features/model-switch-confirm/log.md#评审--2026-12-15--审过-42fc53c5)
 - 整轮纯文本对无可见内容的行内节点（如链接包裹的图片）仍可能留下相邻多余空格，接近 4000 码元上限时朗读可能报超长 · 桌面端负责人 · 下次改整轮纯文本提取时统一处理无可见内容节点和相邻空白 · [reply-parts 评审](../features/reply-parts/log.md#评审--2026-12-15--审过-b9928b3b)（2026-12-15，审过 `b9928b3b`）
 - 订阅后核对末条消息时，末条为助手消息会让 `packages/kernel/src/session/service.ts` → `withCalls` 分页读取全部 Tape · 桌面端负责人 · 长会话恢复变慢时，或下次改会话读取接口时 · [reply-parts 评审](../features/reply-parts/log.md#评审--2026-12-15--审过-e07d3381)（2026-12-15，审过 `e07d3381`）
 - 赞、踩、反馈框和本机保存整体延期，重启时带上 M1–M4、m1 及 Codex 的选档判断（若保留空表覆盖旧说明、随会话永久删除，数据无法恢复，须升 heavy） · 桌面端负责人 · owner 决定重启反馈时，起草前先核对留存和删除范围 · [reply-parts 评审](../features/reply-parts/log.md#评审--2026-12-15--审过-a3cda22d)（2026-12-15，审过 `a3cda22d`，B1、M1–M4、m1）

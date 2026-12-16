@@ -7,7 +7,15 @@ import type {
 } from '@tenon-app/contracts'
 import { useAuiState } from '@assistant-ui/react'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
-import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { ComponentProps, JSX, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingsModal } from '@/components/settings/SettingsModal'
@@ -66,6 +74,11 @@ interface Choice {
 
 type SelectionIntent = NonNullable<RouteRequest<typeof sessionSelectModel>['intent']>
 
+interface ChildTarget {
+  readonly sessionId: string
+  readonly task: string
+}
+
 type View =
   | { readonly kind: 'list' }
   | {
@@ -73,6 +86,7 @@ type View =
       readonly host: string
       readonly choice: Choice
       readonly intent: SelectionIntent
+      readonly child?: ChildTarget
     }
 
 const LIST: View = { kind: 'list' }
@@ -92,7 +106,13 @@ function ModelRowItem({
         {...props}
         aria-describedby={descriptionId}
         render={(itemProps, state) => (
-          <Tooltip open={state.highlighted}>
+          <Tooltip
+            open={state.highlighted}
+            onOpenChange={(_, details) => {
+              // The hint follows the highlight. Let the menu handle Esc even while a pick is pending.
+              if (details.reason === 'escape-key') details.allowPropagation()
+            }}
+          >
             <TooltipTrigger render={<div {...itemProps} aria-describedby={descriptionId} />} />
             {/* The highlighted row already anchors this hint. Its decorative arrow otherwise
                 extends 5px below the popup's scroll box, despite the text fitting on one line. */}
@@ -121,6 +141,15 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   /** A catalogue key that arrives as DATA (a `nameKey`, a `purposeKey`), as the settings card does. */
   const fromData = (key: string): string => t(key as never)
   const { sessionId, startSession } = useConversation()
+  // An old menu keeps its own view and queue after unmount. Invalidate its navigation
+  // synchronously on removal, even if the same conversation is opened again.
+  const mountedSession = useRef<{ id: string } | null>(null)
+  useLayoutEffect(() => {
+    mountedSession.current = { id: sessionId }
+    return () => {
+      mountedSession.current = null
+    }
+  }, [sessionId])
   const store = useSessionStore()
   const snapshot = useSessionSnapshot()
   // 「下一条消息起生效」 while a Run is live or something waits (§模型菜单与输入框) — main's state, not
@@ -128,7 +157,17 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   const running = snapshot.running || snapshot.pending !== null
   const hasHistory = useAuiState((s) => s.thread.messages.length > 0)
   const [open, setOpen] = useState(false)
-  const [view, setView] = useState<View>(LIST)
+  const [view, renderView] = useState<View>(LIST)
+  // A refresh and an IPC reply can settle in the same render batch. Publish the new view
+  // synchronously so an older click can't submit or close it before React paints.
+  const displayed = useRef<View>(LIST)
+  const setView = (next: View): void => {
+    // Closing the list alone still allows a pending refusal to reopen it. Returning
+    // from a confirmation starts a fresh list, so an earlier click stays stale.
+    if (next.kind === 'list' && displayed.current.kind === 'list') return
+    displayed.current = next.kind === 'list' ? { kind: 'list' } : next
+    renderView(displayed.current)
+  }
   const entries = snapshot.providers ?? []
   const listed = snapshot.providers !== null
   const current = snapshot.modelChoice
@@ -154,41 +193,100 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   useEffect(() => {
     const held = store.getSnapshot().held
     if (held === null || heldSeq === 0) return
-    void store.refreshModel().then(() => {
+    void store.refreshModel().then(async () => {
+      // After a child finishes, the next hold can already belong to the parent.
+      // Refresh the forwarded card before naming the task on a restored page.
+      const before = store.getSnapshot()
+      if (before.pendingRead === 'loading' || before.pending?.waitKind === 'approval')
+        await store.refreshPending()
       const loaded = store.getSnapshot()
+      if (loaded.heldSeq !== heldSeq || loaded.held === null) return
       const choice = loaded.modelChoice
       if (choice === null) return
+      const pending = loaded.pending
+      let child: ChildTarget | undefined
+      if (
+        !loaded.heldForSend &&
+        pending?.waitKind === 'approval' &&
+        pending.card.sessionId !== sessionId
+      ) {
+        const agent = loaded.model.turns
+          .flatMap((turn) => turn.parts)
+          .find(
+            (part) =>
+              part.kind === 'tool' &&
+              part.name === 'Agent' &&
+              part.callKey === pending.anchorCallKey,
+          )
+        const description = agent?.kind === 'tool' ? agent.input['description'] : undefined
+        child = {
+          sessionId: pending.card.sessionId,
+          task:
+            typeof description === 'string' && description.trim() !== ''
+              ? description
+              : pending.card.sessionId,
+        }
+      }
       const target = loaded.providers?.find((entry) => entry.id === choice.providerId)?.endpoint
       setView({
         kind: 'confirm',
         host: heldConfirmHost(held.host, target),
         choice,
         intent: 'confirm',
+        ...(child === undefined ? {} : { child }),
       })
       setOpen(true)
     })
-  }, [heldSeq, store])
+  }, [heldSeq, sessionId, store])
 
-  const choose = async (choice: Choice, intent: SelectionIntent): Promise<void> => {
+  // A click during refreshModel already sees the new heldSeq but still sees the old menu.
+  const stillCurrent = (): boolean =>
+    store.getSnapshot().heldSeq === heldSeq && displayed.current === view
+
+  const choose = async (
+    choice: Choice,
+    intent: SelectionIntent,
+    confirmedHost?: string,
+    child?: ChildTarget,
+  ): Promise<boolean> => {
+    if (!stillCurrent()) return false
     const written = await invokeRoute(window.tenon, sessionSelectModel, {
-      sessionId,
+      sessionId: child?.sessionId ?? sessionId,
       ...choice,
       intent,
+      confirmedHost,
     })
+    // A newer hold owns the menu, including one raised while releasing a queued message.
+    if (!stillCurrent()) return false
+    if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
+      setView({
+        kind: 'confirm',
+        host: written.data.host,
+        choice,
+        intent,
+        ...(child === undefined ? {} : { child }),
+      })
+      setOpen(true)
+      return true
+    }
     setOpen(false)
     setView(LIST)
     setHighlightChoice(null)
     if (written.ok) await reload()
+    return false
   }
 
   /** 「用新模型开新会话」: a new session whose draft already holds the choice; none of the old content. */
   const newSessionWith = async (choice: Choice): Promise<void> => {
+    const source = mountedSession.current
+    if (source?.id !== sessionId || !stillCurrent()) return
     const next = crypto.randomUUID()
     const written = await invokeRoute(window.tenon, sessionSelectModel, {
       sessionId: next,
       ...choice,
       intent: 'row',
     })
+    if (mountedSession.current !== source || !stillCurrent()) return
     setOpen(false)
     setView(LIST)
     setHighlightChoice(null)
@@ -204,8 +302,8 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
 
   /**
    * Read at the moment of choosing: where this session's history last went (undefined: unread), and
-   * the host its own choice ① sends to now, which the user confirmed choosing it (null: a default is
-   * in effect, or unread; rrE-1).
+   * the host its own choice ① sends to now. This is only a hint for the menu. The kernel checks
+   * the actual confirmation even when the menu skips its prompt.
    */
   const sentAndConfirmed = async (): Promise<{
     last: ProviderEndpoint | null | undefined
@@ -231,13 +329,14 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   ): Promise<boolean> => {
     const target = entryOf(choice.providerId)?.endpoint
     const { last, confirmed } = await sentAndConfirmed()
+    // A late preflight must neither replace a held confirmation nor submit the old choice.
+    if (!stillCurrent()) return false
     const host = confirmHostFor(last, target, hasHistory, confirmed)
     if (host !== null) {
       setView({ kind: 'confirm', host, choice, intent })
       return true
     }
-    await choose(choice, intent)
-    return false
+    return choose(choice, intent)
   }
 
   const pick = (entry: ProviderEntryContract, row: { id: string }): Promise<boolean> =>
@@ -380,16 +479,20 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
           {view.kind === 'confirm' ? (
             <DropdownMenuGroup data-testid="model-confirm">
               <DropdownMenuLabel className="max-w-72 whitespace-normal">
-                {t('model.confirm.title', { host: view.host })}
+                {view.child === undefined
+                  ? t('model.confirm.title', { host: view.host })
+                  : t('model.confirm.childTitle', { task: view.child.task, host: view.host })}
               </DropdownMenuLabel>
               <DropdownMenuItem
                 data-testid="model-confirm-switch"
-                onClick={() => void choose(view.choice, view.intent)}
+                closeOnClick={false}
+                onClick={() => void choose(view.choice, view.intent, view.host, view.child)}
               >
                 {t('model.confirm.switch')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 data-testid="model-confirm-new-chat"
+                closeOnClick={false}
                 onClick={() => void newSessionWith(view.choice)}
               >
                 {t('model.confirm.newChat')}

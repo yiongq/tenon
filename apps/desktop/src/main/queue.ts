@@ -22,7 +22,7 @@ export interface DesktopQueue extends RunQueue {
   /** `chat.queue.act` edit, in place, keeping its seq: false when the item is no longer queued. */
   edit(root: string, queuedId: string, text: string): boolean
   /** `queue-held` from the kernel: the host a held round waits on, or null once it is cleared. */
-  setHeld(root: string, host: string | null): void
+  setHeld(root: string, host: string | null, handoff?: boolean): void
   /**
    * The item a send was answered `held` on (`send`'s `{ status: 'held', queuedId }`): withdrawing
    * it clears `held` (「间接切公网」). An auto-send's hold names no item and clears once the queue is
@@ -42,8 +42,11 @@ export function createRunQueue(
   options: { readonly onChange?: (root: string, view: QueueView) => void } = {},
 ): DesktopQueue {
   const queues = new Map<string, QueuedMessage[]>()
-  /** The host a held round waits on, and the item it holds (null for an auto-send's hold). */
-  const held = new Map<string, { readonly host: string; readonly queuedId: string | null }>()
+  /** A handoff has no queue dependency. An auto-send waits on the whole queue. */
+  const held = new Map<
+    string,
+    { readonly host: string; readonly queuedId: string | null; readonly handoff: boolean }
+  >()
   let nextSeq = 1
 
   const queueOf = (root: string): QueuedMessage[] => queues.get(root) ?? []
@@ -60,8 +63,7 @@ export function createRunQueue(
   const store = (root: string, items: QueuedMessage[]): void => {
     if (items.length === 0) queues.delete(root)
     else queues.set(root, items)
-    // With nothing left to hold, nothing is held: withdrawing the held message clears it.
-    if (items.length === 0) held.delete(root)
+    if (items.length === 0 && !held.get(root)?.handoff) held.delete(root)
     notify(root)
   }
 
@@ -120,15 +122,15 @@ export function createRunQueue(
       )
       return true
     },
-    setHeld(root, host): void {
+    setHeld(root, host, handoff = false): void {
       // A new hold replaces the one before it; which item it holds comes with the send's answer.
       if (host === null) held.delete(root)
-      else held.set(root, { host, queuedId: null })
+      else held.set(root, { host, queuedId: null, handoff })
       notify(root)
     },
     heldItem(root, queuedId): void {
       const current = held.get(root)
-      if (current !== undefined) held.set(root, { host: current.host, queuedId })
+      if (current !== undefined && !current.handoff) held.set(root, { ...current, queuedId })
     },
     views() {
       return [...new Set([...queues.keys(), ...held.keys()])].map(
