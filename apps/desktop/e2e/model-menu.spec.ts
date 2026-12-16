@@ -529,7 +529,7 @@ async function expectWarningContrast(tag: Locator): Promise<void> {
   ).toBeGreaterThanOrEqual(4.5)
 }
 
-test('list-and-model-menu 验收 11、14: the check clears a long model ID in a narrow menu', async () => {
+test('list-and-model-menu 验收 11、14: 复现 the check clears a long model ID in a narrow menu', async () => {
   const userData = makeUserDataDir('model-long-check')
   const modelId = 'longmodelidentifierwithoutspaces'.repeat(4)
   seedConfig(userData, { locale: 'en', provider: { id: 'zhipu', modelId } })
