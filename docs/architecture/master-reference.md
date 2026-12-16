@@ -1108,6 +1108,15 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 6（原 4d） | [session-basics](../features/session-basics/spec.md) | 会话与基础可用：侧栏置顶与最近、全部会话页（搜标题、多选）、改名、置顶、未读、归档、真删除、历史上翻、出错不白屏 | implemented | 2026-12-04 owner：先做体验；任务模式界面一条作废，拆为会话与基础可用、消息流与任务进度两份 |
 | 6 | [stream-progress](../features/stream-progress/spec.md) | 消息流与任务进度：步骤组（进行中一行、做完一行小结、点开看每步），审批卡挪到输入框上方、一次一张、答完即消失 | implemented | 2026-12-11 owner：卡的位置照对话页实拍，授权信息挪进详情（stream-progress D5、D6）；2026-12-12 owner：一次一张、后面的不显示（D7） |
 | 6 | [reply-parts](../features/reply-parts/spec.md) | 小结与正文、代码块、链接与文件名、操作栏 | ready | 路径只复制，操作栏先做复制和朗读（2026-12-15 owner 拆分决定） |
+| 6 | [shell-chrome](../features/shell-chrome/spec.md) | 侧栏、顶栏、会话菜单和对话列 | ready | 保留现有入口和实际会话状态 |
+| 6 | [window-history](../features/window-history/spec.md) | 当前窗口的后退与前进 | ready | 仅记录本窗口访问，不改变离开确认和恢复顺序 |
+| 6 | [question-cards](../features/question-cards/spec.md) | 提问卡与答完汇总 | ready | 卡片在消息流中作答，沿用已有答复契约 |
+| 6 | [approval-card-look](../features/approval-card-look/spec.md) | 审批卡外观与自动档提示 | draft | 不改变授权范围、默认焦点和按键行为 |
+| 6 | [dialogs-turn-end](../features/dialogs-turn-end/spec.md) | 会话弹框、设置窗口与回合结束卡 | ready | 窗口外框与内容页分开核对 |
+| 6 | [settings-pages](../features/settings-pages/spec.md) | 模型与密钥、权限与网络 | ready | 保存前说明空白输入的删除后果 |
+| 6 | [restore-dialog](../features/restore-dialog/spec.md) | 还原文件的预览、冲突和结果 | ready | 冲突默认保留，执行结束后由用户关闭 |
+| 6 | [list-and-model-menu](../features/list-and-model-menu/spec.md) | 全部会话页与模型菜单 | ready | 模型菜单等切换公网模型的确认流程合入后再接入 |
+| 6 | [max-effort-notice](../features/max-effort-notice/spec.md) | 选最高思考档时的用量提醒 | draft | 根据可用档位和默认档位确定备选按钮 |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
 | 7（提前） | [third-party-licenses](../features/third-party-licenses/spec.md) | 包里的第三方许可证汇总，清掉发包前的挡上线项 | implemented | 插件 + 小脚本 + 手写补充，许可证不在允许清单里就构建失败；发 0.1.1（third-party-licenses D2、D3） |
@@ -1118,6 +1127,15 @@ Claude Desktop 的概念 → Tenon 的实现：
 | spec | 依赖 |
 |---|---|
 | [reply-parts](../features/reply-parts/spec.md) | [stream-progress](../features/stream-progress/spec.md)、[session-basics](../features/session-basics/spec.md) |
+| [shell-chrome](../features/shell-chrome/spec.md) | [session-basics](../features/session-basics/spec.md)、[stream-progress](../features/stream-progress/spec.md) |
+| [window-history](../features/window-history/spec.md) | [shell-chrome](../features/shell-chrome/spec.md)、[session-basics](../features/session-basics/spec.md) |
+| [question-cards](../features/question-cards/spec.md) | [stream-progress](../features/stream-progress/spec.md) |
+| [approval-card-look](../features/approval-card-look/spec.md) | [stream-progress](../features/stream-progress/spec.md) |
+| [dialogs-turn-end](../features/dialogs-turn-end/spec.md) | [session-basics](../features/session-basics/spec.md) |
+| [settings-pages](../features/settings-pages/spec.md) | [dialogs-turn-end](../features/dialogs-turn-end/spec.md) |
+| [restore-dialog](../features/restore-dialog/spec.md) | [dialogs-turn-end](../features/dialogs-turn-end/spec.md) |
+| [list-and-model-menu](../features/list-and-model-menu/spec.md) | [shell-chrome](../features/shell-chrome/spec.md) |
+| [max-effort-notice](../features/max-effort-notice/spec.md) | [list-and-model-menu](../features/list-and-model-menu/spec.md) |
 
 ## 以后再说
 
