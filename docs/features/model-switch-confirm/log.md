@@ -226,3 +226,9 @@ owner 回复：子任务待批时发根消息被拦，切走再切回后确认�
 
 - [major] 已有同主机待发时，迟到的根消息回包把新的子任务确认标成根消息，确认后子审批仍被拒 · 证据：`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.#heldSend`（只比对 `heldSeq`） · 交 owner，建议现在修：绑定原待发对象，区分同主机连续待发与清除后重新产生的待发。
 - [major] 交接期间撤回最后一条排队消息，切回会话后交接确认入口丢失，需手动重选模型 · 证据：`apps/desktop/src/renderer/src/runtime/queue.ts` 的 `store`（队列清空时删除 `held`，kernel 仍保留交接） · 交 owner，建议现在修：撤回时保留不依赖队列项的交接待发。
+
+## owner 决定 · 2026-12-16 · 第二次单点核对与收口规则
+
+owner 原话「按建议」（2026-12-16 Claude Code 对话，答「这 2 条现在修，以后不外发也能恢复的问题记进「以后再做」」）。
+- 审过 95548f53 的 2 条 major 现在修；修完的单点核对只看这 2 条及其改动。
+- 本 PR 之后的核对若再有新发现：不会把历史发往未确认主机、也不丢数据、用户自己能恢复的，记入 plan 的 Open（以后再做），不挡合并；会外发或丢数据的照旧先修。
