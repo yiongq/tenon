@@ -176,3 +176,26 @@
 `apps/desktop/test/shell-workspace.test.ts` 的验收 9 用真实会话 store 和顶栏提示复现。旧实现于重查挂起、失败及较早的成功结果迟到时都显示「在本机运行，文件夹 previous」，三条断言失败。修复后核对首读、三个省略文件夹的时点、最后有效事实、恢复后的新文件夹名与请求次数。
 
 验证：`python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2 shell-workspace shell-chrome shell-page session-store renderer-folder-controls renderer-folder-feedback renderer-06-mode session-basics-topbar-title`，8 个文件 150 条通过。格式、lint、类型检查及 `git diff --check` 通过。普通规格检查仍被评审门禁拦住，本份 10 条为前次 ready CI 修复的 6 个文件与本次待复审的 4 个文件，window-history 另有 86 条。#169 的 `7d66e64a` 对应 CI 49728772912，五个 Linux E2E 分片与两项 macOS 作业均通过，该次远端 `spec-check` 的 6 条阻断均为前次评审后的变更。此次未提交增量待独立评审与新 CI，未在本机启动 Electron 或运行历史重放。
+
+## 评审 · 2026-12-16 · 审过 f77ecaf7
+
+结论：通过    评审：Codex 独立子 agent，新上下文，standard 第 3 轮（最后一轮），增量：只看 96b1b152..f77ecaf7。核对上一轮处置、评审包中的修复差异、调用方和原失败用例。未开自动合并，本轮仅授权复审。
+
+突变：0 个。上轮无存活项待复跑，未出新突变。
+
+发现：
+
+- [blocker] 暗色删除文字与悬停快捷键对比度不足 · 证据：上轮实测下限 4.53∶1，本轮未改菜单配色，`tokens-skin.test.ts` 与 `shell-chrome.spec.ts` 的双主题对比度用例通过 · 已修 379471fb
+- [major] 菜单交互底色和暗色阴影未对齐设计 · 证据：本轮未改会话菜单，`shell-chrome.spec.ts` 的悬停、按下和阴影用例通过 · 已修 379471fb
+- [major] 新增图标未采用指定图形 · 证据：上轮核过的 `ShellIcon` 图形和引用未改 · 已修 379471fb
+- [major] 快捷键和多文件夹数量绕过双语资源 · 证据：`shell-chrome.test.ts` 的平台快捷键和文件夹标签双语用例通过，`TopBar.tsx` 的 `RunLocation` 仍经 `folderLabel` 和翻译资源取文案 · 已修 379471fb
+- [建议] 验收 11 缺回归用例编号 · 证据：上轮核对的两处编号保留，`session-basics-topbar-title.test.ts` 通过 · 已修 379471fb
+- [major] 同会话重查时顶栏显示未确认的旧文件夹名 · 证据：`runtime/session-store.ts` 的 `SessionStore.refreshFacts` 在重查时只撤销显示确认，仅最新成功结果同时更新事实和标记。`ThreadExtras.tsx` 的 `PendingApprovalBanner` 只过滤上报给顶栏的工作区，等待列表、文件夹控件、审批档及模型选择仍读原数据。符合 owner 点名批准和规格「修订记录」。`shell-workspace.test.ts` 验证挂起、失败、较早的成功迟到均省去旧名，保留原事实，恢复后显示新名，四次调用仅四次原请求。未新增持久化 · 已修 2926c3d9，f77ecaf7 仅补复现用例名
+
+桌面回归：对照 CI 49726162041 与 `7d66e64a` 的 CI 49728772912，第 3、4、5 分片原失败的五条均实跑通过。两种窗口切换语言后关闭菜单再量布局，账号行分别核对按下样式和真实按下打开菜单。`SessionsPage` 不再给 `SessionsPageRow` 传当前标记，运行任务时开页仅「查看全部」标当前。`Composer` 在窄列收紧工具间距，最窄窗保留 288px 侧栏，工具行与审批档无截断。未见本轮引入的新退化。
+
+验证范围：
+
+- `7d66e64a` 的 Linux 桌面测试 397 条通过、6 条 macOS 专例跳过，含验收 9 跨会话的用例通过。macOS 单测作业通过，桌面作业 16 条通过，未选中验收 2 的 `composer-frame.spec.ts` 标题栏专例。该项按平台待核，验收 15 留统一走查。该次 `spec-check` 有 6 条上轮后改动的 review 阻断，`ci-ok` 未通过。
+- `8fa3bebd` 和 `f77ecaf7` 分别独立排队运行 `python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2 shell-workspace shell-chrome shell-page session-store renderer-folder-controls renderer-folder-features renderer-folder-feedback renderer-06-mode session-basics-topbar-title theme-css tokens-skin session-basics-page renderer-composer`，两次均为 17 文件 257 条通过。`renderer-folder-features` 无匹配文件，实际覆盖控件和反馈两组。增量 `git diff --check` 通过。
+- 本结论限增量评审。`7d66e64a` 未含确认标记，`8fa3bebd` 的 CI 49731088946 仍在进行，`f77ecaf7` 尚未推送。含标记的桌面回归与最终提交的 `ci-ok` 仍待核，未在本地启动 Electron 或做历史重放。
