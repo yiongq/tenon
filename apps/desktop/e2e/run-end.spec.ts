@@ -561,7 +561,7 @@ test('dialogs-turn-end 验收 8、10、11: three dropped streams leave one retry
     expect(fake.requests).toHaveLength(4)
     await checkEndCard(cards.last(), 'text-danger', true)
     await cards.last().getByRole('button', { name: '去设置' }).click()
-    await expect(page.getByTestId('provider-select')).toBeVisible()
+    await expect(page.getByTestId('provider-config-apiKey')).toBeVisible()
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('#settings/providers')
   } finally {
     await app.close()
