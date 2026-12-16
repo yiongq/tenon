@@ -288,3 +288,21 @@ if (key.configured && clearing(key, draft)) return SECRET_STATUS.clearing
 - 在 headless Chromium 使用实际审批菜单组件，从键盘进入菜单项后按 Esc。修复前菜单项失焦，外层设置弹窗先收走焦点，默认的菜单还焦随后又被外层焦点陷阱覆盖。现在 `apps/desktop/src/renderer/src/components/settings/ApprovalDefaultSection.tsx` 的 `ApprovalDefaultSection` 在 Esc 关闭回调里先把焦点交回触发框，再由菜单关闭。两种设置弹窗结构各验证了鼠标开菜单及键盘开菜单后用 End 进入选项。先按 Esc，设置窗口仍打开且触发框获焦，再按 Esc 才关闭设置。
 - `apps/desktop/e2e/approval-mode.spec.ts` 保留新任务和当前任务的档位断言，现单独核对第一下 Esc 后菜单关闭、触发框获焦、设置窗口仍开着。`apps/desktop/e2e/settings-layout.spec.ts` 先核对菜单项已经获焦，再核对 Esc 归还焦点。相关三个单测文件 48 项、格式、lint 和类型检查通过。本机用浏览器复核焦点时序，桌面 E2E 待新提交的 macOS 和 Linux CI。
 - 本地 spec-check 的 57 条拦截均来自评审门禁，涉及 restore-dialog 尚未通过及两份规格在评审后继续变更。#168 的突变 job 只拦 M6 片段过期，待评审处置。#170 Linux 第 3 片的还原弹窗失败另行处理。余下 Linux 分片在本次交接时未核实。
+
+## 实施 · 2026-12-16 · 验收 8 突变定位更新
+
+独立突变视角在 `1f4eab76` 的隔离副本核对，组件和检出用例到 `2d7a56f5` 均未变。基线 10 项通过（退出码 0）。只打入 M14 后，8 项通过，2 项失败（退出码 1）。验收 8、13 的 zh-CN 和 en 用例都要求两条授权有两个撤销按钮，实际只有一个。
+
+撤销突变 M6：`FolderAccessSection` 为每行撤销按钮关联说明，在 `folders.map` 的回调中增加了 `index` 参数，原文已无法定位。由 M14 保留相同的“只显示第一条授权”突变。
+
+### 突变 M14 · settings-pages 验收 8 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/settings/FolderAccessSection.tsx
+测试：apps/desktop/test/renderer-settings-pages.test.ts
+原文：
+```
+folders.map((folder, index) => (
+```
+改成：
+```
+folders.slice(0, 1).map((folder, index) => (
+```
