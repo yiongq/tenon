@@ -6,7 +6,12 @@ import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { startFakeOpenAI } from '../test/support/fake-openai.js'
 import type { FakeOpenAI } from '../test/support/fake-openai.js'
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
-import type { Config, IpcResult, ProviderEntryContract } from '@tenon-app/contracts'
+import type {
+  Config,
+  IpcResult,
+  ProviderEntryContract,
+  SessionModelChoice,
+} from '@tenon-app/contracts'
 import { contrastOf } from './helpers/contrast.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { LaunchedApp } from './helpers/launch.js'
@@ -1408,6 +1413,10 @@ function effortNotice(page: Page, title = NOTICE): Locator {
 async function pickEffort(page: Page, effort: string): Promise<void> {
   const trigger = page.getByTestId('model-menu-trigger')
   if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click()
+  await clickEffortInOpenMenu(page, effort)
+}
+
+async function clickEffortInOpenMenu(page: Page, effort: string): Promise<void> {
   await page.getByTestId('model-effort').hover()
   await page.getByTestId(`model-effort-${effort}`).click()
 }
@@ -1419,6 +1428,7 @@ interface SelectionRequest {
   readonly effort: string | null
   readonly intent?: 'row' | 'effort' | 'confirm'
   readonly confirmedHost?: string
+  readonly capabilitySource?: SessionModelChoice['capabilitySource']
 }
 
 interface SelectionReply {
@@ -1688,7 +1698,7 @@ for (const mode of ['loading', 'empty', 'unavailable', 'no-effort'] as const) {
 async function chooseMaxWithKeyboard(page: Page): Promise<void> {
   const trigger = page.getByTestId('model-menu-trigger')
   await trigger.press('Enter')
-  await expect(page.getByTestId('model-menu')).toBeVisible()
+  await expect(page.getByTestId('model-row-anthropic-claude-opus-5-5')).toBeFocused()
   await page.keyboard.press('End')
   await expect(page.getByTestId('model-manage')).toBeFocused()
   await page.keyboard.press('ArrowUp')
@@ -1696,6 +1706,7 @@ async function chooseMaxWithKeyboard(page: Page): Promise<void> {
   await page.keyboard.press('ArrowUp')
   await expect(page.getByTestId('model-effort')).toBeFocused()
   await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('model-effort-low')).toBeFocused()
   await page.keyboard.press('End')
   await expect(page.getByTestId('model-effort-max')).toBeFocused()
   await page.keyboard.press('Enter')
@@ -1725,6 +1736,7 @@ for (const locale of ['en', 'zh-CN'] as const) {
         await chooseMaxWithKeyboard(page)
         await expect(medium).toBeFocused()
         await expect(description).toBeVisible()
+        await expect.poll(async () => (await dialog.boundingBox())?.width).toBe(340)
         const box = (await dialog.boundingBox())!
         const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
         expect(box.width).toBe(340)
@@ -1761,8 +1773,8 @@ for (const locale of ['en', 'zh-CN'] as const) {
               element.scrollWidth > element.clientWidth,
           })),
         ).toEqual({ clipped: false })
+        await expect.poll(async () => (await dialog.boundingBox())?.width).toBe(340)
         const narrowBox = (await dialog.boundingBox())!
-        expect(narrowBox.width).toBe(340)
         expect(narrowBox.x).toBeGreaterThanOrEqual(12)
         expect(800 - narrowBox.x - narrowBox.width).toBeGreaterThanOrEqual(12)
         await close.click()
@@ -2136,7 +2148,21 @@ function confirmedPending(sessionId: string): SelectionRequest {
     effort: null,
     intent: 'confirm',
     confirmedHost: ANTHROPIC_HOST,
+    capabilitySource: 'builtin',
   }
+}
+
+async function reopenAfterHeld(page: Page): Promise<void> {
+  // The closed popup can remain mounted while it animates out.
+  const menu = page.getByTestId('model-menu')
+  const trigger = page.getByTestId('model-menu-trigger')
+  await expect(menu).toHaveCount(0)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await trigger.click()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('model-confirm')).toHaveCount(0)
+  await expect(page.getByTestId('model-effort')).toBeVisible()
+  await clickEffortInOpenMenu(page, 'max')
 }
 
 for (const arrival of ['before-pick', 'before-answer'] as const) {
@@ -2166,9 +2192,7 @@ for (const arrival of ['before-pick', 'before-answer'] as const) {
         )
         expect(target.requests).toHaveLength(action === 'cancel' ? 0 : 1)
         await expect(dialog).toBeHidden()
-        await page.getByTestId('model-menu-trigger').click()
-        await expect(page.getByTestId('model-confirm')).toBeHidden()
-        await pickEffort(page, 'max')
+        await reopenAfterHeld(page)
         await expect(dialog).toBeVisible()
         expect(await requests.calls()).toEqual(
           action === 'cancel' ? [] : [confirmedPending(sessionId)],
@@ -2246,9 +2270,7 @@ for (const source of ['preflight', 'main-refusal'] as const) {
           expect(target.requests).toHaveLength(action === 'cancel' ? 0 : 1)
           await expect(dialog).toBeHidden()
           await expect(page.getByTestId('model-menu')).toBeHidden()
-          await page.getByTestId('model-menu-trigger').click()
-          await expect(confirm).toBeHidden()
-          await pickEffort(page, 'max')
+          await reopenAfterHeld(page)
           await expect(dialog).toBeVisible()
           expect(await requests.calls()).toEqual(finalCalls)
           expect(
