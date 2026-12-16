@@ -60,3 +60,36 @@
 - 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
 - 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
 - 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。
+
+## 评审 · 2026-12-16 · 审过 5b709d0e
+
+结论：不通过（可测性试译：先澄清再开工）。Codex 只读，新上下文，审过 `5b709d0e`。
+突变：0 个（本轮未跑）
+
+- [major] 验收 1 按注册属性区分机密与普通字段 · 证据：`packages/kernel/src/provider/definitions/ollama.ts` 的 `CONFIG_KEYS` 和 `apps/desktop/src/main/provider-routes.ts` 的 `mergeSettings` · 已修 81841d6b
+- [建议] 验收 2 逐一检查机密、地址、手填模型和旧错误 · 证据：`apps/desktop/src/renderer/src/components/settings/ProviderSettings.tsx` 的 `chooseProvider` 与 `newDraft` · 已修 81841d6b
+- [建议] 验收 4 增加双凭据单项配置 · 证据：`apps/desktop/src/main/provider-routes.ts` 的 `describeProvider` 分开返回厂商与字段标志 · 已修 81841d6b
+- [建议] 验收 5、7、15 补双语共用文案隔离 · 证据：`apps/desktop/src/renderer/src/components/settings/CustomVendorSection.tsx` 的 `InstanceCard` 和 `apps/desktop/src/renderer/src/components/composer/ApprovalModeMenu.tsx` 的 `ApprovalModeMenu` 复用原语言键 · 已修 81841d6b
+- [建议] 验收 7、13 核对遮罩、长说明、键鼠和焦点 · 证据：`apps/desktop/src/renderer/src/components/ui/dropdown-menu.tsx` 的 `DropdownMenuContent` 默认菜单层低于弹框 · 已修 81841d6b
+- [建议] 验收 10 按重开后的列表核对未写入 · 证据：`apps/desktop/src/main/sandbox-routes.ts` 的 `registerSandboxRoutes` 在主进程校验地址 · 已修 81841d6b
+
+## 实施 · 2026-12-16 · 第 4–6 步
+
+- 第 4 步。先用 `apps/desktop/test/renderer-settings-pages.test.ts` 复现验收 5、15。普通空格和全角空格在匹配、不匹配的字段标志下共四例，修前全部缺少删除提示，修后通过。仅对已编辑机密按去空白后的内容判断，原始提交值不变。按字段显示固定占位，其他供应商逐行切换，保留模型选择和自定义实例流程。
+- 第 5 步。先写审批、文件夹、网络和高级区断言。设置审批菜单挂到弹框内，独立使用两档说明。逐项显示撤销后果、上传能力与本机和私网风险。保留既有验证、作用范围及保存路径。
+- 第 6 步。两页使用右栏原有滚动区和页脚接口，补中英文、宽窄窗、键鼠操作与焦点回归。验收 1–15 的窗口用例见 plan「验收矩阵」，未启动本机 Electron。主进程、契约、共用弹框及会话菜单未改。
+- 本地检查。改动文件格式化、`pnpm lint`、`pnpm exec tsc -b --force` 通过。相关 Vitest 10 文件 186 项通过。文件位于 `apps/desktop/test/`，包括 `renderer-settings-pages.test.ts`、`provider-routes.test.ts`、`renderer-provider-model-selection.test.ts`、`renderer-06-mode.test.ts`、`renderer-sandbox.test.ts`、`copy-coverage.test.ts`、`error-logs-static.test.ts`、`renderer-custom-vendor.test.ts`、`renderer-settings-sections.test.ts`、`provider-catalogue.test.ts`。标准排队入口无法以写模式打开共享锁，改用同一文件的只读描述符取排他锁，调用原 `call_heavy` 串行检查。重复代码报告未涉及设置页。
+- 待协调者。常规 `python3 .sdd/spec-check.py` 未通过，涉及 reply-parts 旧评审后的变更及两份试译记录。试译按任务书保留「已修 81841d6b」，不代填提交号或实施评审结论。外框合并、暗色控件测试定位见 plan「Open」。独立实施评审、突变、CI 与现场走查留在第 7、8 步。
+
+测试改动：apps/desktop/e2e/provider-settings.spec.ts · 厂商切换、拒绝、保存保护与模型指针 · 改用厂商行和字段配置状态，保留原请求、错误及模型断言。
+测试改动：apps/desktop/e2e/model-menu.spec.ts · 变更默认厂商与会话隔离 · 改用其他供应商行，模型与会话期望不变。
+测试改动：apps/desktop/e2e/retry.spec.ts · 无密钥后去设置 · 当前厂商已在标题中，从核对当前厂商开始录入。
+测试改动：apps/desktop/e2e/error-logs-walkthrough.spec.ts · 保存密钥与日志脱敏 · 适配行入口及按字段配置提示，脱敏检查不变。
+测试改动：apps/desktop/e2e/custom-vendor.spec.ts · 实例分列与内置拒绝 · 按标题与其他供应商列表检查排除实例，保留拒绝与新建检查。
+测试改动：apps/desktop/e2e/ux-craft.spec.ts · 设置对话框焦点 · 改查首个实际输入框，仍要求初始焦点在弹框。
+测试改动：apps/desktop/e2e/approval-mode.spec.ts · 默认档与撤销授权 · 在菜单内核对勾选，增加第二条授权和逐项撤销。
+测试改动：apps/desktop/e2e/sandbox.spec.ts · 权限和网络配置 · 补用例编号和高级区单选数量，原持久化断言保留。
+测试改动：apps/desktop/test/renderer-06-mode.test.ts · 默认档和文件夹授权 · 改用下拉事件，区分未读与已加载，按行后果另在双语渲染测试核对。
+测试改动：apps/desktop/test/renderer-sandbox.test.ts · 沙箱状态、网络与高级区 · 补用例编号、上传与例外说明断言。
+
+- 更正（协调者，2026-12-16）：上面「审过 5b709d0e」那节原标题写成「评审 · 2026-12-16 · 可测性试译」、结论写成「先澄清再开工」，是协调者任务说明给错了格式，检查器认不出；只改了标题和结论一行的写法，内容和处置不变。

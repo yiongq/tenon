@@ -90,7 +90,7 @@ function savedSettings(userData: string): unknown {
 }
 
 for (const locale of ['zh-CN', 'en'] as const) {
-  test(`04 验收 30: permissions pane validates, saves and restores command settings (${locale})`, async () => {
+  test(`settings-pages 验收 9、10、11、12、04 验收 30: permissions pane validates, saves and restores command settings (${locale})`, async () => {
     const userData = makeUserDataDir('sandbox-settings')
     seedConfig(userData, { locale })
     const { app, page } = await launchTenon({ userData })
@@ -153,7 +153,9 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await expect(page.getByTestId('sandbox-package-managers')).toBeChecked()
       const advanced = page.getByTestId('sandbox-advanced')
       await expect(advanced).not.toHaveAttribute('open', '')
+      await expect(pane.getByRole('combobox')).toHaveCount(0)
       await advanced.locator('summary').click()
+      await expect(advanced.getByRole('radio')).toHaveCount(2)
       await advanced.locator('input[value="read-only"]').click()
       await expect(advanced.locator('input[value="read-only"]')).toBeChecked()
       await expect
@@ -414,5 +416,71 @@ test('04 验收 32: 允许这条命令下次不受限制地运行一次 runs not
     await app.close()
     await fake.close()
     tree.dispose()
+  }
+})
+
+test('settings-pages 验收 9、10: 组合尺寸、去重、移除、拒绝及重开后的列表', async () => {
+  const userData = makeUserDataDir('site-list')
+  seedConfig(userData, { locale: 'en' })
+  const { app, page } = await launchTenon({ userData, contentSize: { width: 1280, height: 900 } })
+  try {
+    await openPermissions(page)
+    const input = page.getByTestId('sandbox-domain-input')
+    const add = page.getByTestId('sandbox-domain-add')
+    const sites = page.getByTestId('sandbox-domain')
+    await expect(input).toHaveCSS('width', '340px')
+    await expect(input).toHaveCSS('height', '32px')
+    await expect(add).toHaveCSS('height', '28px')
+    await expect(add.locator('..')).toHaveCSS('gap', '12px')
+    await input.fill('  ')
+    await expect(add).toBeDisabled()
+    const submit = async (value: string) => {
+      await input.fill(value)
+      await add.click()
+      await expect(input).toBeEnabled()
+    }
+    const reopen = async () => {
+      await closeSettings(page)
+      await openPermissions(page)
+    }
+    await submit('EXAMPLE.COM')
+    await expect(sites).toContainText('example.com')
+    await submit('example.com')
+    await expect(input).toHaveValue('')
+    await reopen()
+    await expect(sites).toHaveCount(1)
+    await expect(sites).toContainText('Commands can connect and upload content.')
+    await expect(sites.locator('code')).toHaveText('example.com')
+    await sites.getByRole('button').click()
+    await expect(sites).toHaveCount(0)
+    await reopen()
+    await expect(sites).toHaveCount(0)
+    const rejected = async (value: string, expected: string[], message: string) => {
+      await submit(value)
+      await expect(page.getByTestId('sandbox-pane').getByRole('alert')).toContainText(message)
+      await expect(input).toHaveValue(value)
+      expect(savedSettings(userData)).toMatchObject({ allowedDomains: expected })
+      await expect(sites.locator('code')).toHaveText(expected)
+      await reopen()
+      await expect(sites.locator('code')).toHaveText(expected)
+    }
+    await rejected('https://example.com', [], 'Address 1 is invalid')
+    await rejected('localhost', [], 'Address 1 is invalid')
+    await rejected('192.168.1.2', [], 'Address 1 is invalid')
+    await submit('localhost:3000')
+    await submit('192.168.1.2:3000')
+    await expect(sites.filter({ hasText: 'only for clients using the proxy' })).toHaveCount(2)
+    await expect(sites.filter({ hasText: 'allowing this port' })).toHaveCount(2)
+    const full = Array.from({ length: 256 }, (_, index) => 'site' + index + '.example')
+    expect(
+      await page.evaluate(
+        (allowedDomains) => window.tenon.invoke('sandbox.setSettings', { allowedDomains }),
+        full,
+      ),
+    ).toMatchObject({ ok: true, data: { ok: true } })
+    await expect(sites).toHaveCount(256)
+    await rejected('one-more.example', full, 'Up to 256')
+  } finally {
+    await app.close()
   }
 })
