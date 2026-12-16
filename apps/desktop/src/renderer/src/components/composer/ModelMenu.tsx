@@ -7,7 +7,15 @@ import type {
 } from '@tenon-app/contracts'
 import { useAuiState } from '@assistant-ui/react'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
-import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { ComponentProps, JSX, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingsModal } from '@/components/settings/SettingsModal'
@@ -133,6 +141,15 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   /** A catalogue key that arrives as DATA (a `nameKey`, a `purposeKey`), as the settings card does. */
   const fromData = (key: string): string => t(key as never)
   const { sessionId, startSession } = useConversation()
+  // An old menu keeps its own view and queue after unmount. Invalidate its navigation
+  // synchronously on removal, even if the same conversation is opened again.
+  const mountedSession = useRef<{ id: string } | null>(null)
+  useLayoutEffect(() => {
+    mountedSession.current = { id: sessionId }
+    return () => {
+      mountedSession.current = null
+    }
+  }, [sessionId])
   const store = useSessionStore()
   const snapshot = useSessionSnapshot()
   // 「下一条消息起生效」 while a Run is live or something waits (§模型菜单与输入框) — main's state, not
@@ -261,14 +278,15 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
 
   /** 「用新模型开新会话」: a new session whose draft already holds the choice; none of the old content. */
   const newSessionWith = async (choice: Choice): Promise<void> => {
-    if (!stillCurrent()) return
+    const source = mountedSession.current
+    if (source?.id !== sessionId || !stillCurrent()) return
     const next = crypto.randomUUID()
     const written = await invokeRoute(window.tenon, sessionSelectModel, {
       sessionId: next,
       ...choice,
       intent: 'row',
     })
-    if (!stillCurrent()) return
+    if (mountedSession.current !== source || !stillCurrent()) return
     setOpen(false)
     setView(LIST)
     setHighlightChoice(null)

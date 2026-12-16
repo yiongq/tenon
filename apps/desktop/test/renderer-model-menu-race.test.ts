@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import * as menu from '../src/renderer/src/components/composer/ModelMenu.tsx'
 
 const state = vi.hoisted(() => ({
+  sessionId: 'session-1',
   startSession: vi.fn<(sessionId: string) => void>(),
   slots: [] as unknown[],
   cursor: 0,
@@ -19,6 +20,7 @@ vi.mock('react', async (original) => ({
   useCallback: (fn: unknown) => fn,
   useImperativeHandle: () => {},
   useEffect: (fn: React.EffectCallback) => state.effects.push(fn),
+  useLayoutEffect: (fn: React.EffectCallback) => state.effects.push(fn),
   useRef: (current: unknown) => (state.slots[state.cursor++] ??= { current }),
   useState: (initial: unknown) => {
     const index = state.cursor++
@@ -49,7 +51,7 @@ vi.mock('../src/renderer/src/components/composer/TypeModelDialog', () => ({
   TypeModelDialog: () => null,
 }))
 vi.mock('../src/renderer/src/runtime/conversation', () => ({
-  useConversation: () => ({ sessionId: 'session-1', startSession: state.startSession }),
+  useConversation: () => ({ sessionId: state.sessionId, startSession: state.startSession }),
 }))
 const host = 'open.bigmodel.cn'
 const snapshot = {
@@ -124,6 +126,7 @@ function find(tree: React.ReactNode, id: string): Record<string, unknown> | unde
 }
 afterEach(() => {
   vi.unstubAllGlobals()
+  state.sessionId = 'session-1'
   state.startSession.mockReset()
   snapshot.pending = null
   snapshot.heldForSend = false
@@ -284,6 +287,34 @@ it('复现：model-switch-confirm 验收 2 待发确认标明子任务和主机�
     expect.objectContaining({ sessionId: child, confirmedHost: 'moved.example.com' }),
   )
 })
+
+it.each(['卸载旧菜单', '复用菜单'] as const)(
+  '复现：model-switch-confirm 验收 2 另开会话后切换会话，旧成功回包不能跳走（%s）',
+  async (transition) => {
+    vi.stubGlobal('window', { tenon: {} })
+    const reply = Promise.withResolvers<unknown>()
+    state.refresh.mockResolvedValue(undefined)
+    state.invoke.mockReturnValueOnce(reply.promise)
+    render()
+    const cleanups = state.effects.map((effect) => effect())
+    await Promise.resolve()
+    const click = find(render().children, 'model-confirm-new-chat')!['onClick'] as () => void
+    click()
+    expect(state.invoke).toHaveBeenCalledTimes(1)
+
+    // Keep the old view and heldSeq intact. Only the mounted session changes.
+    cleanups.forEach((cleanup) => cleanup?.())
+    if (transition === '卸载旧菜单') state.slots = []
+    state.sessionId = 'session-2'
+    state.effects = []
+    state.refresh.mockReturnValue(new Promise<void>(() => {}))
+    render()
+    state.effects.forEach((effect) => effect())
+    reply.resolve({ ok: true, data: { ok: true } })
+    await reply.promise
+    expect(state.startSession).not.toHaveBeenCalled()
+  },
+)
 
 it('model-switch-confirm 验收 2 当前确认页另开空会话，成功后只跳转一次', async () => {
   vi.stubGlobal('window', { tenon: {} })

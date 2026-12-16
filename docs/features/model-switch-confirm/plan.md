@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：2026-12-16 · draft。PR #157 第 4 步。最后一轮审过 `8e97a2a3`，blocker 已在 `e7a2b984` 修复。本轮在 `7b98f100` 复现四条 major 后修复，涉及长回答、恢复队列、有审批卡的子任务和另开会话。无卡恢复的子会话标识见 Open。
+当前：2026-12-16 · draft。PR #157 第 4 步。单点核对审过 `1b63cbf8`，本次只补修另开会话的迟到回包。已验证切换会话后旧菜单不会触发跳转。其余三条新发现待 owner 裁决。
 需要你：owner 已裁决，待单点核对
 
 ## 步骤
@@ -50,11 +50,12 @@
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务待批时根会话的新消息仍由根会话确认 | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 根消息待发与下一次同主机审批待发区分 | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 另开会话的旧操作不得关闭新确认或跳走（%s） | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 另开会话后切换会话，旧成功回包不能跳走（%s） | test | macOS、Linux | — |
 | 3 | 单元 | claude-5-5-models 验收 16、model-switch-confirm 验收 3: selection intent is optional, validated, and separate from the kernel choice | test | macOS、Linux | — |
 
 ## 交接
 
-2026-12-16 · 分支 `test/live-defect-repro`，本轮未提交、未推送。协调者提交后对照验收 2 的复现和父子交接做单点核对，核实该提交的 PR #157 CI、菜单端到端测试和 mutants。保留原评审不通过的记录，不再开新评审。规格状态和现场验收仍由 owner 决定。
+2026-12-16 · 分支 `test/live-defect-repro`，基于 `0883e03c`，补修未提交、未推送。协调者提交后单点核对验收 2 的过期回包与正常跳转，再核实该提交的 CI。父会话交接被新消息覆盖、撤回待发项后仍续跑、切回后待发对象丢失三条均未改动，待 owner 裁决。保留原评审结论，不再开新评审。
 
 ## Open
 
