@@ -217,3 +217,12 @@ owner 回复：子任务待批时发根消息被拦，切走再切回后确认�
 测试改动：apps/desktop/test/session-store.test.ts · 复现：model-switch-confirm 验收 2 切回后才收到根消息待发回包，只标记原待发（%s） · 覆盖旧实例收到回包时新实例已挂载和同主机出现下一次待发两种时序。
 
 核对结果：相关 Vitest 24 个文件、649 条通过。oxfmt、lint、强制类型检查和 `git diff --check` 通过。规格检查 10 拦、20 警，拦截均为原评审不通过及审后代码、测试变动，待协调者提交后单点核对。未跑 Electron，远端 CI 未核实。
+
+## 评审 · 2026-12-16 · 审过 95548f53
+
+结论：不通过（第二次单点核对，只看审过 1b63cbf8 之后的修复，不计轮数；新上下文，只读，Codex）。上次 1 条没修好和 3 条新发现都修好了；无审批卡子任务恢复项仍拦截、零请求；无新 IPC 字段，确认不写盘、不进 Tape。
+
+突变：0 个（本轮未跑）。
+
+- [major] 已有同主机待发时，迟到的根消息回包把新的子任务确认标成根消息，确认后子审批仍被拒 · 证据：`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.#heldSend`（只比对 `heldSeq`） · 交 owner，建议现在修：绑定原待发对象，区分同主机连续待发与清除后重新产生的待发。
+- [major] 交接期间撤回最后一条排队消息，切回会话后交接确认入口丢失，需手动重选模型 · 证据：`apps/desktop/src/renderer/src/runtime/queue.ts` 的 `store`（队列清空时删除 `held`，kernel 仍保留交接） · 交 owner，建议现在修：撤回时保留不依赖队列项的交接待发。
