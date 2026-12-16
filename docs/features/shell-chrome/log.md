@@ -153,3 +153,14 @@
 调用方与后续增量：`App.tsx` 的浮层与 `AppShell` 传给 `Sidebar`、`TopBar` 的 `pageOpen` 同源。`test/shell-page.test.ts` 验证开页仅「查看全部」标当前、顶栏保留展开钮、关页按实际会话恢复。`4427cf10` 在 `e2e/session-basics-page.spec.ts` 的两次「留在这里」及多选用例改用 `expectPageOverCurrent`，同时查后台首条消息，未移除任务、选择及关页回归。四枚新增令牌在亮色和两份暗色块中匹配导出，边框对比与 Tailwind 实编译测试通过。未发现本轮修复引入的新退化或未处置的阻断问题。
 
 验证：`python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2 shell-chrome shell-page tokens-skin theme-css` 退出 0，4 文件 39 条通过。`git diff --check` 通过，工作树干净。未运行 Electron、完整门禁及人工走查，未操作远端。按协调者提供的草稿 CI 状态，`spec-check` 和 `draft-ok` 仍红，待追加记录后重核。验收 9 同会话刷新仍按 plan 等 #167，验收 15 留统一走查。本结论仅覆盖本轮增量。
+
+## 实施 · 2026-12-16 · ready CI 回归
+
+复现记录为 #169 的 `f41221b3`，CI 49726162041。Linux 第 3 分片的两条语言切换布局用例被账号菜单阻挡。第 4 分片的账号行按下色检查失败，任务运行时打开全部会话的当前标识实为两个。第 5 分片最窄窗打开文件夹开关后，输入框的纵坐标从 566 变成 538。第 1、2 分片及两项 macOS 作业通过。汇总的 `spec-check` 在收集失败的 E2E 报告时中止，尚未验证该轮规格检查结果。
+
+- 验收 14 与 presentation-r1 验收 10、13 · 侧栏从 264px 增至 288px 后，旧的工具间距让审批档在最窄窗另起一行。参照原型 15.1、15.3 及设计系统 Composer 的工具，`apps/desktop/src/renderer/src/components/thread/Composer.tsx` 的 `Composer` 在小于 576px 的内容列收紧工具之间及工具行的水平间距，共腾出 24px。侧栏仍为 288px，对话列两侧各留 24px。短文件夹的输入框位置和行高照旧逐像素核对，补测展开侧栏宽度与审批档文字完整。长文件夹名继续可折行。
+- list-and-model-menu 验收 3 · 全部会话打开时，页内原会话那一行也标当前。沿用 #165 的删法，在 `SessionsPage` 到 `SessionsPageRow` 去掉行的 `current` 参数与对应 `aria-current`。保留 E2E 的唯一标识、后台会话和焦点断言。用三方合并核对两分支的 E2E 文件无冲突，公共规格的回链冲突留协调者合并时处理。
+- 测试改动：`apps/desktop/e2e/shell-chrome.spec.ts` · fixed edges · Base UI 在鼠标按下时打开模态账号菜单。独立触发 `:active` 样式并核对 `alpha-3`，再以真实鼠标按下检查菜单打开和 `alpha-2`，保留悬停、移开后保持底色、关闭后回焦。
+- 测试改动：`apps/desktop/e2e/reply-layout.spec.ts` · 两条 same-message summary and prose · 语言单选后菜单保持打开。先用两次 Esc 关闭子菜单与主菜单，再执行原来的悬停、字号、间距和布局断言。
+
+验证：格式、lint、类型检查、排队构建与 `git diff --check` 通过。排队执行 `pnpm test --maxWorkers=2 shell-chrome shell-page theme-css tokens-skin session-basics-page renderer-composer`，11 个文件 112 条通过。Playwright 仅收集五条失败用例。Lima 启动时后台进程继承了共享队列锁，已停止虚机并恢复原状态。未启动 Electron，真窗结果待新 CI。普通 `python3 .sdd/spec-check.py` 退出 1，214 条均为评审门禁，其中本份 6 条是本轮待复审的代码和测试变更，reply-parts 112 条、window-history 96 条是分支已有记录。另有历史评审记录超过三轮的警告，交协调者按流程处理。保留未提交的工作区差异。

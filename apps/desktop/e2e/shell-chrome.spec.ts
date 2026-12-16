@@ -137,13 +137,34 @@ test('shell-chrome 验收 1、2、6、7、14 · fixed edges, row states and them
     const account = page.getByTestId('account-row')
     await account.hover()
     await color(account, 'alpha-2')
+    // Inspect the pressed style independently of the modal menu the pointer press opens.
+    const cdp = await page.context().newCDPSession(page)
+    try {
+      await cdp.send('DOM.enable')
+      await cdp.send('CSS.enable')
+      const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
+      const { nodeId } = await cdp.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector: '[data-testid="account-row"]',
+      })
+      expect(nodeId).toBeGreaterThan(0)
+      await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['active'] })
+      try {
+        await color(account, 'alpha-3')
+      } finally {
+        await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] })
+      }
+    } finally {
+      await cdp.detach()
+    }
+    // Base UI opens its modal menu on mouse-down. Once open, it owns pointer interaction.
     await page.mouse.down()
     try {
-      await color(account, 'alpha-3')
+      await expect(page.getByTestId('account-providers')).toBeVisible()
+      await color(account, 'alpha-2')
     } finally {
       await page.mouse.up()
     }
-    await expect(page.getByTestId('account-providers')).toBeVisible()
     await page.mouse.move(0, 0)
     await color(account, 'alpha-2')
     await page.keyboard.press('Escape')
