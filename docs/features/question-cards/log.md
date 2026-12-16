@@ -135,3 +135,7 @@ PR #167，基于 `cce9744b`。先补复现，再改实现。
 复核结果：按本规格「防谁和怎么定级」及细则 8 核对，未发现修复引入的退化或未处置的 blocker、major。`python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2 session-store renderer-composer-card` 通过，2 个文件 119 项。增量 `git diff --check` 通过，工作树干净。
 
 未跑项：未启动 Electron，真实键盘、焦点和主题切换待 CI 验证。未复跑全量单测、格式、lint、类型检查及规格检查，未操作远端。协调者提供的草稿 CI 状态为 `spec-check`、`draft-ok` 未通过，需追加评审记录后核对新提交的 CI。
+
+## 实施 · 2026-12-16 · 前置修复联验
+
+#167 的 `045ad1be` 运行 49727747302，Linux 桌面五片 401 项通过，6 项平台跳过，macOS 桌面 16 项通过，单测通过。规格检查仍计入前置分支，历史重放在 session-basics 的 M28 无法判定。同步 dev 和 #164 的读取测试修复后，相对原头的应用目录只改了该测试，不涉及提问卡实现或验收预期。
