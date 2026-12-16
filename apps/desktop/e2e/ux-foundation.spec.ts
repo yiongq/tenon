@@ -200,7 +200,7 @@ test('a task reply in Chinese paints its digits and Latin words serif, as soon a
   }
 })
 
-test('the settings and connector dialogs stay bounded instead of spanning the window', async () => {
+test('dialogs-turn-end 验收 5: the settings and connector dialogs stay bounded instead of spanning the window', async () => {
   const userData = makeUserDataDir('foundation-dialogs')
   seedConfig(userData, { locale: 'zh-CN' })
   const { app, page } = await launchTenon({ userData })
@@ -211,8 +211,8 @@ test('the settings and connector dialogs stay bounded instead of spanning the wi
       return box.width
     }
     await openConnectors(page)
-    // max-w-3xl: 768px in a 1280px window (it was ~1250px).
-    expect(await width('provider-settings')).toBeLessThanOrEqual(768)
+    // Settings: 980px in a 1280px window (it was ~1250px).
+    expect(await width('provider-settings')).toBeLessThanOrEqual(980)
     expect(await width('provider-settings')).toBeGreaterThan(600)
 
     await addStdio(page, 'sized')
