@@ -88,6 +88,8 @@
     "languageEn": "English"
   },
   "settings": {
+    "search": "搜索设置",
+    "noMatch": "没有匹配的设置",
     "providers": {
       "title": "模型与密钥",
       "description": "选择新会话默认使用的供应商与模型。密钥存在系统钥匙串里，不写进任何配置文件。",

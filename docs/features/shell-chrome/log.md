@@ -199,3 +199,9 @@
 - `7d66e64a` 的 Linux 桌面测试 397 条通过、6 条 macOS 专例跳过，含验收 9 跨会话的用例通过。macOS 单测作业通过，桌面作业 16 条通过，未选中验收 2 的 `composer-frame.spec.ts` 标题栏专例。该项按平台待核，验收 15 留统一走查。该次 `spec-check` 有 6 条上轮后改动的 review 阻断，`ci-ok` 未通过。
 - `8fa3bebd` 和 `f77ecaf7` 分别独立排队运行 `python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2 shell-workspace shell-chrome shell-page session-store renderer-folder-controls renderer-folder-features renderer-folder-feedback renderer-06-mode session-basics-topbar-title theme-css tokens-skin session-basics-page renderer-composer`，两次均为 17 文件 257 条通过。`renderer-folder-features` 无匹配文件，实际覆盖控件和反馈两组。增量 `git diff --check` 通过。
 - 本结论限增量评审。`7d66e64a` 未含确认标记，`8fa3bebd` 的 CI 49731088946 仍在进行，`f77ecaf7` 尚未推送。含标记的桌面回归与最终提交的 `ci-ok` 仍待核，未在本地启动 Electron 或做历史重放。
+
+## 标题栏联验 · 2026-12-16 · #169
+
+- 13dc2090 的运行 49732621172 已通过全部 12 项检查，包括 ci-ok，目标是 #158 的规格分支。第 3 轮修复已随本次运行验证。合入 dev 前另核对应版本的检查。
+- owner 本次授权「允许本机只跑标题栏与相关拖动专例」。在整合分支 15e887f0 上以隔离资料和内存凭据串行运行三条 macOS 专例，3 项通过。该版本与 13dc2090 的顶栏、侧栏及标题栏测试一致。没有进行统一现场验收。
+- 验收 2 的 `composer-frame.spec.ts` 在展开和收起两种状态下核对 macOS 系统按钮避让，展开时检查两处顶栏高度、拖动区域与收起按钮排除。最小窗口下弹框和遮罩可点击，打开菜单时不引发拖窗。与 #165 联验的 `list-and-model-menu.spec.ts` 验收 3、4 另核收起侧栏时顶栏可拖、展开按钮不可拖，返回会话和回焦通过。
