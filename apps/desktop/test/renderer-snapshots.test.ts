@@ -191,13 +191,14 @@ it('05 验收 16、18: preview groups retain all paths and reasons; only chosen 
   expect(h.flow.getSnapshot().done).toEqual(done)
 })
 
-it('05 验收 16: cancel never sends a restore, including while a preview is in flight', async () => {
+it('restore-dialog 验收 2 · 05 验收 16: cancel never sends a restore, including while a preview is in flight', async () => {
   const h = host()
   await h.flow.open(RUN)
   h.flow.select('/a', true)
   h.flow.cancel()
   await h.flow.confirm()
   expect(h.invoke.mock.calls.map(([channel]) => channel)).toEqual(['snapshot.preview'])
+  expect(h.changed).not.toHaveBeenCalled()
   const gate = Promise.withResolvers<unknown>()
   h.invoke.mockReturnValueOnce(gate.promise)
   const opening = h.flow.open(RUN)
@@ -206,9 +207,10 @@ it('05 验收 16: cancel never sends a restore, including while a preview is in 
   await opening
   expect(h.flow.getSnapshot().phase).toBe('closed')
   expect(h.invoke.mock.calls.every(([channel]) => channel === 'snapshot.preview')).toBe(true)
+  expect(h.changed).not.toHaveBeenCalled()
 })
 
-it('05 验收 18、22: stale fetches a fresh preview and resets every conflict to keep; duplicate confirm cannot apply twice', async () => {
+it('restore-dialog 验收 5: 执行锁与清单过期后重新确认 · 05 验收 18、22: stale fetches a fresh preview and resets every conflict to keep; duplicate confirm cannot apply twice', async () => {
   const h = host()
   await h.flow.open(RUN)
   h.flow.select('/a', true)
@@ -217,11 +219,15 @@ it('05 验收 18、22: stale fetches a fresh preview and resets every conflict t
   const applying = h.flow.confirm()
   await h.flow.confirm()
   h.flow.cancel()
-  expect(h.flow.getSnapshot().phase).toBe('applying')
+  h.flow.select('/b', true)
+  expect(h.flow.getSnapshot()).toMatchObject({ phase: 'applying', selected: new Set(['/a']) })
   gate.resolve({ ok: true, data: { ok: false, code: 'stale' } })
   h.invoke.mockResolvedValueOnce({
     ok: true,
-    data: { ok: true, preview: { ...preview, previewKey: 'fresh' } },
+    data: {
+      ok: true,
+      preview: { ...preview, previewKey: 'fresh', restore: ['/a', '/b', '/fresh'] },
+    },
   })
   await applying
   expect(h.invoke.mock.calls.map(([channel]) => channel)).toEqual([
@@ -232,9 +238,27 @@ it('05 验收 18、22: stale fetches a fresh preview and resets every conflict t
   expect(h.flow.getSnapshot()).toMatchObject({
     phase: 'preview',
     error: 'stale',
-    preview: { previewKey: 'fresh' },
+    preview: { previewKey: 'fresh', restore: ['/a', '/b', '/fresh'] },
     selected: new Set(),
   })
+  expect(h.invoke).toHaveBeenLastCalledWith('snapshot.preview', {
+    sessionId: SESSION,
+    roundRunId: RUN,
+  })
+  h.flow.select('/b', true)
+  h.invoke.mockResolvedValueOnce({ ok: true, data: done })
+  await h.flow.confirm()
+  expect(h.invoke).toHaveBeenCalledTimes(4)
+  expect(h.invoke).toHaveBeenLastCalledWith('snapshot.restore', {
+    sessionId: SESSION,
+    roundRunId: RUN,
+    previewKey: 'fresh',
+    overwrite: ['/b'],
+  })
+  expect(h.flow.getSnapshot().done).toEqual(done)
+  expect(h.changed).not.toHaveBeenCalled()
+  h.flow.cancel()
+  expect(h.changed).toHaveBeenCalledTimes(1)
 })
 
 it.each(['busy', 'gone', 'undo-unavailable', 'over-budget', 'not-cowork'] as const)(
@@ -454,5 +478,67 @@ it.each(['resolve', 'reject'] as const)(
     else pending.reject(new Error('late apply error'))
     await applying
     expect(h.flow.getSnapshot()).toBe(current)
+  },
+)
+
+it('restore-dialog 验收 4: 冲突默认保留且只送明确覆盖项', async () => {
+  const h = host()
+  const plan = { ...preview, conflicts: ['/a', '/new'] }
+  h.invoke.mockResolvedValueOnce({ ok: true, data: { ok: true, preview: plan } })
+  await h.flow.open(RUN)
+  expect(h.flow.getSnapshot().selected.size).toBe(0)
+  h.flow.select('/new', true)
+  h.flow.select('/a', true)
+  expect(h.flow.getSnapshot().selected).toEqual(new Set(['/a', '/new']))
+  h.flow.select('/a', false)
+  expect(h.flow.getSnapshot().preview).toEqual(plan)
+  expect(h.invoke).toHaveBeenCalledTimes(1)
+  h.invoke.mockResolvedValueOnce({ ok: true, data: done })
+  await h.flow.confirm()
+  expect(h.invoke).toHaveBeenCalledTimes(2)
+  expect(h.invoke).toHaveBeenLastCalledWith('snapshot.restore', {
+    sessionId: SESSION,
+    roundRunId: RUN,
+    previewKey: 'preview',
+    overwrite: ['/new'],
+  })
+})
+
+it.each(['loading', 'preview'] as const)(
+  'restore-dialog 验收 5: 过期后在 %s 取消只刷新一次，迟到回复不重开',
+  async (when) => {
+    const h = host()
+    await h.flow.open(RUN)
+    h.flow.select('/a', true)
+    const gate = Promise.withResolvers<unknown>()
+    const started = Promise.withResolvers<void>()
+    h.invoke
+      .mockResolvedValueOnce({ ok: true, data: { ok: false, code: 'stale' } })
+      .mockImplementationOnce(() => {
+        started.resolve()
+        return gate.promise
+      })
+    const applying = h.flow.confirm()
+    await started.promise
+    const release = () =>
+      gate.resolve({ ok: true, data: { ok: true, preview: { ...preview, previewKey: 'fresh' } } })
+    if (when === 'preview') {
+      release()
+      await applying
+    }
+    expect(h.flow.getSnapshot()).toMatchObject({ phase: when, error: 'stale', selected: new Set() })
+    expect(h.changed).not.toHaveBeenCalled()
+    h.flow.cancel()
+    expect(h.changed).toHaveBeenCalledTimes(1)
+    if (when === 'loading') release()
+    await applying
+    expect(h.flow.getSnapshot().phase).toBe('closed')
+    h.flow.cancel()
+    expect(h.changed).toHaveBeenCalledTimes(1)
+    expect(h.invoke.mock.calls.map(([channel]) => channel)).toEqual([
+      'snapshot.preview',
+      'snapshot.restore',
+      'snapshot.preview',
+    ])
   },
 )
