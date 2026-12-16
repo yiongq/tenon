@@ -285,6 +285,24 @@ describe('04 sandbox settings', () => {
     expect(local).toContain('Commands can connect and upload content.')
     expect(local).toContain('only for clients using the proxy')
     expect(local).toContain('local or private services')
+    const both = fields({
+      ...view,
+      settings: { ...view.settings, allowedDomains: ['example.com', 'localhost:3000'] },
+    })
+    const rows = nodes(both, (props) => props['data-testid'] === 'sandbox-domain')
+    expect(rows).toHaveLength(2)
+    const descriptions = rows.map((row) => {
+      const button = nodes(row, (props) => typeof props['aria-label'] === 'string')[0]!
+      const ids = button.props['aria-describedby'] as string
+      expect(ids).toBeTruthy()
+      return ids
+        .split(' ')
+        .map((id) => html(node(row, 'id', id)))
+        .join(' ')
+    })
+    for (const description of descriptions) expect(description).toContain('upload content')
+    expect(descriptions[0]).not.toContain('only for clients using the proxy')
+    expect(descriptions[1]).toContain('only for clients using the proxy')
   })
 
   it('settings-pages 验收 11、04 验收 30: the preset expander says the npm registry also accepts publishing', async () => {

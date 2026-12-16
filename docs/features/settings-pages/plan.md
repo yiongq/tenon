@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：ready。第 4–6 步的页面和测试已写，在第 7 步等待协调者整合、独立评审和 CI。现场验收尚未进行。
+当前：第 7 步。首轮汇总已登记 13 项手工突变。按钮与说明关联、同一内存宿主的取消和保存两处已修，待独立复审和桌面 CI。
 需要你：无新增设计或接口决定。原授权见 log.md「owner 决定 · 2026-12-16 · 改 ready」。
 
 ## 步骤
@@ -20,30 +20,30 @@
 
 ## 交接
 
-2026-12-16 · `docs/ui-settings` 基于 `5b709d0e`，工作树未提交。PR #161、#163 和 CI 未核实。先与 dialogs-turn-end 合并核对外框与单滚动区，再由协调者提交、回填试译处置提交号，按第 7 步做独立评审、突变及 CI。常规 spec-check 仍受评审记录阻断。第 8 步仍须逐项现场走查。
+2026-12-16 · #168 的首轮汇总审过 `d945cfcf`，两处修复在 `937bb737`，3 文件 89 项单测通过。核对 CI、#166 设置窗口和 #170 还原框。合并保存保护用例时保留两份验收号、保存中状态和禁用切换及关闭的检查。
 
 ## Open
 
-- 弹框路的 `apps/desktop/e2e/ux-foundation.spec.ts` 暗色控件对比度测试仍取已移除的 `provider-select`。请该路改查 `provider-config-apiKey`，保持原对比度阈值。合并 `apps/desktop/e2e/ux-craft.spec.ts` 时保留本路首字段定位及弹框路尺寸断言。
+- #166 的 `apps/desktop/e2e/run-end.spec.ts` 三次断流用例须与本路一起使用首个实际输入框定位，保留设置页地址断言。合入后联验。
 
 ## 验收矩阵
 
-路径相对 `apps/desktop/`。每行给出主验证用例的名称片段，其他层补充断言见步骤。伪对象在文件头说明复现的行为。突变列待汇总评审登记。
+路径相对 `apps/desktop/`。每行给出主验证用例的名称片段，其他层补充断言见步骤。伪对象在文件头说明复现的行为。突变列按验收号列出相关单测检出的手工突变。桌面断言另看 CI。
 
 | 验收号 | 层 | 测试用例名 | 门禁命令 | 突变 | 平台 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | e2e | `e2e/settings-providers.spec.ts` · 当前厂商字段、说明与行尺寸，切换丢弃三项草稿 | test:e2e | — | macOS、Linux |
+| 1 | e2e | `e2e/settings-providers.spec.ts` · 当前厂商字段、说明与行尺寸，切换丢弃三项草稿 | test:e2e | M1 | macOS、Linux |
 | 2 | e2e | `e2e/settings-providers.spec.ts` · 当前厂商字段、说明与行尺寸，切换丢弃三项草稿 | test:e2e | — | macOS、Linux |
-| 3 | e2e | `e2e/provider-settings.spec.ts` · settings list pointers first, preserve untouched defaults, save pointers and pinned rows | test:e2e | — | macOS、Linux |
-| 4 | e2e | `e2e/settings-providers.spec.ts` · 开发回退与双凭据单项占位，未编辑机密不提交 | test:e2e | — | macOS、Linux |
-| 5 | e2e | `e2e/settings-providers.spec.ts` · 空白提示、取消与原值提交 | test:e2e | — | macOS、Linux |
+| 3 | e2e | `e2e/provider-settings.spec.ts` · settings list pointers first, preserve untouched defaults, save pointers and pinned rows | test:e2e | M2 | macOS、Linux |
+| 4 | e2e | `e2e/settings-providers.spec.ts` · 开发回退与双凭据单项占位，未编辑机密不提交 | test:e2e | M3 | macOS、Linux |
+| 5 | e2e | `e2e/settings-providers.spec.ts` · 空白提示、取消与原值提交 | test:e2e | M4 | macOS、Linux |
 | 6 | e2e | `e2e/settings-providers.spec.ts` · 加载禁用、写入失败保留页面和草稿 | test:e2e | — | macOS、Linux |
-| 7 | e2e | `e2e/approval-mode.spec.ts` · 新任务采用自动档，当前任务仍为手动 | test:e2e | — | macOS、Linux |
-| 8 | e2e | `e2e/approval-mode.spec.ts` · a kept default and kept folder show in settings, and revoking brings the dialog back | test:e2e | — | macOS、Linux |
-| 9 | e2e | `e2e/sandbox.spec.ts` · 组合尺寸、去重、移除、拒绝及重开后的列表 | test:e2e | — | macOS、Linux |
-| 10 | e2e | `e2e/sandbox.spec.ts` · 组合尺寸、去重、移除、拒绝及重开后的列表 | test:e2e | — | macOS、Linux |
-| 11 | e2e | `e2e/sandbox.spec.ts` · permissions pane validates, saves and restores command settings | test:e2e | — | macOS、Linux |
-| 12 | e2e | `e2e/sandbox.spec.ts` · permissions pane validates, saves and restores command settings | test:e2e | — | macOS、Linux |
-| 13 | e2e | `e2e/settings-layout.spec.ts` · 两页滚动、长说明与键鼠选档 | test:e2e | — | macOS、Linux |
-| 14 | e2e | `e2e/settings-providers.spec.ts` · 表外、固定与手填表内 ID，历史来源不改写 | test:e2e | — | macOS、Linux |
-| 15 | e2e | `e2e/settings-providers.spec.ts` · 空白提示、取消与原值提交 | test:e2e | — | macOS、Linux |
+| 7 | e2e | `e2e/approval-mode.spec.ts` · 新任务采用自动档，当前任务仍为手动 | test:e2e | M5 | macOS、Linux |
+| 8 | e2e | `e2e/approval-mode.spec.ts` · a kept default and kept folder show in settings, and revoking brings the dialog back | test:e2e | M6 | macOS、Linux |
+| 9 | e2e | `e2e/sandbox.spec.ts` · 组合尺寸、去重、移除、拒绝及重开后的列表 | test:e2e | M7 | macOS、Linux |
+| 10 | e2e | `e2e/sandbox.spec.ts` · 组合尺寸、去重、移除、拒绝及重开后的列表 | test:e2e | M8 | macOS、Linux |
+| 11 | e2e | `e2e/sandbox.spec.ts` · permissions pane validates, saves and restores command settings | test:e2e | M9 | macOS、Linux |
+| 12 | e2e | `e2e/sandbox.spec.ts` · permissions pane validates, saves and restores command settings | test:e2e | M10 | macOS、Linux |
+| 13 | e2e | `e2e/settings-layout.spec.ts` · 两页滚动、长说明与键鼠选档 | test:e2e | M11 | macOS、Linux |
+| 14 | e2e | `e2e/settings-providers.spec.ts` · 表外、固定与手填表内 ID，历史来源不改写 | test:e2e | M12 | macOS、Linux |
+| 15 | e2e | `e2e/settings-providers.spec.ts` · 空白提示、取消与原值提交 | test:e2e | M13 | macOS、Linux |

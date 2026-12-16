@@ -226,7 +226,7 @@ test('the settings and connector dialogs stay bounded instead of spanning the wi
   }
 })
 
-test('the dark theme draws input borders against the dialog at 3:1 or better', async () => {
+test('settings-pages 验收 1、13: the dark theme draws input borders against the dialog at 3:1 or better', async () => {
   const userData = makeUserDataDir('foundation-dark')
   seedConfig(userData, { locale: 'zh-CN' })
   const { app, page } = await launchTenon({ userData })
@@ -235,7 +235,7 @@ test('the dark theme draws input borders against the dialog at 3:1 or better', a
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
-    const field = page.getByTestId('provider-select')
+    const field = page.getByTestId('provider-config-apiKey')
     await expect(field).toBeVisible()
     const colors = await field.evaluate((el) => ({
       border: getComputedStyle(el).borderTopColor,

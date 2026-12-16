@@ -129,11 +129,11 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await expect(input).toHaveValue('')
       await input.fill('localhost:3000')
       await input.press('Enter')
-      await expect(
-        page.getByTestId('sandbox-domain').filter({ hasText: 'localhost:3000' }),
-      ).toContainText(
-        locale === 'zh-CN' ? '只对走代理的客户端有效' : 'only for clients using the proxy',
-      )
+      const local = page.getByTestId('sandbox-domain').filter({ hasText: 'localhost:3000' })
+      const proxy =
+        locale === 'zh-CN' ? /只对走代理的客户端有效/ : /only for clients using the proxy/
+      await expect(local).toContainText(proxy)
+      await expect(local.getByRole('button')).toHaveAccessibleDescription(proxy)
       await page
         .getByTestId('sandbox-domain')
         .filter({ hasText: 'example.com' })
