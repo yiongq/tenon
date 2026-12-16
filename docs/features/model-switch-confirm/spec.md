@@ -32,6 +32,7 @@ Changes: 02 §6 desktop 与 contracts 接线（增补）；02 §主进程与 ker
 - `session.selectModel` 请求增加 `confirmedHost?: string`，给出时至少一个字符。响应为 `ProviderWriteResult | { ok: false, code: 'needs-confirm', host: string }`，其中 `host` 非空。
 - `SelectModelQuery` 增加 `readonly confirmedHost?: string` 和 `readonly confirmedGeneration?: number`，与 `choice` 同级。后者仅由主进程在收到确认时读取，早于等待启动恢复、配置锁和会话排队，不进 IPC 或存储。`SessionService.selectModel(q: SelectModelQuery): Promise<SelectModelResult>`，结果为 `{ readonly profile: Profile } | { readonly needsConfirm: { readonly host: string } }`。
 - `RunConnector` 增加同步可选方法 `confirmationHost?(previousOrigin: string | null, target: ProviderId): readonly [host: string, generation: number] | null`。桌面宿主返回应确认的主机和该厂商设置的变更计数，无须确认时返回 `null`。计数只在进程内传递。
+- kernel 的 `SessionEvent` 中 `queue-held` 增加可选 `handoff?: true`：表示等确认的是已完成的子任务交接，不依赖排队项。主进程据此在队列清空时保留 `held`。只在进程内传递，不进 IPC、renderer、存储或 Tape；不传时行为不变。
 
 ## 对 02 的增补
 
@@ -100,3 +101,4 @@ Changes: 02 §6 desktop 与 contracts 接线（增补）；02 §主进程与 ker
 - 2026-12-16 · 接口、对 02 的增补、验收 2 · owner 在对话中批准「#157 批准会话内存记住已确认主机」。补充确认的使用范围和失效条件，防止迟到回包替换待发确认 · PR #157
 - 2026-12-16 · 第 2 轮评审后收紧验收 2。复核覆盖提问续跑，设置计数从主进程收到确认时算起，菜单在提交和处理回包前均核对视图。
 - 2026-12-16 · 第 3 轮 major，按 owner 裁决明确子任务独立确认和父会话交接，收紧验收 2 的长回答、恢复队列和另开会话回包要求。
+- 2026-12-16 · 接口 · owner 在对话中答「批准」，回复「批准在 model-switch-confirm 里给「消息被拦下」事件加这个可选的交接标记吗？」。`queue-held` 增加可选 `handoff`，修第二次单点核对的交接入口丢失 · PR #157

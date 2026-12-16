@@ -256,3 +256,7 @@ owner 回复：交接期间撤回最后一条排队消息，切回会话后交�
 突变：0 个（本轮未跑）。
 
 - [建议] 子任务在 A 等确认时改址到 B 再发根消息，确认菜单误选子任务；子任务确认被拒、零新增请求，再点「立即发送」可正确确认根消息 · 证据：`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `holdReplaced` · 不修：按 owner 收口规则（不外发、不丢数据、用户可恢复）记入 plan 的 Open。
+
+## owner 决定 · 2026-12-16 · 接口增补 queue-held.handoff
+
+owner 原话「批准」（2026-12-16 Claude Code 对话，答「批准在 model-switch-confirm 里给「消息被拦下」事件加这个可选的交接标记吗？」）。spec 的「接口」与「修订记录」已补；实现见 19ffe319。
