@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { deferred, messageBodies, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic, ScriptedReply } from '../test/support/fake-anthropic.js'
+import { contrastOf } from './helpers/contrast.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
 import { allowCard, newChatFromSidebar } from './helpers/navigation.js'
@@ -380,7 +381,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
 }
 
 for (const locale of ['zh-CN', 'en'] as const) {
-  test(`the banner words a waiting question apart from a waiting card, and 「回去」 brings the widget back (验收 23, 旧 134, ${locale})`, async () => {
+  test(`question-cards 验收 1、8、9 · the banner words a waiting question apart from a waiting card, and 「回去」 brings the widget back (验收 23, 旧 134, ${locale})`, async () => {
     const copy = COPY[locale]
     tree = makeFolderTree(`ask-banner-${locale}`, { 'ws/a.txt': 'alpha\n', 'outside.txt': 'out\n' })
     const ws = join(tree.real, 'ws')
@@ -859,6 +860,67 @@ test('question-cards 验收 4、5、6、7、8、9 · four pages, clear, revisit,
         [last.question]: ['red, dark'],
       },
     ])
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：question-cards 验收 9、10 · held Enter cannot resubmit after a failed send recovers', async () => {
+  const { app, page } = await launchAsk([COLOUR])
+  try {
+    await probe(app, { failSubmit: true })
+    await page.getByTestId('ask-option').first().click()
+    const submit = page.getByTestId('ask-submit')
+    await submit.focus()
+    await page.keyboard.down('Enter')
+    await expect.poll(async () => (await probe(app)).reads.length).toBeGreaterThan(0)
+    await expect(submit).toBeEnabled()
+    await expect(submit).toBeFocused()
+    await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    expect((await probe(app, { failSubmit: false })).answers).toHaveLength(1)
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('ask-summary-item')).toBeVisible()
+    expect((await probe(app)).answers).toHaveLength(2)
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：question-cards 验收 5、6、13 · empty check and other input have visible borders in both themes', async () => {
+  const { app, page } = await launchAsk([SIZES])
+  try {
+    const card = page.getByTestId('ask-widget')
+    await card.getByTestId('ask-other-toggle').click()
+    const input = card.getByTestId('ask-other')
+    const checkTheme = async (colorScheme: 'light' | 'dark') => {
+      await page.emulateMedia({ colorScheme })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      const surface = await card.evaluate((el) => getComputedStyle(el).backgroundColor)
+      const checkBorder = async (control: typeof input) => {
+        await card.getByTestId('ask-question').hover()
+        const idle = await control.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return {
+            edge: style.borderTopColor,
+            width: parseFloat(style.borderTopWidth),
+            fill: style.backgroundColor,
+          }
+        })
+        expect(idle.width).toBeGreaterThan(0)
+        await control.hover()
+        const hovered = await control.evaluate((el) => getComputedStyle(el).borderTopColor)
+        expect(hovered).not.toBe(idle.edge)
+        for (const color of [idle.edge, hovered]) {
+          expect(contrastOf(color, surface)).toBeGreaterThanOrEqual(3)
+          if (control === input) expect(contrastOf(color, idle.fill)).toBeGreaterThanOrEqual(3)
+        }
+      }
+      await checkBorder(card.getByTestId('ask-check').first())
+      await checkBorder(input)
+    }
+    await checkTheme('light')
+    await checkTheme('dark')
   } finally {
     await app.close()
   }

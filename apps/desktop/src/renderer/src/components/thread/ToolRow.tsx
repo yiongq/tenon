@@ -103,7 +103,7 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
             <AskWidget
               key={waiting.requestId}
               questions={questions}
-              failed={snapshot.pendingRead === 'failed'}
+              pendingRead={snapshot.pendingRead}
               onRetry={() => store.refreshPending()}
               onAnswer={(answers) => store.answerQuestion(answers)}
             />

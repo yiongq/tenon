@@ -1983,6 +1983,38 @@ describe('a question (plan step 26; §答复与投递, §插话与输入框状�
     },
   )
 
+  it('复现：question-cards 验收 9、10 · a superseded recheck cannot unlock another submission', async () => {
+    const fake = fakeBridge()
+    fake.handle(approvalCurrent, () => question())
+    const store = new SessionStore(SESSION, fake.bridge, [askingRow()])
+    const detach = store.attach()
+    await store.open({ resume: false })
+    const answers = { 'Which colour?': ['blue'] }
+    const first = Promise.withResolvers<PendingQuestion>()
+    const latest = Promise.withResolvers<PendingQuestion>()
+    fake.handle(approvalRespond, failedRead)
+    fake.handle(approvalCurrent, () => first.promise)
+    const sending = store.answerQuestion(answers)
+    await settle()
+    fake.handle(approvalCurrent, () => latest.promise)
+    fake.emit(confirmRequestEvent, { ...card(R2).card, sessionId: OTHER })
+    await settle()
+    first.reject(new Error('earlier read failed'))
+    await sending
+    expect(store.getSnapshot().pendingRead).toBe('loading')
+    fake.handle(approvalCurrent, () => question())
+    await store.answerQuestion(answers)
+    expect(fake.calls(approvalRespond)).toHaveLength(1)
+
+    latest.resolve(question())
+    await settle()
+    expect(store.getSnapshot().pendingRead).toBe('ready')
+    expect(fake.calls(approvalRespond)).toHaveLength(1)
+    await store.answerQuestion(answers)
+    expect(fake.calls(approvalRespond)).toHaveLength(2)
+    detach()
+  })
+
   it('question-cards 验收 9、10 · double submit, ended request and no invented summary', async () => {
     const fake = fakeBridge()
     fake.handle(approvalCurrent, () => question())

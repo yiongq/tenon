@@ -898,7 +898,8 @@ export class SessionStore {
     if (
       pending?.waitKind !== 'question' ||
       pending.sessionId !== this.sessionId ||
-      this.#snapshot.pendingRead === 'failed' ||
+      // A newer broadcast read may still be pending when the submission's own recheck ends.
+      this.#snapshot.pendingRead !== 'ready' ||
       this.#answering === pending
     )
       return

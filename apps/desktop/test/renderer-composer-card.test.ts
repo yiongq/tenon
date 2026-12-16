@@ -186,7 +186,7 @@ describe('stream-progress 验收 27: 先后，有卡时没有「正在连接」'
     expect(html.indexOf('approval-card')).toBeLessThan(html.indexOf('data-testid="banner"'))
   })
 
-  it('keeps the connecting line away while a card waits, as while a question does', () => {
+  it('question-cards 验收 2 · keeps the connecting line away while a card waits, as while a question does', () => {
     scene.servers = [connecting()]
     snapshot({ pending: waitingOn('a') })
     expect(count(draw(), 'connecting')).toBe(0)

@@ -7,10 +7,19 @@ import { EMPTY_DRAFT, answerOf, answersOf, withOther, withPick } from '@/lib/ask
 import type { AskDraft, AskQuestion } from '@/lib/ask'
 import { cn } from '@/lib/utils'
 import { visible } from '@/lib/visible'
+import type { SessionSnapshot } from '@/runtime/session-store'
 
 const SKIPPED: AskDraft = { ...EMPTY_DRAFT, skipped: true }
 const ROW =
   'flex min-h-11 w-full items-center gap-3 rounded-sm px-2 py-1 text-left text-ui focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45'
+
+// Until the shell exposes the control tokens, use their matching values in each theme.
+const CONTROL_EDGES =
+  '[--ask-edge:var(--t-border-control,var(--t-border-strong))] dark:[--ask-edge:var(--t-border-control,var(--t-border-default))] [--ask-edge-hover:var(--t-border-control-hover,var(--t-text-muted))]'
+
+function preventHeldEnter(event: KeyboardEvent<HTMLButtonElement>): void {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault()
+}
 
 function Choices(props: {
   readonly question: AskQuestion
@@ -39,7 +48,7 @@ function Choices(props: {
     options.current[(index + step + count) % count]?.focus()
   }
   return (
-    <div>
+    <div className={CONTROL_EDGES}>
       {question.options.map((option, index) => {
         const picked = draft.picked.includes(option.label)
         return (
@@ -63,7 +72,7 @@ function Choices(props: {
               }
             }}
             onKeyDown={(event) => move(event, index)}
-            className={cn(ROW, picked ? 'bg-alpha-3' : 'hover:bg-alpha-2')}
+            className={cn(ROW, 'group/choice', picked ? 'bg-alpha-3' : 'hover:bg-alpha-2')}
           >
             {multi ? (
               <span
@@ -73,7 +82,7 @@ function Choices(props: {
                   'grid size-4 shrink-0 place-items-center rounded-[4px]',
                   picked
                     ? 'bg-fill-accent text-text-on-accent'
-                    : 'inset-ring-[1.5px] inset-ring-border-default',
+                    : 'border-[1.5px] border-(color:--ask-edge) group-hover/choice:border-(color:--ask-edge-hover)',
                 )}
               >
                 {picked ? <Check className="size-3" strokeWidth={3} /> : null}
@@ -143,7 +152,7 @@ function Choices(props: {
             event.preventDefault()
             if (draft.other.trim()) advance()
           }}
-          className="w-full rounded-sm border border-border-default bg-surface-0 px-2 py-1 text-ui outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-sm border border-(color:--ask-edge) bg-surface-0 px-2 py-1 text-ui outline-none placeholder:text-text-muted hover:border-(color:--ask-edge-hover) focus-visible:ring-2 focus-visible:ring-ring"
         />
       ) : null}
     </div>
@@ -154,12 +163,13 @@ function Choices(props: {
 // restore the page, every choice, the untrimmed text and each explicit skip together.
 export function AskWidget(props: {
   readonly questions: readonly AskQuestion[]
-  readonly failed: boolean
+  readonly pendingRead: SessionSnapshot['pendingRead']
   readonly onRetry: () => Promise<void>
   readonly onAnswer: (answers: Record<string, readonly string[] | null>) => Promise<void>
 }): JSX.Element | null {
   const { t } = useTranslation()
   const { questions } = props
+  const failed = props.pendingRead === 'failed'
   const [page, setPage] = useState(0)
   const [drafts, setDrafts] = useState<readonly AskDraft[]>(() => questions.map(() => EMPTY_DRAFT))
   const [busy, setBusy] = useState(false)
@@ -175,9 +185,9 @@ export function AskWidget(props: {
     }
   }, [])
   useLayoutEffect(() => {
-    if (focusPage.current) (props.failed ? retry : heading).current?.focus()
+    if (focusPage.current) (failed ? retry : heading).current?.focus()
     focusPage.current = false
-  }, [page, props.failed])
+  }, [page, failed])
   const go = (index: number): void => {
     if (index === page || index < 0 || index >= questions.length) return
     focusPage.current = true
@@ -188,7 +198,7 @@ export function AskWidget(props: {
     setBusy(true)
     void action().finally(() => setBusy(false))
   }
-  if (props.failed)
+  if (failed)
     return (
       <div
         key="failed"
@@ -204,6 +214,7 @@ export function AskWidget(props: {
           ref={retry}
           focusableWhenDisabled
           disabled={busy}
+          onKeyDown={preventHeldEnter}
           onClick={() => run(props.onRetry)}
         >
           {t('ask.retry')}
@@ -218,6 +229,7 @@ export function AskWidget(props: {
     setDrafts((was) => was.map((one, index) => (index === page ? next : one)))
   const count = answerOf(question, draft)?.length ?? 0
   const answers = last ? answersOf(questions, drafts) : null
+  const waiting = busy || props.pendingRead === 'loading'
   return (
     <div key="questions" ref={rememberFocus} className="flex w-full max-w-[508px] flex-col gap-2">
       <span
@@ -309,8 +321,9 @@ export function AskWidget(props: {
               <Button
                 size="sm"
                 data-testid="ask-submit"
-                focusableWhenDisabled={busy}
-                disabled={busy || answers === null}
+                focusableWhenDisabled={waiting}
+                disabled={waiting || answers === null}
+                onKeyDown={preventHeldEnter}
                 onClick={() => {
                   if (answers !== null) run(() => props.onAnswer(answers))
                 }}
