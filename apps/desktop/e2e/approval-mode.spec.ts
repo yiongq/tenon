@@ -1,3 +1,5 @@
+// Fake Anthropic emits root and child tool batches. Real inspector decisions trigger downgrade.
+import { tokenColor } from './helpers/approval-look.js'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ipcResultSchema, sandboxGet } from '@tenon-app/contracts'
@@ -14,6 +16,7 @@ import {
   grantFolder,
   makeFolderTree,
   providerEnv,
+  readCall,
   send,
   startTask,
   stubFolderDialog,
@@ -37,6 +40,107 @@ const WRITTEN = '文件修改完成。'
 const RAN = '命令完成。'
 const WRITTEN_AGAIN = '又改了一次。'
 const LINUX_SENTENCE = '在 Linux 上，自动档里的命令照样先问你：这里护不住命令新建的仓库文件。'
+
+// BEL in the tool input is rejected by the real inspector before execution.
+const blocked = (index: number) => bashCall(`blocked_${index}`, "printf '%s' '\u0007'")
+
+for (const path of ['consecutive', 'round', 'child'] as const) {
+  test(`approval-card-look 验收 13: 横幅、降档提示、知道了和重开 (${path})`, async () => {
+    const folders = makeFolderTree('approval-downgrade', { 'ws/notes.txt': ORIGINAL })
+    tree = folders
+    const workspace = join(folders.real, 'ws')
+    const note = join(workspace, 'notes.txt')
+    const blocks =
+      path === 'round'
+        ? Array.from({ length: 20 }, (_, index) => [
+            readCall(`read_${index}`, note),
+            blocked(index),
+          ]).flat()
+        : [blocked(0), blocked(1), blocked(2)]
+    const failure = callsReply(readCall('read_missing', join(workspace, 'missing.txt')))
+    const done = textReply('Checked the workspace.')
+    fake = await startFakeAnthropic({
+      replies: [
+        failure,
+        done,
+        ...(path === 'child'
+          ? [
+              callsReply({
+                type: 'tool_use',
+                id: 'delegate',
+                name: 'Agent',
+                input: { description: 'Check three notes', prompt: 'Check the three inputs.' },
+              }),
+              callsReply(...blocks),
+              done,
+            ]
+          : [callsReply(...blocks)]),
+      ],
+    })
+    const userData = makeUserDataDir('approval-downgrade')
+    seedConfig(userData, { locale: 'zh-CN' })
+    const first = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+    try {
+      const { page } = first
+      await startTask(first.app, page, workspace)
+      const mode = page.getByTestId('approval-mode-trigger')
+      await mode.click()
+      await page.getByTestId('approval-mode-auto').click()
+      await expect(page.getByTestId('auto-banner')).toBeVisible()
+      await expect(page.getByTestId('auto-notice')).toBeVisible()
+      await send(page, '先试着读一个不存在的文件')
+      await expect(page.getByTestId('assistant-text').last()).toHaveText('Checked the workspace.')
+      await expect(page.getByTestId('downgrade-line')).toHaveCount(0)
+      await expect(page.getByTestId('auto-banner')).toBeVisible()
+
+      await send(page, '检查这一批动作')
+      const line = page.getByTestId('downgrade-line')
+      const close = line.getByTestId('downgrade-close')
+      await expect(line).toBeVisible()
+      await expect(mode).toHaveAttribute('data-mode', 'manual')
+      await expect(page.getByTestId('auto-banner')).toHaveCount(0)
+      await expect(line).toHaveAttribute('data-scope', path === 'round' ? 'round' : 'consecutive')
+      await expect(line).toContainText(
+        path === 'round'
+          ? '这一轮被拦了 20 次，已停下并切回手动档'
+          : '连着被拦了 3 次，已停下并切回手动档',
+      )
+      await expect(line).toHaveCSS('font-size', '13px')
+      await expect(line).toHaveCSS('line-height', '20px')
+      await expect(line).toHaveCSS('border-radius', '6px')
+      await expect(line.locator('[aria-hidden="true"]')).toHaveCSS('width', '6px')
+      await expect(line.locator('[aria-hidden="true"]')).toHaveCSS('animation-name', 'none')
+      await expect(line).toHaveCSS('color', await tokenColor(line, '--t-text-warning'))
+      expect((await line.boundingBox())!.y).toBeLessThan(
+        (await page.getByTestId('composer').boundingBox())!.y,
+      )
+      await expect(close).toHaveText('知道了')
+      const seenBefore = savedConfig(userData)['autoModeNoticeSeen']
+      await close.click()
+      await expect(line).toHaveCount(0)
+      expect(savedConfig(userData)['autoModeNoticeSeen']).toBe(seenBefore)
+      expect(named(tapeFacts(userData), 'session/approval_mode_set').at(-1)?.payload).toMatchObject(
+        {
+          mode: 'manual',
+          by: 'downgrade',
+        },
+      )
+    } finally {
+      await first.app.close()
+    }
+    const second = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+    try {
+      await expect(second.page.getByTestId('approval-mode-trigger')).toHaveAttribute(
+        'data-mode',
+        'manual',
+      )
+      await expect(second.page.getByTestId('downgrade-line')).toHaveCount(0)
+      await expect(second.page.getByTestId('auto-banner')).toHaveCount(0)
+    } finally {
+      await second.app.close()
+    }
+  })
+}
 
 /** What main last wrote to config.json (only main writes it). */
 function savedConfig(userData: string): Record<string, unknown> {

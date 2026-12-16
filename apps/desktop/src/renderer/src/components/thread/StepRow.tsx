@@ -225,10 +225,12 @@ export function ToolStepRow(props: {
         )}
       >
         {props.lead}
-        {notRunLead ? (
-          <span className="shrink-0 whitespace-pre text-text-muted">{t('step.lead.not-run')}</span>
-        ) : null}
         <span className={cn('flex min-w-0 items-center', status === 'running' && 'glint-text')}>
+          {notRunLead ? (
+            <span className="shrink-0 whitespace-pre text-text-muted">
+              {t('step.lead.not-run')}
+            </span>
+          ) : null}
           <Pieces pieces={pieces} />
         </span>
         <StepMarks step={step} irreversible={irreversible} />
