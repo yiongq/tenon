@@ -13,6 +13,7 @@ Changed by: command-undo-copy（§审批卡）；command-undo-copy（§工具行
 Changed by: stream-progress（§结算行）；stream-progress（§答完与拒绝）
 Changed by: stream-progress（§验收标准）；stream-progress（§拦截回执）
 Changed by: reply-parts（§00 的两条）
+Changed by: shell-chrome（§00 的两条）
 
 ## 背景
 
