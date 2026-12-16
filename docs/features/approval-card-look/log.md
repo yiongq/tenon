@@ -71,3 +71,24 @@
 - 「核准写入与编辑默认收起的样例」对应只折叠改动内容，保留对象、原因、后果与期限。
 - 「核准隔离凭据对照样例」对应受保护的假凭据与同名普通文件，前者说明内容去向且只允许一次。
 - 本次按「先把已有的复审和整合做完，再继续剩下的 UI 对齐」执行。样例核准不授权执行真实命令、删除文件或使用真实凭据。
+
+## 测试与初稿复核 · 2026-12-16
+
+初稿 `536eb96b` 在 30 项隔离桌面用例通过后，独立评审仍确认了测试追踪、图标按钮、授权对照、视觉样式和测试作者分工的问题。实际运行两套旧文字检查，四项把无文字图标误判成应有一行文字。按下色错误，两种主题的灰格与按钮圆角实为 12px，暗色阴影不符。原型分支未作为交付分支。回到 #167 的干净基线，由独立测试作者按规格和已核实的缺口先交测试，再另派实现。
+
+测试作者提交：cbe9f57e
+
+测试作者提交：5d2e512e
+
+- 第一份提交只有重判复现。隔离 Linux 桌面实测新卡离顶部 696px，期望为 0。第二份补验收 1–14 的实际场景，旧卡的危险样式、命令分块与双语降档按钮有 6 项单测失败。
+- 测试改动：apps/desktop/test/renderer-approval-keys.test.ts · 防误点时长 · 收紧为严格等于 400ms，另核 399ms 与 400ms 的答复。
+- 测试改动：apps/desktop/test/renderer-approval-card.test.ts · elevated risk · 风险句与命令分块后逐字检查双语原句、命令、目录、顺序和一次性范围。
+- 测试改动：apps/desktop/e2e/write-card.spec.ts · 写入和删除 · 改核箭头的可访问名、开合和键盘操作，命令与目录分别核对完整原值。
+- 测试改动：apps/desktop/e2e/ux-craft.spec.ts · a path breaks only after a slash · 对象用代码元素，开合图标核对双语可访问名，原路径断行检查保留。
+- 测试改动：apps/desktop/e2e/text-fit-02.spec.ts · step 22’s write · 无文字箭头改核可访问名、开合、可见性、位置与图标边界，保留其余文字防裁切。
+- 测试改动：apps/desktop/e2e/text-fit-r1.spec.ts · approval reasons · 展开前后分别核图标、可访问名和状态，文字仍按原规则检查。
+- 测试改动：apps/desktop/e2e/sandbox.spec.ts · 04 验收 18、32 · 双语共用同一工作区命令，按请求标识对照待批范围、按钮和实际授权，保留拒绝与重跑后回到沙箱的验证。
+- 测试改动：apps/desktop/e2e/composer-card.spec.ts · 2000-character command · 检查新间隔及内外圆角，保留半窗滚动和按钮命中，增加长参数全文检查。
+- 测试改动：apps/desktop/e2e/subagent.spec.ts · a subtask card keeps its object · 将间隔上限收紧为精确 8px，并补重开检查。
+
+审批卡组件中将对象分块和键帽拆成各自的展示函数，原有风险判定、答复与焦点放在同一张卡中，避免普通与不可逆的键位判断分叉。StepGroup、StepRow 保留原开合结构。renderer-approval-card 的既有组合用例统一核对原因、类型和可逆性矩阵。本地 124 项相关单测、构建、类型、格式和 lint 通过。换卡与焦点见 E6。
