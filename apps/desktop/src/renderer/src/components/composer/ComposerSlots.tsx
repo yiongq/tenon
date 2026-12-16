@@ -54,7 +54,7 @@ function CardSlot(): JSX.Element | null {
     <div
       key={pending.card.requestId}
       data-testid="composer-card"
-      className="approval-card-scroll mb-2 flex max-h-[50vh] min-h-0 flex-col overflow-x-hidden overflow-y-auto rounded-[14px] shadow-(--t-shadow-xs)"
+      className="approval-card-scroll mb-2 flex max-h-[50vh] min-h-0 flex-col overflow-x-hidden overflow-y-auto rounded-[14px] shadow-(--t-shadow-xs) [&>fieldset>*:last-child]:sticky [&>fieldset>*:last-child]:bottom-0 [&>fieldset>*:last-child]:bg-surface-1"
     >
       {/* A replacement request mounts its scroller at the top, so any new warning is in view. */}
       <ApprovalCard

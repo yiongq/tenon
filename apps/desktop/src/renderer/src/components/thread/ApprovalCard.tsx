@@ -290,7 +290,7 @@ export function ApprovalCard(props: {
       {change !== null && (change.expanded || showChange) ? (
         <ApprovalDetails change={change} />
       ) : null}
-      <div className="sticky bottom-0 z-10 -my-1 flex items-center justify-between gap-2 bg-surface-1 py-1">
+      <div className="z-10 -my-1 flex items-center justify-between gap-2 py-1">
         <Button
           ref={denyRef}
           variant="secondary"
