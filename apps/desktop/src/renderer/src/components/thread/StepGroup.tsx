@@ -149,7 +149,8 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
         <ChevronRight
           aria-hidden
           className={cn(
-            'size-3.5 shrink-0 transition-[rotate] duration-[var(--t-dur-fast)] ease-snap',
+            'shrink-0 transition-[rotate] duration-[var(--t-dur-fast)] ease-snap',
+            group.state === 'waiting' ? 'size-3' : 'size-3.5',
             open && 'rotate-90',
           )}
         />
@@ -203,7 +204,6 @@ function GroupLine(props: { readonly group: Group; readonly open: boolean }): JS
   const { servers } = useMcp()
   const { group } = props
   if (group.state === 'waiting') {
-    // As the prototype draws it: a still dot in a ring, then the words on an amber tint.
     return (
       <>
         <span
@@ -213,7 +213,7 @@ function GroupLine(props: { readonly group: Group; readonly open: boolean }): JS
         />
         <span
           data-testid="step-group-needs-you"
-          className="shrink-0 rounded-pill bg-fill-warning/16 px-2 py-0.5 text-text-warning"
+          className="shrink-0 rounded-pill bg-fill-warning/16 px-2 py-0.5 text-ui-sm text-text-warning"
         >
           {t('step.needsYou')}
         </span>

@@ -1,4 +1,3 @@
-import { XIcon } from 'lucide-react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -38,7 +37,7 @@ export function AutoBanner(): JSX.Element {
       type="button"
       data-testid="auto-banner"
       onClick={() => void store.setApprovalMode('manual')}
-      className="group flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-lg bg-fill-brand-quiet px-3 py-1 text-left text-ui-sm text-text-primary focus-visible:outline-2 focus-visible:outline-border-focus"
+      className="group flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-lg bg-fill-brand-quiet px-3 py-1 text-left text-ui-sm text-text-primary focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-border-focus"
     >
       <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-fill-brand" />
       <span className="min-w-0 flex-1">
@@ -105,20 +104,20 @@ export function DowngradeLine(): JSX.Element | null {
     <output
       data-testid="downgrade-line"
       data-scope={downgrade.scope}
-      className="flex min-h-8 items-center gap-2 rounded-lg border border-border-subtle bg-surface-1 py-1 pr-1 pl-3 text-ui-sm text-text-warning"
+      className="flex items-center gap-2 rounded-sm bg-text-warning/10 py-1 pr-1 pl-3 text-ui-sm text-text-warning"
     >
+      <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-fill-warning" />
       <span className="min-w-0 flex-1">
         {t(`approvalMode.downgrade.${downgrade.scope}`, { count: downgrade.count })}
       </span>
-      <Button
-        variant="ghost"
-        size="icon-sm"
+      <button
+        type="button"
         data-testid="downgrade-close"
-        aria-label={t('approvalMode.downgrade.close')}
+        className="h-7 shrink-0 rounded-sm px-2.5 font-medium underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-border-focus"
         onClick={() => store.dismissDowngrade()}
       >
-        <XIcon aria-hidden className="size-4" />
-      </Button>
+        {t('approvalMode.downgrade.close')}
+      </button>
     </output>
   )
 }

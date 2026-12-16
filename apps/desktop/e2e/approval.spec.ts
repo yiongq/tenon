@@ -1,5 +1,9 @@
+// Fake Anthropic issues recorded tool calls. For the four risk combinations approval.current
+// returns the pending command with independently varied inspection and reversibility facts.
+import { expectActions, tokenColor } from './helpers/approval-look.js'
 import { rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import type { Locator } from '@playwright/test'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
@@ -15,6 +19,7 @@ import {
 import { expect, test } from './helpers/test.js'
 import {
   callsReply,
+  bashCall,
   makeFolderTree,
   providerEnv,
   pushesOf,
@@ -51,6 +56,18 @@ const PAST_CLICK_GUARD_MS = 600
 /** Long enough for `approval.respond`'s response to follow the call's closure to the window. */
 const RESPONSE_LANDED_MS = 500
 
+async function expectNoPrefixGap(line: Locator, prefix: string, action: string) {
+  const measured = await line.getByText(prefix.trimEnd(), { exact: true }).evaluate((el) => ({
+    copy: el.textContent,
+    following: el.nextElementSibling?.textContent,
+    gap:
+      (el.nextElementSibling?.getBoundingClientRect().left ?? 0) - el.getBoundingClientRect().right,
+  }))
+  expect(measured.copy).toBe(prefix)
+  expect(measured.following).toMatch(action)
+  expect(Math.abs(measured.gap)).toBeLessThan(1)
+}
+
 const COPY = {
   'zh-CN': {
     read: (path: string) => `读取 ${path}`,
@@ -79,7 +96,7 @@ const COPY = {
 } as const
 
 for (const locale of ['zh-CN', 'en'] as const) {
-  test(`presentation-r1 验收 1: a Read outside the workspace asks under its own row, collapses once allowed, and is redrawn after a restart (旧 214, ${locale})`, async () => {
+  test(`approval-card-look 验收 9、12 · presentation-r1 验收 1: a Read outside the workspace asks under its own row, collapses once allowed, and is redrawn after a restart (旧 214, ${locale})`, async () => {
     const copy = COPY[locale]
     const folders = makeFolderTree('outside-read', {
       'ws/a.txt': 'alpha\n',
@@ -121,6 +138,11 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await expect(group).toHaveCount(1)
       await expect(group).toHaveAttribute('data-state', 'waiting')
       await expect(group.getByTestId('step-group-line')).toHaveText(copy.needsYou)
+      await expectActions(card)
+      const waiting = group.getByTestId('step-group-needs-you')
+      await expect(waiting).toHaveCSS('font-size', '13px')
+      await expect(waiting).toHaveCSS('line-height', '20px')
+      await expect(group.getByTestId('step-group-dot')).toHaveCSS('animation-name', 'none')
       await expect(group.getByTestId('approval-card')).toHaveCount(0)
       await expect(page.getByTestId('composer-card').getByTestId('approval-card')).toHaveCount(1)
       // Opened: both reads are rows, the one whose callKey is the anchor — the outside read, not
@@ -181,7 +203,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
   })
 }
 
-test('one card per requestId: a redelivery neither doubles it nor re-arms it, and after the answer brings nothing back (旧 97)', async () => {
+test('approval-card-look 验收 11 · one card per requestId: a redelivery neither doubles it nor re-arms it, and after the answer brings nothing back (旧 97)', async () => {
   test.setTimeout(90_000)
   const folders = makeFolderTree('redeliver', { 'ws/a.txt': 'alpha\n', 'outside/b.txt': 'beta\n' })
   tree = folders
@@ -253,7 +275,132 @@ test('one card per requestId: a redelivery neither doubles it nor re-arms it, an
   }
 })
 
-test('with a card waiting the composer warns that sending cancels it, and sending does (旧 21)', async () => {
+test('approval-card-look 验收 6: 搜索后端与规范化主机', async () => {
+  const query = 'current project notes'
+  const url = 'https://аpple.com/docs/a?view=whole#details'
+  tree = makeFolderTree('approval-network', { 'ws/notes.txt': 'fixture' })
+  fake = await startFakeAnthropic({
+    replies: [
+      callsReply({ type: 'tool_use', id: 'network_search', name: 'WebSearch', input: { query } }),
+      callsReply({ type: 'tool_use', id: 'network_url', name: 'WebFetch', input: { url } }),
+    ],
+  })
+  const userData = makeUserDataDir('approval-network')
+  seedConfig(userData, { locale: 'zh-CN' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await startTask(app, page, join(tree.real, 'ws'))
+    const card = page.getByTestId('approval-card')
+    await send(page, '检查搜索申请')
+    await expect(card.getByTestId('approval-object')).toHaveText(query)
+    await expect(card.getByTestId('approval-object-secondary')).toHaveText('api.anthropic.com')
+    await expect(card.getByTestId('approval-reason')).toHaveText('搜索词会发到这台电脑之外。')
+    await expect(card.getByTestId('approval-undo')).toHaveCount(0)
+    await expect(card.getByTestId('approval-change-toggle')).toHaveCount(0)
+    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    await card.getByTestId('approval-deny').click()
+    await expect(card).toHaveCount(0)
+
+    await send(page, '检查抓取申请')
+    await expect(card.getByTestId('approval-object')).toHaveText(url)
+    await expect(card.getByTestId('approval-reason')).toHaveText('网址会发给 xn--pple-43d.com。')
+    await expect(card.getByTestId('approval-undo')).toHaveCount(0)
+    await expect(card.getByTestId('approval-allow')).toHaveText('允许（本会话里这个域名）⏎')
+    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    await card.getByTestId('approval-deny').click()
+    await expect(card).toHaveCount(0)
+    expect(fake.requests).toHaveLength(2)
+  } finally {
+    await app.close()
+  }
+})
+
+// The real command card establishes the renderer's waiting state. The schema-validated
+// approval.current response is then replaced to exercise inspection failures without making
+// the real inspector fail or running an irreversible command.
+test('approval-card-look 验收 8: 四种组合的检查失败句与后果颜色', async () => {
+  tree = makeFolderTree('approval-risk-colors', { 'ws/notes.txt': 'fixture' })
+  fake = await startFakeAnthropic({
+    replies: [callsReply(bashCall('risk_command', 'printf fixture'))],
+  })
+  const userData = makeUserDataDir('approval-risk-colors')
+  seedConfig(userData, { locale: 'en' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await startTask(app, page, join(tree.real, 'ws'))
+    await send(page, 'check the command card')
+    const pending = await waitingApproval(page)
+    const card = page.getByTestId('approval-card')
+    await expect(card).toHaveAttribute('data-request-id', pending.card.requestId)
+
+    const danger = await tokenColor(card, '--t-text-danger')
+    for (const [failed, irreversible] of [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ] as const) {
+      const requestId = `${pending.card.requestId}-${failed}-${irreversible}`
+      const next = {
+        ...pending,
+        allowScope: irreversible ? 'once' : 'session',
+        card: {
+          ...pending.card,
+          requestId,
+          reversibility: irreversible ? 'irreversible' : 'unknown',
+          facts: failed
+            ? { ...pending.card.facts, category: 'inspector-failed' }
+            : pending.card.facts,
+        },
+      }
+      // oxlint-disable-next-line no-await-in-loop -- deliver and check one waiting request before replacing it
+      await app.evaluate(({ BrowserWindow, ipcMain }, replacement) => {
+        const table = (ipcMain as unknown as Record<string, unknown>)['_invokeHandlers'] as Map<
+          string,
+          (...args: unknown[]) => unknown
+        >
+        table.set('approval.current', () => ({ ok: true, data: replacement }))
+        BrowserWindow.getAllWindows()[0]!.webContents.send('confirm.request', replacement.card)
+      }, next)
+      // oxlint-disable-next-line no-await-in-loop -- check this card while its IPC response is current
+      await expect(card).toHaveAttribute('data-request-id', requestId)
+      const reason = card.getByTestId('approval-reason')
+      const consequence = card.getByTestId('approval-irreversible')
+      const allow = card.getByTestId('approval-allow')
+      // oxlint-disable-next-line no-await-in-loop -- test the reason and consequence independently
+      await expect(reason).toHaveCount(failed ? 1 : 0)
+      // oxlint-disable-next-line no-await-in-loop -- test the reason and consequence independently
+      await expect(consequence).toHaveCount(irreversible ? 1 : 0)
+      // oxlint-disable-next-line no-await-in-loop -- check each risk combination before the next IPC delivery
+      await expectActions(card, irreversible)
+      if (failed) {
+        // oxlint-disable-next-line no-await-in-loop -- only a failed check has a danger reason
+        await expect(reason).toHaveText("Tenon couldn't check that this step is safe.")
+        // oxlint-disable-next-line no-await-in-loop -- verify actual color independently of the class
+        await expect(reason).toHaveCSS('color', danger)
+        // oxlint-disable-next-line no-await-in-loop -- the warning is only present in this combination
+        await expect(reason).toHaveClass(/text-text-danger/)
+      }
+      if (irreversible) {
+        // oxlint-disable-next-line no-await-in-loop -- consequence has its own danger text
+        await expect(consequence).toHaveText('This can’t be undone.')
+        // oxlint-disable-next-line no-await-in-loop -- check computed color
+        await expect(consequence).toHaveCSS('color', danger)
+        // oxlint-disable-next-line no-await-in-loop -- the consequence is only present in this combination
+        await expect(consequence).toHaveClass(/text-text-danger/)
+        // oxlint-disable-next-line no-await-in-loop -- irreversible commands alone have the danger outline
+        await expect(allow).toHaveClass(/border-text-danger/)
+      } else {
+        // oxlint-disable-next-line no-await-in-loop -- a failure sentence alone must not spill into the button
+        await expect(allow).not.toHaveClass(/border-text-danger/)
+      }
+    }
+  } finally {
+    await app.close()
+  }
+})
+
+test('approval-card-look 验收 11、12 · with a card waiting the composer warns that sending cancels it, and sending does (旧 21)', async () => {
   const folders = makeFolderTree('supersede', { 'ws/a.txt': 'alpha\n', 'outside/c.txt': 'gamma\n' })
   tree = folders
   const outside = join(folders.real, 'outside', 'c.txt')
@@ -285,6 +432,10 @@ test('with a card waiting the composer warns that sending cancels it, and sendin
     const { callKey } = await waitingApproval(page)
     await expect(hint).toHaveText(COPY['zh-CN'].hint)
 
+    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    await page.getByTestId('composer-input').press('Enter')
+    await expect(card).toHaveCount(1)
+    expect((await waitingApproval(page)).callKey).toBe(callKey)
     await send(page, 'never mind, do something else')
     // At once: the new message's Run is still streaming (its reply is held), and the card is
     // already gone — not left answerable until that Run ends.
@@ -295,6 +446,7 @@ test('with a card waiting the composer warns that sending cancels it, and sendin
     // says 「没执行」 (the reason, 「你发了新消息」, is the closure a lone not-run row no longer writes).
     const row = rowOf(page, callKey)
     await expect(row.getByTestId('tool-row-line')).toHaveText(COPY['zh-CN'].notRun(outside))
+    await expectNoPrefixGap(row.getByTestId('tool-row-line'), '没执行：', '读取')
     await expect(row.getByTestId('tool-row-closure')).toHaveCount(0)
     // Nothing was answered: opened, its details hold no answered line.
     await openToolRow(row)
@@ -458,7 +610,7 @@ test('presentation-r1 验收 4, stream-progress 验收 23: deny leaves one line;
 })
 
 // A main-session rejection has one feedback line, immediately, before any restart.
-test('presentation-r1 验收 4: a denied card is the only feedback: no closure line (live)', async () => {
+test('approval-card-look 验收 12 · presentation-r1 验收 4: a denied card is the only feedback: no closure line (live)', async () => {
   const folders = makeFolderTree('deny-live', {
     'ws/y.txt': 'yankee\n',
     'outside/x.txt': 'x-ray\n',
@@ -481,6 +633,7 @@ test('presentation-r1 验收 4: a denied card is the only feedback: no closure l
     // The one call is a row of its own that says it did not run, and writes no closure under it.
     const row = page.getByTestId('tool-row')
     await expect(row.getByTestId('tool-row-line')).toHaveText(COPY.en.notRun(outside))
+    await expectNoPrefixGap(row.getByTestId('tool-row-line'), 'Not run: ', 'Read')
     await expect(row.getByTestId('tool-row-closure')).toHaveCount(0)
     await expect(await answeredLine(row)).toHaveText('Denied · this round stops here')
   } finally {
@@ -555,7 +708,7 @@ test('presentation-r1 验收 5: a tightened re-judgement shows the same one-line
   }
 })
 
-test('stream-progress 验收 23: ⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which denies (§最小审批卡, H3)', async () => {
+test('approval-card-look 验收 10、11 · stream-progress 验收 23: ⏎ on 「允许」 allows; on 「拒绝」 it presses that button, which denies (§最小审批卡, H3)', async () => {
   const folders = makeFolderTree('enter-keys', {
     'ws/a.txt': 'alpha\n',
     'outside/x.txt': 'x-ray\n',
@@ -751,7 +904,7 @@ test('an allow the re-judgement tightens leaves no collapsed 「已允许」 lin
 // all not the focus on its 「允许」, where the next ⏎ would allow a card the user has not read.
 // Answered, the focus is in the message box, where ⏎ with nothing typed sends nothing (stream-progress
 // 验收 28).
-test('a stale answer’s new card in the same place starts afresh: the old 「允许」’s focus does not carry over (§最小审批卡「数据」, stream-progress 验收 28)', async () => {
+test('approval-card-look 验收 11 · a stale answer’s new card in the same place starts afresh: the old 「允许」’s focus does not carry over (§最小审批卡「数据」, stream-progress 验收 28)', async () => {
   const folders = makeFolderTree('stale-card', {
     'ws/a.txt': 'alpha\n',
     'outside/x.txt': 'x-ray\n',

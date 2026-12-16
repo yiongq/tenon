@@ -1,3 +1,4 @@
+import { expectChangeArrow } from './helpers/approval-look.js'
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
@@ -292,12 +293,13 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       // A write card, its change open: the toggle, the two labels and the replace_all note.
       await send(page, 'edit a')
       await expect(card).toHaveCount(1)
+      await expectChangeArrow(card, locale, false)
       await card.getByTestId('approval-change-toggle').click()
+      await expectChangeArrow(card, locale, true)
       await expect(card.getByTestId('approval-change-label')).toHaveCount(2)
       await expectSingleLineUnclipped(card.getByTestId('approval-change-label'), 2)
       for (const part of [
         'approval-title',
-        'approval-change-toggle',
         'approval-change-note',
         'approval-undo',
         'approval-deny',

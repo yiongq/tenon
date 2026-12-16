@@ -1,3 +1,4 @@
+import { expectChangeArrow } from './helpers/approval-look.js'
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { chatEventSchema } from '@tenon-app/contracts'
 import type { ChatEvent, RunEndReasonContract, ToolOutcomeViewContract } from '@tenon-app/contracts'
@@ -181,10 +182,10 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await send(page, 'edit')
       await fitCard(page)
       await fitEach(page.getByTestId('approval-undo'))
-      await fitEach(page.getByTestId('approval-change-toggle'))
+      await expectChangeArrow(page.getByTestId('approval-card'), locale, false)
       await page.getByTestId('approval-change-toggle').click()
       await expect(page.getByTestId('approval-input')).toBeVisible()
-      await fitEach(page.getByTestId('approval-change-toggle'))
+      await expectChangeArrow(page.getByTestId('approval-card'), locale, true)
       await fitEach(page.getByTestId('approval-change-label'), false, 2)
       await fitEach(page.getByTestId('approval-change-note'))
       await fitEach(page.getByTestId('approval-change-text'), true, 2)

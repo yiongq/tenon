@@ -260,6 +260,19 @@
   --t-menu-danger-pressed: color-mix(in srgb, var(--t-fill-danger) 28%, transparent);
 }
 
+/* ApprovalCard/preview.html: the card uses the approved shadow in each theme. */
+.approval-card-scroll {
+  --t-shadow-xs: 0 1px 2px 0 var(--t-alpha-1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .approval-card-scroll {
+    --t-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.28);
+  }
+}
+[data-theme='dark'] .approval-card-scroll {
+  --t-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.28);
+}
+
 /* reply-parts D1：只在助手正文替换共享字号。界面语言决定行高，和段落内容无关。 */
 .reply-prose {
   --t-size-body: 15px;
