@@ -11,7 +11,8 @@ import type {
   ProviderSelection,
   ProviderWriteErrorCode,
 } from '@tenon-app/contracts'
-import { useEffect, useId, useState } from 'react'
+import { ChevronRightIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, JSX, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -20,7 +21,6 @@ import {
   DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -34,7 +34,7 @@ import {
 import type { ProviderModelDraft } from '@/lib/provider-model-selection'
 import { PROVIDER_WRITE_ERROR_KEY, REFUSAL_KEY } from '@/lib/provider-copy'
 import { CustomVendorSection } from './CustomVendorSection'
-import { Chooser, Field } from './fields'
+import { Chooser, SettingField, groupTitle, settingButton, settingInput } from './fields'
 import { PaneFrame } from './PaneFrame'
 
 /**
@@ -46,7 +46,7 @@ import { PaneFrame } from './PaneFrame'
  * two locale catalogues; this file does not change, and a unit test walking the registry keeps
  * those catalogue entries honest.
  *
- * What a secret field shows is whether one is STORED, never the value: `provider.list` has no
+ * What a secret field shows is whether one is CONFIGURED, never the value: `provider.list` has no
  * field a value could arrive in. A secret input therefore starts empty even when configured, and
  * only a field the user actually edited is sent — so saving the form does not silently rewrite a
  * key that was left alone. Clearing one deliberately is what deletes it, and the field says so
@@ -122,6 +122,7 @@ export function ProviderSettings(props: ProviderSettingsProps): JSX.Element {
    */
   const fromData = (key: string): string => t(key as never)
   const fieldId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
   const [entries, setEntries] = useState<readonly ProviderEntryContract[] | null>(null)
   const [settings, setSettings] = useState<Readonly<Record<string, Record<string, string>>>>({})
   const [saved, setSaved] = useState<ProviderSelection | null>(null)
@@ -179,6 +180,8 @@ export function ProviderSettings(props: ProviderSettingsProps): JSX.Element {
   const chooseProvider = (next: ProviderEntryContract): void => {
     setError(null)
     setDraft(newDraft(next, settings, saved))
+    // The switch row disappears. Return keyboard users to the beginning of the new form.
+    heading.current?.focus()
   }
 
   const edit = (name: string, value: string): void => {
@@ -195,7 +198,7 @@ export function ProviderSettings(props: ProviderSettingsProps): JSX.Element {
   }
 
   const save = async (): Promise<void> => {
-    if (draft === null || entry === null) return
+    if (draft === null || entry === null || saving || sectionBusy) return
     const selection = modelSelectionRequest(entry, draft)
     // A definition that ships no model cannot be selected without a typed id (`provider.select`
     // requires one), so a save that would write nothing says why instead of closing as if it took.
@@ -251,7 +254,7 @@ export function ProviderSettings(props: ProviderSettingsProps): JSX.Element {
   const header = (
     <DialogHeader>
       <DialogTitle>{t('settings.providers.title')}</DialogTitle>
-      <DialogDescription>{t('settings.providers.description')}</DialogDescription>
+      <DialogDescription>{t('settings.providers.intro')}</DialogDescription>
     </DialogHeader>
   )
   const footer = (
@@ -267,12 +270,13 @@ export function ProviderSettings(props: ProviderSettingsProps): JSX.Element {
         </p>
       )}
 
-      <DialogFooter className="m-0 rounded-none">
+      <div data-testid="provider-actions" className="flex shrink-0 justify-end gap-2 px-5 py-4">
         <DialogClose
           render={
             <Button
               variant="outline"
               data-testid="provider-cancel"
+              className={settingButton + ' text-ui'}
               disabled={saving || sectionBusy}
             />
           }
@@ -283,42 +287,32 @@ export function ProviderSettings(props: ProviderSettingsProps): JSX.Element {
           type="submit"
           form={`${fieldId}-form`}
           data-testid="provider-save"
-          disabled={saving || draft === null}
+          className={settingButton + ' text-ui'}
+          disabled={saving || sectionBusy || draft === null}
         >
           {t(saving ? 'settings.providers.saving' : 'settings.providers.save')}
         </Button>
-      </DialogFooter>
+      </div>
     </>
   )
   const body = (
-    <>
+    <div className="min-w-0 shrink-0 pt-4 font-sans">
       {entries === null || entry === null || draft === null ? (
         <p className="font-sans text-ui-sm text-text-muted" data-testid="provider-loading">
           {t('settings.providers.loading')}
         </p>
       ) : (
-        <form
-          id={`${fieldId}-form`}
-          className="flex flex-col gap-4"
-          aria-busy={saving}
-          onSubmit={onSubmit}
-        >
-          <Field label={t('settings.providers.provider')} htmlFor={`${fieldId}-provider`}>
-            <Chooser
-              id={`${fieldId}-provider`}
-              testId="provider-select"
-              value={entry.id}
-              options={entries.map((candidate) => ({
-                value: candidate.id,
-                label: fromData(candidate.nameKey),
-              }))}
-              onChange={(id) => {
-                const next = entries.find((candidate) => candidate.id === id)
-                if (next !== undefined) chooseProvider(next)
-              }}
-            />
-          </Field>
-
+        <form id={`${fieldId}-form`} className="min-w-0" aria-busy={saving} onSubmit={onSubmit}>
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            aria-live="polite"
+            className={groupTitle}
+            data-testid="provider-current"
+            data-provider={entry.id}
+          >
+            {fromData(entry.nameKey)}
+          </h3>
           {entry.refused === undefined ? null : (
             <div
               data-testid="provider-refused"
@@ -340,92 +334,131 @@ export function ProviderSettings(props: ProviderSettingsProps): JSX.Element {
             </div>
           )}
 
-          {orderedKeys(entry.configKeys).map((key) => (
-            <Field key={key.name} label={fromData(key.labelKey)} htmlFor={`${fieldId}-${key.name}`}>
-              <Input
-                id={`${fieldId}-${key.name}`}
-                data-testid={`provider-config-${key.name}`}
-                type={key.secret ? 'password' : 'text'}
-                autoComplete="off"
-                spellCheck={false}
-                required={key.required && !key.secret}
-                aria-invalid={error?.configKey === key.name}
-                {...(key.secret ? { 'aria-describedby': `${fieldId}-${key.name}-status` } : {})}
-                value={draft.values[key.name] ?? ''}
-                onChange={(event) => edit(key.name, event.target.value)}
-              />
-              {key.secret ? (
-                <span
-                  id={`${fieldId}-${key.name}-status`}
-                  data-testid={`provider-status-${key.name}`}
-                  className={
-                    clearing(key, draft)
-                      ? 'font-sans text-micro text-text-danger'
-                      : 'font-sans text-micro text-text-muted'
+          <fieldset disabled={saving} className="min-w-0 divide-y divide-border-subtle">
+            {orderedKeys(entry.configKeys).map((key) => {
+              const id = `${fieldId}-${key.name}`
+              return (
+                <SettingField
+                  key={key.name}
+                  label={fromData(key.labelKey)}
+                  htmlFor={id}
+                  hint={
+                    key.secret && (
+                      <>
+                        <span className="block">{t('settings.providers.secretHint')}</span>
+                        <span
+                          aria-live="polite"
+                          data-testid={`provider-status-${key.name}`}
+                          className={clearing(key, draft) ? 'text-text-danger' : undefined}
+                        >
+                          {t(secretStatusKey(key, draft))}
+                        </span>
+                      </>
+                    )
                   }
                 >
-                  {t(secretStatusKey(key, draft))}
-                </span>
-              ) : null}
-            </Field>
-          ))}
-
-          {entry.models.length === 0 ? null : (
-            <Field label={t('settings.providers.model')} htmlFor={`${fieldId}-model`}>
-              <Chooser
-                id={`${fieldId}-model`}
-                testId="model-select"
-                value={draft.modelId}
-                // The names the model menu and its chip use (「Opus 5.5」); the raw id, which the
-                // field below takes by hand, is the tooltip. A model without a name shows its id.
-                options={[
-                  ...pointerRows(entry).map((model) => ({
-                    value: pointerValue(entry, model.family),
-                    label: t('settings.providers.latest', {
-                      family: fromData(model.familyNameKey),
-                      model: model.nameKey === undefined ? model.id : fromData(model.nameKey),
-                    }),
-                    title: model.id,
-                  })),
-                  ...entry.models.map((model) =>
-                    model.nameKey === undefined
-                      ? { value: model.id, label: model.id }
-                      : { value: model.id, label: fromData(model.nameKey), title: model.id },
-                  ),
-                ]}
-                onChange={(modelId) =>
-                  setDraft((current) =>
-                    current === null
-                      ? current
-                      : { ...current, modelId, customModel: '', modelEdited: true },
-                  )
-                }
-              />
-            </Field>
-          )}
-          <Field label={t('settings.providers.customModel')} htmlFor={`${fieldId}-custom-model`}>
-            <Input
-              id={`${fieldId}-custom-model`}
-              data-testid="model-custom"
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby={`${fieldId}-custom-model-hint`}
-              value={draft.customModel}
-              onChange={(event) => {
-                const customModel = event.target.value
-                setError(null)
-                setDraft((current) =>
-                  current === null ? current : { ...current, customModel, modelEdited: true },
-                )
-              }}
-            />
-            <span
-              id={`${fieldId}-custom-model-hint`}
-              className="font-sans text-micro text-text-muted"
+                  <Input
+                    id={id}
+                    className={settingInput}
+                    data-testid={`provider-config-${key.name}`}
+                    type={key.secret ? 'password' : 'text'}
+                    placeholder={
+                      key.secret && key.configured && !draft.edited.includes(key.name)
+                        ? '•'.repeat(16)
+                        : undefined
+                    }
+                    autoComplete="off"
+                    spellCheck={false}
+                    required={key.required && !key.secret}
+                    aria-invalid={error?.configKey === key.name}
+                    aria-describedby={key.secret ? id + '-hint' : undefined}
+                    value={draft.values[key.name] ?? ''}
+                    onChange={(event) => edit(key.name, event.target.value)}
+                  />
+                </SettingField>
+              )
+            })}
+            {entry.models.length === 0 ? null : (
+              <SettingField label={t('settings.providers.model')} htmlFor={`${fieldId}-model`}>
+                <Chooser
+                  id={`${fieldId}-model`}
+                  row
+                  testId="model-select"
+                  value={draft.modelId}
+                  // The names the model menu and its chip use (「Opus 5.5」); the raw id, which the
+                  // field below takes by hand, is the tooltip. A model without a name shows its id.
+                  options={[
+                    ...pointerRows(entry).map((model) => ({
+                      value: pointerValue(entry, model.family),
+                      label: t('settings.providers.latest', {
+                        family: fromData(model.familyNameKey),
+                        model: model.nameKey === undefined ? model.id : fromData(model.nameKey),
+                      }),
+                      title: model.id,
+                    })),
+                    ...entry.models.map((model) =>
+                      model.nameKey === undefined
+                        ? { value: model.id, label: model.id }
+                        : { value: model.id, label: fromData(model.nameKey), title: model.id },
+                    ),
+                  ]}
+                  onChange={(modelId) =>
+                    setDraft((current) =>
+                      current === null
+                        ? current
+                        : { ...current, modelId, customModel: '', modelEdited: true },
+                    )
+                  }
+                />
+              </SettingField>
+            )}
+            <SettingField
+              label={t('settings.providers.customModel')}
+              htmlFor={`${fieldId}-custom-model`}
+              hint={t('settings.providers.customModelHint')}
             >
-              {t('settings.providers.customModelHint')}
-            </span>
-          </Field>
+              <Input
+                id={`${fieldId}-custom-model`}
+                className={settingInput}
+                data-testid="model-custom"
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby={`${fieldId}-custom-model-hint`}
+                value={draft.customModel}
+                onChange={(event) => {
+                  const customModel = event.target.value
+                  setError(null)
+                  setDraft((current) =>
+                    current === null ? current : { ...current, customModel, modelEdited: true },
+                  )
+                }}
+              />
+            </SettingField>
+          </fieldset>
+          <section
+            className="mt-6"
+            aria-labelledby={fieldId + '-others'}
+            data-testid="provider-others"
+          >
+            <h3 id={fieldId + '-others'} className={groupTitle}>
+              {t('settings.providers.others')}
+            </h3>
+            {entries
+              .filter((candidate) => candidate.id !== entry.id)
+              .map((candidate) => (
+                <button
+                  key={candidate.id}
+                  type="button"
+                  disabled={saving}
+                  data-testid={`provider-switch-${candidate.id}`}
+                  className="flex min-h-11 w-full items-center justify-between rounded-[8px] text-left text-ui hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-surface-2 disabled:opacity-45"
+                  onClick={() => chooseProvider(candidate)}
+                >
+                  {fromData(candidate.nameKey)}
+                  <ChevronRightIcon aria-hidden className="size-3.5 text-text-muted" />
+                </button>
+              ))}
+          </section>
         </form>
       )}
       {entries === null ? null : (
@@ -436,7 +469,7 @@ export function ProviderSettings(props: ProviderSettingsProps): JSX.Element {
           onBusyChange={setSectionBusy}
         />
       )}
-    </>
+    </div>
   )
   const content = (
     <PaneFrame header={header} footer={footer}>
@@ -481,15 +514,15 @@ function orderedKeys(
   return keys.toSorted((a, b) => Number(b.primary) - Number(a.primary))
 }
 
-/** A stored key the user has emptied: saving deletes it, so the field has to say so first. */
+/** A host mismatch can hide a saved key. Only the edit and its trimmed value decide deletion. */
 function clearing(key: ProviderConfigKeyContract, draft: Draft): boolean {
-  return key.configured && draft.edited.includes(key.name) && (draft.values[key.name] ?? '') === ''
+  return draft.edited.includes(key.name) && (draft.values[key.name] ?? '').trim() === ''
 }
 
 const SECRET_STATUS = {
-  clearing: 'settings.providers.willRemove',
-  stored: 'settings.providers.stored',
-  none: 'settings.providers.notStored',
+  clearing: 'settings.providers.removeLocal',
+  stored: 'settings.providers.configured',
+  none: 'settings.providers.notConfigured',
 } as const
 
 function secretStatusKey(

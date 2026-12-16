@@ -137,8 +137,8 @@ test('error-logs 走查: a wrong key, one message from the composer, then a norm
     await page.getByTestId('account-providers').click()
     const card = page.getByTestId('provider-settings')
     await expect(card).toBeVisible()
-    await page.getByTestId('provider-select').selectOption('zhipu')
-    await expect(page.getByTestId('provider-status-apiKey')).toHaveText('No key stored yet.')
+    await page.getByTestId('provider-switch-zhipu').click()
+    await expect(page.getByTestId('provider-status-apiKey')).toHaveText('Not configured.')
     await page.getByTestId('provider-config-apiKey').fill(KEY)
     await page.getByTestId('model-select').selectOption(MODEL)
     await page.getByTestId('provider-save').click()
@@ -147,7 +147,7 @@ test('error-logs 走查: a wrong key, one message from the composer, then a norm
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
     await expect(page.getByTestId('provider-status-apiKey')).toHaveText(
-      'A key is stored. Type a new one to replace it.',
+      'Configured. Type a new key to replace it.',
     )
     await r.shot(page, '存 key 之后的设置界面：写着已存了一把 key，输入框是空的')
     await closeSettings(page)

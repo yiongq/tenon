@@ -435,10 +435,10 @@ test('dialogs-turn-end 验收 5、9: the settings dialog keeps one size across i
     await page.getByTestId('account-providers').click()
     const card = page.getByTestId('provider-settings')
     await expect(card).toBeVisible()
-    await expect(page.getByTestId('provider-select')).toBeVisible()
+    await expect(page.getByTestId('provider-config-apiKey')).toBeVisible()
     // Focus rests on the dialog, not on its first field: no focus ring before anything is touched.
     await expect(card).toBeFocused()
-    await expect(page.getByTestId('provider-select')).not.toBeFocused()
+    await expect(page.getByTestId('provider-config-apiKey')).not.toBeFocused()
 
     const size = async () => {
       const box = await card.boundingBox()
