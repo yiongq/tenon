@@ -603,11 +603,11 @@ html[data-lang='zh'] {
   }
   &:hover,
   &[data-menu-open] {
-    background-color: var(--t-alpha-2);
+    background-color: var(--t-shell-row-hover);
   }
   &:active,
   &[aria-current] {
-    background-color: var(--t-alpha-3);
+    background-color: var(--t-shell-row-selected);
   }
 }
 

@@ -106,8 +106,6 @@ const semantic = (hue: number, lightness: number): Rgb => hsl(hue, SAT, lightnes
 
 const LIGHT: Record<string, Rgb> = {
   'shell-bg': N(4),
-  'shell-row-hover': N(16),
-  'shell-row-selected': N(20),
   'surface-0': bg,
   'surface-1': L(40),
   'surface-2': N(4),
@@ -141,8 +139,6 @@ const LIGHT: Record<string, Rgb> = {
 
 const DARK: Record<string, Rgb> = {
   'shell-bg': D(4),
-  'shell-row-hover': D(0),
-  'shell-row-selected': D(8),
   'surface-0': text,
   'surface-1': D(8),
   'surface-2': D(4),
@@ -208,6 +204,13 @@ describe('tokens.css against the seeds and rules in tokens.md', () => {
       for (const [key, expected] of Object.entries(ALPHA_DARK)) {
         expect(tokens.get(`--t-${key}`), `dark ${key}`).toBe(expected)
       }
+    }
+  })
+
+  it('复现：shell-chrome 验收 6、14 · shell rows reference both alpha levels in every theme', () => {
+    for (const tokens of [light, darkMedia, dark]) {
+      expect(tokens.get('--t-shell-row-hover')).toBe('var(--t-alpha-2)')
+      expect(tokens.get('--t-shell-row-selected')).toBe('var(--t-alpha-3)')
     }
   })
 

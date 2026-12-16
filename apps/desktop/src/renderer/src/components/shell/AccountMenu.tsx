@@ -52,7 +52,7 @@ export function AccountMenu({ locale, onLocaleChange }: AccountMenuProps): JSX.E
               size="sm"
               data-testid="account-row"
               aria-label={t('account.menu')}
-              className="w-full justify-start gap-2 px-2 font-sans text-ui rounded-[8px] text-text-secondary hover:bg-alpha-2 dark:hover:bg-alpha-2 active:bg-alpha-3 focus-visible:ring-2"
+              className="w-full justify-start gap-2 px-2 font-sans text-ui rounded-[8px] text-text-secondary hover:bg-shell-row-hover dark:hover:bg-shell-row-hover aria-expanded:bg-shell-row-hover active:bg-shell-row-selected! focus-visible:ring-2"
             />
           }
         >

@@ -82,3 +82,22 @@
 本地 `pnpm exec oxfmt --write`、`python3 .sdd/spec-check.py --run build`、`pnpm lint`、`pnpm exec tsc -b --force` 通过。`python3 .sdd/spec-check.py --local-heavy -- pnpm exec vitest run <相关文件> --maxWorkers=2` 通过 51 个文件、902 条用例。沙箱不能写默认队列锁，重命令在同一共享锁上以只读打开并独占排队，项目入口使用临时主目录。未运行历史突变或 Electron。普通 `python3 .sdd/spec-check.py` 被 reply-parts、shell-chrome、window-history 的评审记录和评审后改动阻断，需由协调者核对实际提交与评审。PR 和 CI 未核实。
 
 独立只读复核（新上下文，未提交差异）后补了跨会话返回、迟到名称闪现、菜单退出动效、危险项交互、步骤及卡片位置检查。复核仍有一项 major，交协调者处理验收 9。已有文件夹时切换审批模式会经 `SessionStore.setApprovalMode` 调用 `refreshFacts`，挂起或失败不更新共享 facts，顶栏可能沿用旧名。任务分工限制跨路修改，未动 `runtime/session-store.ts`。需独立读取状态及同会话挂起、失败和恢复测试。未加请求，未清空其他功能依赖的数据。此轮不替代提交后的正式评审。
+
+## owner 决定 · 2026-12-16 · 侧栏行悬停与选中色
+
+- 原话（对话）：「改用原型两档」。回答的是协调者「侧栏的悬停色和选中色改用原型的 alpha-2、alpha-3 吗？」；起因是新侧栏底色下暗色旧值对比约 1.10、1.12。
+- 设计系统已改：`t-shell-row-hover` = `t-alpha-2`，`t-shell-row-selected` = `t-alpha-3`（亮暗同），在线版 1797380016-d67c，导出随本 PR 提交。
+
+## 实施 · 2026-12-16 · 侧栏行两档
+
+按 owner 决定把亮色、跟随系统暗色、显式暗色的行悬停和选中分别指向 `t-alpha-2`、`t-alpha-3`。同步 [令牌表](../../ux/tokens.md) 的壳底与派生规则。导航行、会话行和本机配置入口共用行令牌。菜单打开保持悬停色，当前或按下优先。未改设计系统导出、规格或其他路文件。
+
+验收 1、6、14 · 侧栏到行的中间容器透明。构建产物按 8 位透明度复算，悬停、选中与壳底的对比度亮色约 1.17、1.39，暗色约 1.35、1.74。令牌表未规定行底与壳底的最低比值。侧栏主次文字在两档上均达到 4.5∶1。验收 3、6、14 相关的 `apps/desktop/e2e/shell-chrome.spec.ts` 的 fixed edges 增查行的首个有底色祖先及账号入口悬停、按下、菜单保持色，真窗待 CI。
+
+测试改动：apps/desktop/test/tokens-skin.test.ts · writes every light colour、writes every dark colour 及 shell-chrome 验收 6、14 · 两个行状态按批准的引用逐块核对，保留 alpha 数值重算和两份暗色块逐键一致。新用例在改动前因旧实色失败，改后通过。
+
+独立预审（未提交增量）在隔离副本把亮色悬停换成等值实写、把系统暗色选中换成悬停档，两次均触发测试失败，还原后 17 条全过。账号按下色可能被暗色悬停和展开态覆盖，已提高按下态优先级，补按住时的断言，编译结果及测试差异经原评审复核。提交级评审待协调者安排。
+
+本地格式化、构建、lint、强制类型检查通过。排队运行 tokens-skin、theme-css、shell-chrome、session-basics-sidebar、session-basics-menu、session-basics-page、session-basics-select、renderer-row-click-focus，8 个文件 103 条通过。沙箱不能写默认队列锁，按上轮做法只读打开同一把锁独占排队，项目入口用临时主目录。未启动 Electron，验收 15 留统一走查。普通规格检查仍受评审记录门禁阻断。
+
+验收 10 · 菜单项用独立浮层底，不引用侧栏行令牌。全部会话页行与页签在内容底上，选中行悬停时仍切到悬停档，亮色多选行时间文字对比度约 4.24∶1，交会话页路核对。验收 9 同会话刷新等 #167。

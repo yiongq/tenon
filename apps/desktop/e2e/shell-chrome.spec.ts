@@ -98,6 +98,20 @@ test('shell-chrome 验收 1、2、6、7、14 · fixed edges, row states and them
       await page.emulateMedia({ colorScheme })
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
       await color(sidebar, 'surface-2')
+      await color(sidebar, 'shell-bg')
+      // Translucent row colours must reach the sidebar through the scroll and group wrappers.
+      const backdrops = await sidebar.getByTestId('session-row').evaluateAll((rows) =>
+        rows.map((row) => {
+          for (let el = row.parentElement; el; el = el.parentElement) {
+            const style = getComputedStyle(el)
+            if (style.backgroundImage !== 'none' || style.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+              return el.dataset.testid
+            }
+          }
+          return undefined
+        }),
+      )
+      expect([...new Set(backdrops)]).toEqual(['sidebar'])
       await color(current, 'alpha-3')
       await color(dot, 'fill-accent')
       await color(waiting, 'fill-warning')
@@ -112,6 +126,20 @@ test('shell-chrome 验收 1、2、6、7、14 · fixed edges, row states and them
     }
     await theme('light')
     await theme('dark')
+    const account = page.getByTestId('account-row')
+    await account.hover()
+    await color(account, 'alpha-2')
+    await page.mouse.down()
+    try {
+      await color(account, 'alpha-3')
+    } finally {
+      await page.mouse.up()
+    }
+    await expect(page.getByTestId('account-providers')).toBeVisible()
+    await page.mouse.move(0, 0)
+    await color(account, 'alpha-2')
+    await page.keyboard.press('Escape')
+    await expect(account).toBeFocused()
     await page.keyboard.press('Tab')
     await unread.focus()
     await expect(unread).toHaveCSS('outline-width', '2px')
