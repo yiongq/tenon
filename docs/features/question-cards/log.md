@@ -92,3 +92,29 @@
 在隔离副本验证 12 处新突变。去掉调用匹配、恢复底部提问、重选清空、反向取消多选、去掉其他原文空白、缺答放行、忽略跳过、去掉防重、重查失败清请求、停止按直答显示、丢长答提示、撤掉详情入口均触发对应单测失败。停止用例初次未被名称过滤命中，补上验收 11 后确认能发现。桌面交互突变未运行。
 
 未完成：`python3 .sdd/spec-check.py` 被评审记录拦截，跨规格已有记录未覆盖后续改动，另有总参考和索引等警告。按 `--base HEAD` 查看本次差异，唯一阻断是未新增绑定提交的正式评审。按任务约定不提交、不推送，预审不代签。Playwright 仅收集 `apps/desktop/e2e/ask.spec.ts` 和 `apps/desktop/e2e/text-fit-02-rest.spec.ts` 共 25 个用例，不在本机运行 Electron。待协调者核对提交、正式评审和 CI，验收 14 及统一现场走查待办。
+
+## 评审 · 2026-12-16 · 审过 cce9744b
+
+结论：不通过（第 1 轮，新上下文，只读，Codex）。
+
+突变：0 个（本轮未跑）
+
+发现：
+
+- [blocker] 按住回车跨过发送失败和恢复会重复投递 · 证据：`AskWidget` 的发送按钮保留焦点，再次收到自动重复的回车会触发点击，违反验收 9、10 · 已修 a5da224d
+- [major] 较早的重查返回后提前允许再次发送 · 证据：`SessionStore.answerQuestion` 在广播引发的新重查仍在等待时解除提交锁，`approval.respond` 由 1 次增至 2 次，违反验收 10 · 已修 a5da224d
+- [major] 亮色空勾选框和「其他」输入框边界对比度不足 · 证据：`Choices` 的默认边框对比度约 1.58:1 和 1.52:1，低于设计系统「颜色」要求的 3:1 · 已修 a5da224d
+- [blocker] 两处改动的用例名缺本规格验收号 · 证据：`e2e/ask.spec.ts` 的等待横幅和 `test/renderer-composer-card.test.ts` 的连接提示用例未满足 standard 命名规则 · 已修 a5da224d
+
+## 实施 · 2026-12-16 · 评审第 1 轮修复
+
+PR #167，基于 `cce9744b`。先补复现，再改实现。
+
+- 验收 9、10。新增 `apps/desktop/e2e/ask.spec.ts` 的按住回车用例。以 React 服务端渲染取得发送按钮回调，模拟一次按下及恢复后的自动重复，修复前断言期望 1 次、实际 2 次。`AskWidget` 在「全部发送」与「重试」阻止重复回车的默认行为，修复后只有 1 次，重新按键才增至 2 次。
+- 验收 9、10。`apps/desktop/test/session-store.test.ts` 用真实 Store 与模拟 IPC 挂起重查 A，广播触发 B，让 A 失败后在 B 返回前再提交。修复前实际投递 2 次。`SessionStore.answerQuestion` 与 `ToolRow` 中的提问卡只在查询就绪后允许发送，沿用 `refreshPending` 已有的查询顺序判断。修复后 B 确认原请求前后均为 1 次，主动再发才变 2 次。未改 #164 的 `SessionStore.open`。
+- 验收 5、6、13。`Choices` 使用 `t-border-control` 与 `t-border-control-hover`。应用全局样式尚未提供这两枚令牌，卡片内用同主题同值令牌回退。检查编译出的 Tailwind 样式并按令牌计算，空框和输入框常态对比度亮色为 3.63:1、3.50:1，暗色为 4.18:1、5.17:1。新增 `apps/desktop/e2e/ask.spec.ts` 的亮暗常态及悬停边框断言，要求至少 3:1。
+- 验收 1、2、8、9。等待横幅和连接提示用例补本规格验收号，原标记保留。按 PR 差异核对 8 个测试文件，涉及的 35 个用例定义均有本规格验收号，未削弱已有断言。
+
+本地检查：`pnpm exec oxfmt --write`、`pnpm lint`、`pnpm exec tsc -b --force`、`git diff --check` 通过。Vitest 经共享锁与 `--local-heavy` 串行运行，沿用上次 9 个测试文件并加 `tokens-skin.test.ts`，共 10 文件 264 项通过，`--maxWorkers=2`。Playwright 仅收集 `ask.spec.ts` 和 `text-fit-02-rest.spec.ts`，共 27 项。沙箱拦截无界面 Chromium 启动，未运行本机 Electron，真实键盘与主题交互交 CI 验证。
+
+交接检查：`python3 .sdd/spec-check.py --handoff` 通过。`python3 .sdd/spec-check.py` 仍有跨规格评审记录阻断。限定 `--base HEAD` 的 11 项阻断均为本次评审记录，涉及第 1 轮结论不通过、四项处置尚无修复提交号、六个实现与测试文件待复审。按任务保留「已修 a5da224d」，未提交、未推送。待协调者补实际提交号并复审。
