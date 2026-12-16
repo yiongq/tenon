@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：2026-12-16 · ready。评审与单点核对已全部通过（最后一条「审过 2073b27c」），spec-check 0 拦。owner 暂停，8b4588db 的全量 CI 在跑、结果未核实。
-需要你：无。恢复后先看 PR #157 的 CI（含 mutants，用它回填第 4 步的突变编号）；绿了走第 5 步（逐条对照验收）、第 6 步（现场走查要先问 owner），再第 7 步。
+当前：2026-12-16 · ready。PR #157 的 `ccd479f8` 已通过 CI 和 `ci-ok`，第 5 步已逐项核对测试断言与 CI 报告。第 4 步的新突变与 StrykerJS 报告已实跑，独立核对已登记 5 个 Vitest 变体，待对应提交的 CI 重放。
+需要你：无。第 4 步完成后进入第 6 步，现场走查仍须另获 owner 授权。
 
 ## 步骤
 
@@ -11,7 +11,7 @@
 - [x] 2. 整理增补、授权与实施记录，给原用例补验收号，同步 02 页头、总览、阶段表与索引。
 - [x] 3. 协调者安排独立挑刺，核对首发与点选的先后顺序、数据去向和测试能否检出回归。处理发现后另做可测性试译，再请 owner 点名批准 ready。
 - [ ] 4. 跑相关单测和菜单端到端测试。三轮评审已用完，协调者仅对修复提交做单点核对，登记结论并回填突变编号。仅对改动文件跑 StrykerJS 报告。
-- [ ] 5. 对照验收逐条核对，含补确认菜单、另开空会话和专用目录回归。
+- [x] 5. 对照验收逐条核对，含补确认菜单、另开空会话和专用目录回归。
 - [ ] 6. 清理，核对预算、测试报告和门禁，准备现场走查。
 - [ ] 7. owner 验收 → 改 Status
 
@@ -19,9 +19,9 @@
 
 | 验收号 | 层 | 测试用例名 | 门禁命令 | 平台 | 突变 |
 |---|---|---|---|---|---|
-| 1 | 集成 | 复现：本机首发预建中切到公网，下一轮未经确认携带首轮原文（02-agent-loop 验收 34、model-switch-confirm 验收 1） | test | macOS、Linux | — |
-| 2 | 集成 | 02 验收 34、model-switch-confirm 验收 2: private history requires confirmation of the exact public host, once | test | macOS、Linux | — |
-| 2 | 集成 | 复现：model-switch-confirm 验收 2 确认 A 后同一厂商改址 B，旧确认仍能换模型和发送历史 | test | macOS、Linux | — |
+| 1 | 集成 | 复现：本机首发预建中切到公网，下一轮未经确认携带首轮原文（02-agent-loop 验收 34、model-switch-confirm 验收 1） | test | macOS、Linux | M1（本机） |
+| 2 | 集成 | 02 验收 34、model-switch-confirm 验收 2: private history requires confirmation of the exact public host, once | test | macOS、Linux | M2 |
+| 2 | 集成 | 复现：model-switch-confirm 验收 2 确认 A 后同一厂商改址 B，旧确认仍能换模型和发送历史 | test | macOS、Linux | M2、适配 M4（本机） |
 | 2 | 集成 | 复现：model-switch-confirm 验收 2 默认模型装配期间改址，次轮把本机历史发往 B | test | macOS、Linux | — |
 | 2 | 集成 | 复现：model-switch-confirm 验收 2 放出待发消息时%s期间改址，确认 A 却发往 B（取队列、装配） | test | macOS、Linux | — |
 | 1、2 | 端到端 | model-switch-confirm 验收 1、2: needs-confirm reopens the menu, rechecks a moved host and allows cancelling and choosing again | test:e2e | macOS、Linux | — |
@@ -46,22 +46,24 @@
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 恢复后发送被拦，确认先续跑再按序插入新消息 | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务审批单独确认，根确认不可借用也不被消耗（%s） | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 子会话获准后父会话另问，确认后只交接一次 | test | macOS、Linux | — |
-| 2 | 单元 | 复现：model-switch-confirm 验收 2 待发确认标明子任务和主机，只提交给该子会话 | test | macOS、Linux | — |
-| 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务待批时根会话的新消息仍由根会话确认 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 待发确认标明子任务和主机，只提交给该子会话 | test | macOS、Linux | M7 |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务待批时根会话的新消息仍由根会话确认 | test | macOS、Linux | M7 |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 根消息待发与下一次同主机审批待发区分 | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 另开会话的旧操作不得关闭新确认或跳走（%s） | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 另开会话后切换会话，旧成功回包不能跳走（%s） | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 父会话等待交接确认时新消息排队，确认先交接再按序插入 | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 撤回恢复队列的待发项后确认只清待发，零请求 | test | macOS、Linux | — |
-| 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务待批时切回根会话，重新挂载后仍确认根消息 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务待批时切回根会话，重新挂载后仍确认根消息 | test | macOS、Linux | M7 |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 切回后才收到根消息待发回包，只标记原待发（%s） | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 已有同主机待发时，根消息迟到回包不能覆盖新子任务确认（%s，%s） | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 交接期间撤回最后一条消息后仍推送并回放交接确认 | test | macOS、Linux | — |
-| 3 | 单元 | claude-5-5-models 验收 16、model-switch-confirm 验收 3: selection intent is optional, validated, and separate from the kernel choice | test | macOS、Linux | — |
+| 3 | 单元 | claude-5-5-models 验收 16、model-switch-confirm 验收 3: selection intent is optional, validated, and separate from the kernel choice | test | macOS、Linux | M3 |
+| 02 验收 32 | 单元 | 复现：移除最后一个所选目录时，专用目录上级的链接让工作区改道（02 验收 32） | test | macOS、Linux | M5 |
+| 02 验收 32 | 单元 | 02 验收 32: an existing real dedicated directory is accepted only at the expected path | test | macOS、Linux | M6 |
 
 ## 交接
 
-2026-12-16 · 分支 `test/live-defect-repro`，基于 `bc3a6329`，未提交、未推送。协调者提交后只核对第二次单点核对的两条及其改动。验收 2 核对同主机连续待发与清除重建时的回包归属、撤回最后一条消息后交接确认仍可回放，再核实该提交的 CI。保留原评审结论。
+2026-12-16 · `test/live-defect-repro` 基于 `ccd479f8`。验收证据对照 CI 运行 49722861137。原建议的 6 个变体及菜单按钮变体均有断言失败，StrykerJS 重点范围报告为 36 个检出、1 个存活。结果见 log「验收核对」「新突变验证」「StrykerJS 报告」。保留「审过 2073b27c」的独立核对记录。M2、M3、M5、M6、M7 已登记，M1 和适配 M4 因整文件测试有超时仅保留本机证据，见 log「突变登记单点核对」。协调者核对登记后提交的 CI，再进第 6 步。
 
 ## Open
 

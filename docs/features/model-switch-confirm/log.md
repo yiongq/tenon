@@ -266,3 +266,106 @@ owner 原话「批准」（2026-12-16 Claude Code 对话，答「批准在 model
 结论：通过（单点核对 spec 补的 `queue-held.handoff` 接口行和修订记录，不计轮数；新上下文，只读，Codex）。接口行与 `events.ts`、`mailbox.ts`、`run-events.ts`、`queue.ts` 的实现一致；修订记录与 owner 决定一致。
 
 突变：0 个（本轮未跑）。
+
+## 验收核对 · 2026-12-16 · PR #157
+
+- 版本为 `ccd479f8`，目标 `dev`，PR 已退出 draft。CI 运行 49722861137 的 `ci-ok` 通过，Linux Vitest 报告 7,390 条通过、0 条失败，其中包括点名本规格的用例及 02 专用目录回归共 77 条。Linux E2E 五个分片均通过。macOS 沙箱单测 384 条通过，macOS 桌面冒烟 16 条通过。菜单用例在 Linux 分片 2，以下菜单结论取自该分片逐条结果。
+- 验收 1 通过。`model-selection.test.ts` 的首发预建复现让菜单在历史端点仍为空时点选，恢复后检查 `needs-confirm`、目标主机、原会话选择和原默认、确认前目标零请求、确认后实际请求携带首轮正文。
+- 验收 2 · 切换与发送通过。`model-selection.test.ts` 的私网用例检查错主机和仅传意图的拒绝、会话与配置保持原值、正向确认和同模型改档且不发请求。移动端点用例核对直接发送、再选、待发出队、装配、改回原址、只换端口和排队中的配置变更，使用实际请求次数、主机、端口、首轮正文、队列和 Tape 断言。会话隔离、清空、重启与同主机换模型或厂商用例核对旧确认失效，重启用例另查 Tape 和配置内容。
+- 验收 2 · 提问、恢复与交接通过。`model-selection.test.ts` 的续跑用例覆盖直接回答、审批答复、重启恢复、装配中改址和换端口。`question.test.ts` 查装配期间可停止，三种长回答都在确认前无文件、无回答结果，确认后正文完整且只落盘、写答复一次。`recovery.test.ts` 查确认前零请求、队列不重入，确认后先续跑再按原序插入，撤回后只清已失效的待发。`subagent-run.test.ts` 查允许与拒绝都须独立确认、父子不借用、重启与停止失效、父会话另问并只交接一次。`run-loop.test.ts` 查撤回最后一条消息后仍推送并回放交接确认。
+- 验收 2 · 菜单及另开会话通过。`model-menu.spec.ts` 的三条规格用例都首次通过，覆盖后台补问、改址后重问、取消重选，以及迟到的改档预判和 `needs-confirm` 回包。`renderer-model-menu-race.test.ts` 查提交前和回包时的过期操作、切会话或卸载后的迟到回包、原确认页只跳转一次、改址后的子任务与主机以及根消息的确认对象。`session-store.test.ts` 查连续待发、清除重建和切回后的回包归属。另开空会话及运行中离开原会话的两个既有 E2E 用例均首次通过。
+- 验收 3 通过。`model-choice-types.test.ts` 直接校验 IPC 契约，断言省略主机兼容、非空主机保留、空串拒绝及意图取值。
+- 顺带修复 · 02 验收 32 通过。`workspace.test.ts` 的三条用例核对已有末级和上级链接、真实路径偏离时拒绝、真实目录可用。移除最后一个已选目录的用例还检查停止下探、不解析专用路径、原工作区与 Tape 保持原样。
+- 规格「不防什么」的两个已知边界仍列在第 6、7 步的现场走查和 owner 验收范围。上述证据取自该提交的自动化测试报告与断言。
+
+## 新突变验证 · 2026-12-16 · PR #157
+
+在冻结到 `ccd479f8` 的隔离副本中逐个修改并还原。未改代码时，4 个相关 Vitest 文件的 149 条用例通过。每个结果均由相关用例的实际断言支持。CI 运行 49722861137 的 `mutants` 作业因没有登记而跳过，这次使用的是本机新增突变的报告。
+
+| 原建议 | 实际变体与结果 |
+|---|---|
+| M1 · 验收 1 | `selectModelTurn` 把历史端点传为 `null`。首发预建用例收到成功而不是 `needs-confirm`，会话和默认模型的断言也失败。单独重跑这条用例，断言失败且无超时。 |
+| M2 · 验收 2 | `selectModelTurn` 只检查确认值是否存在。错主机用例收到成功，A 改址到 B 的用例测到确认前第二次请求。相关文件有 2 条断言失败。 |
+| M3 · 验收 3 | `sessionSelectModel` 取消主机的最短长度校验。原请求仍可解析，空主机用例断言失败。 |
+| M4 · 验收 2 | 原建议所在的 `confirmationHost` 已移除 `chosen` 参数和同主机比较。适配为在 `selectModelTurn` 持有显式选择时跳过核对，即重现已有选择免问。直接回答、审批答复、重启恢复、只换端口和同主机换模型等用例都在应补问时收到成功。A 改 B 的用例在拒绝与 Tape 断言失败后也出现超时。 |
+| M5 · 02 验收 32 | `dedicatedWorkspace` 遇非目录时停止循环并继续解析。移除最后一个所选目录的用例发现仍解析了专用路径。 |
+| M6 · 02 验收 32 | `dedicatedWorkspace` 只拒绝空的解析结果。现存真实目录解析到非预期路径的用例发现原本应拒绝的操作返回成功。 |
+| 菜单确认按钮 · 验收 2 | `ModelMenu` 的确认按钮省去确认主机参数。renderer 的 3 条用例均发现请求丢失显示的主机，覆盖子任务、切回根会话和根消息。该变体仅在 Vitest 核实，原 Electron E2E 取 CI 分片 2。 |
+
+以上为实施核对记录。M2、M3、M5、M6 可交独立评审核对登记。M1 和适配后的 M4 在整份相关测试中也触发超时，CI 重放会把该报告判为异常，适合作为手工验证证据。
+
+## StrykerJS 报告 · 2026-12-16 · PR #157
+
+- 在 `ccd479f8` 的隔离副本用 StrykerJS 10.1.1、Vitest 5.0.1，以并发 1 运行。选用 5 个相关测试文件，初始运行 169 条通过。
+- 扫描 4 个改动文件中的 5 处重点范围，即 `selectModelTurn` 的选择确认、`dedicatedWorkspace` 的逐级检查及实际路径、`sessionSelectModel` 的主机契约、`createRunConnector.confirmationHost` 的返回和 `ModelMenu` 的确认按钮。报告为 37 个变体中 36 个检出、1 个存活，得分 97.30%，无超时、无未覆盖项、无运行错误。用时 17 秒。已核对 JSON 汇总和源文件还原。
+- 存活项来自 `createRunConnector.confirmationHost`。把 `destination === null` 替换成常量 `false` 后，原应返回 `null` 的路径改为返回以 `null` 为主机的元组。Stryker 本次只运行相关 Vitest，元组的主机违反 `RunConnector.confirmationHost` 声明的字符串类型。报告保留为范围内存活。
+
+## 突变登记单点核对 · 2026-12-16 · PR #157
+
+独立核对 `ccd479f8` 的实际条件、测试断言和原始报告。隔离副本的 4 个测试文件基线为 149 条通过，退出码 0。逐个替换并恢复，每次只跑登记的 Vitest 文件，5 次退出码均为 1。失败用例与原报告一致，均无超时、导入或钩子错误。这 8 条用例在 CI 运行 49722861137 的 Linux 未突变报告中也全部通过。以下登记块的原文各只匹配一处。
+
+- 错主机和改址两条用例在应重问时收到成功，后者还测到多发一次请求。空主机用例测到空串能通过契约校验（M2、M3）。
+- 移除最后一个目录时，上级链接仍触发专用目录解析。真实路径偏离时，原本应拒绝的操作成功。两条用例各检出一个变体（02 验收 32，M5、M6）。
+- 确认按钮漏传主机时，子任务、切回根会话及根消息三条用例均检出请求缺少 `confirmedHost`。只登记 Vitest 变体，未运行 Electron 突变（M7）。
+
+首发预建与已有选择免问两项保留本机验证记录。完整文件报告分别含 5 条和 3 条超时，无法作为可靠的整文件重放证据，不登记（M1、适配 M4）。
+
+### 突变 M2 · model-switch-confirm 验收 2 · 门禁 test
+文件：packages/kernel/src/loop/mailbox.ts
+测试：apps/desktop/test/model-selection.test.ts
+原文：
+```ts
+host !== accepted ||
+```
+改成：
+```ts
+!accepted ||
+```
+
+### 突变 M3 · model-switch-confirm 验收 3 · 门禁 test
+文件：packages/contracts/src/ipc/session.ts
+测试：packages/contracts/test/model-choice-types.test.ts
+原文：
+```ts
+confirmedHost: z.string().min(1).optional(),
+```
+改成：
+```ts
+confirmedHost: z.string().optional(),
+```
+
+### 突变 M5 · 02 验收 32 · 门禁 test
+文件：packages/kernel/src/loop/mailbox.ts
+测试：packages/kernel/test/session/workspace.test.ts
+原文：
+```ts
+if (entry.kind !== 'dir') throw new Error('Invalid dedicated workspace path')
+```
+改成：
+```ts
+if (entry.kind !== 'dir') break
+```
+
+### 突变 M6 · 02 验收 32 · 门禁 test
+文件：packages/kernel/src/loop/mailbox.ts
+测试：packages/kernel/test/session/workspace.test.ts
+原文：
+```ts
+if (real !== dedicated) throw new Error('Invalid dedicated workspace location')
+```
+改成：
+```ts
+if (real === null) throw new Error('Invalid dedicated workspace location')
+```
+
+### 突变 M7 · model-switch-confirm 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx
+测试：apps/desktop/test/renderer-model-menu-race.test.ts
+原文：
+```ts
+choose(view.choice, view.intent, view.host, view.child)
+```
+改成：
+```ts
+choose(view.choice, view.intent, undefined, view.child)
+```
