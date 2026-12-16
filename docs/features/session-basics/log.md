@@ -1378,3 +1378,22 @@ plan 的 Open 里另有两条不是待办、是写法上的教训，不进「以
 - `session-menu.tsx` 的 useSessionMenu 保留原有回焦回调接口。只有 `ThreadTitleMenu.tsx` 的 ThreadTitleMenu 把回调结果作为布尔值交给菜单，恢复默认回焦判断。归档动作从标题菜单发出后，菜单关闭时尊重已移到输入框的焦点。用真实渲染器与内存桥在无头 Chromium 暂停再释放菜单关闭，修前 3 次 Enter 都落到标题菜单，修后 3 次都从输入框发出 `chat.send`。
 - 测试改动：`apps/desktop/e2e/session-basics-archive.spec.ts` · 验收 16 归档后继续发消息（复现） · 控制菜单收起与输入的交错，补输入框焦点和唯一发送调用，保留回复、归档状态与存储断言。
 - 构建、格式、lint、类型检查通过。相关 Vitest 11 个文件共 101 项通过。Electron e2e 待 CI。
+
+## 实施 · 2026-12-16 · 验收 28 的拼页顺序突变
+
+撤销突变 M70：#164 的 CI 运行 49731063132 检出 51 个突变，余下的 M70 找不到原文。`b52e9435` 将 `apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.loadEarlier` 中的拼页操作移至 `apps/desktop/src/renderer/src/runtime/thread-model.ts` 的 `prependRows`。M85 在新位置将较早的一页错放到已有消息之后，保留原意及 test 门禁。
+
+独立评审在 `2ebe3184` 的隔离副本核对，原片段出现 0 次，新片段仅出现 1 次。下列测试文件基线 33 项通过，仅施加 M85 后 8 项断言失败、25 项通过，未发生超时或运行异常。验收 28 的三页拼接用例在重试后首条消息应为 `msg-0050`，实际为 `msg-0250`，跨页工具调用和结果也失去相邻关系。还原后 33 项再次通过。
+
+### 突变 M85 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/thread-model.ts
+测试：apps/desktop/test/session-basics-earlier.test.ts
+原文：
+```
+const turns = [...earlier, ...model.turns]
+```
+改成：
+```
+const turns = [...model.turns, ...earlier]
+```

@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：已验收。#164 的验收 8 时序修复通过第二轮复审，验收 6 测试的单点核对通过。#165 的验收 16、25 焦点修复待 CI 和增量复审。
+当前：已验收。#164 的 M28 已在 CI 检出，拼页顺序改由 M85 覆盖。#165 的验收 16、25 焦点修复待 CI 和最终增量复审。
 需要你：无。
 
 ## 分段
@@ -68,7 +68,7 @@
 
 ## 交接
 
-2026-12-16 · #164 的读取用例已在 `a54e580c` 调整，4 文件 129 项通过，待重放 M28。#165 合流回归由 `d2b51cfb` 修复，核对归档后输入、批量删除完成和迟到答复三种焦点。两份合入后再与提问卡和窗口历史联验。
+2026-12-16 · #164 的 `5d8d7241` 保留 52 条有效突变，核对 M85 在新 CI 的结果。#165 的 `d2b51cfb` 已修复归档和批量删除回焦，等 `ae871abd` 桌面联验。两份合入后再联验提问卡和窗口历史。
 
 ## Open
 
@@ -107,7 +107,7 @@
 | 25 | 单元、e2e | session-basics 验收 25: batch delete confirms N sessions, deletes them in one request and keeps the folder<br>session-basics 验收 25: a batch delete that left some sessions keeps only those ticked<br>session-basics 验收 25: 450 ids are asked of main in three batches of at most 200<br>session-basics 验收 25: what main did not delete comes back to the list, and the box only if it is still open<br>session-basics 验收 25: the box that asks again about the ones left still reports to whoever asked, and still knows where it was opened from<br>session-basics 验收 25: 「删除」 opens the confirmation for the ticked rows and sets no mark; select mode stays until main answers<br>session-basics 验收 25: every answer to the box changes select mode: only the rows not deleted stay ticked, then none<br>session-basics 验收 25: an answer finds its box open only while it is the same box and not closed<br>session-basics 验收 25: an answer that finds the box open puts the focus on 「选择」, wherever the focus was<br>session-basics 验收 25: an answer after the user closed the box does not take the focus from where they are, unless it was lost with the bar<br>session-basics 验收 25: when some were not deleted select mode stays and the focus is not moved<br>session-basics 验收 25: a batch delete answered after the user closed its box leaves the focus where the user is | test、test:e2e | M39、M40、M46、M53、M55、M56、M65 | 任意、Linux |
 | 26 | 单元、e2e | session-basics 验收 26: unread is set when a run ends unseen and cleared on open or focus<br>session-basics 验收 26: a Run that ended behind the page is read once 「返回」 or Esc takes the user back to it | test、test:e2e | M20 | 任意、Linux |
 | 27 | 单元、e2e | session-basics 验收 27: scrolling up loads earlier pages down to the first message without a jump<br>session-basics 验收 27: a window reads the 200 rows before the oldest it shows, until the start（这一组 5 例） | test、test:e2e | M66、M67、M68、M76、M78 | 任意、Linux |
-| 28 | 单元、e2e | session-basics 验收 28: pages stitched in three reads match one read, and a failed page retries<br>session-basics 验收 28: the pages of a long conversation stitch together（这一组其余 6 例，另有 2 例带参数的写在验收 27 那一组里）<br>session-basics 验收 28: a failed read of the earlier page says so at the top and 「重试」 reads the same page again | test、test:e2e | M69、M70、M71、M72、M75、M77 | 任意、Linux |
+| 28 | 单元、e2e | session-basics 验收 28: pages stitched in three reads match one read, and a failed page retries<br>session-basics 验收 28: the pages of a long conversation stitch together（这一组其余 6 例，另有 2 例带参数的写在验收 27 那一组里）<br>session-basics 验收 28: a failed read of the earlier page says so at the top and 「重试」 reads the same page again | test、test:e2e | M69、M71、M72、M75、M77、M85 | 任意、Linux |
 | 29 | 单元、e2e | session-basics 验收 29: a message-area error during a held run keeps the sidebar, asks before reload, goes back to the list and logs one line<br>session-basics 验收 29: 「重新载入」 while the task runs asks, stops it and opens the same session again<br>session-basics 验收 29: 「重新载入」 after the task ended asks nothing and opens the same session again<br>session-basics 验收 29: an error that comes while the top bar title is being edited leaves the focus, the typed words and the name alone<br>session-basics 验收 29: the render-throw switch of the e2e cases（这一组 3 例）<br>session-basics 验收 29: the message area error view takes the keyboard only from what it replaced（这一组 4 例） | test、test:e2e | M73、M81、M82、M83、M84 | 任意、Linux |
 | 30 | 单元、e2e | session-basics 验收 30: a window-wide error warns that reload stops the task, reloads once and does not throw again<br>session-basics 验收 30: an installed build does not read the variable at all<br>session-basics 验收 30: the window error view can drag the window | test、test:e2e | M74、M79、M80 | 任意、Linux |
 | 31 | 单元 | session-basics 验收 31: new copy exists in both locales | test、lint | — | 任意 |
