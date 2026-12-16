@@ -17,7 +17,7 @@ export function UserMessage(): JSX.Element {
     <MessagePrimitive.Root
       data-testid="user-message"
       data-role="user"
-      className="group/msg flex w-full flex-col items-end"
+      className="group/msg flex w-full flex-col items-end *:mr-4"
     >
       <h3 className="sr-only">{t('thread.you')}</h3>
       <div className="max-w-[80%] rounded-md bg-role-user-bubble px-4 py-2 font-sans text-body text-text-primary">

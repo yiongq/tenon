@@ -141,10 +141,8 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
         aria-expanded={open}
         onClick={onToggle}
         className={cn(
-          'flex min-h-(--t-h-control-compact) min-w-0 items-center gap-1.5 self-start text-left font-sans text-text-muted',
-          group.state === 'done' && !open
-            ? 'reply-summary ml-5 mr-4 max-w-[min(680px,100%-9*var(--t-space-unit))] py-1 text-ui'
-            : 'max-w-full text-body',
+          'ml-5 mr-4 flex min-h-(--t-h-control-compact) min-w-0 max-w-[min(680px,100%-9*var(--t-space-unit))] items-center gap-1.5 self-start text-left font-sans text-text-muted',
+          group.state === 'done' && !open ? 'reply-summary py-1 text-ui' : 'text-body',
         )}
       >
         <GroupLine group={group} open={open} />
@@ -163,7 +161,7 @@ export function StepGroup(props: { readonly group: Group }): JSX.Element | null 
       {open ? (
         <div
           data-testid="step-group-box"
-          className="flex min-w-0 flex-col rounded-md border border-border-subtle"
+          className="mx-4 flex min-w-0 max-w-[736px] flex-col rounded-md border border-border-subtle"
         >
           {steps.map((step, index) => {
             const key = stepKey(step)

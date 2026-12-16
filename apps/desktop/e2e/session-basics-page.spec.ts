@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ElectronApplication } from '@playwright/test'
+import type { ElectronApplication, Page } from '@playwright/test'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { FIXTURE } from '../test/support/session-list-fixture.js'
@@ -78,6 +78,15 @@ function dedicatedFolder(folderOfHome: string, key: FixtureKey): string {
 async function followsHome(app: ElectronApplication, wanted: string): Promise<boolean> {
   const actual = await app.evaluate(({ app: electron }) => electron.getPath('home'))
   return actual === wanted
+}
+
+// The sidebar marks the page. The message under it identifies the actual session.
+async function expectPageOverCurrent(page: Page): Promise<void> {
+  await expect(pageOf(page)).toBeVisible()
+  await expect(page.getByTestId('sidebar-view-all')).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('[aria-current="page"]')).toHaveCount(1)
+  expect(await currentKeys(page)).toEqual([])
+  await expect(page.getByTestId('user-text').first()).toHaveText(FIXTURE.CUR.firstText)
 }
 
 test('session-basics 验收 20: the all-sessions page lists rows with times and dots, switches and returns to the open session', async () => {
@@ -184,7 +193,7 @@ test('session-basics 验收 20: the all-sessions page lists rows with times and 
   }
 })
 
-test('session-basics 验收 20: with a task running the page asks before a row of another session or 「新对话」 moves the window, and the open session’s own row only returns to it', async () => {
+test('list-and-model-menu 验收 4 · session-basics 验收 20: with a task running the page asks before a row of another session or 「新对话」 moves the window, and the open session’s own row only returns to it', async () => {
   const hold = deferred()
   fake = await startFakeAnthropic({ replies: [heldReply('还在写', hold.promise, '，写完了。')] })
   const userData = freshProfile('page-leave')
@@ -213,8 +222,10 @@ test('session-basics 验收 20: with a task running the page asks before a row o
     await expect(leave).toBeVisible()
     await leave.getByTestId('leave-stay').click()
     await expect(leave).toBeHidden()
-    expect(await currentKeys(page)).toEqual(['CUR'])
+    await expectPageOverCurrent(page)
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
+
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
 
     // The page's own 「新对话」 asks the same.
     await openAllSessions(page)
@@ -222,7 +233,7 @@ test('session-basics 验收 20: with a task running the page asks before a row o
     await expect(leave).toBeVisible()
     await leave.getByTestId('leave-stay').click()
     await expect(leave).toBeHidden()
-    expect(await currentKeys(page)).toEqual(['CUR'])
+    await expectPageOverCurrent(page)
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
     expect(await routeCalls(app, 'chat.stop')).toBe(0)
 
@@ -251,7 +262,7 @@ test('session-basics 验收 20: with a task running the page asks before a row o
   }
 })
 
-test('session-basics 验收 20: a task keeps running while the page is open', async () => {
+test('shell-chrome 验收 5 · session-basics 验收 20: a task keeps running while the page is open', async () => {
   const hold = deferred()
   fake = await startFakeAnthropic({ replies: [heldReply('还在写', hold.promise, '，写完了。')] })
   const userData = freshProfile('page-running')
@@ -262,8 +273,14 @@ test('session-basics 验收 20: a task keeps running while the page is open', as
     await send(page, '继续写。')
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
 
-    // The page goes up over the running task; the held reply is let go behind it.
+    // Search opens the same page over the running task and keeps the draft.
+    await page.getByTestId('composer-input').fill('下一个问题')
     await openAllSessions(page)
+    await expect(page.getByTestId('sessions-search')).toBeHidden()
+    await page.getByTestId('sessions-back').click()
+    await expect(pageOf(page)).toBeHidden()
+    await page.getByTestId('sidebar-search').click()
+    await expect(page.getByTestId('sessions-search')).toBeFocused()
     hold.resolve()
     await expect.poll(() => endCodes(app)).toEqual(['completed'])
     await expect(pageOf(page)).toBeVisible()
@@ -280,6 +297,7 @@ test('session-basics 验收 20: a task keeps running while the page is open', as
     await pageRow(page, 'CUR').click()
     await expect(pageOf(page)).toBeHidden()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写，写完了。')
+    await expect(page.getByTestId('composer-input')).toHaveValue('下一个问题')
     await expect(rowOf(page, 'CUR').getByTestId('session-row-unread')).toHaveCount(0)
     await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(false)
     await expect(page.getByTestId('composer-input')).toBeFocused()
@@ -628,7 +646,7 @@ test('session-basics 验收 23: search filters the current tab by title without 
   }
 })
 
-test('session-basics 验收 24: select mode checks rows, has a tri-state header and sets batch actions', async () => {
+test('list-and-model-menu 验收 5、6 · session-basics 验收 24: select mode checks rows, has a tri-state header and sets batch actions', async () => {
   const userData = freshProfile('page-select')
   const { app, page } = await launchSessions(userData)
   try {
@@ -660,7 +678,7 @@ test('session-basics 验收 24: select mode checks rows, has a tri-state header 
     await pageRow(page, 'UNR').click()
     await expect(count).toHaveText('1 项已选')
     expect(await pickedKeys(page)).toEqual(['UNR'])
-    expect(await currentKeys(page)).toEqual(['CUR'])
+    await expectPageOverCurrent(page)
     await expect(pageOf(page)).toBeVisible()
     expect(await checkState(all)).toBe('mixed')
     expect((await batchActions(page)).map((button) => button.enabled)).toEqual([
