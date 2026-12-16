@@ -86,3 +86,53 @@ owner 先前已按推荐选了卡 M3 的 A，本次原话再次覆盖这条开�
 
 - 测试改动：`apps/desktop/e2e/model-menu.spec.ts` · 验收 4「紧凑弹窗双语、键盘与取消」 · 等焦点进入模型首行和档位首行后再按 End，等入场缩放结束后仍断言宽 340px。Lima 首轮曾在 95% 入场态量到 323px。
 - 测试改动：`apps/desktop/e2e/model-menu.spec.ts` · 验收 8「待发确认优先于预判及补问」 · 待发选择沿用主进程读回的内置模型来源，精确请求断言补上 `capabilitySource: 'builtin'`。取消或完成后等旧菜单退出，再单击打开，同一页须无旧确认且可手动重选。
+
+## 评审 · 2026-12-16 · 审过 8f1374f9
+
+结论：不通过    评审：实施第 1 轮，范围 c299268f..8f1374f9。规格与设计、用量与历史外发、突变与测试三个独立视角及独立汇总均为新上下文，各用 gpt-6.3-astra high。核对机器评审包、实际差异、各视角原始报告、Linux 桌面结果和刷新探针。远端 PR、CI 和 macOS 桌面结果未核实。带证据的 blocker 交 owner，未开自动合并。
+突变：独立实跑 2 个，首跑存活 0 个。隔离副本两份 Vitest 文件基线 106 项通过，逐个突变后分别有 3 项、4 项断言失败。仅登记下方两个 test 块。桌面手跑突变 0 个，验收 1–6 的桌面突变仍缺实测，第 6 步未收口。
+
+核对结果：
+
+- Linux 桌面用例 35 项，33 过、2 败。验收 1–3 的实际选择、回退、重选和缺行通过。验收 4 中文亮暗通过，英文亮暗失败。验收 5 的两轮请求、默认设置和选择记录符合预期，失败覆盖见下。验收 6 的切换、取消和另开通过，原本无受阻消息，须与 7、8 合看。验收 7 的两次主机补问通过，真实主机集成测试在缺失及错误主机时保留受阻消息和原选择，匹配后才按最高档发送。验收 8 原 16 项通过，另加刷新探针失败。核对两份测试文件的 tamper 提醒，未削弱基线断言，无门禁改动。
+- StrykerJS 报告的两份源码与被审提交一致。4 份 Vitest 文件共 126 例，152 个突变中检出 21 个、局部存活 48 个、无覆盖 83 个。未跑 Playwright，不能据此判定全量存活。真实主机返回错误确认值会被验收 7 检出。迟到回包只查序号、忽略当前视图会被原 model-switch-confirm 验收 2 检出，仍需单独验证刷新中点击最高。（M1、M2）
+
+发现：
+
+- [blocker] 验收 8，待发消息已受阻、选择还在刷新时，最高档提醒仍可抢先提交改档并放行待发消息 · 证据：三个视角均复核。用 `apps/desktop/e2e/model-menu.spec.ts` 的 launchPublicEffort 建立本机历史并展开档位，holdRoute 暂停 `session.modelChoice`，sendIntoHold 后等刷新请求到达，点最高、「用最高」和「切换」。Linux 探针观察到提醒仍可见，同一主机实际提交 `effort: 'max', intent: 'effort'`，应由待发确认提交 `effort: null, intent: 'confirm'`。原 before-pick 用例等确认页出现才检查，遗漏这段时间。`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 ModelMenu 在刷新中同时持有新序号与旧列表，pickEffort、answerNotice 均通过 stillCurrent。规格视角按错误意图报 major，安全和突变视角按提前放行报 blocker。核对 `apps/desktop/src/main/model-routes.ts` 的 registerModelRoutes 仅按意图区分默认写入，`packages/kernel/src/loop/mailbox.ts` 的 selectModelTurn 在本例主机匹配时写入选择并调用 releaseHeld，验收 7 的真实路径也验证了同组参数能放行。故按「防谁和怎么定级」中「普通操作可使……提前放行」定 blocker。探针止于可见性断言，未实测外发，用户仍点过正确主机的「切换」 · 交 owner：按「接口」核定 #157 刷新期间的优先顺序。修复须覆盖旧入口和新增提醒，并保留取消后手动重选。新增协调状态须点名批准。保留现状会让改档确认先于待发确认生效。
+- [major] 验收 4，英文亮暗两例在窄窗第二次键盘打开时失败 · 证据：三个视角均复核 `apps/desktop/e2e/model-menu.spec.ts` 的 chooseMaxWithKeyboard。Esc 回焦后改为 800×520，亮色按 ArrowUp 后 model-more 未获焦，暗色按 ArrowRight 后未找到 model-effort-low，均超时 10 秒。按「失焦或其他违反验收」定级。产品导航和测试同步尚未区分，须保留真实按键及焦点断言，核对重开时机后复跑。
+- [major] 验收 5，模拟写失败绕过提醒后的提交路径 · 证据：`apps/desktop/e2e/model-menu.spec.ts` 的 watchSelections 在第二次提交才报错。「用最高」首次成功，随后选 high 直接提交，未走 answerNotice。两条路径共用 choose，现有断言证明普通改档失败保留原档，未证明提醒回答后失败也不重试。未发现产品自动重交的证据。规格视角报 major，突变视角报建议，定级表对这种测试缺口没有对应行，按细则 8 取高。应直接让提醒回答后的写入失败，等失败返回后核对选择、默认设置、Tape 和提交次数。
+- [建议] 验收 3 补默认非最高、已显式选最高时重选 · 证据：规格视角核对 `apps/desktop/e2e/model-menu.spec.ts` 的「已有会话」，重选发生在默认最高的 GLM，无法单独排除只看默认档的实现 · 不修：只算建议
+- [建议] 验收 4 逐键核对两套按钮正反循环，兼查进入确认页的焦点 · 证据：突变视角核对 `apps/desktop/e2e/model-menu.spec.ts` 的「紧凑弹窗双语、键盘与取消」，弹窗内有一个焦点不能排除焦点停在原处，保持组合只走 Tab 再 Shift+Tab。验收 6、7 未直接检查确认页焦点 · 不修：只算建议
+- [建议] 常规动效下核对关闭和遮罩，主机确认接管时仍须避免叠层 · 证据：规格视角核对 `apps/desktop/src/renderer/src/components/composer/MaxEffortNotice.tsx` 的 MaxEffortNotice，关闭时立即隐藏内容，沿用 `apps/desktop/src/renderer/src/components/ui/dialog.tsx` 的 DialogOverlay 默认背景模糊。验收 4 只测减少动态效果 · 不修：只算建议
+- [建议] 连续改档时较早的预判可能覆盖较新的低档选择，涉及下一轮用量 · 证据：安全视角在内存模拟中扣住「用最高」的首次会话事实回包，重开菜单选低并成功，再返回首次预判，记录到先 low 后 max。`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 ModelMenu 在 c299268f 已有列表身份复用逻辑。尚未证实真实宿主会按此顺序返回，本份未规定两次已回答操作的先后 · 交 owner：核实既有费用风险，不计为本次新增退化
+
+既有问题：
+
+- [既有] 旧改档确认页在待发刷新中仍可操作 · 证据：c299268f 的 `apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 ModelMenu 在 refreshModel 完成后才替换旧页，stillCurrent 同样只比较当前序号和视图。安全视角用内存模拟在刷新中点旧「切换」仍得到最高档改档，刷新后才为待发确认。此处记录依赖行为，新增提醒的衔接单列在验收 8，不重复计级。
+
+### 突变 M1 · max-effort-notice 验收 7 · 门禁 test
+文件：apps/desktop/src/main/model-routes.ts
+测试：apps/desktop/test/model-selection.test.ts
+原文：
+```ts
+host: selected.needsConfirm.host,
+```
+改成：
+```ts
+host: q.confirmedHost ?? selected.needsConfirm.host,
+```
+
+### 突变 M2 · max-effort-notice 验收 8 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx
+测试：apps/desktop/test/renderer-model-menu-race.test.ts
+原文：
+```ts
+if (!stillCurrent(source)) return false
+    if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
+```
+改成：
+```ts
+if (store.getSnapshot().heldSeq !== heldSeq) return false
+    if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
+```
