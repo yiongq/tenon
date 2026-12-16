@@ -17,6 +17,8 @@ Changed by: shell-chrome（§00 的两条）
 Changed by: question-cards（§00 的两条）
 Changed by: approval-card-look（§审批卡）；approval-card-look（§00 的两条）
 Changed by: dialogs-turn-end（§00 的两条）；dialogs-turn-end（§失败卡）
+Changed by: settings-pages（§00 的两条）
+Changed by: restore-dialog（§00 的两条）
 
 ## 背景
 
