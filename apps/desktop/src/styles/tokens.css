@@ -288,3 +288,12 @@
   --t-dur-sheet: 1ms;
   --t-dur-slow: 1ms;
 }
+
+/* The model menu's approved warning tag uses an opaque background in both themes. */
+.model-effort-tag-warning {
+  --t-model-effort-warning-bg: color-mix(
+    in srgb,
+    var(--t-text-warning) 14%,
+    var(--t-surface-0) 86%
+  );
+}
