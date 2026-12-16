@@ -28,6 +28,8 @@ Changed by: shell-chrome（§离开会话）；shell-chrome（§阶段 2 做的�
 Changed by: window-history（§离开会话）；window-history（§界面范围）；window-history（§启动恢复与发送防护）
 Changed by: question-cards（§阶段 2 做的组件）；question-cards（§提问工具 AskUserQuestion）
 Changed by: approval-card-look（§最小审批卡）
+Changed by: list-and-model-menu（§模型菜单与输入框）
+Changed by: max-effort-notice（§思考档位）；max-effort-notice（§模型菜单与输入框）；max-effort-notice（§模型选择）
 
 ## 背景与问题
 
