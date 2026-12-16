@@ -47,7 +47,7 @@ function workspaceRead(folder: string): IpcResult<SessionFactsResponse> {
   }
 }
 
-it('shell-chrome 验收 9 · shows a folder only after the latest read confirms it in the same session', async () => {
+it('复现：shell-chrome 验收 9 · 同一会话重查时隐藏未确认的旧文件夹名', async () => {
   const stale = Promise.withResolvers<IpcResult<SessionFactsResponse>>()
   const failed = Promise.withResolvers<IpcResult<SessionFactsResponse>>()
   const recovery = Promise.withResolvers<IpcResult<SessionFactsResponse>>()
