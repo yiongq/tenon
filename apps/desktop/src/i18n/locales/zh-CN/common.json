@@ -331,9 +331,9 @@
     "manage": "管理模型…",
     "effort": {
       "menu": "思考强度",
-      "default": "{level}（默认）",
-      "highest": "{level} · 用量最大",
-      "defaultHighest": "{level}（默认）· 用量最大",
+      "note": "强度越高想得越细，但回得更慢，额度也用得更快。",
+      "default": "默认",
+      "highest": "用量最大",
       "level": {
         "low": "低",
         "medium": "中",

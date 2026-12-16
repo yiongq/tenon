@@ -7,7 +7,7 @@ import type { Locale } from './helpers/launch.js'
 import { PAST_CLICK_GUARD_MS, newChatFromSidebar } from './helpers/navigation.js'
 import { answeredLine, attachShot, openStepGroups } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
-import { expectSingleLineUnclipped } from './helpers/text-fit.js'
+import { expectSingleLineUnclipped, expectWrappedUnclipped } from './helpers/text-fit.js'
 import {
   bashCall,
   callsReply,
@@ -83,6 +83,53 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
     }
   })
 
+  test(`list-and-model-menu 验收 14: model lines, destination and both effort tags fit in ${locale}`, async () => {
+    const userData = makeUserDataDir(`fit-02-effort-${locale}`)
+    seedConfig(userData, { locale, provider: { id: 'zhipu', modelId: 'glm-5.3' } })
+    const { app, page } = await launchTenon({
+      userData,
+      env: { ANTHROPIC_API_KEY: 'e2e-anthropic-key', ZHIPU_API_KEY: 'e2e-zhipu-key' },
+    })
+    try {
+      const menu = page.getByTestId('model-menu')
+      const levels = page.getByTestId('model-effort-levels')
+      const verify = async (width: number, height: number, colorScheme: 'light' | 'dark') => {
+        await page.setViewportSize({ width, height })
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+        await page.getByTestId('model-menu-trigger').click()
+        await expect(menu).toBeVisible()
+        if (locale === 'en') expect((await menu.boundingBox())!.width).toBeGreaterThan(311)
+        await expectSingleLineUnclipped(menu.locator(ROW_NAME), 8)
+        await expectSingleLineUnclipped(menu.locator(ROW_LINE), 8)
+        await page.getByTestId('model-row-zhipu-glm-5.3').hover()
+        const tooltip = page.getByTestId('model-row-host-tooltip').and(page.locator('[data-open]'))
+        await expect(tooltip).toHaveText(
+          locale === 'en' ? 'Sends to open.bigmodel.cn' : '发往 open.bigmodel.cn',
+        )
+        await expectSingleLineUnclipped(tooltip)
+        await page.getByTestId('model-effort').hover()
+        await expect(levels).toBeVisible()
+        await expectWrappedUnclipped(levels.getByTestId('model-effort-note'))
+        const max = levels.getByTestId('model-effort-max')
+        await expect(max).toBeChecked()
+        await expectSingleLineUnclipped(max.getByTestId('model-effort-name'))
+        await expectSingleLineUnclipped(max.getByTestId('model-effort-default'))
+        await expectSingleLineUnclipped(max.getByTestId('model-effort-highest'))
+        await page.keyboard.press('Escape')
+        await expect(levels).toBeHidden()
+        await page.keyboard.press('Escape')
+        await expect(menu).toBeHidden()
+      }
+      await verify(1280, 800, 'light')
+      await verify(1280, 800, 'dark')
+      await verify(800, 520, 'light')
+      await verify(800, 520, 'dark')
+    } finally {
+      await app.close()
+    }
+  })
+
   test(`presentation-r1 验收 5: step 20’s components and one-line receipts fit at 1280x800 in ${locale} (旧 223)`, async () => {
     const folders = makeFolderTree(`fit-02-${locale}`, {
       'ws/a.txt': 'alpha\n',
@@ -149,8 +196,8 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       )
 
       // The model menu while a card waits: the next-message label, each group's label, each row's
-      // model name (its second line is the next test's), the rest. Text spans, not whole rows: a
-      // row's check mark sits in a 16px box with 2px of padding, which is no text of anyone's.
+      // model name (the other layout case measures the purpose lines) and remaining controls.
+      // Measure text spans independently of the icons in the same rows.
       await page.getByTestId('model-menu-trigger').click()
       const menu = page.getByTestId('model-menu')
       await expect(menu).toBeVisible()
@@ -164,6 +211,21 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await expectSingleLineUnclipped(menu.getByTestId('model-effort'))
       await expectSingleLineUnclipped(menu.getByTestId('model-more'))
       await expectSingleLineUnclipped(menu.getByTestId('model-manage'))
+      const effort = page.getByTestId('model-effort')
+      await expect(effort.getByTestId('model-effort-current')).toHaveText(
+        locale === 'en' ? 'Medium' : '中',
+      )
+      await effort.hover()
+      const levels = page.getByTestId('model-effort-levels')
+      const note = levels.getByTestId('model-effort-note')
+      await expect(note).toHaveText(
+        locale === 'en'
+          ? 'Higher effort means more thorough thinking, slower responses, and faster quota use.'
+          : '强度越高想得越细，但回得更慢，额度也用得更快。',
+      )
+      await expect(levels.getByTestId('model-next-message-cache')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(levels).toBeHidden()
       // Esc in the menu closes the menu; it is not the thread's stop, which would cancel the card.
       await page.keyboard.press('Escape')
       await expect(menu).toBeHidden()

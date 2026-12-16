@@ -331,9 +331,9 @@
     "manage": "Manage models…",
     "effort": {
       "menu": "Thinking effort",
-      "default": "{level} (default)",
-      "highest": "{level} · uses the most",
-      "defaultHighest": "{level} (default) · uses the most",
+      "note": "Higher effort means more thorough thinking, slower responses, and faster quota use.",
+      "default": "default",
+      "highest": "uses the most",
       "level": {
         "low": "Low",
         "medium": "Medium",
