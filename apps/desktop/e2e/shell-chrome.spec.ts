@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import { FIXTURE } from '../test/support/session-list-fixture.js'
+import { contrastOf } from './helpers/contrast.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import { newChatFromMenu, routeCalls } from './helpers/navigation.js'
 import {
@@ -112,7 +113,14 @@ test('shell-chrome 验收 1、2、6、7、14 · fixed edges, row states and them
         }),
       )
       expect([...new Set(backdrops)]).toEqual(['sidebar'])
+      await current.hover()
       await color(current, 'alpha-3')
+      await page.mouse.down()
+      try {
+        await color(current, 'alpha-3')
+      } finally {
+        await page.mouse.up()
+      }
       await color(dot, 'fill-accent')
       await color(waiting, 'fill-warning')
       await unread.hover()
@@ -333,6 +341,107 @@ test('shell-chrome 验收 9 · late workspace facts, keyboard location and dedic
   }
 })
 
+// Resolve computed CSS (including color-mix) to sRGB over the actual popup surface.
+async function checkMenuInk(
+  item: Locator,
+  kind: 'pin' | 'delete',
+  state: 'idle' | 'hover' | 'pressed',
+) {
+  const danger = kind === 'delete'
+  const shortcut = item.locator('[data-slot=dropdown-menu-shortcut]')
+  await color(item, danger ? 'text-danger' : 'text-primary', 'color')
+  const keyTone = { idle: 'text-muted', hover: 'text-secondary', pressed: 'text-primary' }
+  await color(shortcut, danger ? 'text-danger' : keyTone[state], 'color')
+  const expected =
+    state === 'idle'
+      ? 'transparent'
+      : danger
+        ? `color-mix(in srgb, var(--t-fill-danger) ${state === 'hover' ? 18 : 28}%, transparent)`
+        : state === 'hover'
+          ? 'var(--t-alpha-2)'
+          : 'var(--t-alpha-3)'
+  const result = await item.evaluate((node, background) => {
+    const popup = node.closest('[role=menu]')!
+    const sample = document.createElement('span')
+    sample.style.backgroundColor = background
+    node.append(sample)
+    const expectedFill = getComputedStyle(sample).backgroundColor
+    sample.remove()
+    const style = getComputedStyle(node)
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.fillStyle = getComputedStyle(popup).backgroundColor
+    ctx.fillRect(0, 0, 1, 1)
+    ctx.fillStyle = style.backgroundColor
+    ctx.fillRect(0, 0, 1, 1)
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+    return {
+      expectedFill,
+      fill: style.backgroundColor,
+      surface: `rgb(${r}, ${g}, ${b})`,
+      text: style.color,
+      key: getComputedStyle(node.querySelector('[data-slot=dropdown-menu-shortcut]')!).color,
+    }
+  }, expected)
+  expect(result.fill).toBe(result.expectedFill)
+  for (const ink of [result.text, result.key]) {
+    expect(
+      contrastOf(ink, result.surface),
+      `${kind} ${state}: ${ink} on ${result.surface}`,
+    ).toBeGreaterThanOrEqual(4.5)
+  }
+}
+
+test('shell-chrome 验收 10、14 · menu hover, press, shadow and composited text contrast in both themes', async () => {
+  const { app, page } = await launchSessions(freshProfile('chrome-menu-contrast'))
+  try {
+    await listLoaded(page)
+    const menu = page.getByTestId('session-menu')
+    const checkTheme = async (colorScheme: 'light' | 'dark') => {
+      await page.emulateMedia({ colorScheme })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await openTopBarMenu(page)
+      await color(menu, 'surface-overlay')
+      await expect(menu).toHaveCSS('opacity', '1')
+      const shadow = await menu.evaluate((node) => {
+        const sample = document.createElement('span')
+        sample.style.boxShadow = 'var(--t-shadow-md)'
+        node.append(sample)
+        const value = getComputedStyle(sample).boxShadow
+        sample.remove()
+        return value
+      })
+      expect(shadow).not.toBe('none')
+      expect(await menu.evaluate((node) => getComputedStyle(node).boxShadow)).toContain(shadow)
+      const padding = (await menu.boundingBox())!
+      const checkAction = async (action: 'pin' | 'delete') => {
+        const item = menuItem(page, action)
+        await menuItem(page, 'rename').hover()
+        await checkMenuInk(item, action, 'idle')
+        await item.hover()
+        await expect(item).toHaveAttribute('data-highlighted')
+        await checkMenuInk(item, action, 'hover')
+        await page.mouse.down()
+        try {
+          await checkMenuInk(item, action, 'pressed')
+        } finally {
+          // Release on the popup padding so neither action is invoked.
+          await page.mouse.move(padding.x + 2, padding.y + padding.height / 2)
+          await page.mouse.up()
+        }
+        await expect(menu).toBeVisible()
+      }
+      await checkAction('pin')
+      await checkAction('delete')
+      await page.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+    }
+    await checkTheme('light')
+    await checkTheme('dark')
+  } finally {
+    await app.close()
+  }
+})
+
 test('shell-chrome 验收 10、11、12 · shared row menus, title actions, keyboard and record', async () => {
   const { app, page } = await launchSessions(freshProfile('chrome-menu'))
   try {
@@ -389,18 +498,7 @@ test('shell-chrome 验收 10、11、12 · shared row menus, title actions, keybo
     await expect(menu.locator('hr + [role=menuitem]')).toHaveText('查看本次记录')
     await remove.hover()
     await expect(remove).toHaveAttribute('data-highlighted')
-    await color(remove, 'text-danger', 'color')
-    expect(
-      await remove.evaluate((item) => {
-        const swatch = document.createElement('span')
-        swatch.style.backgroundColor = 'color-mix(in oklab, var(--t-fill-danger) 10%, transparent)'
-        item.append(swatch)
-        const same =
-          getComputedStyle(item).backgroundColor === getComputedStyle(swatch).backgroundColor
-        swatch.remove()
-        return same
-      }),
-    ).toBe(true)
+    await checkMenuInk(remove, 'delete', 'hover')
     await expect(menu).toHaveCSS('opacity', '1')
     await menu.evaluate((el) => {
       const observer = new MutationObserver(() => {

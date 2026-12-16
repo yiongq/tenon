@@ -1,4 +1,5 @@
 import type { SessionFactsResponse } from '@tenon-app/contracts'
+import type { TFunction } from 'i18next'
 import { createContext } from 'react'
 import type { SessionSnapshot } from '../../runtime/session-store'
 
@@ -37,10 +38,14 @@ export function rowSignal(waiting: boolean, running: boolean, unread: boolean) {
   return unread ? 'unread' : null
 }
 
-export function folderLabel(workspace: ShellState['workspace'], dedicated: string): string | null {
+export function folderLabel(workspace: ShellState['workspace'], t: TFunction): string | null {
   const first = workspace?.folders[0]
   if (workspace === null || first === undefined) return null
   const name =
-    workspace.origin === 'picked' ? (first.split(/[\\/]/).findLast(Boolean) ?? first) : dedicated
-  return workspace.folders.length > 1 ? `${name} +${workspace.folders.length - 1}` : name
+    workspace.origin === 'picked'
+      ? (first.split(/[\\/]/).findLast(Boolean) ?? first)
+      : t('folder.dedicated')
+  return workspace.folders.length > 1
+    ? t('session.moreFolders', { name, count: workspace.folders.length - 1 })
+    : name
 }

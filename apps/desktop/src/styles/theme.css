@@ -622,21 +622,32 @@ html[data-lang='zh'] {
   }
   [data-slot='dropdown-menu-item'] {
     @apply h-7 gap-2 rounded-[8px] px-2 text-ui;
-    &[data-highlighted],
-    &:active {
+    --shortcut-color: var(--t-text-muted);
+    color: var(--t-text-primary);
+    &[data-highlighted] {
       background-color: var(--t-alpha-2);
-      color: var(--t-text-primary);
+      --shortcut-color: var(--t-text-secondary);
+    }
+    &:active {
+      background-color: var(--t-alpha-3);
+      --shortcut-color: var(--t-text-primary);
     }
     &[data-variant='destructive'] {
       color: var(--t-text-danger);
-      &[data-highlighted],
+      --shortcut-color: var(--t-text-danger);
+      &[data-highlighted] {
+        background-color: var(--t-menu-danger-hover);
+      }
       &:active {
-        @apply bg-fill-danger/10;
+        background-color: var(--t-menu-danger-pressed);
       }
     }
-  }
-  [data-slot='dropdown-menu-shortcut'] {
-    color: var(--t-text-muted);
+    [data-slot='dropdown-menu-shortcut'] {
+      color: var(--shortcut-color);
+    }
+    svg {
+      color: inherit;
+    }
   }
 }
 

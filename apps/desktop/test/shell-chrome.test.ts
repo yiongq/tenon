@@ -1,3 +1,4 @@
+import { createI18n } from '../src/i18n/create-instance.js'
 import { describe, expect, it } from 'vitest'
 import {
   folderLabel,
@@ -37,17 +38,31 @@ describe('shell-chrome', () => {
     expect(roots.has('absent')).toBe(false)
   })
 
-  it('验收 9 · location uses the first basename, count or localized dedicated label, never the path', () => {
-    expect(folderLabel(null, 'Dedicated')).toBeNull()
-    expect(folderLabel({ origin: 'picked', folders: [] }, 'Dedicated')).toBeNull()
-    expect(folderLabel({ origin: 'picked', folders: ['/private/notes-app/'] }, 'Dedicated')).toBe(
-      'notes-app',
-    )
-    expect(
-      folderLabel({ origin: 'picked', folders: ['C:\\a\\notes', '/b', '/c'] }, 'Dedicated'),
-    ).toBe('notes +2')
-    expect(folderLabel({ origin: 'dedicated', folders: ['/private/abc'] }, 'Dedicated')).toBe(
-      'Dedicated',
-    )
-  })
+  it.each(['en', 'zh-CN'] as const)(
+    '验收 3、9 · %s shortcuts and folder summaries use the active locale',
+    async (locale) => {
+      const i18n = await createI18n(locale, (error) => {
+        throw new Error(error)
+      })
+      const t = i18n.t.bind(i18n)
+      expect(t('sidebar.newChatShortcut', { platform: 'darwin' })).toBe('⌘N')
+      for (const platform of ['win32', 'linux'])
+        expect(t('sidebar.newChatShortcut', { platform })).toBe('Ctrl+N')
+      expect(folderLabel(null, t)).toBeNull()
+      expect(folderLabel({ origin: 'picked', folders: [] }, t)).toBeNull()
+      expect(folderLabel({ origin: 'picked', folders: ['/private/notes-app/'] }, t)).toBe(
+        'notes-app',
+      )
+      expect(folderLabel({ origin: 'picked', folders: ['C:\\a\\notes', '/b', '/c'] }, t)).toBe(
+        'notes +2',
+      )
+      const extra = Array<string>(1000).fill('/b')
+      expect(folderLabel({ origin: 'picked', folders: ['/a/notes', ...extra] }, t)).toBe(
+        'notes +1,000',
+      )
+      expect(folderLabel({ origin: 'dedicated', folders: ['/private/abc'] }, t)).toBe(
+        t('folder.dedicated'),
+      )
+    },
+  )
 })

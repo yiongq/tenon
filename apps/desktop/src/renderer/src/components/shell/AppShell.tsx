@@ -1,6 +1,7 @@
 import type { LocaleSetting } from '@tenon-app/contracts'
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
+import { useSessionUi } from '@/runtime/session-ui'
 import { ReportShellState, ShellStateContext } from './shell-state'
 import type { ShellState } from './shell-state'
 import { Sidebar } from './Sidebar'
@@ -40,6 +41,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
     overlay,
     children,
   } = props
+  const { pageOpen } = useSessionUi()
   const [state, report] = useState<ShellState | null>(null)
   return (
     <ReportShellState value={report}>
@@ -50,6 +52,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
         >
           {collapsed ? null : (
             <Sidebar
+              pageOpen={pageOpen}
               home={title === ''}
               onCollapse={() => onCollapsedChange(true)}
               onNewChat={onNewChat}
@@ -58,7 +61,12 @@ export function AppShell(props: AppShellProps): JSX.Element {
             />
           )}
           <div className="flex min-w-0 flex-1 flex-col bg-surface-0">
-            <TopBar collapsed={collapsed} onExpand={() => onCollapsedChange(false)} title={title} />
+            <TopBar
+              pageOpen={pageOpen}
+              collapsed={collapsed}
+              onExpand={() => onCollapsedChange(false)}
+              title={title}
+            />
             <main data-testid="content" className="relative flex min-h-0 flex-1">
               <div
                 inert={overlay !== undefined && overlay !== null}

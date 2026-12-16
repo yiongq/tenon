@@ -1,4 +1,3 @@
-import { Ellipsis } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MessageRowContract } from '@tenon-app/contracts'
@@ -18,6 +17,7 @@ import { decisionKey } from '@/lib/decision-copy'
 import { visible } from '@/lib/visible'
 import { useSnapshotRounds } from '@/runtime/SnapshotProvider'
 import type { SessionMenuHandle } from '../shell/session-menu'
+import { ShellIcon } from '../shell/ShellIcon'
 
 /**
  * The top bar's …. It holds the record of this round (when the session has one) and, given `session`,
@@ -69,7 +69,7 @@ export function ThreadTitleMenu({ session }: { readonly session?: SessionMenuHan
             />
           }
         >
-          <Ellipsis className="size-4" aria-hidden />
+          <ShellIcon name="DotsHorizontal" />
         </DropdownMenuTrigger>
         <DropdownMenuContent sessionMenu {...session?.content}>
           {session?.items}

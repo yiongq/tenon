@@ -293,7 +293,7 @@ test('session-basics 验收 11: renaming from the menu dialog saves, cancels, pe
   }
 })
 
-test('session-basics 验收 12: the top bar title renames in place and matches the sidebar row', async () => {
+test('shell-chrome 验收 11 · session-basics 验收 12: the top bar title renames in place and matches the sidebar row', async () => {
   const userData = freshProfile('actions-rename-bar')
   const { app, page } = await launchSessions(userData)
   try {

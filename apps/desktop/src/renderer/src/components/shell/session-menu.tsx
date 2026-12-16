@@ -1,4 +1,3 @@
-import { Archive, ArchiveRestore, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,14 +10,15 @@ import {
 import { menuItems, shortcutAction } from '@/lib/session-menu'
 import { useSessionUi } from '@/runtime/session-ui'
 import type { MenuAction, MenuRow, MenuWhere } from '@/lib/session-menu'
+import { ShellIcon } from './ShellIcon'
 
 const TITLE_ICONS = {
-  pin: Pin,
-  unpin: PinOff,
-  rename: Pencil,
-  archive: Archive,
-  unarchive: ArchiveRestore,
-  delete: Trash2,
+  pin: 'Pin',
+  unpin: 'Pin',
+  rename: 'EditPencil',
+  archive: 'Archive',
+  unarchive: 'Archive',
+  delete: 'Trash',
 } as const
 
 /** What an item says. */
@@ -62,7 +62,7 @@ function SessionMenuItems(props: {
           {index > 0 ? <DropdownMenuSeparator /> : null}
           {section.map((item) => {
             const label = labelOf(t, item.action)
-            const Icon =
+            const icon =
               props.where === 'topbar' && item.action in TITLE_ICONS
                 ? TITLE_ICONS[item.action as keyof typeof TITLE_ICONS]
                 : null
@@ -74,7 +74,7 @@ function SessionMenuItems(props: {
                 aria-keyshortcuts={item.key?.toLowerCase()}
                 onClick={() => props.onChoose(item.action)}
               >
-                {Icon ? <Icon className="size-4" aria-hidden /> : null}
+                {icon ? <ShellIcon name={icon} /> : null}
                 {label}
                 {item.key === null ? null : <DropdownMenuShortcut>{item.key}</DropdownMenuShortcut>}
               </DropdownMenuItem>

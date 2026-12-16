@@ -1,5 +1,5 @@
 import type { LocaleSetting } from '@tenon-app/contracts'
-import { LaptopIcon, LanguagesIcon } from 'lucide-react'
+import { LanguagesIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { SettingsPane } from '@/lib/settings-sections'
+import { ShellIcon } from './ShellIcon'
 
 const LOCALE_OPTIONS: readonly LocaleSetting[] = ['auto', 'zh-CN', 'en']
 const LOCALE_LABEL_KEY = {
@@ -56,7 +57,7 @@ export function AccountMenu({ locale, onLocaleChange }: AccountMenuProps): JSX.E
             />
           }
         >
-          <LaptopIcon className="size-4" aria-hidden />
+          <ShellIcon name="Laptop" />
           <span className="truncate">{t('account.localUser')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" className="min-w-48">

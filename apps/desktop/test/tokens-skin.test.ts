@@ -1,7 +1,7 @@
 /**
  * `src/styles/tokens.css` is a transcription of `docs/ux/tokens.md`: three seeds, four derivation
  * rules, one value per key. The sheet says both files change in the same PR, "otherwise the table
- * is wrong at once" — this test is what notices. It recomputes every colour from the seeds in
+ * is wrong at once" — this test is what notices. It checks the explicit design exceptions and derives the other colours from the seeds in
  * tokens.md with the rules written there and compares the result with the CSS, then checks the
  * contrast promises the sheet makes (text on its own surface, text on solid fills, borders).
  *
@@ -151,7 +151,8 @@ const DARK: Record<string, Rgb> = {
   'text-muted': D(68),
   'text-disabled': D(36),
   'text-accent': accentToBg(54),
-  'text-danger': semantic(358, 64),
+  // Approved exception to rule 4 for destructive text over the menu's pressed fill.
+  'text-danger': rgb('#e09da0'),
   'text-success': semantic(148, 58),
   'text-warning': semantic(40, 58),
   'text-on-accent': text,
@@ -214,6 +215,13 @@ describe('tokens.css against the seeds and rules in tokens.md', () => {
     }
   })
 
+  it('shell-chrome 验收 10、14 · the medium menu shadow follows both dark theme sources', () => {
+    expect(light.get('--t-shadow-md')).toBe('0 4px 12px -2px var(--t-alpha-2)')
+    for (const tokens of [darkMedia, dark]) {
+      expect(tokens.get('--t-shadow-md')).toBe('0 4px 12px -2px rgb(0 0 0 / 0.44)')
+    }
+  })
+
   it('keeps the two dark blocks identical and the three blocks on the same keys', () => {
     expect(Object.fromEntries(darkMedia)).toEqual(Object.fromEntries(dark))
     expect([...darkMedia.keys()].toSorted()).toEqual([...light.keys()].toSorted())
@@ -256,6 +264,37 @@ describe('contrast promises', () => {
         expect(contrast(colorOf(tokens, key), surface), `${name} ${key}`).toBeGreaterThanOrEqual(
           4.5,
         )
+      }
+    })
+
+    it(`复现：shell-chrome 验收 10、14 · ${name} menu labels and keys read at 4.5:1 after compositing`, () => {
+      const overlay = colorOf(tokens, 'surface-overlay')
+      for (const percent of [0, 18, 28]) {
+        const under = mix(overlay, colorOf(tokens, 'fill-danger'), percent)
+        expect(
+          contrast(colorOf(tokens, 'text-danger'), under),
+          `delete ${percent}%`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+      for (const [alpha, shortcut] of [
+        [null, 'muted'],
+        ['alpha-2', 'secondary'],
+        ['alpha-3', 'primary'],
+      ] as const) {
+        let under = overlay
+        if (alpha) {
+          const channels = tokens
+            .get(`--t-${alpha}`)!
+            .match(/[\d.]+/g)!
+            .map(Number)
+          under = mix(overlay, [channels[0]!, channels[1]!, channels[2]!], channels[3]! * 100)
+        }
+        for (const tone of ['primary', shortcut]) {
+          expect(
+            contrast(colorOf(tokens, 'text-' + tone), under),
+            `${tone} on ${alpha ?? 'overlay'}`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
       }
     })
 

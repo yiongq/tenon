@@ -4,6 +4,7 @@
   },
   "sidebar": {
     "newChat": "新对话",
+    "newChatShortcut": "{platform, select, darwin {⌘N} other {Ctrl+N}}",
     "projects": "项目",
     "artifacts": "产物",
     "scheduled": "定时任务",
@@ -29,6 +30,7 @@
     "running": "运行中",
     "localRun": "在本机运行",
     "localFolder": "在本机运行，文件夹 {folder}",
+    "moreFolders": "{name} +{count, number}",
     "moreActions": "更多操作",
     "menu": {
       "markUnread": "标为未读",

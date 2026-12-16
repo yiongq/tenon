@@ -80,6 +80,7 @@
   /* ================= 亮色 ================= */
 
   /* ---- shell ---- */
+  --t-shadow-md: 0 4px 12px -2px var(--t-alpha-2);
   --t-shell-bg: #ebecea;
   --t-shell-row-hover: var(--t-alpha-2);
   --t-shell-row-selected: var(--t-alpha-3);
@@ -138,6 +139,7 @@
 /* ================= 暗色：跟随系统 ================= */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
+    --t-shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.44);
     --t-shell-bg: #1e2223;
     --t-shell-row-hover: var(--t-alpha-2);
     --t-shell-row-selected: var(--t-alpha-3);
@@ -155,7 +157,7 @@
     --t-text-muted: #adafae;
     --t-text-disabled: #656868;
     --t-text-accent: #92b0a5;
-    --t-text-danger: #d37377;
+    --t-text-danger: #e09da0;
     --t-text-success: #5ccc90;
     --t-text-warning: #cca65c;
     --t-text-on-accent: #15191a;
@@ -190,6 +192,7 @@
 
 /* ================= 暗色：显式切换 ================= */
 [data-theme='dark'] {
+  --t-shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.44);
   --t-shell-bg: #1e2223;
   --t-shell-row-hover: var(--t-alpha-2);
   --t-shell-row-selected: var(--t-alpha-3);
@@ -207,7 +210,7 @@
   --t-text-muted: #adafae;
   --t-text-disabled: #656868;
   --t-text-accent: #92b0a5;
-  --t-text-danger: #d37377;
+  --t-text-danger: #e09da0;
   --t-text-success: #5ccc90;
   --t-text-warning: #cca65c;
   --t-text-on-accent: #15191a;
@@ -237,6 +240,12 @@
   --t-role-code-bg: var(--t-surface-3);
   --t-role-tooltip-bg: var(--t-surface-inverse);
   --t-role-tooltip-fg: #15191a;
+}
+
+/* Menu/preview.html: mix against transparency so the menu surface shows through. */
+.session-menu {
+  --t-menu-danger-hover: color-mix(in srgb, var(--t-fill-danger) 18%, transparent);
+  --t-menu-danger-pressed: color-mix(in srgb, var(--t-fill-danger) 28%, transparent);
 }
 
 /* reply-parts D1：只在助手正文替换共享字号。界面语言决定行高，和段落内容无关。 */

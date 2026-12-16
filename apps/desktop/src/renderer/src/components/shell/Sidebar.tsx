@@ -1,11 +1,5 @@
 import type { LocaleSetting } from '@tenon-app/contracts'
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  PlusIcon,
-  SearchIcon,
-  PanelLeftCloseIcon,
-} from 'lucide-react'
+import { ChevronDownIcon, ChevronRightIcon, PanelLeftCloseIcon } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,8 +12,10 @@ import type { GroupName } from '@/runtime/session-ui'
 import { AccountMenu } from './AccountMenu'
 import { NavItem } from './NavItem'
 import { SessionRow } from './SessionRow'
+import { ShellIcon } from './ShellIcon'
 
 export interface SidebarProps {
+  pageOpen: boolean
   home: boolean
   onCollapse: () => void
   onNewChat: () => void
@@ -31,6 +27,7 @@ export interface SidebarProps {
 function Group(props: {
   readonly name: GroupName
   readonly label: string
+  readonly currentId: string | null
   readonly rows: readonly ListRow[]
 }): JSX.Element {
   const ui = useSessionUi()
@@ -57,7 +54,7 @@ function Group(props: {
               <SessionRow
                 key={row.sessionId}
                 row={row}
-                current={row.sessionId === ui.currentId}
+                current={row.sessionId === props.currentId}
                 onOpen={ui.open}
                 onAct={ui.act}
               />
@@ -72,6 +69,7 @@ const search = (): void =>
   document.querySelector<HTMLButtonElement>('[data-testid="sessions-search-toggle"]')?.click()
 
 export function Sidebar({
+  pageOpen,
   home,
   onCollapse,
   onNewChat,
@@ -80,15 +78,16 @@ export function Sidebar({
 }: SidebarProps): JSX.Element {
   const { t } = useTranslation()
   const ui = useSessionUi()
+  const currentId = pageOpen ? null : ui.currentId
   const groups = sidebarGroups(ui.list.rows)
   const body = sidebarBody(ui.list.status, groups)
   const searchRequested = useRef(false)
   useEffect(() => {
-    if (ui.pageOpen && searchRequested.current) {
+    if (pageOpen && searchRequested.current) {
       searchRequested.current = false
       search()
     }
-  }, [ui.pageOpen])
+  }, [pageOpen])
   return (
     <aside
       data-testid="sidebar"
@@ -118,9 +117,9 @@ export function Sidebar({
       </div>
 
       <NavItem
-        icon={<PlusIcon className="size-4" aria-hidden />}
-        current={home && !ui.pageOpen && !ui.rowOf(ui.currentId)}
-        shortcut={window.tenon.platform === 'darwin' ? '⌘N' : 'Ctrl+N'}
+        icon={<ShellIcon name="Plus" />}
+        current={home && !pageOpen && !ui.rowOf(ui.currentId)}
+        shortcut={t('sidebar.newChatShortcut', { platform: window.tenon.platform })}
         label={t('sidebar.newChat')}
         onClick={onNewChat}
         testId="nav-item"
@@ -128,10 +127,10 @@ export function Sidebar({
 
       <NavItem
         testId="sidebar-search"
-        icon={<SearchIcon className="size-4" aria-hidden />}
+        icon={<ShellIcon name="Search" />}
         label={t('sidebar.search')}
         onClick={() => {
-          if (ui.pageOpen) search()
+          if (pageOpen) search()
           else {
             searchRequested.current = true
             ui.openPage()
@@ -145,10 +144,20 @@ export function Sidebar({
         {body === 'groups' ? (
           <>
             {groups.pinned.length > 0 ? (
-              <Group name="pinned" label={t('session.groupPinned')} rows={groups.pinned} />
+              <Group
+                currentId={currentId}
+                name="pinned"
+                label={t('session.groupPinned')}
+                rows={groups.pinned}
+              />
             ) : null}
             {groups.recent.length > 0 ? (
-              <Group name="recent" label={t('session.groupRecent')} rows={groups.recent} />
+              <Group
+                currentId={currentId}
+                name="recent"
+                label={t('session.groupRecent')}
+                rows={groups.recent}
+              />
             ) : null}
           </>
         ) : body === 'archived' || (body === 'empty' && ui.list.more !== 'done') ? null : (
@@ -198,8 +207,13 @@ export function Sidebar({
             ) : null}
           </div>
         )}
-        {groups.viewAll && ui.list.status === 'ready' ? (
-          <NavItem testId="sidebar-view-all" label={t('session.viewAll')} onClick={ui.openPage} />
+        {pageOpen || (groups.viewAll && ui.list.status === 'ready') ? (
+          <NavItem
+            current={pageOpen}
+            testId="sidebar-view-all"
+            label={t('session.viewAll')}
+            onClick={ui.openPage}
+          />
         ) : null}
       </div>
 

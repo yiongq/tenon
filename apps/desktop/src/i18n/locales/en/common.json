@@ -4,6 +4,7 @@
   },
   "sidebar": {
     "newChat": "New chat",
+    "newChatShortcut": "{platform, select, darwin {⌘N} other {Ctrl+N}}",
     "projects": "Projects",
     "artifacts": "Artifacts",
     "scheduled": "Scheduled tasks",
@@ -29,6 +30,7 @@
     "running": "Running",
     "localRun": "Running locally",
     "localFolder": "Running locally, folder {folder}",
+    "moreFolders": "{name} +{count, number}",
     "moreActions": "More actions",
     "menu": {
       "markUnread": "Mark as unread",
