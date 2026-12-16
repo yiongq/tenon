@@ -29,9 +29,9 @@ export function PendingApprovalBanner(): JSX.Element | null {
   const { switchTo } = useNavigation()
   const [rows, setRows] = useState<readonly BannerRow[]>([])
   const report = useContext(ReportShellState)
-  const { pendingRead, pending, facts } = useSessionSnapshot()
+  const { pendingRead, pending, facts, factsConfirmed } = useSessionSnapshot()
   const kind = pending?.waitKind
-  const workspace = facts?.workspace ?? null
+  const workspace = factsConfirmed ? (facts?.workspace ?? null) : null
   useLayoutEffect(() => {
     report({ waiting: waitingRoots(store.sessionId, pendingRead, kind, rows), workspace })
     return () => report(null)

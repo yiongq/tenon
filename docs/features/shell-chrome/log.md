@@ -164,3 +164,15 @@
 - 测试改动：`apps/desktop/e2e/reply-layout.spec.ts` · 两条 same-message summary and prose · 语言单选后菜单保持打开。先用两次 Esc 关闭子菜单与主菜单，再执行原来的悬停、字号、间距和布局断言。
 
 验证：格式、lint、类型检查、排队构建与 `git diff --check` 通过。排队执行 `pnpm test --maxWorkers=2 shell-chrome shell-page theme-css tokens-skin session-basics-page renderer-composer`，11 个文件 112 条通过。Playwright 仅收集五条失败用例。Lima 启动时后台进程继承了共享队列锁，已停止虚机并恢复原状态。未启动 Electron，真窗结果待新 CI。普通 `python3 .sdd/spec-check.py` 退出 1，214 条均为评审门禁，其中本份 6 条是本轮待复审的代码和测试变更，reply-parts 112 条、window-history 96 条是分支已有记录。另有历史评审记录超过三轮的警告，交协调者按流程处理。保留未提交的工作区差异。
+
+## owner 决定 · 2026-12-16 · 验收 9 的读取确认标记
+
+原话（Codex 对话）「批准 shell-chrome 增加该显示标记」。回答的是「是否批准 shell-chrome 在渲染端加一个‘本次读取已确认’的标记，仅供顶栏显示使用，不增加请求、不写盘？」
+
+## 实施 · 2026-12-16 · 验收 9 同会话读取
+
+按「顶栏与运行位置」恢复原型 9.6 的本机提示。`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.refreshFacts` 在重查开始时取消显示确认，最新读取成功时一并更新事实和确认。失败或更早的结果迟到时保留最后有效事实。`apps/desktop/src/renderer/src/components/thread/ThreadExtras.tsx` 的 `PendingApprovalBanner` 仅把确认的工作区交给顶栏。沿用同一批请求，标记只在内存中使用。
+
+`apps/desktop/test/shell-workspace.test.ts` 的验收 9 用真实会话 store 和顶栏提示复现。旧实现于重查挂起、失败及较早的成功结果迟到时都显示「在本机运行，文件夹 previous」，三条断言失败。修复后核对首读、三个省略文件夹的时点、最后有效事实、恢复后的新文件夹名与请求次数。
+
+验证：`python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2 shell-workspace shell-chrome shell-page session-store renderer-folder-controls renderer-folder-feedback renderer-06-mode session-basics-topbar-title`，8 个文件 150 条通过。格式、lint、类型检查及 `git diff --check` 通过。普通规格检查仍被评审门禁拦住，本份 10 条为前次 ready CI 修复的 6 个文件与本次待复审的 4 个文件，window-history 另有 86 条。#169 的 `7d66e64a` 对应 CI 49728772912，五个 Linux E2E 分片与两项 macOS 作业均通过，该次远端 `spec-check` 的 6 条阻断均为前次评审后的变更。此次未提交增量待独立评审与新 CI，未在本机启动 Electron 或运行历史重放。
