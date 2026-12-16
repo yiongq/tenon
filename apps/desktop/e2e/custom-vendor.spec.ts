@@ -166,7 +166,7 @@ const MODEL_B = 'vendor-model-b'
 const NOTE = 'VENDOR-NOTE-5521'
 const TASK_DONE = 'vendor-read-7f3a'
 
-test('presentation-r1 验收 9: 建实例 → 获取列表 → 探测通过 → 任务一次工具往返 → 保存 key 变回仅文字 → 改名、改模型 → 删行、删实例 → 输入框说已删除（M6 验收 3、4、9、12、14、19、21、25）', async () => {
+test('settings-pages 验收 2、presentation-r1 验收 9: 建实例 → 获取列表 → 探测通过 → 任务一次工具往返 → 保存 key 变回仅文字 → 改名、改模型 → 删行、删实例 → 输入框说已删除（M6 验收 3、4、9、12、14、19、21、25）', async () => {
   test.setTimeout(120_000)
   const folders = makeFolderTree('vendor-task', { 'ws/notes.txt': `${NOTE}\n` })
   tree = folders
@@ -357,10 +357,14 @@ test('presentation-r1 验收 9: 建实例 → 获取列表 → 探测通过 → 
     await openCardFromMenu(page)
     // The builtin form above the instances lists the builtins only, read as the card opens: an
     // instance is no provider to choose there (§IPC; 第 9 步读法 (1)).
-    const providers = page.getByTestId('provider-select').locator('option')
-    await expect(providers).not.toHaveCount(0)
+    const providers = page.getByTestId('provider-others').getByRole('button')
+    await expect(providers).toHaveCount(2)
+    await expect(page.getByTestId('provider-current')).not.toHaveAttribute(
+      'data-provider',
+      /^custom-/,
+    )
     await expect(
-      page.getByTestId('provider-select').locator('option[value^="custom-"]'),
+      page.getByTestId('provider-others').locator('[data-testid^="provider-switch-custom-"]'),
     ).toHaveCount(0)
     await saveInstanceKeyInCard(page, id, SECOND_KEY)
     await expect(statusA).toHaveAttribute('data-outcome', 'none')
@@ -846,18 +850,18 @@ test('a builtin whose saved address is off its official one reads as not configu
   try {
     await openCard(page)
     const refused = page.getByTestId('provider-refused')
-    await expect(page.getByTestId('provider-select')).toHaveValue('anthropic')
+    await expect(page.getByTestId('provider-current')).toHaveAttribute('data-provider', 'anthropic')
     await expect(refused).toHaveAttribute('data-refusal-code', 'official-host-only')
     await expect(refused).toContainText(
       "The saved address is not this provider's official one, so the provider reads as not configured. That address can only be added as a custom provider.",
     )
-    await page.getByTestId('provider-select').selectOption('zhipu')
+    await page.getByTestId('provider-switch-zhipu').click()
     await expect(refused).toHaveAttribute('data-refusal-code', 'subscription-endpoint')
     await expect(refused).toContainText(
       'The saved address is the GLM Coding Plan subscription address, which Tenon cannot use',
     )
     await expect(page.getByTestId('provider-refused-new-custom')).toHaveCount(0)
-    await page.getByTestId('provider-select').selectOption('anthropic')
+    await page.getByTestId('provider-switch-anthropic').click()
     await page.getByTestId('provider-refused-new-custom').click()
     await expect(page.getByTestId('custom-vendor-create')).toBeVisible()
     await expect(page.getByTestId('custom-vendor-new-source')).toBeFocused()
@@ -978,7 +982,7 @@ async function sideways(card: Locator): Promise<string[]> {
 }
 
 for (const locale of ['zh-CN', 'en'] as const) {
-  test(`long names, addresses and model ids stay inside the settings card, and Save stays in view (第 9 步 S9-1, ${locale})`, async () => {
+  test(`settings-pages 验收 2、5、13: long names, addresses and model ids stay inside the settings card, and Save stays in view (第 9 步 S9-1, ${locale})`, async () => {
     const userData = makeUserDataDir(`vendor-layout-${locale}`)
     seedConfig(userData, { locale, customVendors: layoutInstances(LONG_NAME[locale]) })
     const { app, page } = await launchTenon({ userData })
@@ -993,6 +997,11 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await page.getByTestId(`custom-vendor-toggle-${LONG_ID}`).click()
       await page.getByTestId(`custom-vendor-toggle-${REFUSED_ID}`).click()
       await expect(page.getByTestId(`custom-vendor-name-${LONG_ID}`)).toHaveValue(LONG_NAME[locale])
+      await expect(page.getByTestId(`custom-vendor-key-status-${LONG_ID}`)).toHaveText(
+        locale === 'zh-CN' ? '还没有存密钥。' : 'No key stored yet.',
+      )
+      await page.getByTestId('provider-switch-zhipu').click()
+      await expect(page.getByTestId(`custom-vendor-name-${LONG_ID}`)).toHaveValue(LONG_NAME[locale])
       // The whole address, wrapped rather than cut.
       await expect(page.getByTestId(`custom-vendor-address-${LONG_ID}`)).toHaveText(LONG_URL)
       await expect(
@@ -1003,6 +1012,16 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await expect(page.getByTestId('provider-save')).toBeInViewport({ ratio: 1 })
       await expect(page.getByTestId('provider-cancel')).toBeInViewport({ ratio: 1 })
 
+      // Clearing an instance keeps its original wording, independent of the builtin warning.
+      await saveInstanceKeyInCard(page, LONG_ID, 'layout-fixture')
+      const instanceKey = page.getByTestId(`custom-vendor-key-${LONG_ID}`)
+      await instanceKey.fill('x')
+      await instanceKey.fill('')
+      await expect(page.getByTestId(`custom-vendor-key-status-${LONG_ID}`)).toHaveText(
+        locale === 'zh-CN'
+          ? '已清空：保存后会删除存着的密钥。'
+          : 'Cleared: saving removes the stored key.',
+      )
       // The create form on the same preset: its address is read-only and as long.
       await page.getByTestId('custom-vendor-new').click()
       await page.getByTestId('custom-vendor-new-source').selectOption('bailian')

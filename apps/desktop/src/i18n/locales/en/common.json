@@ -95,6 +95,12 @@
       "description": "Choose the default provider and model for new chats. Keys are kept in the system keychain, never in a settings file.",
       "close": "Close",
       "loading": "Loading…",
+      "intro": "Choose the default provider and model for new chats.",
+      "others": "Other providers",
+      "secretHint": "Keys are never written to the configuration file.",
+      "configured": "Configured. Type a new key to replace it.",
+      "notConfigured": "Not configured.",
+      "removeLocal": "Saving deletes any key saved on this device for this field.",
       "provider": "Provider",
       "model": "Default model for new chats",
       "stored": "A key is stored. Type a new one to replace it.",
@@ -201,6 +207,8 @@
       "close": "Close"
     },
     "settings": {
+      "defaultManual": "Asks before making changes.",
+      "defaultAuto": "Skipping approval does not guarantee recovery. With snapshots, a task may write or edit an individual file in the workspace without asking even if it cannot back up that file. With file snapshots only, eligible macOS sandbox commands may also run without asking. Linux commands, actions outside the workspace and deletion without a snapshot still require approval. Blocked actions stay blocked.",
       "title": "Approval mode",
       "hint": "New tasks start in this mode; tasks already open keep theirs."
     }
@@ -853,6 +861,7 @@
       "manage": "Manage folder access",
       "title": "Folder access",
       "hint": "Folders you chose “Always allow” for are listed here, and picking them won’t ask again. Revoking affects later picks only; tasks already using one keep it.",
+      "revokeHint": "Tasks already using this folder keep access. After revocation, selecting it again requires confirmation.",
       "empty": "None yet.",
       "revoke": "Revoke",
       "revokeLabel": "Revoke {path}"
@@ -1047,6 +1056,8 @@
     "proxyWarning": "Local and private addresses work only for clients using the proxy; allowing this port also grants access to local or private services.",
     "remove": "Remove {domain}",
     "removeButton": "Remove",
+    "domainAccess": "Commands can connect and upload content.",
+    "addSite": "Add a site",
     "domainLabel": "Add a site or address",
     "add": "Add",
     "domainHint": "For example, example.com, *.example.com or localhost:3000. No scheme or path. Local and private addresses need a port. Up to 256 entries.",
