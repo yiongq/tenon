@@ -2,8 +2,8 @@
 :root,
 [data-theme='light'] {
   --t-shell-bg: #ebecea;
-  --t-shell-row-hover: #d0d2d0;
-  --t-shell-row-selected: #c7c9c8;
+  --t-shell-row-hover: var(--t-alpha-2);
+  --t-shell-row-selected: var(--t-alpha-3);
   --t-surface-0: #f4f5f3;
   --t-surface-1: #f8f9f8;
   --t-surface-2: #ebecea;
@@ -54,8 +54,8 @@
 
 [data-theme='dark'] {
   --t-shell-bg: #1e2223;
-  --t-shell-row-hover: #15191a;
-  --t-shell-row-selected: #272b2b;
+  --t-shell-row-hover: var(--t-alpha-2);
+  --t-shell-row-selected: var(--t-alpha-3);
   --t-surface-0: #15191a;
   --t-surface-1: #272b2b;
   --t-surface-2: #1e2223;

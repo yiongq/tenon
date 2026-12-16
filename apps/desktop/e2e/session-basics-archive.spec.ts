@@ -113,7 +113,7 @@ test('session-basics 验收 14: archiving acts at once, unpins, keeps messages a
   }
 })
 
-test('session-basics 验收 14: archiving the last row puts the focus on 「新对话」, and archived rows alone leave only the heading', async () => {
+test('session-basics 验收 14: archiving the last row puts the focus on 「新对话」, and archived rows alone leave only 「查看全部」 (shell-chrome 验收 4)', async () => {
   const userData = freshProfile('archive-last')
   const { app, page } = await launchSessions(userData)
   try {
@@ -130,8 +130,8 @@ test('session-basics 验收 14: archiving the last row puts the focus on 「新�
     // No row and no group name is left to take it: the first control under the sidebar's head row does.
     await expect(page.getByTestId('sidebar-group')).toHaveCount(0)
     await expect(page.getByTestId('nav-item').first()).toBeFocused()
-    // The sessions are there, only archived: the heading stands alone, not 「还没有对话」.
-    await expect(page.getByTestId('sidebar-section')).toBeVisible()
+    await expect(page.getByTestId('sidebar-section')).toHaveCount(0)
+    await expect(page.getByTestId('sidebar-view-all')).toHaveText('查看全部')
     await expect(page.getByTestId('sidebar-chats-empty')).toHaveCount(0)
     expect((await archivedKeys(page)).length).toBe(10)
   } finally {

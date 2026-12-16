@@ -19,7 +19,7 @@ import {
 } from './helpers/tools.js'
 
 /** Parent Agent row -> forwarded child approval -> restart/deny -> next child approval -> handoff. */
-test('presentation-r1 验收 4 / stream-progress 验收 23: a subtask card keeps its object when collapsed (live); its handoff survives restart', async () => {
+test('shell-chrome 验收 7、13 · presentation-r1 验收 4 / stream-progress 验收 23: a subtask card keeps its object when collapsed (live); its handoff survives restart', async () => {
   test.setTimeout(90_000)
   const folders = makeFolderTree('subagent', { 'ws/context.txt': 'parent context' })
   const deniedPath = join(folders.real, 'ws', 'denied.txt')
@@ -57,6 +57,15 @@ test('presentation-r1 验收 4 / stream-progress 验收 23: a subtask card keeps
       anchor = pending.anchorCallKey
       firstRequest = pending.card.requestId
       expect(pending.callKey).not.toBe(anchor)
+      const root = first.page.locator('[data-testid=session-row][aria-current=page]')
+      await expect(root.getByTestId('session-row-waiting')).toHaveCount(1)
+      await expect(root).not.toHaveAttribute('data-session-id', pending.card.sessionId)
+      await expect(first.page.getByTestId('session-row-waiting')).toHaveCount(1)
+      const slot = (await first.page.getByTestId('composer-card').boundingBox())!
+      const composer = (await first.page.getByTestId('composer').boundingBox())!
+      expect(slot.x).toBe(composer.x)
+      expect(slot.width).toBe(composer.width)
+      expect(slot.y + slot.height).toBeLessThanOrEqual(composer.y)
       // The Agent call is the one waiting; the Read behind it is queued, so the group draws one row.
       // The card is above the composer, like any (stream-progress 验收 12、13); the queued Read shows
       // nowhere.

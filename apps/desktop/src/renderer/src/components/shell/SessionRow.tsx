@@ -1,5 +1,5 @@
 import { EllipsisIcon } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
+import { useContext, useEffect, useId, useRef } from 'react'
 import type { JSX, KeyboardEvent, MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,8 @@ import { shortcutAction, shortcutKeys } from '@/lib/session-menu'
 import type { MenuAction } from '@/lib/session-menu'
 import { cn } from '@/lib/utils'
 import { useSessionUi } from '@/runtime/session-ui'
+import { useRunState } from '@/runtime/run-state'
+import { ShellStateContext, rowSignal } from './shell-state'
 import { useSessionMenu } from './session-menu'
 
 export interface SessionRowProps {
@@ -49,7 +51,16 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
   const name = rowTitle(row, i18n.language, t('session.untitled'))
   const { arrival } = useSessionUi()
   const titleId = useId()
-  const unreadId = useId()
+  const descriptionId = useId()
+  const state = useContext(ShellStateContext)
+  const { running } = useRunState(row.sessionId)
+  const signal = rowSignal(state?.waiting.has(row.sessionId) ?? false, running, row.unread)
+  const description = [
+    signal === 'waiting' ? t('session.waiting') : signal === 'running' ? t('session.running') : '',
+    row.unread ? t('session.unread') : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   const element = useRef<HTMLDivElement>(null)
   const menu = useSessionMenu('sidebar', row, (action, fromMenu) =>
     onAct(
@@ -106,16 +117,19 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
       // Named by the title alone: the name a link takes from its content would add 「未读」 and the
       // 「…」 button's label. Being unread is its description.
       aria-labelledby={titleId}
-      aria-describedby={row.unread ? unreadId : undefined}
+      aria-describedby={description ? descriptionId : undefined}
       aria-keyshortcuts={shortcutKeys('sidebar', row)}
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      className={cn(
-        'group/row ctl-h-compact flex cursor-default items-center gap-1 rounded-sm pr-1 pl-2 font-sans text-ui text-text-primary outline-none select-none hover:bg-shell-row-hover focus-visible:ring-3 focus-visible:ring-ring/50',
-        current && 'bg-shell-row-selected',
-      )}
+      data-menu-open={menu.root.open || undefined}
+      className="shell-row group/row cursor-default gap-1 pr-1 pl-2"
     >
+      {description ? (
+        <span id={descriptionId} className="sr-only">
+          {description}
+        </span>
+      ) : null}
       <span
         id={titleId}
         data-testid="session-row-title"
@@ -125,16 +139,20 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
         {name}
       </span>
       <span data-row-actions className="grid size-6 shrink-0 place-items-center">
-        {row.unread ? (
+        {signal ? (
           <span
-            id={unreadId}
-            data-testid="session-row-unread"
+            aria-hidden
+            data-testid={`session-row-${signal}`}
             className={cn(
-              'pointer-events-none relative col-start-1 row-start-1 size-2 rounded-full bg-fill-accent group-has-[:focus-visible]/row:opacity-0 group-focus-visible/row:opacity-0 group-hover/row:opacity-0',
+              'pointer-events-none col-start-1 row-start-1 size-2 rounded-full forced-color-adjust-none group-hover/row:opacity-0 group-focus-within/row:opacity-0',
               menu.root.open && 'opacity-0',
+              signal === 'waiting' && 'bg-fill-warning',
+              signal === 'unread' && 'bg-fill-accent',
             )}
           >
-            <span className="sr-only">{t('session.unread')}</span>
+            {signal === 'running' ? (
+              <span className="block size-full animate-ebb rounded-full bg-text-muted [animation-duration:calc(2*var(--t-dur-slow))]" />
+            ) : null}
           </span>
         ) : null}
         <DropdownMenu {...menu.root}>
@@ -150,15 +168,13 @@ export function SessionRow({ row, current, onOpen, onAct }: SessionRowProps): JS
                 onKeyDown={(event) => {
                   if (shortcut(event)) event.stopPropagation()
                 }}
-                className="col-start-1 row-start-1 opacity-0 group-focus-visible/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
+                className="col-start-1 row-start-1 opacity-0 transition-none group-focus-within/row:opacity-100 group-hover/row:opacity-100 data-popup-open:opacity-100"
               />
             }
           >
-            <EllipsisIcon />
+            <EllipsisIcon aria-hidden className="size-3.5" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-auto min-w-40 font-sans" {...menu.content}>
-            {menu.items}
-          </DropdownMenuContent>
+          <DropdownMenuContent {...menu.content}>{menu.items}</DropdownMenuContent>
         </DropdownMenu>
       </span>
     </div>
