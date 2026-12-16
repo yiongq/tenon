@@ -1111,12 +1111,12 @@ Claude Desktop 的概念 → Tenon 的实现：
 | 6 | [shell-chrome](../features/shell-chrome/spec.md) | 侧栏、顶栏、会话菜单和对话列 | ready | 保留现有入口和实际会话状态 |
 | 6 | [window-history](../features/window-history/spec.md) | 当前窗口的后退与前进 | ready | 仅记录本窗口访问，不改变离开确认和恢复顺序 |
 | 6 | [question-cards](../features/question-cards/spec.md) | 提问卡与答完汇总 | ready | 卡片在消息流中作答，沿用已有答复契约 |
-| 6 | [approval-card-look](../features/approval-card-look/spec.md) | 审批卡外观与自动档提示 | draft | 不改变授权范围、默认焦点和按键行为 |
+| 6 | [approval-card-look](../features/approval-card-look/spec.md) | 审批卡外观与自动档提示 | ready | 不改变授权范围、默认焦点和按键行为 |
 | 6 | [dialogs-turn-end](../features/dialogs-turn-end/spec.md) | 会话弹框、设置窗口与回合结束卡 | ready | 窗口外框与内容页分开核对 |
 | 6 | [settings-pages](../features/settings-pages/spec.md) | 模型与密钥、权限与网络 | ready | 保存前说明空白输入的删除后果 |
 | 6 | [restore-dialog](../features/restore-dialog/spec.md) | 还原文件的预览、冲突和结果 | ready | 冲突默认保留，执行结束后由用户关闭 |
-| 6 | [list-and-model-menu](../features/list-and-model-menu/spec.md) | 全部会话页与模型菜单 | ready | 模型菜单等切换公网模型的确认流程合入后再接入 |
-| 6 | [max-effort-notice](../features/max-effort-notice/spec.md) | 选最高思考档时的用量提醒 | draft | 根据可用档位和默认档位确定备选按钮 |
+| 6 | [list-and-model-menu](../features/list-and-model-menu/spec.md) | 全部会话页与模型菜单 | ready | 模型菜单沿用已合入的主机确认流程 |
+| 6 | [max-effort-notice](../features/max-effort-notice/spec.md) | 选最高思考档时的用量提醒 | ready | 根据可用档位和默认档位确定备选按钮 |
 | 6 | [model-switch-confirm](../features/model-switch-confirm/spec.md) | 从本机或私网切到公网模型时确认数据去向 | ready | 选择生效前复核最新历史端点，沿用菜单确认页 |
 | 6b | 待起草（host 在 `apps/server`） | 云端 host 和多租户 | 规划中 | 复用 kernel，跨租户隔离为硬门禁 |
 | 7（提前） | [packaging](../features/packaging/spec.md) | 安装包与草稿发布，从阶段 7 提前的部分 | implemented | 草稿 Release、ad-hoc 签名、只发 zip 与 deb（packaging D2、D6） |
