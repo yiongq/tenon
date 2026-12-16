@@ -6,6 +6,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -79,17 +80,16 @@ export function ChatProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sessionId],
   )
+  // Invalidate the old store before the next session's layout. Its opening reads may
+  // settle before passive cleanup, when it must no longer be able to resume.
+  useLayoutEffect(() => store.attach(), [store])
   useEffect(() => {
-    const detach = store.attach()
     const focus = (): void => {
       void store.refreshModel()
     }
     window.addEventListener('focus', focus)
     void store.open({ resume: resumeOnOpen === true })
-    return () => {
-      window.removeEventListener('focus', focus)
-      detach()
-    }
+    return () => window.removeEventListener('focus', focus)
   }, [store, resumeOnOpen])
   useEffect(() => store.setCanSend(canSend !== false), [store, canSend])
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot)

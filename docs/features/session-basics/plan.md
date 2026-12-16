@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 implemented（owner 2026-12-06 批，原话在 spec 页头 `Approved:`）。全部步骤做完：四段代码已合并（#121、#122、#125、#127），实测、走查、验收都记在 log.md。
+当前：规格已于 2026-12-06 验收。验收 8 的时序修复 #164 已完成第二轮增量复审，两项均已修复。待核对 CI。
 需要你：无。
 
 ## 分段
@@ -68,12 +68,7 @@
 
 ## 交接
 
-2026-12-06（验收，lead）：只动文档。
-- owner 验收，spec 改 implemented；正文从此冻结，要改就新写一份 spec，用 `Changes` / `Changed by` 连起来。
-- Open 清空：三条挪进总参考「以后再说」的「session-basics 验收时留下的小项」；测试导入写成静态的一条进了 AGENTS.md「Development」；spec 按子阶段分开写、tamper 误报两条进了 `docs/spec-driven-dev.md`「待回流 skill」，owner 已定的三件在 log.md「决定 · 2026-12-06 · 走查之后的三件」。
-- 走查脚本与录像在本机 `.sdd/local/walkthrough/session-basics/`（不进仓库）；这个 PR 合并之后 lead 清掉，不用 owner 做事。
-- spec 里两处文字出入没改、也不再改：侧栏区头代码里是「对话与任务」，修订记录简写成「对话」；删除确认框在 `session.deletePreview` 答回之前「删除」不可点，spec 没写，不矛盾。
-- 下一步：owner 定的顺序是另起一份 spec「后台运行」，再是「消息流与任务进度」；起草要 owner 发话，起草时先估字数、要超就按子阶段分开写。
+2026-12-16 · `fix/session-switch-timing` 的修复 `c209707f` 已由两个视角复核，汇总见 log.md「审过 63df9610」。3 个文件 114 项单测通过。下一步核对 #164 最新提交的完整 CI，合入 dev 后再联验提问卡和窗口历史。未启动本机 Electron。
 
 ## Open
 
