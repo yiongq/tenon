@@ -114,6 +114,8 @@ export interface SessionSnapshot {
   /** The kernel's resumable set holds this root (`approval.list`'s `resume` row). */
   readonly resumable: boolean
   readonly facts: SessionFactsResponse | null
+  /** The latest facts read succeeded. Only the top bar requires this confirmation. */
+  readonly factsConfirmed: boolean
   readonly running: boolean
   readonly runId: string | null
   /** When this window first heard of the Run now going (or closing), else null: the status line's clock. */
@@ -201,10 +203,12 @@ export class SessionStore {
   #snapshot: SessionSnapshot
   /** The text of each queued item seen, for the `user-message` that inserts it. */
   readonly #queuedTexts = new Map<string, string>()
+  #answering: PendingQuestion | null = null
   /** Each read is numbered; an answer older than the newest one asked for is dropped. */
   readonly #asked = { pending: 0, facts: 0, resumable: 0, model: 0 }
   #modelRefresh: Promise<void> = Promise.resolve()
   #opened = false
+  #attachment?: AbortSignal
   /** Counts the user's mode choices, so a choice made while a Run closed is never read as a downgrade. */
   #modeChoices = 0
   /** Final child rows are immutable for this handoff; overlapping reads share a promise. */
@@ -255,6 +259,7 @@ export class SessionStore {
       asked: new Map(),
       resumable: false,
       facts: null,
+      factsConfirmed: false,
       running: run.running,
       runId: run.runId,
       runSince: runSinceOf(sessionId),
@@ -387,6 +392,7 @@ export class SessionStore {
       subscribeRunState(() => this.#readRunState()),
     ]
     const check = new AbortController()
+    this.#attachment = check.signal
     void this.#checkOpeningTail(check.signal)
     // What the tables heard between this store's construction (during render) and now (an effect):
     // a push in that gap reached only them.
@@ -525,7 +531,9 @@ export class SessionStore {
     ])
     // Switched to by id: the kernel resumes what startup recovery listed (§离开会话 第 4 条). The
     // session a window restored on its own is not "opened": it offers 「继续」 instead.
-    if (o.resume) await this.resume()
+    // Check the current attachment: StrictMode may have detached and reattached this same store
+    // during the reads. A store left behind by a switch stays detached.
+    if (o.resume && !this.#attachment?.aborted) await this.resume()
   }
 
   /**
@@ -616,13 +624,18 @@ export class SessionStore {
 
   async refreshPending(): Promise<void> {
     const asked = (this.#asked.pending += 1)
-    if (this.#snapshot.pendingRead !== 'loading') this.#set({ pendingRead: 'loading' })
+    // A failed question stays unavailable during further reads, including confirm broadcasts.
+    const recovering =
+      this.#snapshot.pending?.waitKind === 'question' && this.#snapshot.pendingRead === 'failed'
+    if (!recovering && this.#snapshot.pendingRead !== 'loading')
+      this.#set({ pendingRead: 'loading' })
     const result = await readCurrent(this.#bridge, this.sessionId)
     if (asked !== this.#asked.pending) return
     if (!result?.ok) {
-      // As before, a failure response takes the old card away. A rejected call supplied no update.
+      // Keep the question mounted (and thus its drafts), but show only retry until confirmed.
+      // An approval still goes away on a failure response.
       this.#set(
-        result === undefined
+        result === undefined || this.#snapshot.pending?.waitKind === 'question'
           ? { pendingRead: 'failed' }
           : { pendingRead: 'failed', pending: null, pendingSince: 0 },
       )
@@ -635,6 +648,9 @@ export class SessionStore {
       pending !== null &&
       before.waitKind === pending.waitKind &&
       requestIdOf(before) === requestIdOf(pending) &&
+      (before.waitKind !== 'question' ||
+        pending.waitKind !== 'question' ||
+        (before.sessionId === pending.sessionId && before.callKey === pending.callKey)) &&
       (before.waitKind !== 'approval' ||
         pending.waitKind !== 'approval' ||
         before.card.sessionId === pending.card.sessionId)
@@ -678,8 +694,11 @@ export class SessionStore {
 
   async refreshFacts(): Promise<void> {
     const asked = (this.#asked.facts += 1)
+    if (this.#snapshot.factsConfirmed) this.#set({ factsConfirmed: false })
     const facts = await invokeRoute(this.#bridge, sessionFacts, { sessionId: this.sessionId })
-    if (asked === this.#asked.facts && facts.ok) this.#set({ facts: facts.data })
+    if (asked === this.#asked.facts && facts.ok) {
+      this.#set({ facts: facts.data, factsConfirmed: true })
+    }
   }
 
   async #readDowngrade(endReason: (ChatEvent & { type: 'done' })['endReason']): Promise<void> {
@@ -926,26 +945,34 @@ export class SessionStore {
    */
   async answerQuestion(answers: Readonly<Record<string, readonly string[] | null>>): Promise<void> {
     const pending = this.#snapshot.pending
-    if (pending?.waitKind !== 'question') return
-    const answered = await invokeRoute(this.#bridge, approvalRespond, {
-      kind: 'question',
-      sessionId: pending.sessionId,
-      requestId: pending.requestId,
-      answers,
-    })
-    if (answered.ok && answered.data.status === 'applied') {
-      const asked = new Map(this.#snapshot.asked)
-      if (!hasOutcome(this.#snapshot.model, pending.callKey)) {
-        asked.set(pending.callKey, { answers })
+    if (
+      pending?.waitKind !== 'question' ||
+      pending.sessionId !== this.sessionId ||
+      // A newer broadcast read may still be pending when the submission's own recheck ends.
+      this.#snapshot.pendingRead !== 'ready' ||
+      this.#answering === pending
+    )
+      return
+    this.#answering = pending
+    try {
+      const answered = await invokeRoute(this.#bridge, approvalRespond, {
+        kind: 'question',
+        sessionId: pending.sessionId,
+        requestId: pending.requestId,
+        answers,
+      }).catch(() => undefined)
+      if (this.#snapshot.pending !== pending) return
+      if (answered?.ok && answered.data.status === 'applied') {
+        const asked = new Map(this.#snapshot.asked)
+        if (!hasOutcome(this.#snapshot.model, pending.callKey)) {
+          asked.set(pending.callKey, { answers })
+        }
+        this.#set({ asked, pending: null, pendingRead: 'loading', pendingSince: 0 })
       }
-      this.#set({
-        asked,
-        ...(this.#snapshot.pending === pending
-          ? { pending: null, pendingRead: 'loading', pendingSince: 0 }
-          : {}),
-      })
+      await this.refreshPending()
+    } finally {
+      if (this.#answering === pending) this.#answering = null
     }
-    await this.refreshPending()
   }
 
   async queueAct(

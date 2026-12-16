@@ -1,7 +1,7 @@
 /**
  * `src/styles/tokens.css` is a transcription of `docs/ux/tokens.md`: three seeds, four derivation
  * rules, one value per key. The sheet says both files change in the same PR, "otherwise the table
- * is wrong at once" — this test is what notices. It recomputes every colour from the seeds in
+ * is wrong at once" — this test is what notices. It checks the explicit design exceptions and derives the other colours from the seeds in
  * tokens.md with the rules written there and compares the result with the CSS, then checks the
  * contrast promises the sheet makes (text on its own surface, text on solid fills, borders).
  *
@@ -105,15 +105,14 @@ const SAT = round(saturationOf(accent))
 const semantic = (hue: number, lightness: number): Rgb => hsl(hue, SAT, lightness)
 
 const LIGHT: Record<string, Rgb> = {
-  'shell-bg': N(8),
-  'shell-row-hover': N(16),
-  'shell-row-selected': N(20),
+  'shell-bg': N(4),
   'surface-0': bg,
   'surface-1': L(40),
   'surface-2': N(4),
   'surface-3': N(12),
   'surface-panel': L(20),
   'surface-overlay': L(70),
+  'surface-modal': L(70),
   'surface-inverse': N(100),
   'text-primary': N(100),
   'text-secondary': N(84),
@@ -127,6 +126,8 @@ const LIGHT: Record<string, Rgb> = {
   'text-on-danger': WHITE,
   'border-subtle': N(12),
   'border-default': N(20),
+  'border-control': N(52),
+  'border-control-hover': N(68),
   'border-strong': N(52),
   'border-focus': accent,
   'fill-brand': accent,
@@ -140,28 +141,30 @@ const LIGHT: Record<string, Rgb> = {
 }
 
 const DARK: Record<string, Rgb> = {
-  'shell-bg': B(40),
-  'shell-row-hover': D(0),
-  'shell-row-selected': D(8),
+  'shell-bg': D(4),
   'surface-0': text,
   'surface-1': D(8),
   'surface-2': D(4),
   'surface-3': D(12),
   'surface-panel': B(20),
   'surface-overlay': D(16),
+  'surface-modal': D(4),
   'surface-inverse': D(100),
   'text-primary': D(100),
   'text-secondary': D(84),
   'text-muted': D(68),
   'text-disabled': D(36),
   'text-accent': accentToBg(54),
-  'text-danger': semantic(358, 64),
+  // Approved exception to rule 4 for destructive text over the menu's pressed fill.
+  'text-danger': rgb('#e09da0'),
   'text-success': semantic(148, 58),
   'text-warning': semantic(40, 58),
   'text-on-accent': text,
   'text-on-danger': WHITE,
   'border-subtle': D(12),
   'border-default': D(52),
+  'border-control': D(52),
+  'border-control-hover': D(68),
   'border-strong': D(68),
   'border-focus': accentToBg(44),
   'fill-brand': accentToBg(24),
@@ -179,16 +182,26 @@ const ALPHA_LIGHT: Record<string, string> = {
   'alpha-1': rgba(text, '0.04'),
   'alpha-2': rgba(text, '0.08'),
   'alpha-3': rgba(text, '0.16'),
+  'alpha-4': rgba(text, '0.24'),
   scrim: rgba(text, '0.48'),
 }
 const ALPHA_DARK: Record<string, string> = {
   'alpha-1': rgba(bg, '0.06'),
   'alpha-2': rgba(bg, '0.1'),
   'alpha-3': rgba(bg, '0.18'),
+  'alpha-4': rgba(bg, '0.26'),
   scrim: 'rgb(0 0 0 / 0.6)',
 }
 
 const colorOf = (tokens: Tokens, key: string): Rgb => rgb(tokens.get(`--t-${key}`) ?? '')
+
+function composite(tokens: Tokens, alpha: string, surface: Rgb): Rgb {
+  const channels = tokens
+    .get(`--t-${alpha}`)!
+    .match(/[\d.]+/g)!
+    .map(Number)
+  return mix(surface, [channels[0]!, channels[1]!, channels[2]!], channels[3]! * 100)
+}
 
 describe('tokens.css against the seeds and rules in tokens.md', () => {
   it('writes every light colour as the rules derive it', () => {
@@ -208,6 +221,20 @@ describe('tokens.css against the seeds and rules in tokens.md', () => {
       for (const [key, expected] of Object.entries(ALPHA_DARK)) {
         expect(tokens.get(`--t-${key}`), `dark ${key}`).toBe(expected)
       }
+    }
+  })
+
+  it('复现：shell-chrome 验收 6、14 · shell rows reference both alpha levels in every theme', () => {
+    for (const tokens of [light, darkMedia, dark]) {
+      expect(tokens.get('--t-shell-row-hover')).toBe('var(--t-alpha-2)')
+      expect(tokens.get('--t-shell-row-selected')).toBe('var(--t-alpha-3)')
+    }
+  })
+
+  it('shell-chrome 验收 10、14 · the medium menu shadow follows both dark theme sources', () => {
+    expect(light.get('--t-shadow-md')).toBe('0 4px 12px -2px var(--t-alpha-2)')
+    for (const tokens of [darkMedia, dark]) {
+      expect(tokens.get('--t-shadow-md')).toBe('0 4px 12px -2px rgb(0 0 0 / 0.44)')
     }
   })
 
@@ -240,6 +267,31 @@ describe('contrast promises', () => {
   ] as const) {
     const surface = colorOf(tokens, 'surface-0')
 
+    it(`复现：shell-chrome 验收 14 · ${name} control borders contrast at least 3:1 with adjacent surfaces`, () => {
+      // Content, fields/cards, dialogs and popovers (design system §颜色).
+      for (const under of ['surface-0', 'surface-1', 'surface-modal', 'surface-overlay']) {
+        const base = colorOf(tokens, under)
+        for (const key of ['border-control', 'border-control-hover']) {
+          expect(contrast(colorOf(tokens, key), base), `${key} on ${under}`).toBeGreaterThanOrEqual(
+            3,
+          )
+        }
+      }
+      // Empty checkboxes on list and question rows, and the off switch in settings.
+      const hover = colorOf(tokens, 'border-control-hover')
+      for (const [under, alpha] of [
+        ['surface-0', 'alpha-2'],
+        ['surface-1', 'alpha-2'],
+        ['surface-1', 'alpha-3'],
+        ['surface-modal', 'alpha-2'],
+        ['surface-modal', 'alpha-3'],
+        ['surface-modal', 'alpha-4'],
+      ] as const) {
+        const adjacent = composite(tokens, alpha, colorOf(tokens, under))
+        expect(contrast(hover, adjacent), `${alpha} on ${under}`).toBeGreaterThanOrEqual(3)
+      }
+    })
+
     it(`${name}: text reads at 4.5:1 on its own surface (disabled excepted)`, () => {
       for (const key of [
         'text-primary',
@@ -253,6 +305,30 @@ describe('contrast promises', () => {
         expect(contrast(colorOf(tokens, key), surface), `${name} ${key}`).toBeGreaterThanOrEqual(
           4.5,
         )
+      }
+    })
+
+    it(`复现：shell-chrome 验收 10、14 · ${name} menu labels and keys read at 4.5:1 after compositing`, () => {
+      const overlay = colorOf(tokens, 'surface-overlay')
+      for (const percent of [0, 18, 28]) {
+        const under = mix(overlay, colorOf(tokens, 'fill-danger'), percent)
+        expect(
+          contrast(colorOf(tokens, 'text-danger'), under),
+          `delete ${percent}%`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+      for (const [alpha, shortcut] of [
+        [null, 'muted'],
+        ['alpha-2', 'secondary'],
+        ['alpha-3', 'primary'],
+      ] as const) {
+        const under = alpha ? composite(tokens, alpha, overlay) : overlay
+        for (const tone of ['primary', shortcut]) {
+          expect(
+            contrast(colorOf(tokens, 'text-' + tone), under),
+            `${tone} on ${alpha ?? 'overlay'}`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
       }
     })
 

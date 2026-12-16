@@ -37,7 +37,7 @@ import {
 import type { FetchedModel, RowDraft } from '@/lib/custom-vendor'
 import { PROVIDER_WRITE_ERROR_KEY, REFUSAL_KEY } from '@/lib/provider-copy'
 import { tx } from '@/lib/tx'
-import { Chooser, Field } from './fields'
+import { Chooser, Field, groupTitle } from './fields'
 
 /**
  * The settings card's instance section (M6 §预设, §地址校验, §key, §列表与上限, §探测, §运行时「搜索」):
@@ -169,13 +169,13 @@ export function CustomVendorSection(props: {
     <section
       aria-labelledby={headingId}
       data-testid="custom-vendors"
-      className="flex flex-col gap-3 border-t border-border-subtle pt-4"
+      className="mt-6 flex min-w-0 flex-col gap-3"
     >
-      <div className="flex flex-col gap-1">
-        <h3 id={headingId} className="font-sans text-ui font-medium text-text-primary">
+      <div>
+        <h3 id={headingId} className={groupTitle}>
           {t('customVendor.section.title')}
         </h3>
-        <p data-testid="custom-vendors-no-search" className="font-sans text-micro text-text-muted">
+        <p data-testid="custom-vendors-no-search" className="font-sans text-ui-sm text-text-muted">
           {t('customVendor.section.noSearch')}
         </p>
       </div>

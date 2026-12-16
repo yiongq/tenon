@@ -33,3 +33,9 @@
 `packages/contracts/src/ipc/provider.ts` 的 `providerConfigure`、`modelIdSchema` 限字段值 4096、模型标识 1–200 个字符串码元。`packages/contracts/src/ipc/sandbox.ts` 的 `sandboxAllowedDomainsSchema` 限已存列表 256 条，`sandboxSetSettings` 允许提交待校验列表。`packages/contracts/src/ipc/session.ts` 的 `workspaceAccess` 不给列表另设界面上限。
 
 什么时候重核：对应路由、校验规则或限制变更时。
+
+### E5 · 审批菜单重开后的焦点
+
+2026-12-16，基于 `7f382f71` 在无头 Chromium 中加载 `apps/desktop/src/renderer/src/components/settings/ApprovalDefaultSection.tsx` 的 `ApprovalDefaultSection` 和实际弹窗组件，用内存读写模拟配置。按验收 7、13 的顺序滚动、点自动、按 Enter 重开。原测试在自动项打勾后立即按 End，按键送到触发框，随后手动项才获焦，自动项获焦断言失败。勾选只反映已存的默认档，不能据此判断键盘焦点。
+
+改为核对菜单关闭、重开后手动项获焦，再按 End，焦点移到自动项。Esc 只关菜单并回到触发框。用向下键重开，从手动项按 End 再按 Home，焦点先到自动再回手动，按 Enter 保存手动并关闭菜单。两种弹窗结构、中英文、1280 × 900 和 800 × 520、正常和减弱动效共 16 组均通过。此处只核对菜单操作，完整设置页仍由桌面 CI 检查。

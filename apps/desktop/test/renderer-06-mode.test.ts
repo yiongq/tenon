@@ -1,3 +1,4 @@
+import type * as React from 'react'
 import { createElement, isValidElement } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -26,6 +27,19 @@ import * as accessModule from '../src/renderer/src/components/settings/FolderAcc
 
 // 06 第三段的档位界面（§界面「档位菜单」「横幅」「说明条」「降档提示」「设置」）。组件在一次真实的
 // 渲染里当函数调用，拿到它返回的元素树，再直接点树上的 handler；store 那一半在 session-store 的测试里。
+// Server rendering has no effects. Supply the config.get result and capture config.set updates.
+const defaults = vi.hoisted(() => ({ loaded: false, mode: 'manual', busy: false, cursor: 0 }))
+vi.mock('react', async (original) => {
+  const actual = await original<typeof React>()
+  return {
+    ...actual,
+    useState: (initial: unknown) => {
+      if (!defaults.loaded || defaults.cursor >= 2) return actual.useState(initial)
+      const key = defaults.cursor++ === 0 ? 'mode' : 'busy'
+      return [defaults[key], (next: unknown) => Object.assign(defaults, { [key]: next })]
+    },
+  }
+})
 let language: I18n
 let zh: I18n
 let en: I18n
@@ -294,7 +308,7 @@ describe('06 验收 34: the downgrade line says consecutive or round, can close,
 })
 
 describe('06 验收 35: the permissions pane lists mode, folder access, allowlist, advanced', () => {
-  it('changes only the new-task default through config.set', async () => {
+  it('settings-pages 验收 7: changes only the new-task default through config.set', async () => {
     const { ApprovalDefaultSection } = sectionModule
     const invoked: Array<{ channel: string; input: unknown }> = []
     vi.stubGlobal('window', {
@@ -309,10 +323,33 @@ describe('06 验收 35: the permissions pane lists mode, folder access, allowlis
     const markup = renderToStaticMarkup(createElement(ApprovalDefaultSection))
     expect(markup).toContain('审批档')
     expect(markup).toContain('新任务默认用这一档；正在用的任务不变。')
-    const auto = byTestId(tree, 'approval-default-auto')[0]!
-    ;(auto.props.onChange as () => void)()
+    expect(byTestId(tree, 'approval-default-trigger')[0]?.props.disabled).toBe(true)
+    defaults.loaded = true
+    defaults.cursor = 0
+    onValueChange(treeOf(ApprovalDefaultSection))('auto')
+    expect(defaults.busy).toBe(true)
+    defaults.cursor = 0
+    const pending = treeOf(ApprovalDefaultSection)
+    expect(radioValue(pending)).toBe('manual')
+    expect(byTestId(pending, 'approval-default-trigger')[0]?.props.disabled).toBe(true)
+    defaults.loaded = false
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(invoked).toEqual([{ channel: 'config.set', input: { approvalMode: 'auto' } }])
+    expect(defaults.mode).toBe('auto')
+    expect(defaults.busy).toBe(false)
+    vi.stubGlobal('window', {
+      tenon: {
+        invoke: async () => ({ ok: false, error: { code: 'handler-failed', message: 'failed' } }),
+      },
+    })
+    defaults.loaded = true
+    defaults.cursor = 0
+    onValueChange(treeOf(ApprovalDefaultSection))('manual')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    defaults.cursor = 0
+    expect(radioValue(treeOf(ApprovalDefaultSection))).toBe('auto')
+    defaults.loaded = false
+    expect(defaults.busy).toBe(false)
     vi.unstubAllGlobals()
   })
 })
@@ -410,7 +447,7 @@ describe('06 验收 36: folder grants ask once, persist on always, and revoke fo
     expect(link?.props.href).toBe('#settings/permissions')
     const markup = renderToStaticMarkup(createElement(FolderAccessSection))
     expect(markup).toContain('文件夹访问')
-    expect(markup).toContain('撤销只影响以后的选择，正在用的任务照用。')
+    expect(markup).not.toContain('folder-access-empty')
   })
 })
 
@@ -421,9 +458,8 @@ describe('06 验收 35: the permissions pane lists mode, folder access, allowlis
     const { FolderAccessSection } = accessModule
     vi.stubGlobal('window', { tenon: { invoke: async () => ({ ok: false }), on: () => () => {} } })
     const pane = treeOf(SandboxPane)!
-    const children = ([] as ReactNode[])
-      .concat((pane.props as { children?: ReactNode }).children)
-      .filter(isValidElement)
+    const groups = (pane as Element).props.children as Element
+    const children = ([] as ReactNode[]).concat(groups.props.children).filter(isValidElement)
     expect(children[0]?.type).toBe(ApprovalDefaultSection)
     expect(children[1]?.type).toBe(FolderAccessSection)
     vi.unstubAllGlobals()
@@ -449,4 +485,43 @@ describe('06 验收 35: the permissions pane lists mode, folder access, allowlis
       markup.indexOf('data-testid="sandbox-advanced"'),
     )
   })
+})
+
+it('settings-pages 验收 7、13: two localized consequences stay separate from the session menu', () => {
+  context.facts = task('manual')
+  for (const locale of [zh, en]) {
+    language = locale
+    const tree = treeOf(sectionModule.ApprovalDefaultSection)
+    const auto = textOf(byTestId(tree, 'approval-default-auto'))
+    const manual = textOf(byTestId(tree, 'approval-default-manual'))
+    expect(manual).toContain(locale === zh ? '改动前' : 'before making changes')
+    for (const phrase of locale === zh
+      ? [
+          '免问不保证能还原',
+          '单个文件无法留底',
+          '写入或编辑',
+          '只有文件级快照',
+          'macOS 沙箱命令',
+          'Linux 命令',
+          '越界',
+          '没有快照的删除',
+        ]
+      : [
+          'does not guarantee',
+          'individual file',
+          'write or edit',
+          'file snapshots only',
+          'macOS',
+          'Linux',
+          'outside',
+          'deletion without a snapshot',
+        ]) {
+      expect(auto).toContain(phrase)
+    }
+    const session = textOf(byTestId(treeOf(menuModule.ApprovalModeMenu), 'approval-mode-auto'))
+    expect(session).toBe(
+      locale.t('approvalMode.auto.name') + locale.t('approvalMode.auto.description'),
+    )
+    expect(session).not.toBe(auto)
+  }
 })

@@ -1,4 +1,3 @@
-import { ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MessageRowContract } from '@tenon-app/contracts'
@@ -18,9 +17,10 @@ import { decisionKey } from '@/lib/decision-copy'
 import { visible } from '@/lib/visible'
 import { useSnapshotRounds } from '@/runtime/SnapshotProvider'
 import type { SessionMenuHandle } from '../shell/session-menu'
+import { ShellIcon } from '../shell/ShellIcon'
 
 /**
- * The top bar's ▾. It holds the record of this round (when the session has one) and, given `session`,
+ * The top bar's …. It holds the record of this round (when the session has one) and, given `session`,
  * the session's own menu above it (rename, archive, delete; spec session-basics §行菜单与快捷键).
  */
 export function ThreadTitleMenu({ session }: { readonly session?: SessionMenuHandle }) {
@@ -69,9 +69,14 @@ export function ThreadTitleMenu({ session }: { readonly session?: SessionMenuHan
             />
           }
         >
-          <ChevronDown />
+          <ShellIcon name="DotsHorizontal" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-auto min-w-40 font-sans" {...session?.content}>
+        {/* A boolean lets the menu respect focus already moved to the composer during exit. */}
+        <DropdownMenuContent
+          sessionMenu
+          {...session?.content}
+          finalFocus={session?.content.finalFocus() ?? true}
+        >
           {session?.items}
           {session !== undefined && hasRecord ? (
             <hr className="-mx-1 my-1 h-px border-0 bg-border-subtle" />

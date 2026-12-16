@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：spec 是 implemented（owner 2026-12-06 批，原话在 spec 页头 `Approved:`）。全部步骤做完：四段代码已合并（#121、#122、#125、#127），实测、走查、验收都记在 log.md。
+当前：#164 时序修复已复审，待 M85 等 52 条突变重放。#165 验收 16、25 的回归已修复并通过桌面 CI 与第 3 轮独立复审，待合流 CI。
 需要你：无。
 
 ## 分段
@@ -68,12 +68,7 @@
 
 ## 交接
 
-2026-12-06（验收，lead）：只动文档。
-- owner 验收，spec 改 implemented；正文从此冻结，要改就新写一份 spec，用 `Changes` / `Changed by` 连起来。
-- Open 清空：三条挪进总参考「以后再说」的「session-basics 验收时留下的小项」；测试导入写成静态的一条进了 AGENTS.md「Development」；spec 按子阶段分开写、tamper 误报两条进了 `docs/spec-driven-dev.md`「待回流 skill」，owner 已定的三件在 log.md「决定 · 2026-12-06 · 走查之后的三件」。
-- 走查脚本与录像在本机 `.sdd/local/walkthrough/session-basics/`（不进仓库）；这个 PR 合并之后 lead 清掉，不用 owner 做事。
-- spec 里两处文字出入没改、也不再改：侧栏区头代码里是「对话与任务」，修订记录简写成「对话」；删除确认框在 `session.deletePreview` 答回之前「删除」不可点，spec 没写，不矛盾。
-- 下一步：owner 定的顺序是另起一份 spec「后台运行」，再是「消息流与任务进度」；起草要 owner 发话，起草时先估字数、要超就按子阶段分开写。
+2026-12-16 · #164 的 M70 已由 M85 等效替换，核对新 CI。#165 在 ae871abd 通过验收 16、25 三项回归，见 CI 49734003001。复核与时序修复合流后的检查。原走查、owner 批准及旧 Open 去处见 log.md。
 
 ## Open
 
@@ -100,7 +95,7 @@
 | 13 | 单元 | session-basics 验收 13: rename normalisation and which ids the routes accept | test | — | 任意 |
 | 14 | e2e | session-basics 验收 14: archiving acts at once, unpins, keeps messages and leaves the open session running | test:e2e | — | Linux |
 | 15 | e2e | session-basics 验收 15: unarchiving returns the row at its old activity position, unpinned | test:e2e | — | Linux |
-| 16 | e2e | session-basics 验收 16: an archived session can be opened and sent to and stays archived | test:e2e | — | Linux |
+| 16 | e2e | session-basics 验收 16: an archived session can be opened and sent to and stays archived（复现） | test:e2e | — | Linux |
 | 17 | 单元 | session-basics 验收 17: startup recovery skips archived sessions and holds the list and delete routes behind the gate | test | — | 任意 |
 | 18 | e2e | session-basics 验收 18: the delete confirmation shows its copy, defaults to cancel and can be dismissed<br>session-basics 验收 18: the delete button shows the work under way, the box can be closed meanwhile, and the session is gone for good | test:e2e | — | Linux |
 | 19 | e2e | session-basics 验收 19: deleting the open session stops its run once without chat.stop and opens a blank session | test:e2e | — | Linux |
@@ -112,7 +107,7 @@
 | 25 | 单元、e2e | session-basics 验收 25: batch delete confirms N sessions, deletes them in one request and keeps the folder<br>session-basics 验收 25: a batch delete that left some sessions keeps only those ticked<br>session-basics 验收 25: 450 ids are asked of main in three batches of at most 200<br>session-basics 验收 25: what main did not delete comes back to the list, and the box only if it is still open<br>session-basics 验收 25: the box that asks again about the ones left still reports to whoever asked, and still knows where it was opened from<br>session-basics 验收 25: 「删除」 opens the confirmation for the ticked rows and sets no mark; select mode stays until main answers<br>session-basics 验收 25: every answer to the box changes select mode: only the rows not deleted stay ticked, then none<br>session-basics 验收 25: an answer finds its box open only while it is the same box and not closed<br>session-basics 验收 25: an answer that finds the box open puts the focus on 「选择」, wherever the focus was<br>session-basics 验收 25: an answer after the user closed the box does not take the focus from where they are, unless it was lost with the bar<br>session-basics 验收 25: when some were not deleted select mode stays and the focus is not moved<br>session-basics 验收 25: a batch delete answered after the user closed its box leaves the focus where the user is | test、test:e2e | M39、M40、M46、M53、M55、M56、M65 | 任意、Linux |
 | 26 | 单元、e2e | session-basics 验收 26: unread is set when a run ends unseen and cleared on open or focus<br>session-basics 验收 26: a Run that ended behind the page is read once 「返回」 or Esc takes the user back to it | test、test:e2e | M20 | 任意、Linux |
 | 27 | 单元、e2e | session-basics 验收 27: scrolling up loads earlier pages down to the first message without a jump<br>session-basics 验收 27: a window reads the 200 rows before the oldest it shows, until the start（这一组 5 例） | test、test:e2e | M66、M67、M68、M76、M78 | 任意、Linux |
-| 28 | 单元、e2e | session-basics 验收 28: pages stitched in three reads match one read, and a failed page retries<br>session-basics 验收 28: the pages of a long conversation stitch together（这一组其余 6 例，另有 2 例带参数的写在验收 27 那一组里）<br>session-basics 验收 28: a failed read of the earlier page says so at the top and 「重试」 reads the same page again | test、test:e2e | M69、M70、M71、M72、M75、M77 | 任意、Linux |
+| 28 | 单元、e2e | session-basics 验收 28: pages stitched in three reads match one read, and a failed page retries<br>session-basics 验收 28: the pages of a long conversation stitch together（这一组其余 6 例，另有 2 例带参数的写在验收 27 那一组里）<br>session-basics 验收 28: a failed read of the earlier page says so at the top and 「重试」 reads the same page again | test、test:e2e | M69、M71、M72、M75、M77、M85 | 任意、Linux |
 | 29 | 单元、e2e | session-basics 验收 29: a message-area error during a held run keeps the sidebar, asks before reload, goes back to the list and logs one line<br>session-basics 验收 29: 「重新载入」 while the task runs asks, stops it and opens the same session again<br>session-basics 验收 29: 「重新载入」 after the task ended asks nothing and opens the same session again<br>session-basics 验收 29: an error that comes while the top bar title is being edited leaves the focus, the typed words and the name alone<br>session-basics 验收 29: the render-throw switch of the e2e cases（这一组 3 例）<br>session-basics 验收 29: the message area error view takes the keyboard only from what it replaced（这一组 4 例） | test、test:e2e | M73、M81、M82、M83、M84 | 任意、Linux |
 | 30 | 单元、e2e | session-basics 验收 30: a window-wide error warns that reload stops the task, reloads once and does not throw again<br>session-basics 验收 30: an installed build does not read the variable at all<br>session-basics 验收 30: the window error view can drag the window | test、test:e2e | M74、M79、M80 | 任意、Linux |
 | 31 | 单元 | session-basics 验收 31: new copy exists in both locales | test、lint | — | 任意 |
