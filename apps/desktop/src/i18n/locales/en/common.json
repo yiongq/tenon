@@ -3,6 +3,8 @@
     "name": "Tenon"
   },
   "sidebar": {
+    "historyBack": "Back",
+    "historyForward": "Forward",
     "newChat": "New chat",
     "newChatShortcut": "{platform, select, darwin {⌘N} other {Ctrl+N}}",
     "projects": "Projects",
