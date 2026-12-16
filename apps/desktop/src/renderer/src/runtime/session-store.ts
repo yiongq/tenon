@@ -112,6 +112,8 @@ export interface SessionSnapshot {
   /** The kernel's resumable set holds this root (`approval.list`'s `resume` row). */
   readonly resumable: boolean
   readonly facts: SessionFactsResponse | null
+  /** The latest facts read succeeded. Only the top bar requires this confirmation. */
+  readonly factsConfirmed: boolean
   readonly running: boolean
   readonly runId: string | null
   /** When this window first heard of the Run now going (or closing), else null: the status line's clock. */
@@ -242,6 +244,7 @@ export class SessionStore {
       asked: new Map(),
       resumable: false,
       facts: null,
+      factsConfirmed: false,
       running: run.running,
       runId: run.runId,
       runSince: runSinceOf(sessionId),
@@ -657,8 +660,11 @@ export class SessionStore {
 
   async refreshFacts(): Promise<void> {
     const asked = (this.#asked.facts += 1)
+    if (this.#snapshot.factsConfirmed) this.#set({ factsConfirmed: false })
     const facts = await invokeRoute(this.#bridge, sessionFacts, { sessionId: this.sessionId })
-    if (asked === this.#asked.facts && facts.ok) this.#set({ facts: facts.data })
+    if (asked === this.#asked.facts && facts.ok) {
+      this.#set({ facts: facts.data, factsConfirmed: true })
+    }
   }
 
   async #readDowngrade(endReason: (ChatEvent & { type: 'done' })['endReason']): Promise<void> {
