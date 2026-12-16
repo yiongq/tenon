@@ -142,10 +142,10 @@ export function SandboxFields(props: {
                 <code className="block wrap-anywhere font-mono text-ui-sm text-text-primary">
                   {domain}
                 </code>
-                <p className="mt-0.5 text-ui-sm">{t('sandbox.domainAccess')}</p>
-                {needsProxyWarning(domain) ? (
-                  <p className="text-ui-sm text-text-muted">{t('sandbox.proxyWarning')}</p>
-                ) : null}
+                <div id={`sandbox-domain-hint-${index}`} className="mt-0.5 text-ui-sm">
+                  <p>{t('sandbox.domainAccess')}</p>
+                  {needsProxyWarning(domain) ? <p>{t('sandbox.proxyWarning')}</p> : null}
+                </div>
               </div>
               <Button
                 variant="outline"
@@ -153,6 +153,7 @@ export function SandboxFields(props: {
                 size="sm"
                 disabled={busy}
                 aria-label={t('sandbox.remove', { domain })}
+                aria-describedby={`sandbox-domain-hint-${index}`}
                 onClick={() =>
                   void onSave({
                     allowedDomains: view.settings.allowedDomains.filter((_, at) => at !== index),

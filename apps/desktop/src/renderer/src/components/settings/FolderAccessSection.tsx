@@ -47,11 +47,13 @@ export function FolderAccessSection(): JSX.Element {
         </p>
       ) : (
         <ul className="divide-y divide-border-subtle">
-          {folders.map((folder) => (
+          {folders.map((folder, index) => (
             <li key={folder} data-testid="folder-access-item" className={settingRow}>
               <div className="min-w-0 flex-1">
                 <PathText className="font-mono text-ui-sm" text={visible(folder)} />
-                <p className="mt-0.5 text-ui-sm text-text-muted">{t('folder.access.revokeHint')}</p>
+                <p id={`folder-revoke-hint-${index}`} className="mt-0.5 text-ui-sm text-text-muted">
+                  {t('folder.access.revokeHint')}
+                </p>
               </div>
               <Button
                 variant="outline"
@@ -59,6 +61,7 @@ export function FolderAccessSection(): JSX.Element {
                 size="sm"
                 disabled={busy}
                 data-testid="folder-access-revoke"
+                aria-describedby={`folder-revoke-hint-${index}`}
                 aria-label={t('folder.access.revokeLabel', { path: visible(folder) })}
                 onClick={() => void revoke(folder)}
               >
