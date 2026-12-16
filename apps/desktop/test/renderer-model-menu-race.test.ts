@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
 vi.mock('react', async (original) => ({
   ...(await original<typeof React>()),
   useCallback: (fn: unknown) => fn,
+  useId: () => 'model-effort-note',
   useImperativeHandle: () => {},
   useEffect: (fn: React.EffectCallback) => state.effects.push(fn),
   useLayoutEffect: (fn: React.EffectCallback) => state.effects.push(fn),
