@@ -2,7 +2,7 @@
 
 Status: ready
 Approved: ready · 2026-12-16 · 「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」 · 对话
-Tier: standard — 按任务指定档位起草，待 owner 单独核对风险。渲染端跨页面导航仅用窗口内存，复用离开、打开和恢复流程。若须改变自动续跑、授权或付费请求，停止并重评 heavy。
+Tier: standard — owner 2026-12-16 核对风险后确认维持（「维持 standard」）。渲染端跨页面导航仅用窗口内存，复用离开、打开和恢复流程。若须改变自动续跑、授权或付费请求，停止并重评 heavy。
 Changes: 02 §离开会话（增补）；02 §界面范围（增补）；02 §启动恢复与发送防护（增补）
 Changes: session-basics §对 02 的增补（增补）；session-basics §全部会话页（增补）
 Related: [外壳与会话菜单](../shell-chrome/spec.md) §不做、[点会话行后直接打字](../row-click-focus/spec.md) §验收
@@ -95,3 +95,5 @@ Related: [外壳与会话菜单](../shell-chrome/spec.md) §不做、[点会话�
 （无）
 
 ## 修订记录
+
+- 2026-12-16 · 页头 Tier · 澄清：档位风险已由 owner 核对，原话「维持 standard」· 对话。

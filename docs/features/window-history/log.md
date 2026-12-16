@@ -65,3 +65,7 @@
 - 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
 - 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
 - 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。
+
+## owner 决定 · 2026-12-16 · 档位
+
+- 原话（对话）：「维持 standard」。回答的是协调者「window-history 维持 standard 档吗？」；理由：只用窗口内存记前进后退，复用离开、打开、恢复流程，不改自动续跑、授权或付费请求。
