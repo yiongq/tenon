@@ -118,3 +118,20 @@ PR #167，基于 `cce9744b`。先补复现，再改实现。
 本地检查：`pnpm exec oxfmt --write`、`pnpm lint`、`pnpm exec tsc -b --force`、`git diff --check` 通过。Vitest 经共享锁与 `--local-heavy` 串行运行，沿用上次 9 个测试文件并加 `tokens-skin.test.ts`，共 10 文件 264 项通过，`--maxWorkers=2`。Playwright 仅收集 `ask.spec.ts` 和 `text-fit-02-rest.spec.ts`，共 27 项。沙箱拦截无界面 Chromium 启动，未运行本机 Electron，真实键盘与主题交互交 CI 验证。
 
 交接检查：`python3 .sdd/spec-check.py --handoff` 通过。`python3 .sdd/spec-check.py` 仍有跨规格评审记录阻断。限定 `--base HEAD` 的 11 项阻断均为本次评审记录，涉及第 1 轮结论不通过、四项处置尚无修复提交号、六个实现与测试文件待复审。按任务保留「已修 a5da224d」，未提交、未推送。待协调者补实际提交号并复审。
+
+## 评审 · 2026-12-16 · 审过 1fd84a94
+
+结论：通过　评审：Codex 独立子 agent，新上下文，standard 第 2 轮，增量：只看 cce9744b..1fd84a94，排除 log.md、plan.md，核对上轮四项处置、修复及调用方。未开自动合并，PR #167 仍为草稿。
+
+突变：0 个，增量复审不出新突变，历史突变留 CI。
+
+发现：
+
+- [blocker] 按住回车跨过发送失败和恢复会重复投递 · 证据：`apps/desktop/src/renderer/src/components/composer/AskWidget.tsx` 的 `preventHeldEnter` 在发送和重试按钮上阻止重复回车的默认行为。通过 React 服务端渲染取得按钮回调，模拟首次按下、自动重复、重新按下，两处累计调用次数均为 1、1、2。核对 `apps/desktop/e2e/ask.spec.ts` 新增的真实键盘用例，覆盖失败恢复后保留焦点及主动再次发送 · 已修 a5da224d，已复审
+- [major] 较早的重查返回后提前允许再次发送 · 证据：`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.answerQuestion` 只在 `pendingRead` 为 `ready` 时提交。`ToolRow` 传递既有查询状态，`AskWidget` 在加载中禁用发送，失败时保留重试。`apps/desktop/test/session-store.test.ts` 的重查交错用例复跑通过，旧查询失败、新查询尚未返回及确认原请求后三个时点均未重复投递，主动再发才增至 2 次 · 已修 a5da224d，已复审
+- [major] 亮色空勾选框和「其他」输入框边界对比度不足 · 证据：核对 `AskWidget.tsx` 的 `Choices` 与 `apps/desktop/src/styles/tokens.css` 的亮暗主题回退值。空框与卡片、输入框与填充色的常态对比度分别为亮色 3.63∶1、3.50∶1，暗色 4.18∶1、5.17∶1。计入选项悬停底色后，复算悬停态最低约 4.82∶1。新增桌面用例检查两种主题的实际边框宽度、常态与悬停颜色及对比度 · 已修 a5da224d，已复审
+- [blocker] 两处改动的用例名缺本规格验收号 · 证据：`apps/desktop/e2e/ask.spec.ts` 的等待横幅用例补验收 1、8、9，`apps/desktop/test/renderer-composer-card.test.ts` 的连接提示用例补验收 2，原有标记和断言保留 · 已修 a5da224d，已复审
+
+复核结果：按本规格「防谁和怎么定级」及细则 8 核对，未发现修复引入的退化或未处置的 blocker、major。`python3 .sdd/spec-check.py --local-heavy -- pnpm test --maxWorkers=2 session-store renderer-composer-card` 通过，2 个文件 119 项。增量 `git diff --check` 通过，工作树干净。
+
+未跑项：未启动 Electron，真实键盘、焦点和主题切换待 CI 验证。未复跑全量单测、格式、lint、类型检查及规格检查，未操作远端。协调者提供的草稿 CI 状态为 `spec-check`、`draft-ok` 未通过，需追加评审记录后核对新提交的 CI。
