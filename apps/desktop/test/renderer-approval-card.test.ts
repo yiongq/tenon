@@ -799,6 +799,30 @@ it('approval-card-look 验收 4 · 04 验收 18: the unavailable line shows in z
   }
 })
 
+it('approval-card-look 验收 4: 普通命令的沙箱警告和撤回提示均在完整命令与目录之前', async () => {
+  const card: SentenceCard = {
+    ...BASE,
+    kind: 'command',
+    reason: 'command',
+    target: TARGET_BY_KIND.command,
+    facts: { command: 'unique-command --arg', cwd: '/unique-cwd', sandbox: 'unavailable' },
+  }
+  const markup = await render(card)
+  expect(content(markup, 'approval-unavailable')?.text).toBe('沙箱不可用，将以你的权限运行')
+  expect(content(markup, 'approval-undo')?.text).toBe('如果它改了东西，Tenon 没法替你撤回。')
+  expect(content(markup, 'approval-object', 'code')?.text).toBe('unique-command --arg')
+  expect(content(markup, 'approval-object-secondary', 'code')?.text).toBe('/unique-cwd')
+  expect(factsInOrder(markup)).toEqual(['unavailable', 'undo', 'object', 'object-secondary'])
+})
+
+/** Compare all facts, including duplicates, in the order in which the card is read. */
+function factsInOrder(markup: string) {
+  return Array.from(
+    markup.matchAll(/data-testid="approval-(reason|unavailable|undo|object|object-secondary)"/g),
+    (match) => match[1],
+  )
+}
+
 it('04 验收 18 / approval-card-look 验收 4: the elevated risk is followed by the complete command and its directory', async () => {
   const card: SentenceCard = {
     ...BASE,
@@ -822,6 +846,7 @@ it('04 验收 18 / approval-card-look 验收 4: the elevated risk is followed by
     // oxlint-disable-next-line no-await-in-loop -- both approved translations are shown as rendered
     const markup = await render(card, language, { ...pending(card), allowScope: 'once' })
     expect(content(markup, 'approval-reason')?.text).toBe(sentence)
+    expect(factsInOrder(markup)).toEqual(['reason', 'object', 'object-secondary', 'undo'])
     expect(content(markup, 'approval-object', 'code')?.text).toBe('unique-command --arg')
     expect(content(markup, 'approval-object-secondary', 'code')?.text).toBe('/unique-cwd')
     expect(content(markup, 'approval-allow', 'button')?.text).toBe(allow)

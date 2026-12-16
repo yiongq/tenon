@@ -2,7 +2,8 @@
  * A step group as drawn (stream-progress §步骤组; 验收 2, 5, 6, 7, 8, 9, 10, 15, 16, 17, 22, 24, 25): its line in each
  * state, its rows when open, the receipts under it and the card a waiting step holds. Static markup
  * with the real translations; which group and row are open is set through the thread's context,
- * and clicking is e2e's.
+ * and clicking is e2e's. The session and clock supply pending calls and a fixed time. Tooltip
+ * and approval doubles keep their children and tool arguments without mounting the desktop.
  */
 import { toolOutcomeViewSchema } from '@tenon-app/contracts'
 import type { ToolOutcomeViewContract } from '@tenon-app/contracts'
@@ -353,6 +354,24 @@ describe('stream-progress 验收 24: 等你处理', () => {
     // The card is above the composer (§审批卡的位置与排队), never under its group.
     expect(count(html, 'approval-card')).toBe(0)
   })
+})
+
+it.each([
+  ['waiting', 'size-3'],
+  ['running', 'size-3.5'],
+  ['done', 'size-3.5'],
+] as const)('approval-card-look 验收 12: %s 组箭头不缩小，收起向右、展开向下', (state, size) => {
+  const g = group(state, [read('a'), call('b', state)])
+  for (const open of [false, true]) {
+    const html = draw(g, open ? toggleGroup(CLOSED, g) : CLOSED)
+    const line = /<button[^>]*data-testid="step-group-line"[^>]*>.*?<\/button>/s.exec(html)?.[0]
+    expect(line).toContain(`aria-expanded="${open}"`)
+    const icon = /<svg[^>]*class="([^"]*lucide-chevron-right[^"]*)"/.exec(line ?? '')?.[1]
+    const classes = icon?.split(/\s+/) ?? []
+    expect(classes).toContain('shrink-0')
+    expect(classes.filter((name) => name.startsWith('size-'))).toEqual([size])
+    expect(classes.filter((name) => name.includes('rotate-'))).toEqual(open ? ['rotate-90'] : [])
+  }
 })
 
 describe('stream-progress 验收 7、8、9: 展开、一次一行、思考行', () => {
