@@ -96,4 +96,4 @@ Related: [外壳与会话菜单](../shell-chrome/spec.md) §不做、[点会话�
 
 ## 修订记录
 
-- 2026-12-16 · 页头 Tier · 澄清：档位风险已由 owner 核对，原话「维持 standard」· 对话。
+- 2026-12-16 · 页头 Tier · 澄清：档位风险已由 owner 核对，原话「维持 standard」见 log.md「owner 决定 · 2026-12-16 · 档位」 · 6c6a95af（PR #158）
