@@ -97,6 +97,9 @@ export class SessionListStore {
     return this.#snapshot.rows.find((row) => row.sessionId === sessionId)
   }
 
+  /** Only a successful delete makes a visited session unreachable. */
+  wasDeleted = (sessionId: string): boolean => this.#deleted.has(sessionId)
+
   #gone(sessionId: string): boolean {
     return this.#deleting.has(sessionId) || this.#deleted.has(sessionId)
   }
@@ -351,6 +354,9 @@ export class SessionListStore {
       if (restored.length > 0) {
         this.#set({ rows: [...this.#snapshot.rows, ...restored].toSorted(compareRows) })
         void this.refresh()
+      } else if (done.size > 0) {
+        // The rows were hidden optimistically. History only skips them after this confirmation.
+        this.#set({})
       }
     }
     return { deleted, failed }
