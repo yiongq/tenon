@@ -43,7 +43,7 @@ test.afterEach(async () => {
   fake = undefined
 })
 
-test('session-basics 验收 29: a message-area error during a held run keeps the sidebar, asks before reload, goes back to the list and logs one line', async () => {
+test('dialogs-turn-end 验收 4、session-basics 验收 29: a message-area error during a held run keeps the sidebar, asks before reload, goes back to the list and logs one line', async () => {
   const hold = deferred()
   fake = await startFakeAnthropic({ replies: [heldReply('还在写', hold.promise, '，写完了。')] })
   const userData = freshProfile('error-message')
@@ -73,6 +73,17 @@ test('session-basics 验收 29: a message-area error during a held run keeps the
     // The input that had the keyboard went with the area: the heading takes it, so the keyboard and a
     // screen reader are where the error is, and the buttons are one Tab away.
     await expect(view.getByTestId('error-message-title')).toBeFocused()
+    await expect(view.getByTestId('error-message-title')).toHaveCSS('font-size', '15px')
+    await expect(view).toHaveCSS('gap', '12px')
+    const buttons = view.getByRole('button')
+    await expect(buttons).toHaveText(['回到列表', '重新载入'])
+    await expect(buttons.first()).toHaveCSS('height', '28px')
+    await expect(buttons.last()).toHaveCSS('height', '28px')
+    const left = await buttons.first().boundingBox()
+    const right = await buttons.last().boundingBox()
+    expect(right!.x - left!.x - left!.width).toBe(8)
+    await page.keyboard.press('Tab')
+    await expect(view.getByTestId('error-message-list')).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(view.getByTestId('error-message-reload')).toBeFocused()
     await expect(page.getByTestId('user-text')).toHaveCount(0)

@@ -12,11 +12,11 @@ export function PaneFrame(props: {
 }): JSX.Element {
   return (
     <>
-      <div className="px-4 pt-4 pr-12">{props.header}</div>
+      <div className="px-5 pt-4">{props.header}</div>
       <div
         data-testid="settings-scroll"
         // The padding is the fade's width (theme.css `edge-mask-y`), so at rest nothing is faded.
-        className="edge-mask-y flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-6 [scrollbar-gutter:stable]"
+        className="edge-mask-y flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-6 [scrollbar-gutter:stable]"
       >
         {props.children}
       </div>
