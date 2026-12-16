@@ -101,3 +101,27 @@
 本地格式化、构建、lint、强制类型检查通过。排队运行 tokens-skin、theme-css、shell-chrome、session-basics-sidebar、session-basics-menu、session-basics-page、session-basics-select、renderer-row-click-focus，8 个文件 103 条通过。沙箱不能写默认队列锁，按上轮做法只读打开同一把锁独占排队，项目入口用临时主目录。未启动 Electron，验收 15 留统一走查。普通规格检查仍受评审记录门禁阻断。
 
 验收 10 · 菜单项用独立浮层底，不引用侧栏行令牌。全部会话页行与页签在内容底上，选中行悬停时仍切到悬停档，亮色多选行时间文字对比度约 4.24∶1，交会话页路核对。验收 9 同会话刷新等 #167。
+
+## 评审 · 2026-12-16 · 审过 68639f4d
+
+结论：不通过（第 1 轮，新上下文，只读，Codex）
+突变：0 个（本轮未跑）
+
+- [blocker] 暗色菜单删除文字和悬停快捷键对比度不足 · 证据：`apps/desktop/src/styles/theme.css` 的 `.session-menu`、`tokens.css` 的暗色块。复算删除文字普通态为 3.44∶1，悬停为 3.35∶1，普通项悬停快捷键约 3.75∶1，均低于设计系统「颜色」规定的 4.5∶1。设计导出的危险字色已更新为 `#e09da0`，应用仍用旧值。· 同步已批危险字色，快捷键按设计预览在悬停和按下时分别提高字色，补实际叠色对比测试。 · 已修 379471fb
+- [major] 菜单交互底色和暗色阴影未对齐设计，测试还固定了错误期望 · 证据：`apps/desktop/src/styles/theme.css` 的 `.session-menu`、`--shadow-md`，`apps/desktop/e2e/shell-chrome.spec.ts` 的 `shared row menus`。普通项按下仍用 `alpha-2`，删除悬停和按下均用 10% 红底，设计系统 `Menu/preview.html` 分别要求 `alpha-3`、18% 和 28%。暗色阴影使用浅色 `alpha-2`，导出 `t-shadow-md` 为黑色 44%。· 分开实现交互状态，按导出修正菜单阴影及测试期望。 · 已修 379471fb
+- [major] 新增图标仍使用 Lucide，未采用指定图形 · 证据：`Sidebar.tsx` 的 `Sidebar`、`TopBar.tsx` 的 `RunLocation`、`AccountMenu.tsx` 的 `AccountMenu`、`session-menu.tsx` 的 `TITLE_ICONS`、`ThreadTitleMenu.tsx` 的 `ThreadTitleMenu`。设计系统 `Icons` 指定公开图标库及自绘笔记本，当前测试只检查尺寸和数量。· 本次新增及替换的图标按已批图形落实，保留许可证。 · 已修 379471fb
+- [major] 新增快捷键提示和多文件夹数量绕过双语资源 · 证据：`Sidebar.tsx` 的 `Sidebar` 直接拼入 `⌘N`、`Ctrl+N`，`shell-state.ts` 的 `folderLabel` 直接拼接 ` +数字`，与 shell-chrome「一直要成立的规矩」及 00「国际化」不符。· 将显示格式放入中英资源，数量用 ICU 格式化。 · 已修 379471fb
+- [建议] 验收 11 的回归用例缺少对应验收号 · 证据：`apps/desktop/test/session-basics-topbar-title.test.ts` 的长首句用例和 `apps/desktop/e2e/session-basics-actions.spec.ts` 的原地改名用例仍只标旧规格。· 补 `shell-chrome 验收 11`，方便独立追踪。 · 已修 379471fb
+
+## 实施 · 2026-12-16 · 评审第 1 轮修复
+
+- 验收 10、14 · 两个暗色块的 `--t-text-danger` 同步到已批 `#e09da0`，在 [令牌表](../../ux/tokens.md) 标为种子规则的例外。普通项悬停、按下分别取 alpha-2、alpha-3，快捷键对应 secondary、primary。删除文字、图标和快捷键同色，红底按 sRGB 叠 18%、28%。仅会话菜单引用导出的中号阴影，暗色为黑色 44%。按应用令牌合成到 8 位通道，暗色删除常态、悬停、按下约 5.03、4.72、4.53∶1，亮色约 7.60、5.72、4.87∶1，判断前不舍入比值。
+- 验收 3、9、10、14 · `components/shell/ShellIcon.tsx` 的 `ShellIcon` 采用图标表所列的 Plus、Search、DotsHorizontal、Pin、EditPencil、Archive、Trash，笔记本用同粗细自绘。仅替换本 PR 新增或换形的图标。保留 MIT 头，NOTICE 和打包许可已覆盖同一版本。两种平台提示和多文件夹格式进中英 common 资源，ICU 选择平台、格式化数量。
+- 验收 11 · `test/session-basics-topbar-title.test.ts` 的长首句与 `e2e/session-basics-actions.spec.ts` 的原地改名保留旧编号并补本份编号。
+- list-and-model-menu 验收 3 · `components/shell/AppShell.tsx` 的 `AppShell` 将现有 pageOpen 传给侧栏与顶栏。开页时仅「查看全部」持有当前标识，隐藏原会话标题、运行位置和菜单，保留拖动区与展开钮。关闭后按实际会话恢复。未改后台会话、草稿或导航。按分工只补 `test/shell-page.test.ts`。本分支原 `e2e/session-basics-page.spec.ts` 在两次留在原会话及多选时仍期待 CUR，合并时须保留 #165 的 expectPageOverCurrent 与 expectCurrent 联验。
+- 测试改动：apps/desktop/e2e/shell-chrome.spec.ts · shared row menus · 原 10% 红底期望与已批预览冲突，改查 18% 悬停。另测按住时 28%、普通项两档、快捷键、阴影和亮暗渲染叠色对比度，保留 ≥ 4.5∶1。补当前行悬停、按住时仍选中。
+- 测试改动：apps/desktop/test/tokens-skin.test.ts · writes every dark colour · 暗色危险字色改按设计系统批准值逐块断言，保留两块一致性及所有对比承诺。新增菜单对比测试在修复前实测 3.44∶1 失败。联验单测首次渲染缺少运行状态的服务端快照，隔离该外部订阅后在修复前复现原行误标当前，修复后通过。
+- 本地 `pnpm exec oxfmt --write`、`pnpm lint`、`pnpm exec tsc -b --force`、`python3 .sdd/spec-check.py --run build` 通过。沿用共享锁排队运行 `python3 .sdd/spec-check.py --local-heavy -- pnpm exec vitest run <相关文件> --maxWorkers=2`，tokens-skin、theme-css、shell-chrome、shell-page、session-basics 系列与 renderer-row-click-focus 共 38 文件、447 条通过。未启动 Electron，浏览器实际叠色和联验待 CI。未提交、未推送。
+- 其他色值仅核对。应用两主题的 role-code-bg 默认指向 surface-3，导出为 surface-1，ReplyCode 已局部覆盖。暗色 border-default 应用为 #898b8b，导出为 #5c5f5f。应用两主题尚无导出的 surface-modal、border-control、border-control-hover、alpha-4。本轮未同步这六项。
+- 独立增量复核（新上下文，只读，未提交补丁 f771177dd0cb）核对了五项修复、编译样式、图标路径和联验调用方，未发现确定的新缺陷。逐图比对七个路径、填充规则及 MIT 声明均匹配导出。未跑突变或 Electron，正式复审须绑定协调者提交。
+- 普通 `python3 .sdd/spec-check.py` 仍有 210 条 review 阻断，其中本份 26 条，涉及第 1 轮不通过、五项处置待补提交号及评审后的工作区改动。另有 reply-parts 100 条、window-history 84 条。未代填提交号，未改其他路记录。
