@@ -134,3 +134,179 @@
 
 - 单元测试替换了卡的子组件，仍要求滚动容器负责固定末行。第一次合流全检和突变基线暴露了这项回归。恢复滚动容器负责定位和背景，保留局部阴影和卡内双语按钮。没有改变原断言。见 `6f811934`。
 - 11 份单元测试 282 项通过。逐一核对变更的应用和测试文件摘要后，隔离 Linux 桌面验收 1–14 及两套历史文字回归再次 41 项通过。验收矩阵现列每层的真实代表标题，参数化用例按标题模板记录。
+
+## 评审 · 2026-12-16 · 审过 eba4d681
+
+结论：通过。评审：实施第二轮，增量：只看 536eb96b..eba4d681 中首轮发现、修复及受影响的调用方。原型提交未进入交付分支，实际核对范围为 `603ab351..eba4d681` 及本轮验收矩阵回填。规格与设计、知情审批与权限语义、突变与测试充分性三个视角及独立汇总者沿用各自的上下文，派发配置均为 `gpt-6.3-astra high`。本轮未开自动合并。
+
+突变：本轮新出 0 个。首轮 14 个首跑存活 0 个，其中桌面手跑 2 个只记数。首轮 12 个单元候选在 `3d4a2fa3` 的隔离副本逐个实测，均因断言失败退出 1，基线及还原后均为 124 项通过。已核对 `eba4d681` 中各段原文唯一命中、指定测试仍在，按验收 2–13 登记为 M1–M12。未在该提交重跑这 12 项。Stryker 结果另计。
+
+发现与处置：
+
+沿用首轮「违反成文规则」和「其余违反验收或规矩」两行定级。下列路径相对 `apps/desktop/`，组件相对 `src/renderer/src/components/`。
+
+- [blocker] 验收点名缺失、矩阵与真实用例不符 · 证据：`5d2e512e` 补齐验收 1–14 的点名测试，包括 1、7、12 及单元 6、8、9、13 和桌面 4、10。核对订正后的代表标题与层级，验收 9 子任务在 `e2e/subagent.spec.ts`，验收 10 连接器在 `e2e/approval-interactions.spec.ts`。本轮矩阵另补新增单元及验收 3、5 的旧单元检出用例，验收 15 保留人工 · 已修 3d4a2fa3
+- [blocker] 重判复现缺标记且未单独提交 · 证据：`e2e/composer-card.spec.ts` 的「复现重判归顶、警告可见与重新防误点」单独先交，旧卡重判后距顶部 696px，修后归零、警告可见，399ms 未答、400ms 只答新请求。同 ID 重投保留阅读位置。窄卡焦点是原型迭代中的新布局问题，交付分支先在 `5d2e512e` 核四种语言和主题组合下的实线外框，未作为旧版缺陷登记 · 已修 cbe9f57e
+- [blocker] heavy 测试作者提交及记录缺失 · 证据：`cbe9f57e` 仅含复现，`5d2e512e` 仅含测试及助手，随后产品提交登记两条「测试作者提交」。至 `3d4a2fa3` 测试无差异。核对合流后本规格的变更，`eba4d681` 只补单元用例、断言和注释，未削弱原断言 · 已修 5bb507f1
+- [blocker] 伪对象缺文件头说明 · 证据：`e2e/approval.spec.ts` 说明四种检查与可逆性组合，`e2e/composer-card.spec.ts` 说明重判、换请求、沙箱警告与拦截网络答复，`e2e/approval-interactions.spec.ts` 区分真实连接器答复与未执行的模拟请求。新增静态渲染用例亦写明替代范围 · 已修 5d2e512e
+- [major] 灰格、按钮、按下色与暗色阴影不符 · 证据：`thread/ApprovalCard.tsx` 的 `FIELD_CLASS`、`BUTTON_CLASS` 局部取 8px，普通允许钮直接使用既有按下色。`composer/ComposerSlots.tsx` 的 `CardSlot` 使用 `src/styles/tokens.css` 仅为审批卡定义的阴影。中英亮暗四组桌面用例实测两钮及灰格圆角、按下色、亮色阴影及暗色黑 28%，未改全局按钮 · 已修 5bb507f1
+- [major] 两组中英文字回归误测无文字图标 · 证据：`e2e/text-fit-02.spec.ts` 的 step 22、`e2e/text-fit-r1.spec.ts` 的 approval reasons 保留文字测量，改由 `e2e/helpers/approval-look.ts` 的 `expectChangeArrow` 核双语可访问名、开合状态、可见性、图标边界及标题对齐。已记测试改动，原失败 4 例均绿 · 已修 5d2e512e
+- [major] 两类命令未逐请求核对中英文按钮和实际授权 · 证据：`e2e/sandbox.spec.ts` 的 04 验收 18、32 共用 `workspaceCommand`。普通命令拒绝后在实际允许的请求上重查警告、对象、按钮和 `allowScope`，绑定重跑另核完整风险句。中英各按请求 ID 对应授权记录，分别为 `session`、`once`，保留下一次回到沙箱的验证 · 已修 5d2e512e
+- [major] 连接器真实卡面和键鼠答复缺对照 · 证据：`e2e/approval-interactions.spec.ts` 验收 7、10 核短参数、隐藏字符、九行收件人和末项。普通卡核焦点，按同请求 Tape 对照回车、空格、点击和 Esc。不可逆构造卡核分隔符、已删回退、原因、后果及默认拒绝，在主进程边界逐项核各焦点回车等操作的请求 ID 与决定。`e2e/composer-card.spec.ts` 和 `e2e/connectors.spec.ts` 补长参数及定义变化 · 已修 5d2e512e
+- [major] 拒绝间距、窄卡长对象及按键对照不全 · 证据：`e2e/approval-interactions.spec.ts` 验收 1、12 在拒绝后测中英单步与组摘要的字符间距。`e2e/composer-card.spec.ts` 验收 9、14 中英各跑亮暗，800×520、110% 缩放下实测可用宽度低于 448px，核长主机、长路径、长参数、键帽、期限和焦点。普通回车直接核请求和允许，普通 Esc、不可逆回车及 Esc 在窄卡通过卡片关闭与后续请求验证，明确的拒绝决定另由键鼠专项覆盖。`e2e/ux-craft.spec.ts` 验收 14 保留其他预览 240px 断言 · 已修 5d2e512e
+- [major] 字段、说明、按钮和箭头的单元测试盲区 · 证据：`test/renderer-approval-look.test.ts` 的 `fields` 和开合用例查字段名、原值、灰格、说明、两钮配色、参数及箭头方向。`test/renderer-approval-card.test.ts` 的 `factsInOrder` 锁定两类命令警告、后果与对象顺序。`test/renderer-step-group.test.ts` 验收 12 核等待、运行、完成三态的组箭头。Stryker 在同一批 126 个候选中保留原 51 个检出，另检出原存活 47 个、未覆盖 6 个，包含首轮所报缺口 · 已修 eba4d681
+
+修复影响与证据边界：
+
+- `6f811934` 将操作行固定位置和背景移回 `CardSlot`，核对 `ApprovalCard` 的末行仍匹配选择器。长命令和连接器在滚动首尾均能命中按钮。首张、排队换卡和重判各核 399/400ms 边界。未改权限键表、默认焦点、授权来源或答复路径。
+- 修复后相关单元 282 项、Linux 聚焦桌面 41 项通过。复核至本轮提交，所涉桌面用例和审批组件无后续改动，合流带入的双语目录差异仅为还原操作。补测后的 Stryker 报告对应本轮 4 份产品源码和 11 份测试源码，基线 273 项，104 检出、13 存活、9 未覆盖。卡槽不在报告内，另有单元和桌面证据。
+- 剩余 22 项均在 `thread/ApprovalCard.tsx`。16 项涉及焦点、键帽、点击、开合及改动提示，有对应桌面断言，未逐项在桌面施加突变。4 项在现有命令、参数和写入输入下等价。另 2 项涉及 React 列表键，未认作等价，双格与编辑前后值已有测试，未见实际产品退化。
+- 结论限本轮增量复审。准确提交的 CI、历史重放和旧代码验证尚未核实。验收 15 的 macOS 同状态走查、项目内同名普通文件对照及 owner 逐项验收仍待进行。
+
+既有问题：
+
+- [既有] 越界删除缺工具名时仍显示「修改这个文件？」 · 证据：`b51c350c` 的 `src/renderer/src/lib/approval-card.ts` → `titleKey` 已有该分支。按验收 2、3 保留原标题、路径与后果，已在 plan「需要你」提示 owner 走查。
+
+### 突变 M1 · approval-card-look 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/approval-card.ts
+测试：apps/desktop/test/renderer-approval-card.test.ts
+原文：
+```
+input['replace_all'] === true ? 'confirm.change.replaceAll' : null
+```
+改成：
+```
+input['replace_all'] === false ? 'confirm.change.replaceAll' : null
+```
+
+### 突变 M2 · approval-card-look 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/approval-card.ts
+测试：apps/desktop/test/renderer-06-copy.test.ts
+原文：
+```
+if (card.facts['toolName'] === 'Delete') return 'confirm.title.file.delete'
+```
+改成：
+```
+if (card.facts['toolName'] === 'Delete') return 'confirm.title.file.write'
+```
+
+### 突变 M3 · approval-card-look 验收 4 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/ApprovalCard.tsx
+测试：apps/desktop/test/renderer-approval-card.test.ts
+原文：
+```
+elevated ? { command: '' } : visibleFacts(card.facts)
+```
+改成：
+```
+visibleFacts(card.facts)
+```
+
+### 突变 M4 · approval-card-look 验收 5 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/approval-keys.ts
+测试：apps/desktop/test/renderer-approval-card.test.ts
+原文：
+```
+category === 'auto-run' || category === 'hardlink' ? category : 'credential'
+```
+改成：
+```
+category === 'auto-run' || category === 'hardlink' ? category : 'hardlink'
+```
+
+### 突变 M5 · approval-card-look 验收 6 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/ApprovalCard.tsx
+测试：apps/desktop/test/renderer-approval-card.test.ts
+原文：
+```
+? { host: hostOfUrl(card.target.url) }
+```
+改成：
+```
+? { host: card.target.url }
+```
+
+### 突变 M6 · approval-card-look 验收 7 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/approval-card.ts
+测试：apps/desktop/test/renderer-approval-card.test.ts
+原文：
+```
+kind: 'arguments', expanded: true
+```
+改成：
+```
+kind: 'arguments', expanded: false
+```
+
+### 突变 M7 · approval-card-look 验收 8 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/ApprovalCard.tsx
+测试：apps/desktop/test/renderer-approval-card.test.ts
+原文：
+```
+why === 'confirm.reason.flagged.inspector-failed'
+```
+改成：
+```
+irreversible
+```
+
+### 突变 M8 · approval-card-look 验收 9 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/approval-keys.ts
+测试：apps/desktop/test/renderer-approval-keys.test.ts
+原文：
+```
+'confirm.scope.subtaskDomain' : 'confirm.scope.subtask'
+```
+改成：
+```
+'confirm.scope.sessionDomain' : 'confirm.scope.subtask'
+```
+
+### 突变 M9 · approval-card-look 验收 10 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/approval-card.ts
+测试：apps/desktop/test/renderer-approval-card.test.ts
+原文：
+```
+if (card.reversibility === 'irreversible') return 'deny'
+```
+改成：
+```
+if (card.reversibility === 'irreversible' && from !== 'allow') return 'deny'
+```
+
+### 突变 M10 · approval-card-look 验收 11 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/approval-keys.ts
+测试：apps/desktop/test/renderer-approval-keys.test.ts
+原文：
+```
+export const APPROVAL_CLICK_GUARD_MS = 400
+```
+改成：
+```
+export const APPROVAL_CLICK_GUARD_MS = 300
+```
+
+### 突变 M11 · approval-card-look 验收 12 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/StepRow.tsx
+测试：apps/desktop/test/renderer-step-group.test.ts
+原文：
+```
+{t('step.lead.not-run')}
+```
+改成：
+```
+{t('step.lead.not-run')}{' '}
+```
+
+### 突变 M12 · approval-card-look 验收 13 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/composer/ComposerBanner.tsx
+测试：apps/desktop/test/renderer-06-mode.test.ts
+原文：
+```
+onClick={() => store.dismissDowngrade()}
+```
+改成：
+```
+onClick={() => void store.dismissAutoNotice()}
+```
