@@ -30,22 +30,22 @@
 
 ## 验收矩阵
 
-用例名按可检索片段列出。同一行的单元与桌面用例从上到下对应门禁与平台。只登记可由 CI 重放的单元突变，桌面手跑数见 log.md。
+列出各层的代表用例名，参数化用例按标题模板列出，其余用例按相同的规格名和验收号查找。同一行的单元与桌面用例从上到下对应门禁与平台。只登记可由 CI 重放的单元突变，桌面手跑数见 log.md。
 
 | 验收号 | 层 | 测试用例名 | 门禁命令 | 突变 | 平台 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | e2e | 2000-character command、a subtask card keeps its object、卡、横幅、输入框顺序与拒绝后的单步及组摘要间距 | test:e2e | — | Linux、macOS |
-| 2 | 单元<br>e2e | 每种卡的双语标题逐字不变<br>标题不变，箭头只折辅助详情 | test<br>test:e2e | — | 任意<br>Linux、macOS |
-| 3 | e2e | 两类删除显示真实路径、后果和允许样式 | test:e2e | — | Linux、macOS |
-| 4 | 单元<br>e2e | the elevated risk、the unavailable line、command-undo-copy 验收 1、2<br>with `off`、the resent command shows the elevated card | test<br>test:e2e | — | 任意<br>Linux、macOS |
-| 5 | e2e | 凭据与普通同名路径 | test:e2e | — | Linux、macOS |
-| 6 | 单元<br>e2e | no scale、policy and inspector-failed WebFetch cards<br>搜索后端与规范化主机 | test<br>test:e2e | — | 任意<br>Linux、macOS |
-| 7 | e2e | 连接器身份、短与九行参数、不可逆连接器的键鼠答复、2000-character command、changed frozen definition | test:e2e | — | Linux、macOS |
-| 8 | 单元<br>e2e | no scale<br>四种组合的检查失败句与后果颜色 | test<br>test:e2e | — | 任意<br>Linux、macOS |
-| 9 | 单元<br>e2e | 五种授权期限的双语映射、allow carries its scope<br>子任务和子任务域名的实际待批期限、a Read outside the workspace、两类命令、卡内可用宽度低于 448px | test<br>test:e2e | — | 任意<br>Linux、macOS |
-| 10 | 单元<br>e2e | 不可逆连接器焦点与回车拒绝<br>连接器身份、短与九行参数、不可逆连接器的键鼠答复、⏎ on 「允许」 allows、a Bash that deletes a file | test<br>test:e2e | — | 任意<br>Linux、macOS |
-| 11 | 单元<br>e2e | 防误点时长为 400ms<br>复现重判归顶、警告可见与重新防误点、首张与排队换卡各守 399/400ms、with a card waiting、a stale answer | test<br>test:e2e | — | 任意<br>Linux、macOS |
-| 12 | e2e | 卡、横幅、输入框顺序与拒绝后的单步及组摘要间距、a Read outside the workspace、a denied card is the only feedback | test:e2e | — | Linux、macOS |
-| 13 | 单元<br>e2e | the downgrade line says consecutive or round<br>横幅、降档提示、知道了和重开 | test<br>test:e2e | — | 任意<br>Linux、macOS |
-| 14 | e2e | 卡内可用宽度低于 448px 时键帽可见、期限完整、tool output that does not fit | test:e2e | — | Linux、macOS |
+| 1 | e2e | approval-card-look 验收 1、7 · stream-progress 验收 12、27: at 800×520 a 2000-character command and a connector call with 2000 characters of arguments each wait above the composer with their buttons reachable | test:e2e | — | Linux、macOS |
+| 2 | 单元<br>e2e | approval-card-look 验收 2: 每种卡的双语标题逐字不变，不呈现模型理由或额外反馈入口<br>approval-card-look 验收 2、10: 标题不变，箭头只折辅助详情 · presentation-r1 验收 3: the Write asks once for this session and an Edit still asks | test<br>test:e2e | — | 任意<br>Linux、macOS |
+| 3 | e2e | approval-card-look 验收 3: 两类删除显示真实路径、后果和允许样式 | test:e2e | — | Linux、macOS |
+| 4 | 单元<br>e2e | 04 验收 18 / approval-card-look 验收 4: the elevated risk is followed by the complete command and its directory<br>approval-card-look 验收 4、9 · 04 验收 18 (e2e): with `off`, a command card shows the unavailable line (${locale})<br>approval-card-look 验收 4、9 · 04 验收 32: 允许这条命令下次不受限制地运行一次 runs nothing by itself; the resent command shows the elevated card, runs full-access once, then the next is back in the sandbox (${locale}) | test<br>test:e2e | — | 任意<br>Linux、macOS |
+| 5 | e2e | approval-card-look 验收 5: 凭据与普通同名路径 | test:e2e | — | Linux、macOS |
+| 6 | 单元<br>e2e | approval-card-look 验收 6 · presentation-r1 验收 1: policy and inspector-failed WebFetch cards, and a policy WebSearch card, carry the online consequence<br>approval-card-look 验收 6: 搜索后端与规范化主机 | test<br>test:e2e | — | 任意<br>Linux、macOS |
+| 7 | e2e | approval-card-look 验收 7、10: 连接器身份、短与九行参数、不可逆连接器的键鼠答复 | test:e2e | — | Linux、macOS |
+| 8 | 单元<br>e2e | approval-card-look 验收 6、8 · presentation-r1 验收 1 / presentation-r1 不变量 3: no scale; why and undo follow the tables for every reason, kind and reversibility<br>approval-card-look 验收 8: 四种组合的检查失败句与后果颜色 | test<br>test:e2e | — | 任意<br>Linux、macOS |
+| 9 | 单元<br>e2e | approval-card-look 验收 9: 五种授权期限的双语映射 · scopeKey (§最小审批卡「期限」)<br>approval-card-look 验收 9: 子任务和子任务域名的实际待批期限 (${locale}) | test<br>test:e2e | — | 任意<br>Linux、macOS |
+| 10 | 单元<br>e2e | approval-card-look 验收 10: 不可逆连接器焦点与回车拒绝<br>approval-card-look 验收 7、10: 连接器身份、短与九行参数、不可逆连接器的键鼠答复 | test<br>test:e2e | — | 任意<br>Linux、macOS |
+| 11 | 单元<br>e2e | approval-card-look 验收 11: 防误点时长为 400ms<br>approval-card-look 验收 11: 复现重判归顶、警告可见与重新防误点 | test<br>test:e2e | — | 任意<br>Linux、macOS |
+| 12 | e2e | approval-card-look 验收 1、12: 卡、横幅、输入框顺序与拒绝后的单步及组摘要间距 (${locale}) | test:e2e | — | Linux、macOS |
+| 13 | 单元<br>e2e | approval-card-look 验收 13 · 06 验收 34: the downgrade line says consecutive or round, can close, without the banner<br>approval-card-look 验收 13: 横幅、降档提示、知道了和重开 (${path}) | test<br>test:e2e | — | 任意<br>Linux、macOS |
+| 14 | e2e | approval-card-look 验收 9、14: 卡内可用宽度低于 448px 时键帽可见、期限完整 (${locale} ${colorScheme}) | test:e2e | — | Linux、macOS |
 | 15 | 你用 | approval-card-look 验收 15（人工） | — | — | macOS |
