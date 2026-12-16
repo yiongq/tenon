@@ -728,6 +728,94 @@ describe('judging a waiting card again at startup (旧 168)', () => {
     expect(after.executed).toEqual([{ at: 'b' }])
   })
 
+  it('复现：model-switch-confirm 验收 2 恢复后发送被拦，确认先续跑再按序插入新消息', async () => {
+    const { store, after } = await restartedWith('policy', ['a'])
+    expect((await after.service.recover()).resumable).toHaveLength(1)
+    after.loop.connector.confirmationHost = () => ['connector.test', 1]
+    const sendText = (text: string) =>
+      after.service.send({ sessionId: SESSION, origin: null, text })
+    const first = await sendText('first after restart')
+    expect(first.status).toBe('held')
+    if (first.status !== 'held') throw new Error('missing held message')
+    expect(
+      await after.service.send({ sessionId: SESSION, origin: null, queuedId: first.queuedId }),
+    ).toEqual(first)
+    expect((await sendText('second after restart')).status).toBe('held')
+    const queuedTexts = ['first after restart', 'second after restart']
+    expect(after.loop.queued(SESSION).map((item) => item.text)).toEqual(queuedTexts)
+    expect(after.provider.starts).toBe(0)
+    const selection = {
+      sessionId: SESSION,
+      origin: null,
+      choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+    }
+    expect(await after.service.selectModel(selection)).toEqual({
+      needsConfirm: { host: 'connector.test' },
+    })
+    expect(after.loop.queued(SESSION).map((item) => item.text)).toEqual(queuedTexts)
+    after.provider.script(done())
+    await after.service.selectModel({
+      ...selection,
+      confirmedHost: 'connector.test',
+      confirmedGeneration: 1,
+    })
+    await expect.poll(() => after.provider.starts).toBe(1)
+    expect((await after.loop.runEnded()).reason.code).toBe('completed')
+    expect(after.loop.queued(SESSION)).toEqual([])
+    expect(await after.service.resume({ rootSessionId: SESSION, origin: null })).toEqual({
+      status: 'none',
+    })
+    const facts = await all(store)
+    const started = facts.findLastIndex((e) => e.name === 'execution/run_started')
+    expect(facts[started]?.payload['cause']).toMatchObject({ kind: 'resume' })
+    const users = named(facts.slice(started), 'message/user')
+    expect(users).toHaveLength(2)
+    expect(users.map((e) => e.payload['content'])).toEqual(
+      queuedTexts.map((text) => [{ type: 'text', text }]),
+    )
+    expect(recorded(after, 0).bodyText).toMatch(/first after restart.*second after restart/)
+  })
+
+  it('复现：model-switch-confirm 验收 2 撤回恢复队列的待发项后确认只清待发，零请求', async () => {
+    const { store, after } = await restartedWith('policy', ['a'])
+    expect((await after.service.recover()).resumable).toHaveLength(1)
+    after.loop.connector.confirmationHost = () => ['connector.test', 1]
+    const sendText = (text: string) =>
+      after.service.send({ sessionId: SESSION, origin: null, text })
+    expect((await sendText('keep')).status).toBe('held')
+    const last = await sendText('withdraw')
+    if (last.status !== 'held') throw new Error('missing held message')
+    const withdrawn = await after.loop.queue.take(SESSION, {
+      upToSeq: null,
+      urgentOnly: false,
+      queuedId: last.queuedId,
+    })
+    expect(withdrawn.map((item) => item.text)).toEqual(['withdraw'])
+    const before = await all(store)
+    after.provider.script(done())
+    expect(
+      await after.service.selectModel({
+        sessionId: SESSION,
+        origin: null,
+        choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+        confirmedHost: 'connector.test',
+        confirmedGeneration: 1,
+      }),
+    ).toEqual({ profile: 'chat' })
+    await expect.poll(() => after.loop.liveLease(SESSION)).toBeNull()
+    expect(after.provider.starts).toBe(0)
+    expect(after.loop.queued(SESSION).map((item) => item.text)).toEqual(['keep'])
+    expect(after.loop.recorded.at(-1)).toMatchObject({ type: 'queue-held', host: null })
+    expect(named(await all(store), 'execution/run_started')).toEqual(
+      named(before, 'execution/run_started'),
+    )
+    expect(await after.service.resume({ rootSessionId: SESSION, origin: null })).toEqual({
+      status: 'started',
+    })
+    expect((await after.loop.runEnded()).reason.code).toBe('completed')
+    expect(after.provider.starts).toBe(1)
+  })
+
   it('resumes first when a message comes to a resumable session, and queues the message', async () => {
     for (const trouble of ['confirm', 'no-key'] as const) {
       // oxlint-disable-next-line no-await-in-loop -- one restart per trouble
