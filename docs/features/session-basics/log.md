@@ -1333,6 +1333,64 @@ plan 的 Open 里另有两条不是待办、是写法上的教训，不进「以
 | 1 | minor | AGENTS.md 新加的那条比教训宽：先写测试时模块还没有，变量路径的动态导入是故意的，现有测试里也还有 | 改：限定成「被测模块写出来之后改成静态导入」 |
 | 2 | 建议 | log 里写的「探针 P2、P3」在 evidence.md 里不是节名 | 更正：是「探针」一节下面的「P2 · …」「P3 · …」两小节 |
 
+## 修复 · 2026-12-16 · 会话切换时的迟到答复
+
+恢复「对 02 的增补」中「离开会话」和验收 8。基线 `8cc87577` 上两个复现用例均失败。
+
+- `复现：session-basics 验收 8 · 离开会话后迟到的待答查询不能续跑旧会话`（`apps/desktop/test/session-store.test.ts`）。切到乙后，甲的待答查询返回，原来会再对甲发一次 `approval.resume`。`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.open` 在续跑前核对当前订阅，解除订阅的甲不再续跑，同一个会话在 StrictMode 下重新挂载仍只续跑一次。
+- `复现：session-basics 验收 8 · 离开会话等待停止时新建对话，迟到的停止答复不能打开旧目标`（`apps/desktop/test/session-basics-switch.test.ts`）。原来停止答复返回后，旧目标覆盖了新对话。`apps/desktop/src/renderer/src/App.tsx` 的 `App` 在发起切换时就记录序号，停止和读取消息返回时都核对。新建、点另一行、从全部会话点回当前行（验收 20）均可使旧切换失效。
+
+本地复测两个用例通过，另覆盖读消息时新建对话。没有改旧断言、续跑条件、授权或 IPC。
+
+复核时补测了「全部会话」的「返回」和 Esc 共用的回调。修前同样会被旧目标覆盖，现由 `App` 的 `closePage` 统一使旧切换失效。四个相关文件共 136 例通过。另有一种先后次序发生在甲仍在屏幕上、乙的消息尚未读回时，按既有问题记入总参考「以后再说」。
+
+## 评审 · 2026-12-16 · 审过 edcedc52
+
+结论：不通过（新上下文，只读，Codex）。真实 React 生产模式与模拟 IPC 复现两条问题。
+
+突变：0 个（本轮不跑，由 CI 的 mutants 跑）。
+
+- [major] 乙完成布局后、甲的普通 effect 清理前，甲的待答查询返回仍会触发续跑。 `apps/desktop/src/renderer/src/runtime/ChatProvider.tsx` 的 `ChatProvider` 改在布局阶段解除旧订阅，复测仅乙续跑一次，保留 StrictMode 断言。处置：已修 c209707f。
+- [major] 等待停止答复时点侧栏当前行甲，旧目标乙仍会打开并续跑。 `apps/desktop/src/renderer/src/App.tsx` 的 `App` 在点当前行时使旧切换失效，复测留在甲，不重载、不续跑。处置：已修 c209707f。
+
+## 评审 · 2026-12-16 · 审过 63df9610
+
+结论：通过    评审：#164 第 2 轮，增量：只看 edcedc52..63df9610。对照规格及调用方、会话隔离与生命周期两个视角独立复核，另由新上下文汇总，三者均用 gpt-6.3-astra high。未开自动合并。
+
+突变：本轮新增 0 个，首跑存活 0 个。按增量复审规则只核对上轮两项修复及其影响。
+
+发现：
+
+- [major] 乙完成布局后、甲的普通 effect 清理前，甲的待答查询返回仍会触发续跑。双方均确认修复 · 证据：`apps/desktop/src/renderer/src/runtime/ChatProvider.tsx` 的 `ChatProvider` 在布局阶段管理订阅。`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.attach` 清理时同步中止旧信号、移除旧实例并注销订阅，`SessionStore.open` 在查询返回后检查当前信号。StrictMode 重挂同一实例时读取新信号，`#opened` 防止重复续跑。`apps/desktop/test/session-basics-provider.test.ts` 在乙布局时放行甲的查询，确认甲的普通 effect 尚未清理，最终仅乙续跑一次 · 已修 c209707f
+- [major] 等待停止答复时点侧栏当前行甲，旧目标乙仍会打开并续跑。双方均确认修复 · 证据：`apps/desktop/src/renderer/src/App.tsx` 的 `App.openSession` 在重选侧栏当前行时递增 `moves.current` 并清空 `arriving.current`。`apps/desktop/test/session-basics-switch.test.ts` 确认迟到答复后留在甲，仅发出一次停止请求。没有等待中的切换时点当前行不发 IPC，改点第三行只读取最后目标，从全部会话页返回和新建对话的用例也通过 · 已修 c209707f
+
+评审包内 3 个测试文件共 114 项通过，未发现修复引入的退化。同会话出错后重载及焦点行为仅核对调用链。消息区按会话和重载次数重挂，新建实例，旧实例保持失效。窗口焦点监听仍成对注册和移除，仅触发模型刷新。全部会话页返回和切换其他行保留原焦点来源。包内未单列同会话错误重载的执行结果，也未见实际 DOM 焦点断言。
+
+## 实施 · 2026-12-16 · 首屏读取中的刷新
+
+测试改动：apps/desktop/test/session-basics-list-ops.test.ts · 验收 6 的 a re-read is not made · #164 运行 49726158083 和 #167 运行 49727747302 在 M28 的相关及全量门禁均返回「测试进程或钩子异常」。去掉首屏守卫后，重读与首读会等待同一个未释放的应答，先等重读会让用例无法走到次数断言。现在发起刷新立即核对读取次数，放行首读后等待两次操作，再检查失败状态、刷新及调用总数。未改实现、超时或门禁。4 个相关文件的 129 项单测通过，历史重放仅交 CI。
+
+单点核对：a54e580c · 核对 `apps/desktop/test/session-basics-list-ops.test.ts` 验收 6、调用链及对应的 log.md 和 plan.md。刷新发起时 `bridgeOf` 同步记下请求，先断言只读一次，再放行首读并等待两项操作，仍检查失败状态和再次刷新后的总次数。4 个文件 129 项单测通过，M28 重放待新提交 CI 验证 · 通过
+
+## 实施 · 2026-12-16 · 验收 28 的拼页顺序突变
+
+撤销突变 M70：#164 的 CI 运行 49731063132 检出 51 个突变，余下的 M70 找不到原文。`b52e9435` 将 `apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.loadEarlier` 中的拼页操作移至 `apps/desktop/src/renderer/src/runtime/thread-model.ts` 的 `prependRows`。M85 在新位置将较早的一页错放到已有消息之后，保留原意及 test 门禁。
+
+独立评审在 `2ebe3184` 的隔离副本核对，原片段出现 0 次，新片段仅出现 1 次。下列测试文件基线 33 项通过，仅施加 M85 后 8 项断言失败、25 项通过，未发生超时或运行异常。验收 28 的三页拼接用例在重试后首条消息应为 `msg-0050`，实际为 `msg-0250`，跨页工具调用和结果也失去相邻关系。还原后 33 项再次通过。
+
+### 突变 M85 · session-basics 验收 28 · 门禁 test
+
+文件：apps/desktop/src/renderer/src/runtime/thread-model.ts
+测试：apps/desktop/test/session-basics-earlier.test.ts
+原文：
+```
+const turns = [...earlier, ...model.turns]
+```
+改成：
+```
+const turns = [...model.turns, ...earlier]
+```
+
 ## 实施 · 2026-12-16 · #165 合流回归
 
 - #165 的 05584630 在 CI 49729290228 第 4 个分片报告验收 16 仍显示旧回复，验收 25 的批量删除未回焦「选择」。已按验收修回，出处与批量回焦复现见 list-and-model-menu 的「合流回归」。
