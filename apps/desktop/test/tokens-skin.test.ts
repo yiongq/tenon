@@ -112,6 +112,7 @@ const LIGHT: Record<string, Rgb> = {
   'surface-3': N(12),
   'surface-panel': L(20),
   'surface-overlay': L(70),
+  'surface-modal': L(70),
   'surface-inverse': N(100),
   'text-primary': N(100),
   'text-secondary': N(84),
@@ -125,6 +126,8 @@ const LIGHT: Record<string, Rgb> = {
   'text-on-danger': WHITE,
   'border-subtle': N(12),
   'border-default': N(20),
+  'border-control': N(52),
+  'border-control-hover': N(68),
   'border-strong': N(52),
   'border-focus': accent,
   'fill-brand': accent,
@@ -145,6 +148,7 @@ const DARK: Record<string, Rgb> = {
   'surface-3': D(12),
   'surface-panel': B(20),
   'surface-overlay': D(16),
+  'surface-modal': D(4),
   'surface-inverse': D(100),
   'text-primary': D(100),
   'text-secondary': D(84),
@@ -159,6 +163,8 @@ const DARK: Record<string, Rgb> = {
   'text-on-danger': WHITE,
   'border-subtle': D(12),
   'border-default': D(52),
+  'border-control': D(52),
+  'border-control-hover': D(68),
   'border-strong': D(68),
   'border-focus': accentToBg(44),
   'fill-brand': accentToBg(24),
@@ -176,16 +182,26 @@ const ALPHA_LIGHT: Record<string, string> = {
   'alpha-1': rgba(text, '0.04'),
   'alpha-2': rgba(text, '0.08'),
   'alpha-3': rgba(text, '0.16'),
+  'alpha-4': rgba(text, '0.24'),
   scrim: rgba(text, '0.48'),
 }
 const ALPHA_DARK: Record<string, string> = {
   'alpha-1': rgba(bg, '0.06'),
   'alpha-2': rgba(bg, '0.1'),
   'alpha-3': rgba(bg, '0.18'),
+  'alpha-4': rgba(bg, '0.26'),
   scrim: 'rgb(0 0 0 / 0.6)',
 }
 
 const colorOf = (tokens: Tokens, key: string): Rgb => rgb(tokens.get(`--t-${key}`) ?? '')
+
+function composite(tokens: Tokens, alpha: string, surface: Rgb): Rgb {
+  const channels = tokens
+    .get(`--t-${alpha}`)!
+    .match(/[\d.]+/g)!
+    .map(Number)
+  return mix(surface, [channels[0]!, channels[1]!, channels[2]!], channels[3]! * 100)
+}
 
 describe('tokens.css against the seeds and rules in tokens.md', () => {
   it('writes every light colour as the rules derive it', () => {
@@ -251,6 +267,31 @@ describe('contrast promises', () => {
   ] as const) {
     const surface = colorOf(tokens, 'surface-0')
 
+    it(`复现：shell-chrome 验收 14 · ${name} control borders contrast at least 3:1 with adjacent surfaces`, () => {
+      // Content, fields/cards, dialogs and popovers (design system §颜色).
+      for (const under of ['surface-0', 'surface-1', 'surface-modal', 'surface-overlay']) {
+        const base = colorOf(tokens, under)
+        for (const key of ['border-control', 'border-control-hover']) {
+          expect(contrast(colorOf(tokens, key), base), `${key} on ${under}`).toBeGreaterThanOrEqual(
+            3,
+          )
+        }
+      }
+      // Empty checkboxes on list and question rows, and the off switch in settings.
+      const hover = colorOf(tokens, 'border-control-hover')
+      for (const [under, alpha] of [
+        ['surface-0', 'alpha-2'],
+        ['surface-1', 'alpha-2'],
+        ['surface-1', 'alpha-3'],
+        ['surface-modal', 'alpha-2'],
+        ['surface-modal', 'alpha-3'],
+        ['surface-modal', 'alpha-4'],
+      ] as const) {
+        const adjacent = composite(tokens, alpha, colorOf(tokens, under))
+        expect(contrast(hover, adjacent), `${alpha} on ${under}`).toBeGreaterThanOrEqual(3)
+      }
+    })
+
     it(`${name}: text reads at 4.5:1 on its own surface (disabled excepted)`, () => {
       for (const key of [
         'text-primary',
@@ -281,14 +322,7 @@ describe('contrast promises', () => {
         ['alpha-2', 'secondary'],
         ['alpha-3', 'primary'],
       ] as const) {
-        let under = overlay
-        if (alpha) {
-          const channels = tokens
-            .get(`--t-${alpha}`)!
-            .match(/[\d.]+/g)!
-            .map(Number)
-          under = mix(overlay, [channels[0]!, channels[1]!, channels[2]!], channels[3]! * 100)
-        }
+        const under = alpha ? composite(tokens, alpha, overlay) : overlay
         for (const tone of ['primary', shortcut]) {
           expect(
             contrast(colorOf(tokens, 'text-' + tone), under),

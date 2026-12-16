@@ -97,6 +97,19 @@ function sourceWords(): Set<string> {
 
 const NAMED_STEP = '(?:3xs|2xs|xs|sm|md|lg|xl|[2-9]xl)'
 
+it('复现：shell-chrome 验收 14 · Tailwind keeps the new control and surface colours theme-aware', async () => {
+  const utilities = [
+    ['border-border-control', 'border-color', 'border-control'],
+    ['border-border-control-hover', 'border-color', 'border-control-hover'],
+    ['bg-surface-modal', 'background-color', 'surface-modal'],
+    ['bg-alpha-4', 'background-color', 'alpha-4'],
+  ] as const
+  const css = await compileTheme(utilities.map(([utility]) => utility))
+  for (const [utility, property, token] of utilities) {
+    expect(declarationOf(css, utility, property)).toBe(`var(--t-${token})`)
+  }
+})
+
 describe('theme.css container steps', () => {
   it('compiles every named max-w / w step the sources use', async () => {
     const used = [...sourceWords()].filter((w) =>

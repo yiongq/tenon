@@ -92,6 +92,7 @@
   --t-surface-3: #d9dbd9;
   --t-surface-panel: #f6f7f5;
   --t-surface-overlay: #fcfcfb;
+  --t-surface-modal: #fcfcfb;
   --t-surface-inverse: #15191a;
 
   /* ---- text ---- */
@@ -109,6 +110,8 @@
   /* ---- border ---- */
   --t-border-subtle: #d9dbd9;
   --t-border-default: #c7c9c8;
+  --t-border-control: #808382;
+  --t-border-control-hover: #5c5f5f;
   --t-border-strong: #808382;
   --t-border-focus: #1e5e4a;
 
@@ -127,6 +130,7 @@
   --t-alpha-1: rgb(21 25 26 / 0.04);
   --t-alpha-2: rgb(21 25 26 / 0.08);
   --t-alpha-3: rgb(21 25 26 / 0.16);
+  --t-alpha-4: rgb(21 25 26 / 0.24);
   --t-scrim: rgb(21 25 26 / 0.48);
 
   /* ---- role（别名层） ---- */
@@ -150,6 +154,7 @@
     --t-surface-3: #303334;
     --t-surface-panel: #111415;
     --t-surface-overlay: #393c3d;
+    --t-surface-modal: #1e2223;
     --t-surface-inverse: #f4f5f3;
 
     --t-text-primary: #f4f5f3;
@@ -165,6 +170,8 @@
 
     --t-border-subtle: #303334;
     --t-border-default: #898b8b;
+    --t-border-control: #898b8b;
+    --t-border-control-hover: #adafae;
     --t-border-strong: #adafae;
     --t-border-focus: #7ca094;
 
@@ -181,6 +188,7 @@
     --t-alpha-1: rgb(244 245 243 / 0.06);
     --t-alpha-2: rgb(244 245 243 / 0.1);
     --t-alpha-3: rgb(244 245 243 / 0.18);
+    --t-alpha-4: rgb(244 245 243 / 0.26);
     --t-scrim: rgb(0 0 0 / 0.6);
 
     --t-role-user-bubble: var(--t-surface-2);
@@ -203,6 +211,7 @@
   --t-surface-3: #303334;
   --t-surface-panel: #111415;
   --t-surface-overlay: #393c3d;
+  --t-surface-modal: #1e2223;
   --t-surface-inverse: #f4f5f3;
 
   --t-text-primary: #f4f5f3;
@@ -218,6 +227,8 @@
 
   --t-border-subtle: #303334;
   --t-border-default: #898b8b;
+  --t-border-control: #898b8b;
+  --t-border-control-hover: #adafae;
   --t-border-strong: #adafae;
   --t-border-focus: #7ca094;
 
@@ -234,6 +245,7 @@
   --t-alpha-1: rgb(244 245 243 / 0.06);
   --t-alpha-2: rgb(244 245 243 / 0.1);
   --t-alpha-3: rgb(244 245 243 / 0.18);
+  --t-alpha-4: rgb(244 245 243 / 0.26);
   --t-scrim: rgb(0 0 0 / 0.6);
 
   --t-role-user-bubble: var(--t-surface-2);
