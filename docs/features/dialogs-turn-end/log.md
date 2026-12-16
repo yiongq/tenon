@@ -59,3 +59,4 @@
 - 测试改动：apps/desktop/test/theme-css.test.ts · 设置尺寸编译 · 验收 5 改为 980 × 760，上限覆盖所有宽度，实窗另验窄窗断点。
 - 测试改动：apps/desktop/test/renderer-settings-sections.test.ts · 设置入口顺序 · 保留原账号顺序、去重与集合断言，另核左栏顺序和三个地址。
 - 测试改动：apps/desktop/e2e/run-end.spec.ts · 截断上限与诊断 · 由直接转字符串改为按界面语言分组，核对请求数值与中英两档，诊断保留 HTTP 400 并补断网分支。
+- 测试改动：apps/desktop/test/renderer-sandbox.test.ts · 04 验收 30「one 权限与网络 pane」 · 设置条目新增左栏排序字段 railOrder（验收 6 的左栏顺序），期望对象补上该字段，原有 id 与文案断言不变。CI 在 da598665 上发现，协调者补。
