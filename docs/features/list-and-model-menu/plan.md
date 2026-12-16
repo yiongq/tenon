@@ -2,13 +2,13 @@
 
 ## 当前 / 需要你
 
-当前：第 3、4 步。验收 3 已联验，验收 7 两条删除回焦用例在 CI 失败。本地已验证回焦时序和归档后输入两项修复，待 CI 及最终增量复审。
+当前：第 3、4 步的回焦与归档修复已通过桌面 CI，待合入前置修复并完成本轮评审。
 需要你：已批准一次性回焦标记。暂无新增决定。
 
 ## 步骤
 
 - [x] 1. 核对画面 9.7–9.9、10.9、组件导出、现有行为与旧条款，整理草稿、决策和回链。
-- [ ] 2. 协调者核对外壳归属、局部令牌范围与公共索引，复核评审本次修订后请 owner 点名改 ready。实施前核对设计系统批准及重新导出的结果。
+- [x] 2. 协调者核对外壳归属、局部令牌范围与公共索引，复核评审本次修订后请 owner 点名改 ready。实施前核对设计系统批准及重新导出的结果。
 - [x] 3. 在 `apps/desktop/src/renderer/src/components/shell/SessionsPage.tsx` 的 SessionsPage 和 `SessionsPageRow.tsx` 的 SessionsPageRow 对齐页头与行，补验收 1、2、4。与 shell-chrome 按 `apps/desktop/src/renderer/src/App.tsx` 的 App 已有 pageOpen 联验第 3 条，不重复改外壳。
   - [x] 3.1 核对 `apps/desktop/e2e/helpers/sessions.ts` 的 currentKeys 与 `apps/desktop/e2e/session-basics-page.spec.ts` 的验收 20、24。页面打开时改用后台消息和返回后的会话核对未切换，同时检查侧栏唯一当前项，保留停止调用次数断言。改动旧期望时在 log.md 登记。
 - [x] 4. 同目录 `SessionsSelectBar.tsx` 的 SessionsSelectBar 配合 SessionsPage 的 closeSearch 和 SessionsPageRow，补多选、搜索和焦点测试，覆盖验收 5–8。
@@ -19,7 +19,7 @@
 
 ## 交接
 
-2026-12-16 · #165 已合入 #169 的 `7d66e64a`，CI 49729290228 通过唯一当前项、顶栏与返回焦点联验。焦点修复暂留本地，证据见 log.md「合流回归」。已有超轮次记录已获 owner 接受，见 window-history「UI 规格评审」。一次性回焦标记已批准，联验部分失败重试与归档后输入，并做最后增量复审。第 5 步等 #157 合入。
+2026-12-16 · #165 的 ae871abd 已联验侧栏唯一当前项、页面返回、部分失败重试、一次性回焦与归档后输入。CI 49734003001 五个 Linux 分片及 macOS 桌面通过。合入 #164 的时序修复后完成第 3 轮复审。#157 已合入 dev，第 5 步在既有 UI 复审整合后进行。
 
 ## Open
 

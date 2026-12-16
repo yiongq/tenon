@@ -1372,13 +1372,6 @@ plan 的 Open 里另有两条不是待办、是写法上的教训，不进「以
 
 单点核对：a54e580c · 核对 `apps/desktop/test/session-basics-list-ops.test.ts` 验收 6、调用链及对应的 log.md 和 plan.md。刷新发起时 `bridgeOf` 同步记下请求，先断言只读一次，再放行首读并等待两项操作，仍检查失败状态和再次刷新后的总次数。4 个文件 129 项单测通过，M28 重放待新提交 CI 验证 · 通过
 
-## 实施 · 2026-12-16 · #165 合流回归
-
-- #165 的 05584630 在 CI 49729290228 第 4 个分片报告验收 16 仍显示旧回复，验收 25 的批量删除未回焦「选择」。已按验收修回，出处与批量回焦复现见 list-and-model-menu 的「合流回归」。
-- `session-menu.tsx` 的 useSessionMenu 保留原有回焦回调接口。只有 `ThreadTitleMenu.tsx` 的 ThreadTitleMenu 把回调结果作为布尔值交给菜单，恢复默认回焦判断。归档动作从标题菜单发出后，菜单关闭时尊重已移到输入框的焦点。用真实渲染器与内存桥在无头 Chromium 暂停再释放菜单关闭，修前 3 次 Enter 都落到标题菜单，修后 3 次都从输入框发出 `chat.send`。
-- 测试改动：`apps/desktop/e2e/session-basics-archive.spec.ts` · 验收 16 归档后继续发消息（复现） · 控制菜单收起与输入的交错，补输入框焦点和唯一发送调用，保留回复、归档状态与存储断言。
-- 构建、格式、lint、类型检查通过。相关 Vitest 11 个文件共 101 项通过。Electron e2e 待 CI。
-
 ## 实施 · 2026-12-16 · 验收 28 的拼页顺序突变
 
 撤销突变 M70：#164 的 CI 运行 49731063132 检出 51 个突变，余下的 M70 找不到原文。`b52e9435` 将 `apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore.loadEarlier` 中的拼页操作移至 `apps/desktop/src/renderer/src/runtime/thread-model.ts` 的 `prependRows`。M85 在新位置将较早的一页错放到已有消息之后，保留原意及 test 门禁。
@@ -1397,3 +1390,10 @@ const turns = [...earlier, ...model.turns]
 ```
 const turns = [...model.turns, ...earlier]
 ```
+
+## 实施 · 2026-12-16 · #165 合流回归
+
+- #165 的 05584630 在 CI 49729290228 第 4 个分片报告验收 16 仍显示旧回复，验收 25 的批量删除未回焦「选择」。已按验收修回，出处与批量回焦复现见 list-and-model-menu 的「合流回归」。
+- `session-menu.tsx` 的 useSessionMenu 保留原有回焦回调接口。只有 `ThreadTitleMenu.tsx` 的 ThreadTitleMenu 把回调结果作为布尔值交给菜单，恢复默认回焦判断。归档动作从标题菜单发出后，菜单关闭时尊重已移到输入框的焦点。用真实渲染器与内存桥在无头 Chromium 暂停再释放菜单关闭，修前 3 次 Enter 都落到标题菜单，修后 3 次都从输入框发出 `chat.send`。
+- 测试改动：`apps/desktop/e2e/session-basics-archive.spec.ts` · 验收 16 归档后继续发消息（复现） · 控制菜单收起与输入的交错，补输入框焦点和唯一发送调用，保留回复、归档状态与存储断言。
+- 构建、格式、lint、类型检查通过。相关 Vitest 11 个文件共 101 项通过。Electron e2e 待 CI。
