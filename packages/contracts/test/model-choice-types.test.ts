@@ -1,7 +1,7 @@
 /**
  * The session's model choice across IPC (spec 02 验收 13; plan step 19): `session.modelChoice`'s
  * response restates the kernel's `ModelChoice`, and `session.selectModel`'s request its fields plus
- * optional UI intent; both choice directions are checked, so a drift is a compile error here.
+ * optional UI intent and confirmed host. Both choice directions are checked at compile time.
  */
 import type { ModelChoice } from '@tenon-app/kernel'
 import type { z } from 'zod'
@@ -17,7 +17,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] }
 export type ChoiceIsKernelChoice = Assert<Equal<SessionModelChoice, Mutable<ModelChoice>>>
 export type SelectCarriesTheChoice = Assert<
   Equal<
-    Omit<z.infer<typeof sessionSelectModel.request>, 'sessionId' | 'intent'>,
+    Omit<z.infer<typeof sessionSelectModel.request>, 'sessionId' | 'intent' | 'confirmedHost'>,
     Omit<Mutable<ModelChoice>, 'capabilitySource'>
   >
 >
@@ -27,9 +27,15 @@ export type IntentIsOptional = Assert<
     { intent?: 'row' | 'effort' | 'confirm' | undefined }
   >
 >
+export type ConfirmationIsOptional = Assert<
+  Equal<
+    Pick<z.infer<typeof sessionSelectModel.request>, 'confirmedHost'>,
+    { confirmedHost?: string | undefined }
+  >
+>
 
 describe('the session model choice', () => {
-  it('claude-5-5-models 验收 16: selection intent is optional, validated, and separate from the kernel choice', () => {
+  it('claude-5-5-models 验收 16、model-switch-confirm 验收 3: selection intent is optional, validated, and separate from the kernel choice', () => {
     const request = {
       sessionId: '0f1d9a2e-6b3d-4a71-9f52-0c8de7a11b71',
       providerId: 'anthropic',
@@ -37,6 +43,11 @@ describe('the session model choice', () => {
       effort: null,
     }
     expect(sessionSelectModel.request.parse(request)).toEqual(request)
+    const confirmed = { ...request, confirmedHost: 'api.anthropic.com' }
+    expect(sessionSelectModel.request.parse(confirmed)).toEqual(confirmed)
+    expect(sessionSelectModel.request.safeParse({ ...request, confirmedHost: '' }).success).toBe(
+      false,
+    )
     for (const intent of ['row', 'effort', 'confirm'] as const) {
       expect(sessionSelectModel.request.parse({ ...request, intent })).toEqual({
         ...request,

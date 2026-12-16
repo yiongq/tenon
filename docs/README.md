@@ -21,6 +21,7 @@
 - [list-and-model-menu](features/list-and-model-menu/spec.md) · ready · 整理全部会话页和模型菜单，让多选时仍能看见筛选条件，换档前能看清当前档、默认档与用量代价。 · 需要你：PR #165 本轮无新增决定。PR #162 原有超轮次事项仍归协调者跟进。第 5 步等 #157 合入后再做，验收…
 - [max-effort-notice](features/max-effort-notice/spec.md) · draft · 主动把思考强度调到最高时，先说明速度和用量的代价，再让你选实际档位。 · 需要你：核对「用最高 / 用中」和「用最高 / 保持当前档」。完成可测性试译后另行点名批准 max-effort-notice…
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
+- [model-switch-confirm](features/model-switch-confirm/spec.md) · ready · 即使在本机模型准备第一条请求时切到公网模型，也要在历史发出前确认目标主机。 · 需要你：无。恢复后先看 PR #157 的 CI（含 mutants，用它回填第 4 步的突变编号）；绿了走第 5 步（逐条对…
 - [packaging](features/packaging/spec.md) · implemented · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：无必须做的。可选：草稿要不要点「发布」；仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D…
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
 - [question-cards](features/question-cards/spec.md) · ready · 把提问卡放进消息流，答完在原处留下汇总。选完最后一题，等你点「全部发送」才交出整份选择。 · 需要你：无。owner 已点名 ready、批准设计系统清单 1–20 并授权开工。第 7 步仍并入统一现场走查。
@@ -29,7 +30,7 @@
 - [row-click-focus](features/row-click-focus/spec.md) · implemented · 用鼠标点一行会话打开它之后，键盘焦点落在输入框，可以直接打字。 · 需要你：无。
 - [session-basics](features/session-basics/spec.md) · implemented · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：无。
 - [settings-pages](features/settings-pages/spec.md) · ready · 按原型重排两页设置，让人看清正在编辑哪家厂商、密钥是否已配置，以及每个权限选项会影响什么。 · 需要你：无新增设计或接口决定。原授权见 log.md「owner 决定 · 2026-12-16 · 改 ready」。
-- [shell-chrome](features/shell-chrome/spec.md) · ready · 按原型调整侧栏、顶栏与会话菜单，对齐对话里的气泡和进度。 · 需要你：本轮无新增决策。保持两处既有色值差异，见 Open。暂不进入统一走查或改 Status。
+- [shell-chrome](features/shell-chrome/spec.md) · ready · 按原型调整侧栏、顶栏与会话菜单，对齐对话里的气泡和进度。 · 需要你：验收 9 规定读取中或失败省去文件夹名。请确认可否增加仅用于显示的读取确认标记，保留其他消费者的已知事实，不新增请求。…
 - [stream-progress](features/stream-progress/spec.md) · implemented · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次只出一张，答完就消失。 · 需要你：无。
 - [third-party-licenses](features/third-party-licenses/spec.md) · implemented · 两个安装包各带一份第三方许可证汇总，列出包里每个别人写的组件和它的许可证全文；许可证不在允许清单里、或手写补充漏了项，构建就失败。发 0.1.1，清掉「挡上线… · 需要你：无。
 - [window-history](features/window-history/spec.md) · ready · 在当前窗口里按访问顺序后退和前进。 · 需要你：无新增决定。
@@ -50,7 +51,7 @@
 - 01 §存储端口 ← session-basics
 - 01 §删除语义 ← session-basics
 - 01 §SQLite 实现约束 ← session-basics
-- 02 §主进程与 kernel 的循环接口 ← 06 ← claude-5-5-models ← session-basics ← 03
+- 02 §主进程与 kernel 的循环接口 ← 06 ← claude-5-5-models ← session-basics ← model-switch-confirm ← 03
 - 02 §工具调用的收口 ← 04
 - 02 §可逆性 ← 05 ← 06
 - 02 §内置工具的默认档位 ← 05
@@ -75,12 +76,13 @@
 - 02 §最小审批卡 ← stream-progress ← approval-card-look ← approval-card-look
 - 02 §授权 ← auto-tier-hardening
 - 02 §对 01-provider-and-tape 的修补 ← claude-5-5-models ← custom-vendors ← model-display-names
-- 02 §模型选择 ← claude-5-5-models ← max-effort-notice
-- 02 §模型菜单与输入框 ← claude-5-5-models ← claude-5-5-models ← list-and-model-menu ← max-effort-notice
+- 02 §模型选择 ← claude-5-5-models ← model-switch-confirm ← max-effort-notice
+- 02 §模型菜单与输入框 ← claude-5-5-models ← claude-5-5-models ← list-and-model-menu ← model-switch-confirm ← max-effort-notice
 - 02 §记录格式与费用口径 ← claude-5-5-models
 - 02 §开工前裁决 ← claude-5-5-models ← stream-progress
 - 02 §失败卡与结束原因 ← dialogs-turn-end
 - 02 §思考档位 ← max-effort-notice
+- 02 §6 desktop ← model-switch-confirm
 - 02 §工具调用的收口 的工具结果视图 ← presentation-r1
 - 02 §阶段 2 做的组件 ← stream-progress ← question-cards ← shell-chrome
 - 02 §提问工具 AskUserQuestion ← question-cards

@@ -30,6 +30,7 @@ Changed by: question-cards（§阶段 2 做的组件）；question-cards（§提
 Changed by: approval-card-look（§最小审批卡）
 Changed by: list-and-model-menu（§模型菜单与输入框）
 Changed by: max-effort-notice（§思考档位）；max-effort-notice（§模型菜单与输入框）；max-effort-notice（§模型选择）
+Changed by: model-switch-confirm（§6 desktop 与 contracts 接线）；model-switch-confirm（§主进程与 kernel 的循环接口）；model-switch-confirm（§模型选择）；model-switch-confirm（§模型菜单与输入框）
 
 ## 背景与问题
 

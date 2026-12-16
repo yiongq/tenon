@@ -77,7 +77,7 @@ export interface RunEventsOptions {
   /** Every `run-started`, sub-agent sessions included: the RunRegistry's runId (§RunRegistry). */
   readonly onRunStarted: (rootSessionId: string, runId: string) => void
   /** `queue-held`: not a chat.event — queue.ts sets or clears `chat.queue`'s `held` (01 修补 6). */
-  readonly onHeld: (rootSessionId: string, host: string | null) => void
+  readonly onHeld: (rootSessionId: string, host: string | null, handoff?: boolean) => void
   readonly log: (line: string) => void
 }
 
@@ -86,7 +86,7 @@ export function createRunEvents(options: RunEventsOptions): (event: SessionEvent
   return (event) => {
     // `held` belongs to the root's queue, whichever session of the tree asked.
     if (event.type === 'queue-held') {
-      onHeld(event.rootSessionId, event.host)
+      onHeld(event.rootSessionId, event.host, event.handoff)
       return
     }
     if (event.type === 'run-started') {

@@ -3233,3 +3233,112 @@ describe('reply-parts session snapshot', () => {
     detach()
   })
 })
+
+it.each(['原待发', '同主机新待发'] as const)(
+  '复现：model-switch-confirm 验收 2 切回后才收到根消息待发回包，只标记原待发（%s）',
+  async (phase) => {
+    const fake = fakeBridge()
+    const off = listenForQueue(fake.bridge)
+    const sessionId = randomUUID()
+    const items = [{ queuedId: 'q1', text: 'root message' }]
+    const push = () =>
+      fake.emit(chatQueueEvent, { sessionId, items, held: { host: 'connector.test' } })
+    const response = Promise.withResolvers<void>()
+    fake.handle(chatSend, async () => {
+      push()
+      await response.promise
+      return { accepted: true as const, status: 'held' as const }
+    })
+    const store = new SessionStore(sessionId, fake.bridge, [])
+    const detach = store.attach()
+    const sending = store.send('root message')
+    expect(store.getSnapshot().held).toEqual({ host: 'connector.test' })
+    detach()
+    if (phase === '同主机新待发') {
+      fake.emit(chatQueueEvent, { sessionId, items })
+      push()
+    }
+    const restored = new SessionStore(sessionId, fake.bridge, [])
+    const detachAgain = restored.attach()
+    response.resolve()
+    await sending
+    expect(restored.getSnapshot().heldForSend).toBe(phase === '原待发')
+    expect(new SessionStore(sessionId, fake.bridge, []).getSnapshot().heldForSend).toBe(
+      phase === '原待发',
+    )
+    detachAgain()
+    off()
+  },
+)
+
+it.each([
+  ['发送', '连续待发'],
+  ['发送', '清除后重建'],
+  ['立即发送', '连续待发'],
+  ['立即发送', '清除后重建'],
+] as const)(
+  '复现：model-switch-confirm 验收 2 已有同主机待发时，根消息迟到回包不能覆盖新子任务确认（%s，%s）',
+  async (action, phase) => {
+    const fake = fakeBridge()
+    const off = listenForQueue(fake.bridge)
+    const sessionId = randomUUID()
+    const items = [{ queuedId: 'q1', text: 'root message' }]
+    const push = () =>
+      fake.emit(chatQueueEvent, { sessionId, items, held: { host: 'connector.test' } })
+    push()
+    const store = new SessionStore(sessionId, fake.bridge, [])
+    const detach = store.attach()
+    const response = Promise.withResolvers<void>()
+    fake.handle(chatSend, async () => {
+      push()
+      await response.promise
+      return { accepted: true as const, status: 'held' as const }
+    })
+    fake.handle(chatQueueAct, async () => {
+      push()
+      await response.promise
+      return { status: 'applied' as const, sendStatus: 'held' as const }
+    })
+    const sending =
+      action === '发送'
+        ? store.send('root message')
+        : store.queueAct({ action: 'send-now', queuedId: 'q1' })
+    detach()
+    if (phase === '清除后重建') fake.emit(chatQueueEvent, { sessionId, items })
+    push()
+    const restored = new SessionStore(sessionId, fake.bridge, [])
+    const detachAgain = restored.attach()
+    const before = restored.getSnapshot().heldSeq
+    response.resolve()
+    await sending
+    const same = phase === '连续待发'
+    expect(restored.getSnapshot()).toMatchObject({
+      held: { host: 'connector.test' },
+      heldForSend: same,
+      heldSeq: same ? before + 1 : before,
+    })
+    expect(new SessionStore(sessionId, fake.bridge, []).getSnapshot().heldForSend).toBe(same)
+    detachAgain()
+    off()
+  },
+)
+
+it('复现：model-switch-confirm 验收 2 根消息待发与下一次同主机审批待发区分', async () => {
+  const fake = fakeBridge()
+  const store = new SessionStore(SESSION, fake.bridge, [])
+  const detach = store.attach()
+  const items = [{ queuedId: 'q1', text: 'new text' }]
+  const held = { host: 'connector.test' }
+  const push = () => fake.emit(chatQueueEvent, { sessionId: SESSION, items, held })
+  fake.handle(chatSend, () => {
+    push()
+    return { accepted: true as const, status: 'held' as const }
+  })
+  await store.send('new text')
+  push()
+  expect(store.getSnapshot()).toMatchObject({ heldForSend: true })
+  fake.emit(chatQueueEvent, { sessionId: SESSION, items })
+  push()
+  expect(store.getSnapshot()).toMatchObject({ heldForSend: false })
+  detach()
+})

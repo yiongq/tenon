@@ -38,7 +38,7 @@ import type { EarlierState } from '../lib/earlier'
 import { modelBlock } from '../lib/send-block'
 import type { SendBlock } from '../lib/send-block'
 import type { AskAnswers } from '../lib/ask'
-import { queueOf, queuedTextOf } from './queue-state'
+import { markHeldForSend, queueOf, queuedTextOf } from './queue-state'
 import type { QueuedItem } from './queue-state'
 import { RESTORE_LIMIT } from './restore'
 import { runSinceOf, runStateOf, subscribeRunState } from './run-state'
@@ -85,6 +85,8 @@ export interface SessionSnapshot {
   readonly held: { readonly host: string } | null
   /** Bumped by each round held for a public host (a queue push or 「继续」): the menu's confirmation. */
   readonly heldSeq: number
+  /** A root message can be held while a forwarded child approval is still on screen. */
+  readonly heldForSend: boolean
   readonly pendingCall: {
     readonly name: string
     readonly input: Readonly<Record<string, unknown>>
@@ -130,6 +132,16 @@ export interface SessionSnapshot {
    * first message of the conversation is shown (also for a conversation that opened on a short page).
    */
   readonly earlier: EarlierState
+}
+
+type HoldState = Pick<SessionSnapshot, 'held' | 'heldSeq'>
+
+function holdReplaced(before: HoldState, current: HoldState): boolean {
+  // A send can establish the first hold. If one already existed, even a single
+  // clear and re-hold for the same host belongs to a different confirmation.
+  return (
+    current.heldSeq > before.heldSeq + 1 || (before.held !== null && current.held !== before.held)
+  )
 }
 
 function readCurrent(bridge: TenonBridge, sessionId: string) {
@@ -232,6 +244,7 @@ export class SessionStore {
       queue: queued.items,
       held: queued.held,
       heldSeq: queued.heldSeq,
+      heldForSend: queued.heldForSend === true,
       uncertainFrom: null,
       pendingCall: null,
       pending: null,
@@ -385,6 +398,7 @@ export class SessionStore {
     if (queued.items !== this.#snapshot.queue || queued.held !== this.#snapshot.held) {
       this.#onQueue(queued.items, queued.held)
     }
+    if (queued.heldForSend && !this.#snapshot.heldForSend) this.#showHeldSend()
     return () => {
       check.abort()
       attachedStores.delete(this)
@@ -422,7 +436,14 @@ export class SessionStore {
     const before = this.#snapshot.held
     const newHold = held !== null && (before === null || before.host !== held.host)
     const heldSeq = newHold ? this.#snapshot.heldSeq + 1 : this.#snapshot.heldSeq
-    this.#set({ model, queue: items, held, heldSeq })
+    const heldForSend = !newHold && held !== null && this.#snapshot.heldForSend
+    this.#set({
+      model,
+      queue: items,
+      held: held !== null && !newHold ? before : held,
+      heldSeq,
+      heldForSend,
+    })
   }
 
   #onEvent(event: ChatEvent): void {
@@ -766,6 +787,8 @@ export class SessionStore {
     this.#set({
       model: withSentText(this.#snapshot.model, text, id, Date.now(), question !== null),
     })
+    const beforeHold = this.#snapshot
+    const beforeQueue = queueOf(this.sessionId)
     const sent = await route()
     // Refused outright (recovery gate, shutting down): nothing was sent, so nothing is shown.
     if (!sent.ok) {
@@ -796,7 +819,24 @@ export class SessionStore {
     }
     // Held for a public host: the menu opens its confirmation, for this send too when an earlier
     // one was held for the same host (the queue push then carries no new hold).
-    if (status === 'held') this.#set({ heldSeq: this.#snapshot.heldSeq + 1 })
+    if (status === 'held') this.#heldSend(beforeHold, beforeQueue)
+  }
+
+  #heldSend(before: HoldState, beforeQueue: HoldState): void {
+    // The originating store may have detached. The window's queue still saw later holds.
+    const queued = queueOf(this.sessionId)
+    if (holdReplaced(before, this.#snapshot) || holdReplaced(beforeQueue, queued)) return
+    if (queued.held !== null) {
+      markHeldForSend(this.sessionId)
+      for (const store of attachedStores) {
+        if (store !== this && store.sessionId === this.sessionId) store.#showHeldSend()
+      }
+    }
+    this.#showHeldSend()
+  }
+
+  #showHeldSend(): void {
+    this.#set({ heldSeq: this.#snapshot.heldSeq + 1, heldForSend: true })
   }
 
   /** 「发送」. */
@@ -830,7 +870,11 @@ export class SessionStore {
   async continueRun(): Promise<void> {
     const continued = await invokeRoute(this.#bridge, chatContinue, { sessionId: this.sessionId })
     if (continued.ok && continued.data.status === 'held' && continued.data.host !== undefined) {
-      this.#set({ held: { host: continued.data.host }, heldSeq: this.#snapshot.heldSeq + 1 })
+      this.#set({
+        held: { host: continued.data.host },
+        heldSeq: this.#snapshot.heldSeq + 1,
+        heldForSend: true,
+      })
     }
   }
 
@@ -931,6 +975,8 @@ export class SessionStore {
       | { readonly action: 'edit'; readonly queuedId: string; readonly text: string }
       | { readonly action: 'send-now'; readonly queuedId: string },
   ): Promise<void> {
+    const beforeHold = this.#snapshot
+    const beforeQueue = queueOf(this.sessionId)
     const acted = await invokeRoute(this.#bridge, chatQueueAct, {
       ...act,
       sessionId: this.sessionId,
@@ -939,7 +985,7 @@ export class SessionStore {
     // Held again for a public host (the same one, so the queue push is no new hold): the menu
     // opens its confirmation on it, as for a held send.
     if (acted.ok && acted.data.sendStatus === 'held') {
-      this.#set({ heldSeq: this.#snapshot.heldSeq + 1 })
+      this.#heldSend(beforeHold, beforeQueue)
     }
   }
 }
