@@ -892,6 +892,18 @@ export function createLoop(deps: LoopDeps): Loop {
       await ports.queue.restore(root, [{ ...item, urgent: urgent || item.urgent }])
       return { kind: 'done', result: { status: 'queued', queuedId: item.queuedId } }
     }
+    // The child's completed handoff owns the hold, independently of any queued message.
+    // Reopen its prompt if dismissed. Only the resumed parent may insert these messages.
+    const pending = box.held?.resume
+    if (pending?.handoff !== undefined) {
+      const queuedId =
+        'text' in q
+          ? (await ports.queue.enqueue(root, q.text, { urgent: false })).queuedId
+          : q.queuedId
+      holdResume(ports, box, pending, null)
+      if (lease !== null) finish(box, lease)
+      return { kind: 'done', result: { status: 'queued', queuedId } }
+    }
     // A resumable root resumes first and this message waits in the queue (§插话与输入框状态表); a
     // card waiting is superseded by the new round (§多卡、拒绝与取代); a question waiting is answered
     // with the text instead (「等提问」, H6).
@@ -3550,6 +3562,12 @@ export function createLoop(deps: LoopDeps): Loop {
         return
       }
       if (resumables.has(root)) {
+        // Withdrawing the triggering item cancels this release, even if other messages remain.
+        if (
+          held.queuedId !== null &&
+          !(await ports.queue.peek(root)).some((item) => item.queuedId === held.queuedId)
+        )
+          return
         const resumed = await resumeFirst(ports, box, origin, null)
         if (resumed !== null && typeof resumed === 'object') {
           if ('aborted' in resumed) await closeAborted(ports, box, resumed.aborted)
@@ -4010,7 +4028,9 @@ export function createLoop(deps: LoopDeps): Loop {
         (code) => ({ status: 'refused', code }),
         // A root known at the entry to be resumable resumes first, and one known to wait on a
         // question is answered: nothing to prebuild (「新一轮先预建」).
-        !resumables.has(box.rootSessionId) && !questionWaits.has(box.rootSessionId),
+        box.held?.resume?.handoff === undefined &&
+          !resumables.has(box.rootSessionId) &&
+          !questionWaits.has(box.rootSessionId),
       )
     },
 

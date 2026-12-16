@@ -38,7 +38,7 @@ import type { EarlierState } from '../lib/earlier'
 import { modelBlock } from '../lib/send-block'
 import type { SendBlock } from '../lib/send-block'
 import type { AskAnswers } from '../lib/ask'
-import { queueOf, queuedTextOf } from './queue-state'
+import { markHeldForSend, queueOf, queuedTextOf } from './queue-state'
 import type { QueuedItem } from './queue-state'
 import { RESTORE_LIMIT } from './restore'
 import { runSinceOf, runStateOf, subscribeRunState } from './run-state'
@@ -232,7 +232,7 @@ export class SessionStore {
       queue: queued.items,
       held: queued.held,
       heldSeq: queued.heldSeq,
-      heldForSend: false,
+      heldForSend: queued.heldForSend === true,
       uncertainFrom: null,
       pendingCall: null,
       pending: null,
@@ -385,6 +385,7 @@ export class SessionStore {
     if (queued.items !== this.#snapshot.queue || queued.held !== this.#snapshot.held) {
       this.#onQueue(queued.items, queued.held)
     }
+    if (queued.heldForSend && !this.#snapshot.heldForSend) this.#showHeldSend()
     return () => {
       check.abort()
       attachedStores.delete(this)
@@ -758,6 +759,7 @@ export class SessionStore {
       model: withSentText(this.#snapshot.model, text, id, Date.now(), question !== null),
     })
     const beforeHold = this.#snapshot.heldSeq
+    const beforeQueue = queueOf(this.sessionId).heldSeq
     const sent = await route()
     // Refused outright (recovery gate, shutting down): nothing was sent, so nothing is shown.
     if (!sent.ok) {
@@ -788,12 +790,23 @@ export class SessionStore {
     }
     // Held for a public host: the menu opens its confirmation, for this send too when an earlier
     // one was held for the same host (the queue push then carries no new hold).
-    if (status === 'held') this.#heldSend(beforeHold)
+    if (status === 'held') this.#heldSend(beforeHold, beforeQueue)
   }
 
-  #heldSend(before: number): void {
-    // A later, separate hold may already be visible by the time this reply arrives.
-    if (this.#snapshot.heldSeq > before + 1) return
+  #heldSend(before: number, beforeQueue: number): void {
+    // The originating store may have detached. The window's queue still saw later holds.
+    const queued = queueOf(this.sessionId)
+    if (this.#snapshot.heldSeq > before + 1 || queued.heldSeq > beforeQueue + 1) return
+    if (queued.held !== null) {
+      markHeldForSend(this.sessionId)
+      for (const store of attachedStores) {
+        if (store !== this && store.sessionId === this.sessionId) store.#showHeldSend()
+      }
+    }
+    this.#showHeldSend()
+  }
+
+  #showHeldSend(): void {
     this.#set({ heldSeq: this.#snapshot.heldSeq + 1, heldForSend: true })
   }
 
@@ -926,6 +939,7 @@ export class SessionStore {
       | { readonly action: 'send-now'; readonly queuedId: string },
   ): Promise<void> {
     const beforeHold = this.#snapshot.heldSeq
+    const beforeQueue = queueOf(this.sessionId).heldSeq
     const acted = await invokeRoute(this.#bridge, chatQueueAct, {
       ...act,
       sessionId: this.sessionId,
@@ -934,7 +948,7 @@ export class SessionStore {
     // Held again for a public host (the same one, so the queue push is no new hold): the menu
     // opens its confirmation on it, as for a held send.
     if (acted.ok && acted.data.sendStatus === 'held') {
-      this.#heldSend(beforeHold)
+      this.#heldSend(beforeHold, beforeQueue)
     }
   }
 }

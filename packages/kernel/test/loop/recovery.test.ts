@@ -776,6 +776,46 @@ describe('judging a waiting card again at startup (旧 168)', () => {
     expect(recorded(after, 0).bodyText).toMatch(/first after restart.*second after restart/)
   })
 
+  it('复现：model-switch-confirm 验收 2 撤回恢复队列的待发项后确认只清待发，零请求', async () => {
+    const { store, after } = await restartedWith('policy', ['a'])
+    expect((await after.service.recover()).resumable).toHaveLength(1)
+    after.loop.connector.confirmationHost = () => ['connector.test', 1]
+    const sendText = (text: string) =>
+      after.service.send({ sessionId: SESSION, origin: null, text })
+    expect((await sendText('keep')).status).toBe('held')
+    const last = await sendText('withdraw')
+    if (last.status !== 'held') throw new Error('missing held message')
+    const withdrawn = await after.loop.queue.take(SESSION, {
+      upToSeq: null,
+      urgentOnly: false,
+      queuedId: last.queuedId,
+    })
+    expect(withdrawn.map((item) => item.text)).toEqual(['withdraw'])
+    const before = await all(store)
+    after.provider.script(done())
+    expect(
+      await after.service.selectModel({
+        sessionId: SESSION,
+        origin: null,
+        choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+        confirmedHost: 'connector.test',
+        confirmedGeneration: 1,
+      }),
+    ).toEqual({ profile: 'chat' })
+    await expect.poll(() => after.loop.liveLease(SESSION)).toBeNull()
+    expect(after.provider.starts).toBe(0)
+    expect(after.loop.queued(SESSION).map((item) => item.text)).toEqual(['keep'])
+    expect(after.loop.recorded.at(-1)).toMatchObject({ type: 'queue-held', host: null })
+    expect(named(await all(store), 'execution/run_started')).toEqual(
+      named(before, 'execution/run_started'),
+    )
+    expect(await after.service.resume({ rootSessionId: SESSION, origin: null })).toEqual({
+      status: 'started',
+    })
+    expect((await after.loop.runEnded()).reason.code).toBe('completed')
+    expect(after.provider.starts).toBe(1)
+  })
+
   it('resumes first when a message comes to a resumable session, and queues the message', async () => {
     for (const trouble of ['confirm', 'no-key'] as const) {
       // oxlint-disable-next-line no-await-in-loop -- one restart per trouble

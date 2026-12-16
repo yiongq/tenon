@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：2026-12-16 · draft。PR #157 第 4 步。单点核对审过 `1b63cbf8`，本次只补修另开会话的迟到回包。已验证切换会话后旧菜单不会触发跳转。其余三条新发现待 owner 裁决。
+当前：2026-12-16 · draft。PR #157 第 4 步。已按 owner 裁决修复单点核对的三条新发现，覆盖父会话交接期间排队、撤回后禁止自动续跑和切回会话后的确认对象。无卡子任务恢复项按选项 A 继续拦截。
 需要你：owner 已裁决，待单点核对
 
 ## 步骤
@@ -51,13 +51,17 @@
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 根消息待发与下一次同主机审批待发区分 | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 另开会话的旧操作不得关闭新确认或跳走（%s） | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 另开会话后切换会话，旧成功回包不能跳走（%s） | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 父会话等待交接确认时新消息排队，确认先交接再按序插入 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 撤回恢复队列的待发项后确认只清待发，零请求 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务待批时切回根会话，重新挂载后仍确认根消息 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 切回后才收到根消息待发回包，只标记原待发（%s） | test | macOS、Linux | — |
 | 3 | 单元 | claude-5-5-models 验收 16、model-switch-confirm 验收 3: selection intent is optional, validated, and separate from the kernel choice | test | macOS、Linux | — |
 
 ## 交接
 
-2026-12-16 · 分支 `test/live-defect-repro`，基于 `0883e03c`，补修未提交、未推送。协调者提交后单点核对验收 2 的过期回包与正常跳转，再核实该提交的 CI。父会话交接被新消息覆盖、撤回待发项后仍续跑、切回后待发对象丢失三条均未改动，待 owner 裁决。保留原评审结论，不再开新评审。
+2026-12-16 · 分支 `test/live-defect-repro`，基于 `c72282e4`，三项修复未提交、未推送。协调者提交后，按验收 2 单点核对交接只写一次且先于排队消息、撤回后零请求、切回后根消息确认带根会话号，再核实该提交的 CI。保留原评审结论，不再开新评审。
 
 ## Open
 
-- 子任务重启后若因策略收紧已无审批卡，桌面只有根会话号。未扩展 IPC，子任务继续拦截。建议另行批准待发事件显式携带目标子会话号。
+- 无审批卡的子任务恢复项保持拦截、零请求。需要时另写小 spec 给待发事件加可选目标子会话号（owner 2026-12-16 选 A）。
 - 验收时核对规格「不防什么」的两项安全边界。

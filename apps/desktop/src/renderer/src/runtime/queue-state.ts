@@ -11,6 +11,8 @@ export interface QueueEntry {
   readonly held: { readonly host: string } | null
   /** Bumped when a round becomes held (or held for another host): the menu opens its confirmation. */
   readonly heldSeq: number
+  /** The send reply identified this hold as the root's, even with a child card on screen. */
+  readonly heldForSend?: true
 }
 
 const EMPTY: QueueEntry = { items: [], held: null, heldSeq: 0 }
@@ -49,6 +51,7 @@ export function listenForQueue(bridge: Pick<TenonBridge, 'on'>): () => void {
       items,
       held,
       heldSeq: newHold ? before.heldSeq + 1 : before.heldSeq,
+      ...(!newHold && held !== null && before.heldForSend && { heldForSend: true as const }),
     }
     if (items.length === 0 && held === null)
       table.set(sessionId, { ...EMPTY, heldSeq: next.heldSeq })
@@ -59,6 +62,12 @@ export function listenForQueue(bridge: Pick<TenonBridge, 'on'>): () => void {
 
 export function queueOf(sessionId: string): QueueEntry {
   return table.get(sessionId) ?? EMPTY
+}
+
+/** Keep the target with this window's queue across session switches, until the hold ends. */
+export function markHeldForSend(sessionId: string): void {
+  const current = queueOf(sessionId)
+  if (current.held !== null) table.set(sessionId, { ...current, heldForSend: true })
 }
 
 /** A queued item's text, while it waits and for a while after it went in. */

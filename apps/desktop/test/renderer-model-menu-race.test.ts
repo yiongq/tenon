@@ -2,7 +2,11 @@
 import { isValidElement } from 'react'
 import type * as React from 'react'
 import type * as Contracts from '@tenon-app/contracts'
+import { chatQueueEvent } from '@tenon-app/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
+import type { TenonBridge } from '../src/preload/index.js'
+import { listenForQueue } from '../src/renderer/src/runtime/queue-state.js'
+import { SessionStore } from '../src/renderer/src/runtime/session-store.js'
 // @ts-expect-error TS6142: rendered only; the test project builds without JSX
 import * as menu from '../src/renderer/src/components/composer/ModelMenu.tsx'
 
@@ -331,6 +335,69 @@ it('model-switch-confirm 验收 2 当前确认页另开空会话，成功后只�
   expect(request).not.toHaveProperty('confirmedHost')
   expect(state.startSession).toHaveBeenCalledExactlyOnceWith(request.sessionId)
   expect(render().open).toBe(false)
+})
+
+it('复现：model-switch-confirm 验收 2 子任务待批时切回根会话，重新挂载后仍确认根消息', async () => {
+  const root = '3f2a9c1e-5b7d-4e8f-9a0b-1c2d3e4f5a6b'
+  state.sessionId = root
+  const listeners = new Set<(payload: unknown) => void>()
+  const bridge: TenonBridge = {
+    initialLocale: 'en',
+    startsNewChat: false,
+    platform: 'linux',
+    e2eRenderThrow: null,
+    invoke: state.invoke,
+    on(channel, listener) {
+      if (channel === chatQueueEvent.channel) listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }
+  vi.stubGlobal('window', { tenon: bridge })
+  const stop = listenForQueue(bridge)
+  const push = (text: string, held: { host: string } | null) => {
+    const items = [{ queuedId: 'q1', text }]
+    for (const listener of listeners) listener({ sessionId: root, items, ...(held && { held }) })
+  }
+  const original = new SessionStore(root, bridge, [])
+  const detach = original.attach()
+  state.invoke.mockImplementationOnce(async () => {
+    push('root message', { host })
+    return { ok: true, data: { accepted: true, status: 'held' } }
+  })
+  await original.send('root message')
+  expect(original.getSnapshot().heldForSend).toBe(true)
+  detach()
+  push('edited', { host })
+  const restored = new SessionStore(root, bridge, [])
+  const detachAgain = restored.attach()
+  const { held, heldSeq, heldForSend } = restored.getSnapshot()
+  expect(held).toEqual({ host })
+  snapshot.held = held!
+  snapshot.heldSeq = heldSeq
+  snapshot.heldForSend = heldForSend
+  snapshot.pending = {
+    waitKind: 'approval',
+    card: { sessionId: 'child-session' },
+    anchorCallKey: 'parent-call',
+  }
+  state.refresh.mockResolvedValue(undefined)
+  state.invoke.mockResolvedValue({ ok: true, data: { ok: true } })
+  render()
+  state.effects.forEach((effect) => effect())
+  await Promise.resolve()
+  await Promise.resolve()
+  const click = find(render().children, 'model-confirm-switch')!['onClick'] as () => void
+  click()
+  expect(state.invoke).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.anything(),
+    expect.objectContaining({ sessionId: root, confirmedHost: host }),
+  )
+  detachAgain()
+  push('edited', null)
+  push('edited', { host })
+  expect(new SessionStore(root, bridge, []).getSnapshot().heldForSend).toBe(false)
+  stop()
 })
 
 it('复现：model-switch-confirm 验收 2 子任务待批时根会话的新消息仍由根会话确认', async () => {

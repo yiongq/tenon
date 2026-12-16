@@ -640,6 +640,43 @@ it('复现：model-switch-confirm 验收 2 子会话获准后父会话另问，�
   expect(h.logs).toEqual([])
 })
 
+it('复现：model-switch-confirm 验收 2 父会话等待交接确认时新消息排队，确认先交接再按序插入', async () => {
+  const { h, child, answer, confirm } = await childAwaitingConfirmation('allow')
+  expect(await answer()).toEqual({ status: 'refused' })
+  await confirm(child)
+  h.provider.script(scriptedTurn({ deltas: ['child done'], usage }))
+  h.provider.script(scriptedTurn({ deltas: ['parent done'], usage }))
+  expect(await answer()).toEqual({ status: 'applied' })
+  await expect.poll(() => h.loop.liveLease(SESSION)).toBeNull()
+  const send = (text: string) => h.service.send({ sessionId: SESSION, origin: null, text })
+  const first = await send('first')
+  if (!('queuedId' in first)) throw new Error('missing queued message')
+  const second = await send('second')
+  expect(
+    await h.service.send({ sessionId: SESSION, origin: null, queuedId: first.queuedId }),
+  ).toEqual(first)
+  expect(h.loop.queued(SESSION).map((item) => item.text)).toEqual(['first', 'second'])
+  expect(h.provider.starts).toBe(3)
+  await confirm(SESSION)
+  await expect.poll(() => h.loop.liveLease(SESSION)).toBeNull()
+  const entries = (await h.store.readRange({ sessionId: SESSION, limit: 1000 })).entries
+  const results = entries.filter((e) => e.name === 'tool/result')
+  expect(results).toHaveLength(1)
+  expect(results[0]!.payload['handoff']).toMatchObject({
+    outcome: 'completed',
+    finalReply: 'child done',
+  })
+  expect([first.status, second.status]).toEqual(['queued', 'queued'])
+  const users = entries.filter((e) => e.name === 'message/user')
+  expect(entries.indexOf(results[0]!)).toBeLessThan(entries.indexOf(users[1]!))
+  expect(users.map((e) => e.payload['content'])).toEqual(
+    ['parent', 'first', 'second'].map((text) => [{ type: 'text', text }]),
+  )
+  expect(h.provider.starts).toBe(4)
+  expect(h.loop.queued(SESSION)).toEqual([])
+  expect(h.logs).toEqual([])
+})
+
 it('model-switch-confirm 验收 2 子任务的确认不能跨重启，停止后旧确认不能生效', async () => {
   const { h, child, answer, confirm } = await childAwaitingConfirmation('allow')
   expect(await answer()).toEqual({ status: 'refused' })
