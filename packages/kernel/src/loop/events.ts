@@ -25,7 +25,8 @@ export type SessionEvent = { readonly rootSessionId: string; readonly sessionId:
     } // tool/call 提交之后
   | { type: 'tool-outcome'; callKey: string; providerToolCallId: string; outcome: ToolOutcomeView } // tool/result 与 tool_outcome 提交之后
   | { type: 'user-message'; runId: string; messageId: string; queuedId: string | null } // message/user 提交之后；排过队的带 queuedId
-  | { type: 'queue-held'; host: string | null } // 新一轮要间接切到公网主机，排队项等确认；null = held 已清
+  // A completed handoff waits independently of the queue. This flag stays in the host process.
+  | { type: 'queue-held'; host: string | null; handoff?: true }
   | {
       type: 'run-ended'
       runId: string | null

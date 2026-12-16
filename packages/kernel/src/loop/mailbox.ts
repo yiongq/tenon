@@ -643,6 +643,7 @@ export function createLoop(deps: LoopDeps): Loop {
       rootSessionId: box.rootSessionId,
       sessionId: pending.sessionId,
       host: pending.host,
+      ...(pending.handoff !== undefined && { handoff: true as const }),
     })
   }
 

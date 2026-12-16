@@ -575,6 +575,38 @@ describe('chat.send and the queue (plan step 17)', () => {
     })
   })
 
+  it('复现：model-switch-confirm 验收 2 交接期间撤回最后一条消息后仍推送并回放交接确认', async () => {
+    const pushed: unknown[] = []
+    const loop = createDesktopLoop({
+      clock: createMemoryHost().clock,
+      send: (channel, payload) => {
+        if (channel === 'chat.queue') pushed.push(payload)
+      },
+      locale: () => 'en',
+      commandShell: NO_SHELL,
+    })
+    const host = 'connector.test'
+    const handoff = {
+      type: 'queue-held',
+      rootSessionId: ROOT,
+      sessionId: ROOT,
+      host,
+      handoff: true,
+    } as const
+    loop.ports.events(handoff)
+    const { queuedId } = await loop.queue.enqueue(ROOT, 'withdraw me', { urgent: false })
+    // The parent reopens its hold after queuing the message.
+    loop.ports.events({ type: 'queue-held', rootSessionId: ROOT, sessionId: ROOT, host: null })
+    loop.ports.events(handoff)
+    expect(loop.queue.withdraw(ROOT, queuedId)).toBe(true)
+    const view = { items: [], held: { host } }
+    expect(pushed.at(-1)).toEqual({ sessionId: ROOT, ...view })
+    expect(loop.queue.views()).toEqual([[ROOT, view]])
+    loop.ports.events({ type: 'queue-held', rootSessionId: ROOT, sessionId: ROOT, host: null })
+    expect(loop.queue.views()).toEqual([])
+    expect(pushed.at(-1)).toEqual({ sessionId: ROOT, items: [] })
+  })
+
   it('keeps an auto-send’s hold, which names no item, until the queue is empty', async () => {
     const pushed: Array<{ held?: unknown }> = []
     const queue = createRunQueue({ onChange: (_root, view) => pushed.push(view) })

@@ -134,6 +134,16 @@ export interface SessionSnapshot {
   readonly earlier: EarlierState
 }
 
+type HoldState = Pick<SessionSnapshot, 'held' | 'heldSeq'>
+
+function holdReplaced(before: HoldState, current: HoldState): boolean {
+  // A send can establish the first hold. If one already existed, even a single
+  // clear and re-hold for the same host belongs to a different confirmation.
+  return (
+    current.heldSeq > before.heldSeq + 1 || (before.held !== null && current.held !== before.held)
+  )
+}
+
 function readCurrent(bridge: TenonBridge, sessionId: string) {
   // Keep an explicit failure response distinct from both a rejected call and a successful null.
   return invokeRoute(bridge, approvalCurrent, { sessionId }).catch(() => undefined)
@@ -424,7 +434,13 @@ export class SessionStore {
     const newHold = held !== null && (before === null || before.host !== held.host)
     const heldSeq = newHold ? this.#snapshot.heldSeq + 1 : this.#snapshot.heldSeq
     const heldForSend = !newHold && held !== null && this.#snapshot.heldForSend
-    this.#set({ model, queue: items, held, heldSeq, heldForSend })
+    this.#set({
+      model,
+      queue: items,
+      held: held !== null && !newHold ? before : held,
+      heldSeq,
+      heldForSend,
+    })
   }
 
   #onEvent(event: ChatEvent): void {
@@ -758,8 +774,8 @@ export class SessionStore {
     this.#set({
       model: withSentText(this.#snapshot.model, text, id, Date.now(), question !== null),
     })
-    const beforeHold = this.#snapshot.heldSeq
-    const beforeQueue = queueOf(this.sessionId).heldSeq
+    const beforeHold = this.#snapshot
+    const beforeQueue = queueOf(this.sessionId)
     const sent = await route()
     // Refused outright (recovery gate, shutting down): nothing was sent, so nothing is shown.
     if (!sent.ok) {
@@ -793,10 +809,10 @@ export class SessionStore {
     if (status === 'held') this.#heldSend(beforeHold, beforeQueue)
   }
 
-  #heldSend(before: number, beforeQueue: number): void {
+  #heldSend(before: HoldState, beforeQueue: HoldState): void {
     // The originating store may have detached. The window's queue still saw later holds.
     const queued = queueOf(this.sessionId)
-    if (this.#snapshot.heldSeq > before + 1 || queued.heldSeq > beforeQueue + 1) return
+    if (holdReplaced(before, this.#snapshot) || holdReplaced(beforeQueue, queued)) return
     if (queued.held !== null) {
       markHeldForSend(this.sessionId)
       for (const store of attachedStores) {
@@ -938,8 +954,8 @@ export class SessionStore {
       | { readonly action: 'edit'; readonly queuedId: string; readonly text: string }
       | { readonly action: 'send-now'; readonly queuedId: string },
   ): Promise<void> {
-    const beforeHold = this.#snapshot.heldSeq
-    const beforeQueue = queueOf(this.sessionId).heldSeq
+    const beforeHold = this.#snapshot
+    const beforeQueue = queueOf(this.sessionId)
     const acted = await invokeRoute(this.#bridge, chatQueueAct, {
       ...act,
       sessionId: this.sessionId,

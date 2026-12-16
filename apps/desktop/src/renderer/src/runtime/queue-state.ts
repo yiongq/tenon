@@ -49,7 +49,8 @@ export function listenForQueue(bridge: Pick<TenonBridge, 'on'>): () => void {
     const newHold = held !== null && (before.held === null || before.held.host !== held.host)
     const next: QueueEntry = {
       items,
-      held,
+      // Keep one identity through edits and repeated pushes, never across a clear.
+      held: held !== null && !newHold ? before.held : held,
       heldSeq: newHold ? before.heldSeq + 1 : before.heldSeq,
       ...(!newHold && held !== null && before.heldForSend && { heldForSend: true as const }),
     }

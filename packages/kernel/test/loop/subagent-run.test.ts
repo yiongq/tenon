@@ -656,6 +656,12 @@ it('复现：model-switch-confirm 验收 2 父会话等待交接确认时新消�
     await h.service.send({ sessionId: SESSION, origin: null, queuedId: first.queuedId }),
   ).toEqual(first)
   expect(h.loop.queued(SESSION).map((item) => item.text)).toEqual(['first', 'second'])
+  expect(h.loop.recorded.at(-1)).toMatchObject({
+    type: 'queue-held',
+    sessionId: SESSION,
+    host: 'connector.test',
+    handoff: true,
+  })
   expect(h.provider.starts).toBe(3)
   await confirm(SESSION)
   await expect.poll(() => h.loop.liveLease(SESSION)).toBeNull()
