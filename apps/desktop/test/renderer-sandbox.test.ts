@@ -81,7 +81,7 @@ describe('04 sandbox settings', () => {
   it('04 验收 30: one 权限与网络 pane, no separate sandbox or allowlist pane', async () => {
     expect(SETTINGS_PANES).toEqual(['providers', 'connectors', 'permissions'])
     expect(SETTINGS_SECTIONS.filter((section) => section.id === 'permissions')).toEqual([
-      { id: 'permissions', labelKey: 'sandbox.title', menuKey: 'sandbox.title' },
+      { id: 'permissions', railOrder: 1, labelKey: 'sandbox.title', menuKey: 'sandbox.title' },
     ])
     expect(language.t('sandbox.title')).toBe('Permissions & network')
     await language.changeLanguage('zh-CN')
@@ -89,7 +89,7 @@ describe('04 sandbox settings', () => {
     await language.changeLanguage('en')
   })
 
-  it('04 验收 30: no status line while active or pending; one line with the reason when degraded or unavailable, the fix behind the expander', async () => {
+  it('settings-pages 验收 11、04 验收 30: no status line while active or pending; one line with the reason when degraded or unavailable, the fix behind the expander', async () => {
     for (const state of ['active', 'pending'] as const) {
       expect(html(fields({ ...view, posture: { ...view.posture, state } }))).not.toContain(
         'data-testid="sandbox-status"',
@@ -196,7 +196,7 @@ describe('04 sandbox settings', () => {
     expect(markup).toContain('Tenon does not run them')
   })
 
-  it('04 验收 30: the profile radio under 高级 writes config', async () => {
+  it('settings-pages 验收 12、04 验收 30: the profile radio under 高级 writes config', async () => {
     invoke.mockClear()
     const tree = fields()
     const advanced = node(tree, 'data-testid', 'sandbox-advanced')
@@ -209,10 +209,12 @@ describe('04 sandbox settings', () => {
       ['sandbox.setSettings', { profile: 'workspace-write' }],
     ])
     expect(html(advanced)).toContain('Workspace write (default)')
+    expect(html(advanced)).toContain('protected locations remain unwritable')
+    expect(html(advanced)).toContain('reserved system temporary locations remain writable')
     expect(html(advanced)).toContain('cannot change the workspace')
   })
 
-  it('04 验收 30: allowlist errors show inline', async () => {
+  it('settings-pages 验收 10、04 验收 30: allowlist errors show inline', async () => {
     invoke.mockResolvedValueOnce({
       ok: true,
       data: { ok: false, code: 'invalid-domain', index: 1 },
@@ -246,7 +248,7 @@ describe('04 sandbox settings', () => {
     })
   })
 
-  it('04 验收 30: the pane says the list is per site, not per action, and covers commands only', async () => {
+  it('settings-pages 验收 9、10、04 验收 30: the pane says the list is per site, not per action, and covers commands only', async () => {
     const markup = html(fields())
     expect(markup).toContain('per site, not per action')
     expect(markup).toContain('upload content')
@@ -280,11 +282,30 @@ describe('04 sandbox settings', () => {
     const local = html(
       fields({ ...view, settings: { ...view.settings, allowedDomains: ['localhost:3000'] } }),
     )
+    expect(local).toContain('Commands can connect and upload content.')
     expect(local).toContain('only for clients using the proxy')
     expect(local).toContain('local or private services')
+    const both = fields({
+      ...view,
+      settings: { ...view.settings, allowedDomains: ['example.com', 'localhost:3000'] },
+    })
+    const rows = nodes(both, (props) => props['data-testid'] === 'sandbox-domain')
+    expect(rows).toHaveLength(2)
+    const descriptions = rows.map((row) => {
+      const button = nodes(row, (props) => typeof props['aria-label'] === 'string')[0]!
+      const ids = button.props['aria-describedby'] as string
+      expect(ids).toBeTruthy()
+      return ids
+        .split(' ')
+        .map((id) => html(node(row, 'id', id)))
+        .join(' ')
+    })
+    for (const description of descriptions) expect(description).toContain('upload content')
+    expect(descriptions[0]).not.toContain('only for clients using the proxy')
+    expect(descriptions[1]).toContain('only for clients using the proxy')
   })
 
-  it('04 验收 30: the preset expander says the npm registry also accepts publishing', async () => {
+  it('settings-pages 验收 11、04 验收 30: the preset expander says the npm registry also accepts publishing', async () => {
     const tree = fields()
     const preset = node(tree, 'data-testid', 'sandbox-preset')
     expect(preset.type).toBe('details')
@@ -298,7 +319,7 @@ describe('04 sandbox settings', () => {
     expect(invoke.mock.calls).toEqual([['sandbox.setSettings', { packageManagers: true }]])
   })
 
-  it('04 验收 30: under the fake seam (reasons carry test-seam) the pane shows one test-seam line while active', async () => {
+  it('settings-pages 验收 11、04 验收 30: under the fake seam (reasons carry test-seam) the pane shows one test-seam line while active', async () => {
     const markup = html(fields({ ...view, reasons: [{ code: 'test-seam', detail: 'fake' }] }))
     expect(markup.match(/data-testid="sandbox-status"/g)).toHaveLength(1)
     const summary = /<summary[^>]*>([\s\S]*?)<\/summary>/.exec(markup)![1]!
@@ -316,7 +337,7 @@ describe('04 sandbox settings', () => {
     }
   })
 
-  it('04 验收 30: add and remove write only the edited allowlist', async () => {
+  it('settings-pages 验收 9、04 验收 30: add and remove write only the edited allowlist', async () => {
     invoke.mockClear()
     const tree = fields({
       ...view,

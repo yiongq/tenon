@@ -1,20 +1,13 @@
 import type { JSX } from 'react'
-import { questionsOf } from '@/lib/ask'
 import { composerSlot } from '@/lib/composer-slots'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import { useMcp } from '@/runtime/mcp-store'
 import { composerInput } from '@/runtime/session-ui'
 import { ApprovalCard } from '@/components/thread/ApprovalCard'
 import { ConnectorStatusNotice } from './ConnectorStatusNotice'
-import { AskWidget } from './AskWidget'
 import { ComposerBanner } from './ComposerBanner'
 
-/**
- * The one host above the composer (spec 02 §阶段 2 做的组件 `ComposerSlots`; components.md:84): the
- * approval card or the question widget, whichever waits, then the approval mode's strips (06), then
- * the composer (stream-progress §审批卡的位置与排队「先后」). The question is read from the waiting
- * call's own `tool-request` block, live or redrawn.
- */
+// Approvals keep their slot. A question in the thread still suppresses the connecting notice.
 export function ComposerSlots(): JSX.Element {
   return (
     <>
@@ -25,30 +18,12 @@ export function ComposerSlots(): JSX.Element {
 }
 
 function SlotContent(): JSX.Element | null {
-  const store = useSessionStore()
   const snapshot = useSessionSnapshot()
   const pending = snapshot.pending
   const { servers } = useMcp()
   const slot = composerSlot(pending?.waitKind ?? null, servers)
   if (slot?.kind === 'connecting') return <ConnectorStatusNotice name={slot.name} />
-  if (pending?.waitKind === 'approval') return <CardSlot />
-  if (pending?.waitKind !== 'question') return null
-  const call = snapshot.model.turns
-    .flatMap((turn) => turn.parts)
-    .find((part) => part.kind === 'tool' && part.callKey === pending.callKey)
-  if (call?.kind !== 'tool') return null
-  const questions = questionsOf(call.input)
-  if (questions.length === 0) return null
-  return (
-    <div data-testid="composer-slots">
-      {/* A new question is a new widget: nothing chosen for the last one carries over. */}
-      <AskWidget
-        key={pending.requestId}
-        questions={questions}
-        onAnswer={(answers) => store.answerQuestion(answers)}
-      />
-    </div>
-  )
+  return slot?.kind === 'approval' ? <CardSlot /> : null
 }
 
 /**

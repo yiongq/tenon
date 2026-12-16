@@ -78,7 +78,7 @@ function askCall(id: string, count: 1 | 2) {
 }
 
 for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
-  test(`presentation-r1 验收 10: the folder toggle, chip and its popover prefill, question widget, its summaries, thinking, the round’s line, a closure line and the confirmation fit at 1280x800 in ${locale} (验收 37)`, async () => {
+  test(`question-cards 验收 13 · presentation-r1 验收 10: the folder toggle, chip and its popover prefill, question widget, its summaries, thinking, the round’s line, a closure line and the confirmation fit at 1280x800 in ${locale} (验收 37)`, async () => {
     const folders = makeFolderTree(`fit-02-rest-${locale}`, { 'ws/a.txt': 'alpha\n' })
     tree = folders
     const ws = join(folders.real, 'ws')
@@ -155,26 +155,29 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await send(page, 'ask me first')
       const widget = page.getByTestId('ask-widget')
       await expect(widget).toBeVisible()
-      for (const part of ['ask-pager', 'ask-reply-hint', 'ask-skip', 'ask-next', 'ask-other']) {
+      for (const part of ['ask-pager', 'ask-skip', 'ask-other-toggle']) {
         // oxlint-disable-next-line no-await-in-loop -- one element at a time, so a failure names it
         await expectSingleLineUnclipped(widget.getByTestId(part))
       }
+      await widget.getByTestId('ask-other-toggle').click()
+      await expectSingleLineUnclipped(widget.getByTestId('ask-other'))
       await expectSingleLineUnclipped(page.getByTestId('composer-input'))
       // The thinking is a group of its own (the question ends it); opened, its row's label.
       await openStepGroups(page)
       await expectSingleLineUnclipped(
         page.getByTestId('thinking-toggle').locator(':scope > span').first(),
       )
-      // Its second page: the multiple-choice note, 「上一题」 and 「提交」.
+      // Its second page: the multiple-choice note, the selection count and 「全部发送」.
       await widget.getByTestId('ask-skip').click()
       await expect(widget.getByTestId('ask-multi')).toBeVisible()
-      for (const part of ['ask-multi', 'ask-previous', 'ask-skip', 'ask-submit']) {
+      for (const part of ['ask-multi', 'ask-count', 'ask-skip', 'ask-submit']) {
         // oxlint-disable-next-line no-await-in-loop -- one element at a time, so a failure names it
         await expectSingleLineUnclipped(widget.getByTestId(part))
       }
       await widget.getByTestId('ask-skip').click()
+      await widget.getByTestId('ask-submit').click()
       await expect(page.getByTestId('assistant-text').last()).toHaveText('Noted.')
-      // The summary's 「无偏好」 twice; the round only read, so it has no settlement line
+      // The summary's 「已跳过」 twice; the round only read, so it has no settlement line
       // (stream-progress 验收 18).
       await expect(page.getByTestId('ask-summary-mark')).toHaveCount(2)
       await expectSingleLineUnclipped(page.getByTestId('ask-summary-mark'), 2)
