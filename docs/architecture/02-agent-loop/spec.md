@@ -1,6 +1,7 @@
 # 02 · Agent loop
 
 Status: implemented
+Changed by: dialogs-turn-end（§失败卡与结束原因）
 Clauses replaced by: [presentation-r1](../../features/presentation-r1/spec.md)（2026-10-22：§会话形态 任务行的文件夹 chip、§阶段 2 做的组件 的 ToolRow 通用句与被拒收口句、TurnSummaryLine、BlockedNotice、ModeSwitch、FolderChip 四行、§失败卡与结束原因 ①② 与阶段 1 错误态的 auth、① 的槽位、user-rejected、§结束原因词表 的「槽位齐全」、§最小审批卡 ③④⑥ 与答完、§模型菜单与输入框 的组头文案、每一行与提示与禁发、§模型选择 数据去向第一条与「已配置」的组头、§可逆性「记录和展示」与 §目标与非目标「完整版界面」的刻度排期、验收 34 与 37 各两处）
 Amended by: [presentation-r1](../../features/presentation-r1/spec.md)（2026-10-22：第一次存 key、新会话默认还空着时把默认落到这个厂商；「只有改过下拉才写」两句与验收 33 读作三键都空时除外；§最小审批卡「按键」的钮上文字读作带期限的允许钮，键、默认焦点与放行的钮不变；见该 spec「点名」(a)、(b)、(d)；§工具调用的收口 的工具结果视图（kernel 的 ToolOutcomeView 与 contracts 的 toolOutcomeViewShape）只增 isError，见该 spec §对 02 的修补 第 3 条）
 Amended by: [custom-vendors](../../features/custom-vendors/spec.md)（2026-10-02：modelMarkSchema 与 capabilitySource 只增 probed，ToolsWithheldPayload.reason 与 RunAssembly.toolsWithheld 只增 not-probed，RunConnector 只增可选的 toolsPerRequest（工具数上限改成定义上的数据），checksThinkingPrefix 改读 ModelInfo 字段，WIRE_MODEL_FIELDS 加 maxTokensField，不带工具的范围规则扩到回环与私网实例；自定义实例 id 以 custom-<uuid> 为准。只增不改，全文在该 spec；内置行只认官方 https 源、删掉 anthropic 指向 /api/anthropic 时的智谱搜索分支、撤掉 TOOLS_PER_REQUEST 常量等不属纯粹只增的几处在该 spec「点名」）
@@ -23,6 +24,7 @@ Changed by: session-basics（§大响应落盘）；session-basics（§界面范
 Changed by: stream-progress（§阶段 2 做的组件）；stream-progress（§思考的默认与显示）；stream-progress（§最小审批卡）；stream-progress（§多卡、拒绝与取代）
 Changed by: stream-progress（§一批工具怎么执行）；stream-progress（§验收标准）
 Changed by: stream-progress（§暂停、转发、排队与期限）；stream-progress（§目标与非目标）；stream-progress（§开工前裁决）
+Changed by: model-switch-confirm（§6 desktop 与 contracts 接线）；model-switch-confirm（§主进程与 kernel 的循环接口）；model-switch-confirm（§模型选择）；model-switch-confirm（§模型菜单与输入框）
 Changed by: question-cards（§阶段 2 做的组件）；question-cards（§提问工具 AskUserQuestion）
 Changed by: approval-card-look（§最小审批卡）
 

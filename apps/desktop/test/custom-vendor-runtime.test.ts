@@ -368,7 +368,7 @@ async function harness(
 async function choose(
   h: Harness,
   modelId: string,
-  o: { providerId?: string; sessionId?: string } = {},
+  o: { providerId?: string; sessionId?: string; confirmedHost?: string } = {},
 ): Promise<void> {
   expect(
     await h.ok('session.selectModel', {
@@ -376,6 +376,7 @@ async function choose(
       providerId: o.providerId ?? ID,
       modelId,
       effort: null,
+      confirmedHost: o.confirmedHost,
     }),
   ).toEqual({ ok: true })
 }
@@ -1135,6 +1136,107 @@ describe('an instance’s address or wire edited by hand in config.json (§存�
 })
 
 describe('验收 20: an instance’s host and 02’s data-flow check', () => {
+  it('复现：model-switch-confirm 验收 2 · 02 验收 34 续跑装配地址无法解析时禁止请求并保留原端点', async () => {
+    const h = await harness([LOCAL], [ASK, answer()])
+    await choose(h, TOOL_ROW.id, { providerId: LOCAL_ID })
+    expect((await send(h, 'local question')).reason.code).toBe('paused')
+    const assemble = h.connector.assemble
+    h.connector.endpointOrigin = () => 'invalid'
+    h.connector.assemble = async (q) => ({ ...(await assemble(q)), endpointOrigin: 'invalid' })
+    await answerQuestion(h)
+    expect((await h.loop.runEnded()).reason).toMatchObject({ code: 'provider-error', attempts: 0 })
+    expect(h.network.callCount).toBe(1)
+    expect((await payloads(h, 'session/model_selected')).at(-1)?.['endpointOrigin']).toBe(
+      new URL(LOCAL.baseURL).origin,
+    )
+  })
+
+  it.each(['null', 'not a URL', 'file:///tmp', 'https://.'] as const)(
+    '复现：model-switch-confirm 验收 2 · 02 验收 34 旧记录的无效端点 %s 不能覆盖本机历史或免除确认',
+    async (invalid) => {
+      const local = { id: LOCAL_ID, modelId: TOOL_ROW.id }
+      const h = await harness([LOCAL, instance({ id: ID })], [answer(), answer()], {
+        provider: local,
+      })
+      expect((await send(h, 'local history')).reason.code).toBe('completed')
+      expect((await send(h, 'still local')).reason.code).toBe('completed')
+      const last = (await entries(h)).findLast((row) => row.name === 'session/model_selected')!
+      // Read historical rows from a broken writer without editing the append-only store.
+      const read = h.tape.readRange.bind(h.tape)
+      let allInvalid = false
+      h.tape.readRange = async (q) => {
+        const page = structuredClone(await read(q))
+        for (const row of page.entries) {
+          if (
+            row.name === 'session/model_selected' &&
+            (allInvalid || row.entryId === last.entryId)
+          ) {
+            row.payload['endpointOrigin'] = invalid
+          }
+        }
+        return page
+      }
+      expect
+        .soft((await h.sessions.sessionFacts({ sessionId: SESSION })).lastEndpointOrigin)
+        .toBe(new URL(LOCAL.baseURL).origin)
+      allInvalid = true
+      expect(await h.ok('customVendor.delete', { id: LOCAL_ID })).toEqual({ ok: true })
+      const target = { providerId: ID, modelId: TOOL_ROW.id }
+      expect(await h.ok('provider.select', target)).toEqual({ ok: true })
+      expect
+        .soft(await h.ok('session.selectModel', { ...target, sessionId: SESSION, effort: null }))
+        .toEqual({ ok: false, code: 'needs-confirm', host: 'vendor.test' })
+      expect(
+        await h.sessions.send({ sessionId: SESSION, origin: null, text: 'next' }),
+      ).toMatchObject({ status: 'held' })
+      expect(h.network.callCount).toBe(2)
+    },
+  )
+
+  it('复现：model-switch-confirm 验收 2 · 02 验收 34 删除提问暂停中的本机厂商，续跑失败后切公网仍须确认', async () => {
+    const local = { id: LOCAL_ID, modelId: TOOL_ROW.id }
+    const h = await harness([LOCAL, instance({ id: ID })], [ASK, answer()], {
+      provider: local,
+      defaultModelByProfile: { chat: local },
+    })
+    const first = 'only in the local question'
+    expect((await send(h, first)).reason).toEqual({ code: 'paused', waitingFor: 'question' })
+    expect(await h.ok('customVendor.delete', { id: LOCAL_ID })).toEqual({ ok: true })
+    await answerQuestion(h)
+    expect((await h.loop.runEnded()).reason).toMatchObject({
+      code: 'provider-error',
+      providerId: LOCAL_ID,
+      attempts: 0,
+    })
+    expect(h.network.callCount).toBe(1)
+    const origin = new URL(LOCAL.baseURL).origin
+    expect
+      .soft((await payloads(h, 'session/model_selected')).map((row) => row['endpointOrigin']))
+      .toEqual([origin, origin])
+    expect
+      .soft((await h.sessions.sessionFacts({ sessionId: SESSION })).lastEndpointOrigin)
+      .toBe(origin)
+
+    const target = { providerId: ID, modelId: TOOL_ROW.id }
+    expect(await h.ok('provider.select', target)).toEqual({ ok: true })
+    const before = await entries(h)
+    expect
+      .soft(await h.ok('session.selectModel', { sessionId: SESSION, ...target, effort: null }))
+      .toEqual({ ok: false, code: 'needs-confirm', host: 'vendor.test' })
+    expect.soft(await entries(h)).toHaveLength(before.length)
+    const next = await h.sessions.send({ sessionId: SESSION, origin: null, text: 'follow up' })
+    if (next.status === 'started') await h.loop.runEnded({ runId: next.runId })
+    expect.soft(next.status).toBe('held')
+    expect(h.network.requests.map((request) => request.url)).toEqual([
+      LOCAL.baseURL + '/chat/completions',
+    ])
+    await choose(h, TOOL_ROW.id, { confirmedHost: 'vendor.test' })
+    expect((await h.loop.runEnded()).reason.code).toBe('completed')
+    expect(h.network.callCount).toBe(2)
+    expect(h.network.requests[1]?.url).toBe(COMPLETIONS)
+    expect(h.network.requests[1]?.bodyText).toContain(first)
+  })
+
   it('claude-5-5-models 验收 15、claude-5-5-models 验收 16: a session that sent to a loopback instance holds its next round for a public instance until the menu confirms it, sending nothing meanwhile', async () => {
     const local = { id: LOCAL_ID, modelId: TOOL_ROW.id }
     const h = await harness([LOCAL, instance({ id: ID })], [answer(), answer()], {
@@ -1154,7 +1256,7 @@ describe('验收 20: an instance’s host and 02’s data-flow check', () => {
     expect(h.network.callCount).toBe(1)
 
     // The menu's choice confirms it: the held message goes to the instance's host.
-    await choose(h, TOOL_ROW.id)
+    await choose(h, TOOL_ROW.id, { confirmedHost: 'vendor.test' })
     expect((await readConfig(h.host.fs, h.host.identity)).provider).toEqual({
       id: ID,
       modelId: TOOL_ROW.id,

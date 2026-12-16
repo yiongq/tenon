@@ -337,6 +337,7 @@
     "nextMessage": "下一条消息起生效",
     "cacheNote": "改档会让缓存失效",
     "confirm": {
+      "childTitle": "子任务「{task}」此前的内容会发往 {host}",
       "title": "此前的内容会发往 {host}",
       "switch": "切换",
       "newChat": "用新模型开新会话"
