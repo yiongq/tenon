@@ -312,8 +312,13 @@ export const sessionSelectModel = defineRoute('session.selectModel', {
      * confirmation keeps row intent. This affects defaults only, never the kernel choice.
      */
     intent: z.enum(['row', 'effort', 'confirm']).optional(),
+    /** Only the switch button supplies the host shown in the confirmation. */
+    confirmedHost: z.string().min(1).optional(),
   }),
-  response: providerWriteResultSchema,
+  response: z.union([
+    providerWriteResultSchema,
+    z.object({ ok: z.literal(false), code: z.literal('needs-confirm'), host: z.string().min(1) }),
+  ]),
 })
 
 /**

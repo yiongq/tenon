@@ -50,6 +50,24 @@
 - [建议] 验收 6 用获焦事件与 30 秒定时器观察后台请求 · 证据：`apps/desktop/src/renderer/src/runtime/SnapshotProvider.tsx` 的 `SnapshotProvider` 与组件测试的模拟差异 · 已修 81841d6b
 - [建议] 验收 7 补执行阶段五种业务拒绝 · 证据：`packages/contracts/src/ipc/snapshot.ts` 的 `snapshotRestore` 和 `apps/desktop/src/renderer/src/lib/snapshots.ts` 的 `RestoreFlow.confirm` · 已修 81841d6b
 
+- 更正（协调者，2026-12-16）：上面「审过 5b709d0e」那节原标题写成「评审 · 2026-12-16 · 可测性试译」、结论写成「先澄清再开工」，是协调者任务说明给错了格式，检查器认不出；只改了标题和结论一行的写法，内容和处置不变。
+
+## 评审 · 2026-12-16 · 审过 0abe609e
+
+结论：通过    评审：#168 所含 restore-dialog 可测性试译复核，heavy。增量：只看 5b709d0e..0abe609e 的试译处置、验收文字与修订出处。规格与测试、调用方与安全两个独立视角及新上下文汇总均为 GPT-6。未开自动合并。
+突变：0 个，仅复核规格文字。本记录不评 #170 的还原实现，不计入其实施评审轮次，不代表现场验收。
+
+发现：
+
+- [major] 验收 1 限定 440 对照为改名框和删除确认框，修正实施依赖 · 证据：dialogs-turn-end「改名和删除确认框」及验收 1，共用默认宽度不变 · 已修 81841d6b
+- [建议] 验收 1、2 明确各阶段无 × 及关闭方式 · 证据：设计系统 Dialog「已批变体」的清单型 · 已修 81841d6b
+- [建议] 验收 5、6 分开统计首次取消与过期取消刷新次数 · 证据：`apps/desktop/src/renderer/src/lib/snapshots.ts` 的 `RestoreFlow.confirm` 与 `RestoreFlow.cancel` · 已修 81841d6b
+- [建议] 验收 6 用获焦事件与 30 秒定时器观察后台请求 · 证据：`apps/desktop/src/renderer/src/runtime/SnapshotProvider.tsx` 的 `SnapshotProvider` 与组件测试的模拟差异 · 已修 81841d6b
+- [建议] 验收 7 补执行阶段五种业务拒绝 · 证据：`packages/contracts/src/ipc/snapshot.ts` 的 `snapshotRestore` 和 `apps/desktop/src/renderer/src/lib/snapshots.ts` 的 `RestoreFlow.confirm` · 已修 81841d6b
+- [blocker] restore-dialog 试译修订记录缺少版本出处并引用旧标题，按「违反成文规则」定级。 · 证据：细则「4. 改动两条路」要求 ready 后每条修订注明相关提交或 PR。修订行原先未注明版本，所引「可测性试译」节已更名。现已指向 log.md「评审 · 2026-12-16 · 审过 5b709d0e」并注明 81841d6b（PR #168）。 · 已修 1f4eab76
+
+两视角核对一致。验收 1 的普通框对照限于改名和删除确认框各宽 440，清单框宽 480。验收 1、2 覆盖五阶段的关闭方式。验收 2、5、6 明确初次取消零刷新，过期重读中或新预览后取消一次，结果关闭前零次、关闭后一次，获焦和 30 秒后台刷新另计。验收 7 的五种业务拒绝均须逐码检查，不重试、不显示假成功。未放宽冲突默认保留或确认要求。
+
 ## 实施 · 2026-12-16 · 第 4–6 步
 
 - 依本次任务与 #166 并行。按设计系统 Dialog「已批变体」在 `apps/desktop/src/renderer/src/components/thread/RestoreDialog.tsx` 的 `RestoreLink` 组合现有弹框原语，局部纯压暗、480 宽、内距 24、圆角 18、各阶段无 ×，仅中段滚动。清单逐行展示等宽路径和动作，冲突选择跟随对应行，按原路径提交。两份 common.json 仅新增本框动作。共用弹框、快照流程及接口未动。
@@ -58,7 +76,6 @@
 - `apps/desktop/e2e/restore.spec.ts` 使用临时 Git 仓库与假文件，手动档触发窗口获焦事件，自动档推进 30 秒定时器，分别统计真实 SnapshotProvider 的后台请求和关框刷新。另用模拟预览与执行回复检查长清单和同名冲突的实际点击、唯一请求。对照框单列在 `apps/desktop/e2e/restore-controls.spec.ts`，依赖 #166。核对原 `approval-mode.spec.ts` 自动档用例，未修改该文件。
 - 格式、lint、强制类型检查通过。共享锁无法以写方式打开，申请提权未成功，改为只读打开原锁并取排他锁，经仓库 call_heavy 串行运行。Playwright 只收集，未启动 Electron。spec-check 被 review 拦截，涉及本份和 settings-pages 的试译标题及结论格式、reply-parts 评审处置与审后改动。保持原记录，未改 Status。待协调者核对评审轮次、安排第 7 步独立评审、突变、CI 及后续现场走查。
 
-- 更正（协调者，2026-12-16）：上面「审过 5b709d0e」那节原标题写成「评审 · 2026-12-16 · 可测性试译」、结论写成「先澄清再开工」，是协调者任务说明给错了格式，检查器认不出；只改了标题和结论一行的写法，内容和处置不变。
 - 测试改动：apps/desktop/test/renderer-history-refresh.test.ts · 05 验收 18 两条 · 还原框改用底层弹框的 Popup 和 DialogPortal、DialogOverlay，测试替身补上这几个导出（与 renderer-restore-components.test.ts 的替身一致），断言不变。CI 在 400e2432 上发现，协调者补。
 
 ## 评审 · 2026-12-16 · 审过 b72c8670
