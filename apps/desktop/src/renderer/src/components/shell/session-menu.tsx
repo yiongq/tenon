@@ -128,7 +128,7 @@ export function useSessionMenu(
   // the Run, a delete that did not finish) takes the menu's place: it closes, it does not stay under.
   const pending = useRef<MenuAction | null>(null)
   /** The menu closed for an item that opens something: the focus is not handed back to the trigger. */
-  const keepFocus = useRef(false)
+  const [keepFocus, setKeepFocus] = useState(false)
   const [boxWas, setBoxWas] = useState(boxOpen)
   if (boxWas !== boxOpen) {
     setBoxWas(boxOpen)
@@ -137,7 +137,7 @@ export function useSessionMenu(
   const choose = (action: MenuAction): void => {
     if (OPENS_SOMETHING.has(action)) {
       pending.current = action
-      keepFocus.current = true
+      setKeepFocus(true)
     } else {
       onAct(action, open)
     }
@@ -151,7 +151,7 @@ export function useSessionMenu(
         // and may open a box (R, D). The menu then does not open over the box: it would take the focus
         // from it, and Esc would close one of the two and leave the other over the whole page.
         if (next && boxOpen) return
-        if (next) keepFocus.current = false
+        if (next) setKeepFocus(false)
         setOpen(next)
       },
       onOpenChangeComplete: (opened) => {
@@ -170,8 +170,7 @@ export function useSessionMenu(
         event.preventDefault()
         choose(action)
       },
-      // Not while a box is up: the focus is the box's.
-      finalFocus: () => !keepFocus.current && !boxOpen,
+      finalFocus: () => !keepFocus && !boxOpen,
     },
     items: <SessionMenuItems where={where} row={row} onChoose={choose} />,
     press: (action) => (open ? choose(action) : onAct(action, false)),

@@ -71,7 +71,12 @@ export function ThreadTitleMenu({ session }: { readonly session?: SessionMenuHan
         >
           <ShellIcon name="DotsHorizontal" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent sessionMenu {...session?.content}>
+        {/* A boolean lets the menu respect focus already moved to the composer during exit. */}
+        <DropdownMenuContent
+          sessionMenu
+          {...session?.content}
+          finalFocus={session?.content.finalFocus() ?? true}
+        >
           {session?.items}
           {session !== undefined && hasRecord ? (
             <hr className="-mx-1 my-1 h-px border-0 bg-border-subtle" />

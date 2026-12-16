@@ -1,6 +1,6 @@
 import { SESSION_TITLE_MAX } from '@tenon-app/contracts'
 import { ArrowLeftIcon, SearchIcon, XIcon } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -50,6 +50,7 @@ export function SessionsPage(): JSX.Element {
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [selection, setSelection] = useState<Selection>(stopSelect)
+  const refocusAfterDelete = useRef(false)
 
   const { rows } = ui.list
   const view = useMemo(
@@ -92,6 +93,12 @@ export function SessionsPage(): JSX.Element {
   const landOnToggle = useCallback(() => {
     requestAnimationFrame(() => (selectToggle.current ?? root.current)?.focus())
   }, [])
+  useLayoutEffect(() => {
+    if (!refocusAfterDelete.current) return
+    refocusAfterDelete.current = false
+    // Wait for the selection update to mount its replacement toolbar before scheduling focus.
+    landOnToggle()
+  }, [selection, landOnToggle])
   const leaveSelect = (): void => {
     setSelection(stopSelect())
     landOnToggle()
@@ -146,8 +153,8 @@ export function SessionsPage(): JSX.Element {
                 boxOpen,
                 focusAtRisk: focusAtRisk(),
               })
+              if (step === 'toggle') refocusAfterDelete.current = true
               onAnswer(failed)
-              if (step === 'toggle') landOnToggle()
             },
             'page',
           ),
