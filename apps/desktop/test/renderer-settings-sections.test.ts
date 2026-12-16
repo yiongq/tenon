@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
+  SETTINGS_NAVIGATION,
   SETTINGS_PANES,
   SETTINGS_SECTIONS,
   isSettingsPane,
@@ -27,8 +28,18 @@ function lookup(tree: Record<string, unknown>, key: string): unknown {
 }
 
 describe('settings sections', () => {
-  it('lists each pane once, in the order the rail shows them', () => {
+  it('dialogs-turn-end 验收 6、8: the rail and account menu list the same panes in their own orders', () => {
     expect(SETTINGS_SECTIONS.map((section) => section.id)).toEqual([...SETTINGS_PANES])
+    expect(SETTINGS_NAVIGATION.map(({ id }) => id)).toEqual([
+      'providers',
+      'permissions',
+      'connectors',
+    ])
+    expect(SETTINGS_NAVIGATION.map(({ id }) => settingsHash(id))).toEqual([
+      '#settings/providers',
+      '#settings/permissions',
+      '#settings/connectors',
+    ])
     expect(new Set(SETTINGS_PANES).size).toBe(SETTINGS_PANES.length)
     expect(SETTINGS_PANES).toEqual(['providers', 'connectors', 'permissions'])
   })

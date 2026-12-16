@@ -13,6 +13,10 @@ Changed by: command-undo-copy（§审批卡）；command-undo-copy（§工具行
 Changed by: stream-progress（§结算行）；stream-progress（§答完与拒绝）
 Changed by: stream-progress（§验收标准）；stream-progress（§拦截回执）
 Changed by: reply-parts（§00 的两条）
+Changed by: list-and-model-menu（§00 的两条）
+Changed by: dialogs-turn-end（§00 的两条）；dialogs-turn-end（§失败卡）
+Changed by: settings-pages（§00 的两条）
+Changed by: restore-dialog（§00 的两条）
 Changed by: shell-chrome（§00 的两条）
 Changed by: question-cards（§00 的两条）
 Changed by: approval-card-look（§审批卡）；approval-card-look（§00 的两条）
