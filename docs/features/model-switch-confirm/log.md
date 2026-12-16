@@ -260,3 +260,9 @@ owner 回复：交接期间撤回最后一条排队消息，切回会话后交�
 ## owner 决定 · 2026-12-16 · 接口增补 queue-held.handoff
 
 owner 原话「批准」（2026-12-16 Claude Code 对话，答「批准在 model-switch-confirm 里给「消息被拦下」事件加这个可选的交接标记吗？」）。spec 的「接口」与「修订记录」已补；实现见 19ffe319。
+
+## 评审 · 2026-12-16 · 审过 2073b27c
+
+结论：通过（单点核对 spec 补的 `queue-held.handoff` 接口行和修订记录，不计轮数；新上下文，只读，Codex）。接口行与 `events.ts`、`mailbox.ts`、`run-events.ts`、`queue.ts` 的实现一致；修订记录与 owner 决定一致。
+
+突变：0 个（本轮未跑）。
