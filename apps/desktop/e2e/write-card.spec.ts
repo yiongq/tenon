@@ -1,3 +1,4 @@
+// Fake Anthropic returns scripted file operations and command requests to an isolated workspace.
 import { existsSync, linkSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
@@ -16,6 +17,7 @@ import { expect, test } from './helpers/test.js'
 import {
   bashCall,
   callsReply,
+  deleteCall,
   editCall,
   makeFolderTree,
   providerEnv,
@@ -62,6 +64,118 @@ async function pendingRows(page: Page): Promise<number> {
 function contentOf(path: string): string | null {
   return existsSync(path) ? readFileSync(path, 'utf8') : null
 }
+
+test('approval-card-look 验收 3: 两类删除显示真实路径、后果和允许样式', async () => {
+  tree = makeFolderTree('delete-card-look', {
+    'ws/notes.txt': 'inside',
+    'outside/notes.txt': 'outside',
+  })
+  const ws = join(tree.real, 'ws')
+  const inside = join(ws, 'notes.txt')
+  const outside = join(tree.real, 'outside', 'notes.txt')
+  fake = await startFakeAnthropic({
+    replies: [
+      callsReply(deleteCall('delete_inside', inside)),
+      callsReply(deleteCall('delete_outside', outside)),
+      callsReply(deleteCall('delete_auto', inside)),
+      textReply('已删除工作区样例。'),
+    ],
+  })
+  const userData = makeUserDataDir('delete-card-look')
+  seedConfig(userData, { locale: 'zh-CN' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await startTask(app, page, ws)
+    const card = page.getByTestId('approval-card')
+    const allow = card.getByTestId('approval-allow')
+    await send(page, '删除工作区里的示例文件')
+    await expect(card.getByTestId('approval-title')).toHaveText('删除这个文件？')
+    await expect(card.getByTestId('approval-object')).toHaveText(inside)
+    await expect(card.getByTestId('approval-object-secondary')).toHaveCount(0)
+    await expect(card.getByTestId('approval-undo')).toHaveText('有快照，这一轮可以一键还原。')
+    await expect(card.getByTestId('approval-irreversible')).toHaveCount(0)
+    await expect(card.getByTestId('approval-change-toggle')).toHaveCount(0)
+    await expect(allow.locator('kbd')).toHaveText('⏎')
+    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    await card.getByTestId('approval-deny').click()
+    await expect(card).toHaveCount(0)
+
+    await send(page, '删除工作区外的示例文件')
+    // The outside-workspace card's facts omit the tool name. Keep its existing file title.
+    await expect(card.getByTestId('approval-title')).toHaveText('修改这个文件？')
+    await expect(card.getByTestId('approval-object')).toHaveText(outside)
+    await expect(card.getByTestId('approval-object-secondary')).toHaveCount(0)
+    await expect(card.getByTestId('approval-irreversible')).toHaveText('撤不回。')
+    await expect(card.getByTestId('approval-undo')).toHaveCount(0)
+    await expect(allow).toHaveText('允许（只这一次）')
+    await expect(allow.locator('kbd')).toHaveCount(0)
+    await expect(allow).toHaveClass(/border-text-danger/)
+    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    await tabIntoCardFromComposer(page, card)
+    await expect(card.getByTestId('approval-deny')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(card).toHaveCount(0)
+    expect(contentOf(inside)).toBe('inside')
+    expect(contentOf(outside)).toBe('outside')
+
+    await page.getByTestId('approval-mode-trigger').click()
+    await page.getByTestId('approval-mode-auto').click()
+    await expect(page.getByTestId('auto-banner')).toBeVisible()
+    await send(page, '在自动档里删除工作区样例')
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('已删除工作区样例。')
+    await expect(card).toHaveCount(0)
+    expect(contentOf(inside)).toBeNull()
+    expect(contentOf(outside)).toBe('outside')
+  } finally {
+    await app.close()
+  }
+})
+
+test('approval-card-look 验收 5: 凭据与普通同名路径', async () => {
+  tree = makeFolderTree('credential-card-look', {
+    'ws/.aws/credentials': 'fake credential',
+    'outside/credentials': 'ordinary fixture',
+  })
+  const ws = join(tree.real, 'ws')
+  const protectedPath = join(ws, '.aws', 'credentials')
+  const ordinaryPath = join(tree.real, 'outside', 'credentials')
+  fake = await startFakeAnthropic({
+    replies: [
+      callsReply(readCall('protected_fixture', protectedPath)),
+      callsReply(readCall('ordinary_fixture', ordinaryPath)),
+    ],
+  })
+  const userData = makeUserDataDir('credential-card-look')
+  seedConfig(userData, { locale: 'zh-CN' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await startTask(app, page, ws)
+    const card = page.getByTestId('approval-card')
+    const warning = '这是登录凭据，读到的内容会发给模型。'
+    await send(page, '检查隔离的凭据样例')
+    await expect(card.getByTestId('approval-object')).toHaveText(protectedPath)
+    await expect(card.getByTestId('approval-reason')).toHaveText(warning)
+    await expect(card.getByText(warning, { exact: true })).toHaveCount(1)
+    await expect(card.getByTestId('approval-allow')).toHaveText('允许（只这一次）⏎')
+    const pending = await waitingApproval(page)
+    expect(pending.card.facts['category']).toBe('credential')
+    expect(pending.allowScope).toBe('once')
+    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    await card.getByTestId('approval-deny').click()
+    await expect(card).toHaveCount(0)
+
+    await send(page, '检查同名的普通文件')
+    await expect(card.getByTestId('approval-object')).toHaveText(ordinaryPath)
+    await expect(card.getByText(warning, { exact: true })).toHaveCount(0)
+    await expect(card.getByTestId('approval-reason')).toHaveText('它不在这个任务的文件夹里。')
+    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    await card.getByTestId('approval-deny').click()
+    await expect(card).toHaveCount(0)
+    expect(fake.requests).toHaveLength(2)
+  } finally {
+    await app.close()
+  }
+})
 
 test('a Write card outlives a restart as one card, and 「允许」 then writes the file on the paused Run’s model, its result under the original call (旧 4, acceptance 19)', async () => {
   const folders = makeFolderTree('write-restart', { 'ws/a.txt': 'alpha\n' })
@@ -144,7 +258,7 @@ test('a Write card outlives a restart as one card, and 「允许」 then writes 
   }
 })
 
-test('two writes in one reply: the second waits unseen, then comes up as a card in the same place whose first clicks are ignored (旧 20, acceptance 20; stream-progress 验收 13、14)', async () => {
+test('approval-card-look 验收 11 · two writes in one reply: the second waits unseen, then comes up as a card in the same place whose first clicks are ignored (旧 20, acceptance 20; stream-progress 验收 13、14)', async () => {
   const folders = makeFolderTree('two-writes', { 'ws/keep.txt': 'keep\n' })
   tree = folders
   const ws = join(folders.real, 'ws')
@@ -274,13 +388,17 @@ test('two writes in one reply: denying the first turns the later call 「未执�
   }
 })
 
-test('presentation-r1 验收 3: a workspace Write card: the path, the change collapsed and then plain text, 「允许（本会话）」; the same file’s next Write asks nothing, an Edit of it does (旧 215, acceptance 36)', async () => {
-  const folders = makeFolderTree('write-card', { 'ws/keep.txt': 'keep\n' })
+test('approval-card-look 验收 2、10: 标题不变，箭头只折辅助详情 · presentation-r1 验收 3: the Write asks once for this session and an Edit still asks', async () => {
+  const folders = makeFolderTree('write-card', {
+    'ws/keep.txt': 'keep\n',
+    'outside/notes.txt': 'v2 v2',
+  })
   tree = folders
   const ws = join(folders.real, 'ws')
   // Through the link, as the model may write it: the card names the real path.
   const asked = join(folders.link, 'ws', 'notes.txt')
   const file = join(ws, 'notes.txt')
+  const outside = join(folders.real, 'outside', 'notes.txt')
   const content = 'line one\n<b>two</b> {"k":1}\n'
   fake = await startFakeAnthropic({
     replies: [
@@ -289,6 +407,7 @@ test('presentation-r1 验收 3: a workspace Write card: the path, the change col
       callsReply(writeCall('toolu_w2', file, 'v2\n')),
       callsReply(editCall('toolu_e', file, 'v2', 'v3')),
       textReply('Done.'),
+      callsReply(editCall('toolu_e_outside', outside, 'v2', 'v3', { replace_all: true })),
     ],
   })
   const server = fake
@@ -313,10 +432,12 @@ test('presentation-r1 验收 3: a workspace Write card: the path, the change col
     expect((await waitingApproval(page)).allowScope).toBe('session')
     // The change starts collapsed.
     const toggle = card.getByTestId('approval-change-toggle')
-    await expect(toggle).toHaveText('展开改动')
+    await expect(toggle).toHaveAccessibleName('展开改动')
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await expect(card.getByTestId('approval-input')).toHaveCount(0)
-    await toggle.click()
+    await card.getByTestId('approval-title').click()
+    await toggle.press('Enter')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
     // Expanded: the content as the text it is — no JSON around it, markup not rendered, each
     // newline marked (②′). textContent, as toHaveText folds whitespace.
     const text = card.getByTestId('approval-change-text')
@@ -324,6 +445,12 @@ test('presentation-r1 验收 3: a workspace Write card: the path, the change col
     expect(await text.textContent()).toBe('line one⏎\n<b>two</b> {"k":1}⏎\n')
     await expect(card.getByTestId('approval-input').locator('b')).toHaveCount(0)
     await expect(card.getByTestId('approval-change-label')).toHaveCount(0)
+    await toggle.press('Space')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(card.getByTestId('approval-input')).toHaveCount(0)
+    await expect(card.getByTestId('approval-object')).toHaveText(file)
+    await expect(card.getByTestId('approval-undo')).toHaveText('有快照，这一轮可以一键还原。')
+    await expect(card.getByTestId('approval-allow')).toHaveText('允许（本会话）⏎')
     expect(contentOf(file)).toBeNull()
 
     await page.waitForTimeout(PAST_CLICK_GUARD_MS)
@@ -361,12 +488,31 @@ test('presentation-r1 验收 3: a workspace Write card: the path, the change col
     await expect(await answeredLine(rows.nth(1))).toHaveCount(0)
     await expect(await answeredLine(rows.nth(2))).toBeVisible()
     expect(server.requests).toHaveLength(4)
+
+    await send(page, 'check the external edit')
+    await expect(card.getByTestId('approval-title')).toHaveText('修改这个文件？')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(card.getByTestId('approval-input')).toHaveCount(0)
+    await card.getByTestId('approval-title').click()
+    await toggle.press('Space')
+    await expect(card.getByTestId('approval-change-text')).toHaveText(['v2', 'v3'])
+    await expect(card.getByTestId('approval-change-note')).toHaveText('所有出现的地方都会替换。')
+    await toggle.press('Enter')
+    await expect(card.getByTestId('approval-input')).toHaveCount(0)
+    await expect(card.getByTestId('approval-object')).toHaveText(outside)
+    await expect(card.getByTestId('approval-reason')).toHaveText('它不在这个任务的文件夹里。')
+    await expect(card.getByTestId('approval-undo')).toHaveText('Tenon 没法替你撤回这次改动。')
+    await expect(card.getByTestId('approval-allow')).toHaveText('允许（只这一次）⏎')
+    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+    await card.getByTestId('approval-deny').click()
+    await expect(card).toHaveCount(0)
+    expect(contentOf(outside)).toBe('v2 v2')
   } finally {
     await app.close()
   }
 })
 
-test('presentation-r1 验收 3 / presentation-r1 不变量 1 / stream-progress 验收 23: a Bash that deletes a file asks on an irreversible card: ⏎ anywhere in it denies, only a click or Space on 「允许」 runs it, just this once (旧 216, acceptance 36)', async () => {
+test('approval-card-look 验收 10 · presentation-r1 验收 3 / presentation-r1 不变量 1 / stream-progress 验收 23: a Bash that deletes a file asks on an irreversible card: ⏎ anywhere in it denies, only a click or Space on 「允许」 runs it, just this once (旧 216, acceptance 36)', async () => {
   test.setTimeout(120_000)
   const folders = makeFolderTree('irreversible', { 'ws/a.txt': 'alpha\n', 'ws/b.txt': 'beta\n' })
   tree = folders
@@ -397,7 +543,8 @@ test('presentation-r1 验收 3 / presentation-r1 不变量 1 / stream-progress �
     await send(page, 'delete a')
     await expect(card).toHaveCount(1)
     await expect(card.getByTestId('approval-title')).toHaveText('运行这条命令？')
-    await expect(card.getByTestId('approval-object')).toHaveText(`rm a.txt位于 ${ws}`)
+    await expect(card.getByTestId('approval-object')).toHaveText('rm a.txt')
+    await expect(card.getByTestId('approval-object-secondary')).toHaveText(ws)
     await expect(card.getByTestId('approval-reason')).toHaveCount(0)
     // The sentence of its own, and the buttons 「拒绝 ⏎ Esc」「允许」, the second with no key hint.
     await expect(card.getByTestId('approval-irreversible')).toHaveText('撤不回。')
@@ -453,7 +600,8 @@ test('presentation-r1 验收 3 / presentation-r1 不变量 1 / stream-progress �
     // between them): opened, the third's row has the answer, and the fourth's row is the one the
     // card is for.
     await expect(card).toHaveCount(1)
-    await expect(card.getByTestId('approval-object')).toHaveText(`rm b.txt位于 ${ws}`)
+    await expect(card.getByTestId('approval-object')).toHaveText('rm b.txt')
+    await expect(card.getByTestId('approval-object-secondary')).toHaveText(ws)
     const fourth = await waitingKey()
     expect(fourth).not.toBe(third)
     await openStepGroups(page)

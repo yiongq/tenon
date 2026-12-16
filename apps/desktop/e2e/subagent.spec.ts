@@ -1,8 +1,11 @@
+// Fake Anthropic emits nested Agent calls, child tool inputs and the parent handoff.
+import { expectActions } from './helpers/approval-look.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
+import { PAST_CLICK_GUARD_MS } from './helpers/navigation.js'
 import { answeredLine, openStepGroups, openToolRow, rowOf } from './helpers/steps.js'
 import { named, tapeFacts } from './helpers/tape.js'
 import { expect, test } from './helpers/test.js'
@@ -19,7 +22,7 @@ import {
 } from './helpers/tools.js'
 
 /** Parent Agent row -> forwarded child approval -> restart/deny -> next child approval -> handoff. */
-test('shell-chrome 验收 7、13 · presentation-r1 验收 4 / stream-progress 验收 23: a subtask card keeps its object when collapsed (live); its handoff survives restart', async () => {
+test('approval-card-look 验收 1 · shell-chrome 验收 7、13 · presentation-r1 验收 4 / stream-progress 验收 23: a subtask card keeps its object when collapsed (live); its handoff survives restart', async () => {
   test.setTimeout(90_000)
   const folders = makeFolderTree('subagent', { 'ws/context.txt': 'parent context' })
   const deniedPath = join(folders.real, 'ws', 'denied.txt')
@@ -65,7 +68,12 @@ test('shell-chrome 验收 7、13 · presentation-r1 验收 4 / stream-progress �
       const composer = (await first.page.getByTestId('composer').boundingBox())!
       expect(slot.x).toBe(composer.x)
       expect(slot.width).toBe(composer.width)
-      expect(slot.y + slot.height).toBeLessThanOrEqual(composer.y)
+      expect(composer.y - (slot.y + slot.height)).toBe(8)
+      await expect(card).toHaveCSS('border-radius', '14px')
+      await expect(card).toHaveCSS('padding', '12px 12px 12px 16px')
+      await expect(card.page().getByTestId('composer-card')).toHaveCSS('border-radius', '14px')
+      expect(slot.width).toBeLessThanOrEqual(768)
+      await expect(card).toHaveCSS('padding-left', '16px')
       // The Agent call is the one waiting; the Read behind it is queued, so the group draws one row.
       // The card is above the composer, like any (stream-progress 验收 12、13); the queued Read shows
       // nowhere.
@@ -96,6 +104,15 @@ test('shell-chrome 验收 7、13 · presentation-r1 验收 4 / stream-progress �
       await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'waiting')
       // After a restart, in the same place.
       await expect(page.getByTestId('composer-card').getByTestId('approval-card')).toBeVisible()
+      const slot = (await page.getByTestId('composer-card').boundingBox())!
+      const composer = (await page.getByTestId('composer').boundingBox())!
+      expect(slot.width).toBe(composer.width)
+      expect(composer.y - (slot.y + slot.height)).toBe(8)
+      await expect(card).toHaveCSS('border-radius', '14px')
+      await expect(card).toHaveCSS('padding', '12px 12px 12px 16px')
+      await expect(card.page().getByTestId('composer-card')).toHaveCSS('border-radius', '14px')
+      expect(slot.width).toBeLessThanOrEqual(768)
+      await expect(card.getByTestId('approval-allow')).toHaveText('Allow (This subtask)⏎')
       await openStepGroups(page)
       const parent = rowOf(page, anchor)
       await card.getByTestId('approval-change-toggle').click()
@@ -150,6 +167,68 @@ test('shell-chrome 验收 7、13 · presentation-r1 验收 4 / stream-progress �
     folders.dispose()
   }
 })
+
+for (const locale of ['en', 'zh-CN'] as const) {
+  test(`approval-card-look 验收 9: 子任务和子任务域名的实际待批期限 (${locale})`, async () => {
+    const folders = makeFolderTree('subagent-scopes', { 'ws/keep.txt': 'fixture' })
+    const workspace = join(folders.real, 'ws')
+    const write = join(workspace, 'draft.txt')
+    const url = 'https://example.test/notes?q=fixture'
+    const fake = await startFakeAnthropic({
+      replies: [
+        callsReply({
+          type: 'tool_use',
+          id: 'scope_agent',
+          name: 'Agent',
+          input: {
+            description: 'Check two actions',
+            prompt: 'Check the write and fetch requests.',
+          },
+        }),
+        callsReply(writeCall('scope_write', write, 'draft')),
+        callsReply({ type: 'tool_use', id: 'scope_url', name: 'WebFetch', input: { url } }),
+        textReply('Child finished.'),
+        textReply('Parent finished.'),
+      ],
+    })
+    const userData = makeUserDataDir('subagent-scopes')
+    seedConfig(userData, { locale })
+    const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+    try {
+      await startTask(app, page, workspace)
+      await send(page, 'Check both approval scopes in the child.')
+      const card = page.getByTestId('approval-card')
+      await expect(card.getByTestId('approval-object')).toHaveText(write)
+      const first = await waitingApproval(page)
+      await expectActions(card)
+      expect(first.allowScope).toBe('session')
+      expect(first.callKey).not.toBe(first.anchorCallKey)
+      await expect(card.getByTestId('approval-allow')).toHaveText(
+        locale === 'en' ? 'Allow (This subtask)⏎' : '允许（本次子任务）⏎',
+      )
+      await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+      await card.getByTestId('approval-deny').click()
+
+      await expect(card.getByTestId('approval-object')).toHaveText(url)
+      const second = await waitingApproval(page)
+      await expectActions(card)
+      expect(second.allowScope).toBe('session')
+      expect(second.callKey).not.toBe(second.anchorCallKey)
+      expect(second.card.sessionId).toBe(first.card.sessionId)
+      await expect(card.getByTestId('approval-allow')).toHaveText(
+        locale === 'en' ? 'Allow (This domain, this subtask)⏎' : '允许（本次子任务里这个域名）⏎',
+      )
+      await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+      await card.getByTestId('approval-deny').click()
+      await expect(page.getByTestId('assistant-text').last()).toHaveText('Parent finished.')
+      expect(existsSync(write)).toBe(false)
+    } finally {
+      await app.close()
+      await fake.close()
+      folders.dispose()
+    }
+  })
+}
 
 // H9 for everyone (Revisions 31, owner 2026-10-01): a long handoff is the spill file's alone.
 test('a long handoff shows only its start when expanded, and says where the full text is, after a restart too', async () => {

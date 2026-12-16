@@ -37,7 +37,7 @@ function scopeLine(...args: Parameters<typeof scopeKey>): [string, string] {
   return [en.t(key as never), zh.t(key as never)]
 }
 
-describe('scopeKey (§最小审批卡「期限」)', () => {
+describe('approval-card-look 验收 9: 五种授权期限的双语映射 · scopeKey (§最小审批卡「期限」)', () => {
   it('knows all five target types', () => {
     expect(TARGETS.toSorted()).toEqual(['command', 'path', 'search', 'tool', 'url'])
   })
@@ -168,8 +168,7 @@ describe('categoryOf (§最小审批卡 ③, §界面范围 BlockedNotice)', () 
 })
 
 describe('APPROVAL_CLICK_GUARD_MS (§最小审批卡「排队行」)', () => {
-  it('is exported as a positive number of milliseconds', () => {
-    expect(Number.isFinite(APPROVAL_CLICK_GUARD_MS)).toBe(true)
-    expect(APPROVAL_CLICK_GUARD_MS).toBeGreaterThan(0)
+  it('approval-card-look 验收 11: 防误点时长为 400ms', () => {
+    expect(APPROVAL_CLICK_GUARD_MS).toBe(400)
   })
 })

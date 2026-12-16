@@ -329,7 +329,7 @@ it('03 验收 45: connector shows server name and changed-definition notice (sca
   expect(zh.t(definitionNotice(true)!)).toBe('这个工具的定义在会话中变了，总是允许这次不生效')
 })
 
-it('presentation-r1 验收 1 / presentation-r1 不变量 3: no scale; why and undo follow the tables for every reason, kind and reversibility', async () => {
+it('approval-card-look 验收 6、8 · presentation-r1 验收 1 / presentation-r1 不变量 3: no scale; why and undo follow the tables for every reason, kind and reversibility', async () => {
   for (const reason of confirmReasonSchema.options) {
     for (const kind of confirmKindSchema.options) {
       const targets =
@@ -385,6 +385,12 @@ it('presentation-r1 验收 1 / presentation-r1 不变量 3: no scale; why and un
             expect(/data-copy-key="([^"]+)"/.exec(why?.attributes ?? '')?.[1] ?? null).toBe(
               expectedWhy,
             )
+            expect(why?.attributes.includes('text-text-danger') ?? false).toBe(
+              expectedWhy === 'confirm.reason.flagged.inspector-failed',
+            )
+            expect(
+              content(html, 'approval-allow', 'button')?.attributes.includes('border-text-danger'),
+            ).toBe(reversibility === 'irreversible')
             const undo = content(
               html,
               reversibility === 'irreversible' ? 'approval-irreversible' : 'approval-undo',
@@ -406,7 +412,81 @@ it('presentation-r1 验收 1 / presentation-r1 不变量 3: no scale; why and un
   }
 })
 
-it('presentation-r1 验收 1: policy and inspector-failed WebFetch cards, and a policy WebSearch card, carry the online consequence', async () => {
+it('approval-card-look 验收 2: 每种卡的双语标题逐字不变，不呈现模型理由或额外反馈入口', async () => {
+  const rows: [SentenceCard, string, string][] = [
+    [
+      { ...BASE, reversibility: 'read-only', facts: { toolName: 'Read' } },
+      '读取这个文件？',
+      'Read this file?',
+    ],
+    [{ ...BASE, facts: { toolName: 'Write' } }, '修改这个文件？', 'Change this file?'],
+    [{ ...BASE, facts: { toolName: 'Edit' } }, '修改这个文件？', 'Change this file?'],
+    [
+      { ...BASE, facts: { toolName: 'Delete' }, reversibility: 'irreversible' },
+      '删除这个文件？',
+      'Delete this file?',
+    ],
+    [
+      { ...BASE, kind: 'command', target: TARGET_BY_KIND.command },
+      '运行这条命令？',
+      'Run this command?',
+    ],
+    [
+      { ...BASE, kind: 'tool', target: TARGET_BY_KIND.tool },
+      '使用这个连接器工具？',
+      'Use this connector tool?',
+    ],
+    [
+      { ...BASE, kind: 'network', target: TARGET_BY_KIND.network },
+      '抓取这个网页？',
+      'Fetch this page?',
+    ],
+    [
+      {
+        ...BASE,
+        kind: 'network',
+        target: { type: 'search', query: 'tea', host: 'search.example' },
+      },
+      '联网搜索？',
+      'Search the web?',
+    ],
+  ]
+  await Promise.all(
+    rows.map(async ([card, chinese, english]) => {
+      const probe = {
+        ...card,
+        facts: {
+          ...card.facts,
+          description: 'UNTRUSTED_DESCRIPTION',
+          reason: 'UNTRUSTED_MODEL_REASON',
+        },
+      }
+      const markup = [await render(probe, zh), await render(probe, en)]
+      expect(markup.map((html) => content(html, 'approval-title', '[^ >]+')?.text)).toEqual([
+        chinese,
+        english,
+      ])
+      for (const html of markup) {
+        expect(html).not.toMatch(/UNTRUSTED_|feedback|旗标/i)
+        const changes = html.includes('approval-change-toggle')
+        expect(html.match(/<button\b/g)).toHaveLength(changes ? 3 : 2)
+        expect(changes && card.kind !== 'file').toBe(false)
+      }
+    }),
+  )
+})
+
+it('approval-card-look 验收 10: 不可逆连接器焦点与回车拒绝', () => {
+  const card = { ...EVERYTHING, reversibility: 'irreversible' } as const
+  expect(defaultButton(card)).toBe('deny')
+  expect(keyHints(card)).toEqual({ allow: [], deny: ['confirm.key.enter', 'confirm.key.esc'] })
+  for (const focus of ['card', 'allow', 'other'] as const) {
+    expect(keyAnswer(card, 'Enter', focus)).toBe('deny')
+    expect(keyAnswer(card, 'Escape', focus)).toBe('deny')
+  }
+})
+
+it('approval-card-look 验收 6 · presentation-r1 验收 1: policy and inspector-failed WebFetch cards, and a policy WebSearch card, carry the online consequence', async () => {
   for (const i18n of [zh, en]) {
     const zhCN = i18n.language === 'zh-CN'
     for (const [reason, target, facts, expectedKey, text] of [
@@ -578,7 +658,7 @@ it('presentation-r1 验收 2: the why line repeats no part of the object line', 
   }
 })
 
-it('presentation-r1 验收 3 / presentation-r1 不变量 2: allow carries its scope, five scopes, the words as 02 maps them, each equal to the grant scope', async () => {
+it('approval-card-look 验收 9 · presentation-r1 验收 3 / presentation-r1 不变量 2: allow carries its scope, five scopes, the words as 02 maps them, each equal to the grant scope', async () => {
   const model: ModelInfo = {
     id: 'approval-model',
     providerId: 'anthropic',
@@ -686,7 +766,7 @@ it('presentation-r1 验收 3 / presentation-r1 不变量 2: allow carries its sc
   }
 })
 
-it('04 验收 18: the unavailable line shows in zh-CN and en', async () => {
+it('approval-card-look 验收 4 · 04 验收 18: the unavailable line shows in zh-CN and en', async () => {
   const card: SentenceCard = {
     ...BASE,
     kind: 'command',
@@ -719,7 +799,7 @@ it('04 验收 18: the unavailable line shows in zh-CN and en', async () => {
   }
 })
 
-it('04 验收 18: the elevated reason keeps the full command and the once-only consequence', async () => {
+it('04 验收 18 / approval-card-look 验收 4: the elevated risk is followed by the complete command and its directory', async () => {
   const card: SentenceCard = {
     ...BASE,
     kind: 'command',
@@ -727,12 +807,28 @@ it('04 验收 18: the elevated reason keeps the full command and the once-only c
     target: TARGET_BY_KIND.command,
     facts: { command: 'unique-command --arg' },
   }
-  expect(content(await render(card, zh), 'approval-reason')?.text).toBe(
-    '这条命令这一次不受限制地运行，和你在终端里自己运行一样：能读写你能访问的所有文件、能连任何网站。只允许这一次，不会记住。\nunique-command --arg',
-  )
-  expect(content(await render(card, en), 'approval-reason')?.text).toBe(
-    'This command will run without restrictions this once, just as if you ran it in a terminal: it can read and write every file you can access and connect to any site. This allows it once only and will not be remembered.\nunique-command --arg',
-  )
+  for (const [language, sentence, allow] of [
+    [
+      zh,
+      '这条命令这一次不受限制地运行，和你在终端里自己运行一样：能读写你能访问的所有文件、能连任何网站。只允许这一次，不会记住。',
+      '允许（只这一次）⏎',
+    ],
+    [
+      en,
+      'This command will run without restrictions this once, just as if you ran it in a terminal: it can read and write every file you can access and connect to any site. This allows it once only and will not be remembered.',
+      'Allow (Just this once)⏎',
+    ],
+  ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- both approved translations are shown as rendered
+    const markup = await render(card, language, { ...pending(card), allowScope: 'once' })
+    expect(content(markup, 'approval-reason')?.text).toBe(sentence)
+    expect(content(markup, 'approval-object', 'code')?.text).toBe('unique-command --arg')
+    expect(content(markup, 'approval-object-secondary', 'code')?.text).toBe('/unique-cwd')
+    expect(content(markup, 'approval-allow', 'button')?.text).toBe(allow)
+    expect(markup.indexOf('data-testid="approval-reason"')).toBeLessThan(
+      markup.indexOf('data-testid="approval-object"'),
+    )
+  }
 })
 
 it.each(['credential', 'auto-run', 'hardlink'] as const)(
@@ -787,7 +883,7 @@ async function renderWithSnapshot(
   }
 }
 
-it('command-undo-copy 验收 1: a main-session command card under a whole-folder snapshot says its task-folder files can usually be restored and nothing outside the folder can, never the snapshot sentence', async () => {
+it('approval-card-look 验收 4 · command-undo-copy 验收 1: a main-session command card under a whole-folder snapshot says its task-folder files can usually be restored and nothing outside the folder can, never the snapshot sentence', async () => {
   // A manual-mode command card, one auto mode still asks about (06 autoAsk), a rerun outside the
   // sandbox and one with the sandbox unavailable: the sentence names the task folder and says
   // nothing outside it comes back, so it holds for all of them.
@@ -810,7 +906,7 @@ it('command-undo-copy 验收 1: a main-session command card under a whole-folder
   }
 })
 
-it('command-undo-copy 验收 2: other snapshot states, an unread status, a subtask card and an irreversible command keep their sentences; other kinds are unchanged', async () => {
+it('approval-card-look 验收 4 · command-undo-copy 验收 2: other snapshot states, an unread status, a subtask card and an irreversible command keep their sentences; other kinds are unchanged', async () => {
   for (const status of ['warming', 'file-only', 'unavailable', undefined] as const) {
     expect(undoKey(COMMAND_CARD, status, false)).toBe('confirm.undo.unknown')
     for (const i18n of [zh, en]) {

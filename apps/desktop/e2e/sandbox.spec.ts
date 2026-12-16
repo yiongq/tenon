@@ -1,3 +1,5 @@
+// Fake Anthropic resends the same command. The sandbox seam reports a blocked host or unavailable isolation.
+import { expectActions, tokenColor } from './helpers/approval-look.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -225,11 +227,18 @@ test('04 验收 30: off seam shows an unavailable reason and keeps the fix behin
   }
 })
 
+const workspaceCommand =
+  "printf 'run\\n' >> runs.txt; printf ran; : tenon-test-blocked:registry.example.test"
+
 for (const locale of ['zh-CN', 'en'] as const) {
-  test(`04 验收 18 (e2e): with \`off\`, a command card shows the unavailable line (${locale})`, async () => {
+  test(`approval-card-look 验收 4、9 · 04 验收 18 (e2e): with \`off\`, a command card shows the unavailable line (${locale})`, async () => {
     const tree = makeFolderTree('sandbox-off-card', { 'ws/keep.txt': 'keep' })
     const fake = await startFakeAnthropic({
-      replies: [callsReply(bashCall('off_command', 'printf off'))],
+      replies: [
+        callsReply(bashCall('off_command', 'printf off')),
+        callsReply(bashCall('off_command_allowed', workspaceCommand)),
+        textReply('Finished.'),
+      ],
     })
     const userData = makeUserDataDir('sandbox-off-card')
     seedConfig(userData, { locale })
@@ -247,12 +256,18 @@ for (const locale of ['zh-CN', 'en'] as const) {
         cwd: join(tree.real, 'ws'),
         sandbox: 'unavailable',
       })
+      expect(pending.allowScope).toBe('session')
       await expect(page.getByTestId('approval-unavailable')).toHaveText(
         locale === 'zh-CN'
           ? '沙箱不可用，将以你的权限运行'
           : 'Sandbox unavailable; this command will run with your permissions',
       )
       await expect(page.getByTestId('approval-reason')).toHaveCount(0)
+      await expect(page.getByTestId('approval-object')).toHaveText('printf off')
+      await expect(page.getByTestId('approval-object-secondary')).toHaveText(join(tree.real, 'ws'))
+      await expect(page.getByTestId('approval-allow')).toHaveText(
+        locale === 'zh-CN' ? '允许（本会话）⏎' : 'Allow (This session)⏎',
+      )
       await page.waitForTimeout(PAST_CLICK_GUARD_MS)
       await page.getByTestId('approval-deny').click()
       // A denied card ends the round; nothing runs and the model is not asked again.
@@ -262,6 +277,40 @@ for (const locale of ['zh-CN', 'en'] as const) {
         'denied',
       )
       expect(fake.requests).toHaveLength(1)
+
+      await send(page, 'run the workspace fixture')
+      const allowed = await waitingApproval(page)
+      expect(allowed.card.requestId).not.toBe(pending.card.requestId)
+      expect(allowed.allowScope).toBe('session')
+      expect(allowed.card.reason).toBe('command')
+      expect(allowed.card.facts).toEqual({
+        command: workspaceCommand,
+        cwd: join(tree.real, 'ws'),
+        sandbox: 'unavailable',
+      })
+      const card = page.getByTestId('approval-card')
+      await expect(card).toHaveAttribute('data-request-id', allowed.card.requestId)
+      const warning = card.getByTestId('approval-unavailable')
+      await expect(warning).toHaveText(
+        locale === 'en'
+          ? 'Sandbox unavailable; this command will run with your permissions'
+          : '沙箱不可用，将以你的权限运行',
+      )
+      await expect(warning).toHaveCSS('color', await tokenColor(warning, '--t-text-warning'))
+      await expect(card.getByTestId('approval-object')).toHaveText(workspaceCommand)
+      await expect(card.getByTestId('approval-object-secondary')).toHaveText(join(tree.real, 'ws'))
+      await expect(card.getByTestId('approval-allow')).toHaveText(
+        locale === 'en' ? 'Allow (This session)⏎' : '允许（本会话）⏎',
+      )
+      await expectActions(card)
+      await allowCommand(page)
+      await expect(page.getByTestId('assistant-text').last()).toHaveText('Finished.')
+      expect(sandboxFacts(userData, 'tool/approval_resolved')).toContainEqual(
+        expect.objectContaining({
+          decisionKey: allowed.card.requestId,
+          grant: expect.objectContaining({ scope: 'session' }),
+        }),
+      )
     } finally {
       await app.close()
       await fake.close()
@@ -336,88 +385,103 @@ test('04 验收 32: a blocked command, 在这个任务里允许连接, the next 
   }
 })
 
-test('04 验收 32: 允许这条命令下次不受限制地运行一次 runs nothing by itself; the resent command shows the elevated card, runs full-access once, then the next is back in the sandbox', async () => {
-  const tree = makeFolderTree('sandbox-rerun', { 'ws/keep.txt': 'keep' })
-  const runs = join(tree.real, 'ws/runs.txt')
-  const command =
-    "printf 'run\\n' >> runs.txt; printf ran; : tenon-test-blocked:registry.example.test"
-  const fake = await startFakeAnthropic({
-    replies: [
-      callsReply(bashCall('blocked_once', command)),
-      textReply('Blocked.'),
-      callsReply(bashCall('elevated_once', command)),
-      callsReply(bashCall('restricted_again', command)),
-      textReply('Finished.'),
-    ],
+for (const locale of ['zh-CN', 'en'] as const) {
+  test(`approval-card-look 验收 4、9 · 04 验收 32: 允许这条命令下次不受限制地运行一次 runs nothing by itself; the resent command shows the elevated card, runs full-access once, then the next is back in the sandbox (${locale})`, async () => {
+    const tree = makeFolderTree('sandbox-rerun', { 'ws/keep.txt': 'keep' })
+    const runs = join(tree.real, 'ws/runs.txt')
+    const command = workspaceCommand
+    const fake = await startFakeAnthropic({
+      replies: [
+        callsReply(bashCall('blocked_once', command)),
+        textReply('Blocked.'),
+        callsReply(bashCall('elevated_once', command)),
+        callsReply(bashCall('restricted_again', command)),
+        textReply('Finished.'),
+      ],
+    })
+    const userData = makeUserDataDir('sandbox-rerun')
+    seedConfig(userData, { locale })
+    const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+    try {
+      await startTask(app, page, join(tree.real, 'ws'))
+      await send(page, 'run once')
+      expect(existsSync(runs)).toBe(false)
+      await allowCommand(page)
+      await expect(page.getByTestId('assistant-text').last()).toHaveText('Blocked.')
+      expect(readFileSync(runs, 'utf8')).toBe('run\n')
+      const release = page.getByTestId('receipt-rerun-unsandboxed')
+      await release.click()
+      await expect(release).toHaveText(locale === 'en' ? 'Allowed' : '已放行')
+      await expect(release).toBeDisabled()
+      // Wait beyond a new card's guard: neither a provider call nor a process may start on click.
+      await page.waitForTimeout(PAST_CLICK_GUARD_MS)
+      expect(fake.requests).toHaveLength(2)
+      expect(readFileSync(runs, 'utf8')).toBe('run\n')
+      await expect(page.getByTestId('approval-card')).toHaveCount(0)
+      await send(page, 'retry the identical command twice')
+      const pending = await waitingApproval(page)
+      expect(pending.card.reason).toBe('elevated')
+      expect(pending.allowScope).toBe('once')
+      await expect(page.getByTestId('approval-reason')).toHaveText(
+        locale === 'zh-CN'
+          ? '这条命令这一次不受限制地运行，和你在终端里自己运行一样：能读写你能访问的所有文件、能连任何网站。只允许这一次，不会记住。'
+          : 'This command will run without restrictions this once, just as if you ran it in a terminal: it can read and write every file you can access and connect to any site. This allows it once only and will not be remembered.',
+      )
+      await expect(page.getByTestId('approval-object')).toHaveText(command)
+      await expect(page.getByTestId('approval-object-secondary')).toHaveText(join(tree.real, 'ws'))
+      await expect(page.getByTestId('approval-allow')).toHaveText(
+        locale === 'en' ? 'Allow (Just this once)⏎' : '允许（只这一次）⏎',
+      )
+      const card = page.getByTestId('approval-card')
+      await expect(card).toHaveAttribute('data-request-id', pending.card.requestId)
+      await expectActions(card)
+      expect(readFileSync(runs, 'utf8')).toBe('run\n')
+      await allowCommand(page)
+      // Its decision uses the binding up. The card's pause does not end the reply, so a binding
+      // that outlived its use would bind again here and pause on a second elevated card.
+      await expect(page.getByTestId('assistant-text').last()).toHaveText('Finished.')
+      expect(readFileSync(runs, 'utf8')).toBe('run\nrun\nrun\n')
+      // The first call is a group of its own (the reply's text ends it) and so its own row, whose
+      // receipt sits in it. The two calls after the resend are one group: its receipts hang under its
+      // line, one for the call that ran in the sandbox again, none for the elevated one.
+      await expect(page.getByTestId('step-group')).toHaveCount(2)
+      await expect(page.getByTestId('sandbox-notice')).toHaveCount(2)
+      await openStepGroups(page)
+      const rows = page.getByTestId('tool-row')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0).getByTestId('sandbox-notice')).toBeVisible()
+      const receipts = page.getByTestId('step-group').nth(1).getByTestId('step-receipts')
+      await expect(receipts.getByTestId('sandbox-notice')).toHaveCount(1)
+      const elevated = await rows.nth(1).getAttribute('data-call-key')
+      const again = await rows.nth(2).getAttribute('data-call-key')
+      await expect(receipts.locator(`[data-call-key="${elevated ?? ''}"]`)).toHaveCount(0)
+      await expect(
+        receipts.locator(`[data-call-key="${again ?? ''}"]`).getByTestId('sandbox-notice'),
+      ).toBeVisible()
+      expect(
+        sandboxFacts(userData, 'tool/permission_decided')
+          .filter((p) => p['rejudge'] === undefined)
+          .map((p) => p['sandbox']),
+      ).toMatchObject([
+        { profile: 'workspace-write' },
+        { profile: 'full-access', override: { action: 'rerun-unsandboxed' } },
+        { profile: 'workspace-write' },
+      ])
+      expect(sandboxFacts(userData, 'tool/approval_resolved')).toContainEqual(
+        expect.objectContaining({
+          decisionKey: pending.card.requestId,
+          grant: expect.objectContaining({ scope: 'once' }),
+        }),
+      )
+      expect(fake.requests).toHaveLength(5)
+      expect(fake.unscripted).toBe(0)
+    } finally {
+      await app.close()
+      await fake.close()
+      tree.dispose()
+    }
   })
-  const userData = makeUserDataDir('sandbox-rerun')
-  seedConfig(userData, { locale: 'en' })
-  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
-  try {
-    await startTask(app, page, join(tree.real, 'ws'))
-    await send(page, 'run once')
-    expect(existsSync(runs)).toBe(false)
-    await allowCommand(page)
-    await expect(page.getByTestId('assistant-text').last()).toHaveText('Blocked.')
-    expect(readFileSync(runs, 'utf8')).toBe('run\n')
-    const release = page.getByTestId('receipt-rerun-unsandboxed')
-    await release.click()
-    await expect(release).toHaveText('Allowed')
-    await expect(release).toBeDisabled()
-    // Wait beyond a new card's guard: neither a provider call nor a process may start on click.
-    await page.waitForTimeout(PAST_CLICK_GUARD_MS)
-    expect(fake.requests).toHaveLength(2)
-    expect(readFileSync(runs, 'utf8')).toBe('run\n')
-    await expect(page.getByTestId('approval-card')).toHaveCount(0)
-    await send(page, 'retry the identical command twice')
-    const pending = await waitingApproval(page)
-    expect(pending.card.reason).toBe('elevated')
-    expect(pending.allowScope).toBe('once')
-    await expect(page.getByTestId('approval-reason')).toHaveText(
-      'This command will run without restrictions this once, just as if you ran it in a terminal: it can read and write every file you can access and connect to any site. This allows it once only and will not be remembered.\n' +
-        command,
-    )
-    await expect(page.getByTestId('approval-allow')).toContainText('Allow (Just this once)')
-    expect(readFileSync(runs, 'utf8')).toBe('run\n')
-    await allowCommand(page)
-    // Its decision uses the binding up. The card's pause does not end the reply, so a binding
-    // that outlived its use would bind again here and pause on a second elevated card.
-    await expect(page.getByTestId('assistant-text').last()).toHaveText('Finished.')
-    expect(readFileSync(runs, 'utf8')).toBe('run\nrun\nrun\n')
-    // The first call is a group of its own (the reply's text ends it) and so its own row, whose
-    // receipt sits in it. The two calls after the resend are one group: its receipts hang under its
-    // line, one for the call that ran in the sandbox again, none for the elevated one.
-    await expect(page.getByTestId('step-group')).toHaveCount(2)
-    await expect(page.getByTestId('sandbox-notice')).toHaveCount(2)
-    await openStepGroups(page)
-    const rows = page.getByTestId('tool-row')
-    await expect(rows).toHaveCount(3)
-    await expect(rows.nth(0).getByTestId('sandbox-notice')).toBeVisible()
-    const receipts = page.getByTestId('step-group').nth(1).getByTestId('step-receipts')
-    await expect(receipts.getByTestId('sandbox-notice')).toHaveCount(1)
-    const elevated = await rows.nth(1).getAttribute('data-call-key')
-    const again = await rows.nth(2).getAttribute('data-call-key')
-    await expect(receipts.locator(`[data-call-key="${elevated ?? ''}"]`)).toHaveCount(0)
-    await expect(
-      receipts.locator(`[data-call-key="${again ?? ''}"]`).getByTestId('sandbox-notice'),
-    ).toBeVisible()
-    expect(
-      sandboxFacts(userData, 'tool/permission_decided')
-        .filter((p) => p['rejudge'] === undefined)
-        .map((p) => p['sandbox']),
-    ).toMatchObject([
-      { profile: 'workspace-write' },
-      { profile: 'full-access', override: { action: 'rerun-unsandboxed' } },
-      { profile: 'workspace-write' },
-    ])
-    expect(fake.requests).toHaveLength(5)
-    expect(fake.unscripted).toBe(0)
-  } finally {
-    await app.close()
-    await fake.close()
-    tree.dispose()
-  }
-})
+}
 
 test('settings-pages 验收 9、10: 组合尺寸、去重、移除、拒绝及重开后的列表', async () => {
   const userData = makeUserDataDir('site-list')
