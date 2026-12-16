@@ -1,6 +1,7 @@
 # 切换公网模型前确认历史去向
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-16 · 「model-switch-confirm 改 ready」 · Claude Code 对话
 Tier: heavy — 确认决定本机或私网的会话历史能否发往公网，涉及安全边界和 Tape 选择事实的写入条件。按「本项目补充」第 2、3 条升档。
 Changes: 02 §6 desktop 与 contracts 接线（增补）；02 §主进程与 kernel 的循环接口（增补）；02 §模型选择（增补）；02 §模型菜单与输入框（增补）
 
