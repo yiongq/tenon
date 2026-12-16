@@ -87,3 +87,9 @@
 - 首轮缺少桌面执行证据，已补齐。验收 1–14、16 的相关单测及桌面用例均通过，验收 15 仍待人工走查。Linux 五片依次通过 82、78、81、80、78 条，另 6 条限 macOS 跳过，汇总核齐 405 条。改动的 7 份桌面测试共 59/59 通过，其中 19 条点名本规格。macOS desktop 16/16 通过。
 - [建议] 结束卡跳转设置的旧定位 · 已修 98bcf021。核对 `apps/desktop/e2e/run-end.spec.ts` 的 three dropped streams 与 `apps/desktop/src/renderer/src/components/settings/ProviderSettings.tsx` 的 ProviderSettings，改查当前厂商的 `provider-config-apiKey`。保留三次断流、手动重试、旧按钮失效、密钥错误后打开设置、字段可见及地址断言，分片 3/5 实跑通过。无新增退化或待处置的 blocker、major。暗色输入框与危险色仍由 #168、#169 联验。
 - 合并门禁未通过。GitHub 未分配到 macOS 执行器，sandbox-macos (unit) 取消，未执行且缺报告。spec-check 的两条阻断均为首轮结论与其后改动未复审，ci-ok 失败。提交本轮记录后仍需核对新提交全部必需检查。
+
+## 整合核对 · 2026-12-16 · dialogs-turn-end
+
+- #160、#166、#168、#169、#170 均已合入 dev。阶段表和入口页已列出各份规格。核对 `apps/desktop/src/renderer/src/lib/settings-sections.ts` 的 `SETTINGS_SECTIONS`、`SETTINGS_NAVIGATION` 和 `settingsHash`。账号菜单保持模型、连接器、权限的顺序，语言单列。窗口左栏为模型、权限、连接器。已批准的待批清单第 10 项包含无匹配提示，原测试保留右栏草稿断言。
+- #169 已将自动与显式暗色危险文字调至设计系统导出值。整合版 `a850c746` 的隔离 Linux 桌面 6 项通过。临时指定暗色并确认实际主题后，核对改名与删除框、双语还原长清单、错误卡，另跑暗色设置输入框对比度与三次断流后的设置跳转。只改隔离副本的主题前置条件，保留原断言。
+- #166 最终增加 1026 行，16 项验收，按原参照 #156 的 5425 行和 15 项核对，均未超过 1.5 倍。整合版构建和 `pnpm check` 通过，7481 项通过、149 项跳过。仍需现场核对验收 15。
