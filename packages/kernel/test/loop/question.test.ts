@@ -468,6 +468,67 @@ function long(seed: string): string {
 }
 
 describe('a long answer', () => {
+  it.each(['打字', '队列立即发送', '卡片'])(
+    '复现：model-switch-confirm 验收 2 长回答被拦后只在确认通过时落盘一次（%s）',
+    async (source) => {
+      const h = harness()
+      h.loop.connector.use({
+        provider: h.provider,
+        model: MODEL,
+        endpointOrigin: 'http://localhost:11434',
+      })
+      const pending = await pause(h)
+      const text = long('answer')
+      const writes: string[] = []
+      const write = h.host.fs.writeFile.bind(h.host.fs)
+      h.host.fs.writeFile = async (path, bytes) => {
+        if (path.includes('/tool-output/')) writes.push(path)
+        await write(path, bytes)
+      }
+      h.loop.connector.use({ provider: h.provider, model: MODEL })
+      h.loop.connector.confirmationHost = () => ['connector.test', 1]
+      const respond = () =>
+        h.service.answer({
+          kind: 'question',
+          sessionId: SESSION,
+          requestId: pending.requestId,
+          answers: { 'Pick?': [text] },
+          origin: null,
+        })
+      const card = source === '卡片'
+      const send = async () => {
+        if (card) return respond()
+        const input =
+          source === '打字'
+            ? { text }
+            : { queuedId: (await h.loop.queue.enqueue(SESSION, text, { urgent: false })).queuedId }
+        return h.service.send({ sessionId: SESSION, origin: null, ...input })
+      }
+      expect(await send()).toMatchObject({ status: card ? 'refused' : 'held' })
+      expect(h.loop.queued(SESSION).map((item) => item.text)).toEqual(card ? [] : [text])
+      expect((await entries(h.store)).filter((e) => e.name === 'tool/result')).toHaveLength(0)
+      expect(writes).toHaveLength(0)
+      h.provider.script(done())
+      await h.service.selectModel({
+        sessionId: SESSION,
+        origin: null,
+        choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+        confirmedHost: 'connector.test',
+        confirmedGeneration: 1,
+      })
+      const reply = card ? await respond() : null
+      expect(reply).toEqual(card ? { status: 'applied' } : null)
+      expect((await h.loop.runEnded()).reason.code).toBe('completed')
+      const { facts, result, file } = await spilledAnswer(h)
+      expect(file).toContain(text)
+      expect(writes).toHaveLength(1)
+      expect(result.payload).toMatchObject({ isError: false, question: { preview: 'spilled' } })
+      expect(facts.filter((e) => e.name === 'tool/result')).toHaveLength(1)
+      expect(h.loop.queued(SESSION)).toEqual([])
+      expect(h.provider.starts).toBe(2)
+    },
+  )
+
   it('spills a 40 000-character typed reply: the record keeps its start, no payload the whole', async () => {
     const h = harness()
     await pause(h)

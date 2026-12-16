@@ -3057,3 +3057,23 @@ describe('reply-parts session snapshot', () => {
     detach()
   })
 })
+
+it('复现：model-switch-confirm 验收 2 根消息待发与下一次同主机审批待发区分', async () => {
+  const fake = fakeBridge()
+  const store = new SessionStore(SESSION, fake.bridge, [])
+  const detach = store.attach()
+  const items = [{ queuedId: 'q1', text: 'new text' }]
+  const held = { host: 'connector.test' }
+  const push = () => fake.emit(chatQueueEvent, { sessionId: SESSION, items, held })
+  fake.handle(chatSend, () => {
+    push()
+    return { accepted: true as const, status: 'held' as const }
+  })
+  await store.send('new text')
+  push()
+  expect(store.getSnapshot()).toMatchObject({ heldForSend: true })
+  fake.emit(chatQueueEvent, { sessionId: SESSION, items })
+  push()
+  expect(store.getSnapshot()).toMatchObject({ heldForSend: false })
+  detach()
+})

@@ -2,15 +2,15 @@
 
 ## 当前 / 需要你
 
-当前：2026-12-16 · draft。PR #157 第 3 轮（最后一轮）评审不通过。仅修复删除暂停中的本机厂商后历史端点失效的 blocker，待协调者提交和核验。4 条 major 均未改动。
-需要你：请裁决 4 条 major。建议现在修长回答重试丢正文、恢复续跑吞新消息和另开会话的迟到回包关闭新确认页。子会话审批重复确认需 owner 定独立授权方式，保持禁止借用根会话确认。
+当前：2026-12-16 · draft。PR #157 第 4 步。最后一轮审过 `8e97a2a3`，blocker 已在 `e7a2b984` 修复。本轮在 `7b98f100` 复现四条 major 后修复，涉及长回答、恢复队列、有审批卡的子任务和另开会话。无卡恢复的子会话标识见 Open。
+需要你：owner 已裁决，待单点核对
 
 ## 步骤
 
 - [x] 1. 写两处复现，修复显式选择与专用目录校验，保留原确认界面。
 - [x] 2. 整理增补、授权与实施记录，给原用例补验收号，同步 02 页头、总览、阶段表与索引。
 - [ ] 3. 协调者安排独立挑刺，核对首发与点选的先后顺序、数据去向和测试能否检出回归。处理发现后另做可测性试译，再请 owner 点名批准 ready。
-- [ ] 4. 跑相关单测和菜单端到端测试。协调者另派独立评审，按规格、安全和突变核对实际提交，登记结论并回填突变编号。仅对改动文件跑 StrykerJS 报告。
+- [ ] 4. 跑相关单测和菜单端到端测试。三轮评审已用完，协调者仅对修复提交做单点核对，登记结论并回填突变编号。仅对改动文件跑 StrykerJS 报告。
 - [ ] 5. 对照验收逐条核对，含补确认菜单、另开空会话和专用目录回归。
 - [ ] 6. 清理，核对预算、测试报告和门禁，准备现场走查。
 - [ ] 7. owner 验收 → 改 Status
@@ -42,12 +42,21 @@
 | 2 | 集成 | 复现：model-switch-confirm 验收 2 · 02 验收 34 旧记录的无效端点 %s 不能覆盖本机历史或免除确认 | test | macOS、Linux | — |
 | 2 | 集成 | 复现：model-switch-confirm 验收 2 · 02 验收 34 续跑装配地址无法解析时禁止请求并保留原端点 | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 · 02 验收 34 普通轮次的无效装配地址不能覆盖历史 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 长回答被拦后只在确认通过时落盘一次（%s） | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 恢复后发送被拦，确认先续跑再按序插入新消息 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务审批单独确认，根确认不可借用也不被消耗（%s） | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 子会话获准后父会话另问，确认后只交接一次 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 待发确认标明子任务和主机，只提交给该子会话 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 子任务待批时根会话的新消息仍由根会话确认 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 根消息待发与下一次同主机审批待发区分 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 另开会话的旧操作不得关闭新确认或跳走（%s） | test | macOS、Linux | — |
 | 3 | 单元 | claude-5-5-models 验收 16、model-switch-confirm 验收 3: selection intent is optional, validated, and separate from the kernel choice | test | macOS、Linux | — |
 
 ## 交接
 
-2026-12-16 · 第 4 步。分支 `test/live-defect-repro`，最后一轮审过 `8e97a2a3`。本轮修复未提交、未推送。协调者提交后回填 blocker 的处置提交号，核对该提交的 CI 和 mutants。评审结论仍为不通过，不能合并。待 owner 裁决 4 条 major，独立挑刺与可测性试译仍待执行。
+2026-12-16 · 分支 `test/live-defect-repro`，本轮未提交、未推送。协调者提交后对照验收 2 的复现和父子交接做单点核对，核实该提交的 PR #157 CI、菜单端到端测试和 mutants。保留原评审不通过的记录，不再开新评审。规格状态和现场验收仍由 owner 决定。
 
 ## Open
 
+- 子任务重启后若因策略收紧已无审批卡，桌面只有根会话号。未扩展 IPC，子任务继续拦截。建议另行批准待发事件显式携带目标子会话号。
 - 验收时核对规格「不防什么」的两项安全边界。

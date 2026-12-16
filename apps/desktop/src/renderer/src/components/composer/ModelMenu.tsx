@@ -66,6 +66,11 @@ interface Choice {
 
 type SelectionIntent = NonNullable<RouteRequest<typeof sessionSelectModel>['intent']>
 
+interface ChildTarget {
+  readonly sessionId: string
+  readonly task: string
+}
+
 type View =
   | { readonly kind: 'list' }
   | {
@@ -73,6 +78,7 @@ type View =
       readonly host: string
       readonly choice: Choice
       readonly intent: SelectionIntent
+      readonly child?: ChildTarget
     }
 
 const LIST: View = { kind: 'list' }
@@ -170,21 +176,51 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   useEffect(() => {
     const held = store.getSnapshot().held
     if (held === null || heldSeq === 0) return
-    void store.refreshModel().then(() => {
+    void store.refreshModel().then(async () => {
+      // After a child finishes, the next hold can already belong to the parent.
+      // Refresh the forwarded card before naming the task on a restored page.
+      const before = store.getSnapshot()
+      if (before.pendingRead === 'loading' || before.pending?.waitKind === 'approval')
+        await store.refreshPending()
       const loaded = store.getSnapshot()
       if (loaded.heldSeq !== heldSeq || loaded.held === null) return
       const choice = loaded.modelChoice
       if (choice === null) return
+      const pending = loaded.pending
+      let child: ChildTarget | undefined
+      if (
+        !loaded.heldForSend &&
+        pending?.waitKind === 'approval' &&
+        pending.card.sessionId !== sessionId
+      ) {
+        const agent = loaded.model.turns
+          .flatMap((turn) => turn.parts)
+          .find(
+            (part) =>
+              part.kind === 'tool' &&
+              part.name === 'Agent' &&
+              part.callKey === pending.anchorCallKey,
+          )
+        const description = agent?.kind === 'tool' ? agent.input['description'] : undefined
+        child = {
+          sessionId: pending.card.sessionId,
+          task:
+            typeof description === 'string' && description.trim() !== ''
+              ? description
+              : pending.card.sessionId,
+        }
+      }
       const target = loaded.providers?.find((entry) => entry.id === choice.providerId)?.endpoint
       setView({
         kind: 'confirm',
         host: heldConfirmHost(held.host, target),
         choice,
         intent: 'confirm',
+        ...(child === undefined ? {} : { child }),
       })
       setOpen(true)
     })
-  }, [heldSeq, store])
+  }, [heldSeq, sessionId, store])
 
   // A click during refreshModel already sees the new heldSeq but still sees the old menu.
   const stillCurrent = (): boolean =>
@@ -194,10 +230,11 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
     choice: Choice,
     intent: SelectionIntent,
     confirmedHost?: string,
+    child?: ChildTarget,
   ): Promise<boolean> => {
     if (!stillCurrent()) return false
     const written = await invokeRoute(window.tenon, sessionSelectModel, {
-      sessionId,
+      sessionId: child?.sessionId ?? sessionId,
       ...choice,
       intent,
       confirmedHost,
@@ -205,7 +242,13 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
     // A newer hold owns the menu, including one raised while releasing a queued message.
     if (!stillCurrent()) return false
     if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
-      setView({ kind: 'confirm', host: written.data.host, choice, intent })
+      setView({
+        kind: 'confirm',
+        host: written.data.host,
+        choice,
+        intent,
+        ...(child === undefined ? {} : { child }),
+      })
       setOpen(true)
       return true
     }
@@ -218,12 +261,14 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
 
   /** 「用新模型开新会话」: a new session whose draft already holds the choice; none of the old content. */
   const newSessionWith = async (choice: Choice): Promise<void> => {
+    if (!stillCurrent()) return
     const next = crypto.randomUUID()
     const written = await invokeRoute(window.tenon, sessionSelectModel, {
       sessionId: next,
       ...choice,
       intent: 'row',
     })
+    if (!stillCurrent()) return
     setOpen(false)
     setView(LIST)
     setHighlightChoice(null)
@@ -416,17 +461,20 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
           {view.kind === 'confirm' ? (
             <DropdownMenuGroup data-testid="model-confirm">
               <DropdownMenuLabel className="max-w-72 whitespace-normal">
-                {t('model.confirm.title', { host: view.host })}
+                {view.child === undefined
+                  ? t('model.confirm.title', { host: view.host })
+                  : t('model.confirm.childTitle', { task: view.child.task, host: view.host })}
               </DropdownMenuLabel>
               <DropdownMenuItem
                 data-testid="model-confirm-switch"
                 closeOnClick={false}
-                onClick={() => void choose(view.choice, view.intent, view.host)}
+                onClick={() => void choose(view.choice, view.intent, view.host, view.child)}
               >
                 {t('model.confirm.switch')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 data-testid="model-confirm-new-chat"
+                closeOnClick={false}
                 onClick={() => void newSessionWith(view.choice)}
               >
                 {t('model.confirm.newChat')}

@@ -195,7 +195,16 @@ type Task =
       readonly body: () => Promise<void>
     }
 
+interface HeldHandoff {
+  readonly paused: PausedBatch
+  readonly setup: ResumeSetup
+  readonly resume: ResumeBatch
+  readonly facts: readonly NewEntry[]
+}
+
 interface ResumeHold {
+  readonly sessionId: string
+  readonly handoff?: HeldHandoff
   readonly host: string
   readonly resumeChoice: ModelChoice
 }
@@ -219,8 +228,10 @@ interface RootBox {
   held: {
     readonly host: string
     readonly queuedId: string | null
-    readonly resumeChoice?: ModelChoice
+    readonly resume?: ResumeHold
   } | null
+  /** Only one child can be active. Its confirmation never replaces the root's. */
+  childConfirmed: (NonNullable<RootBox['confirmed']> & { readonly sessionId: string }) | null
   /** One unused confirmation, scoped to this tenant's loop and this root. Never put it in a draft. */
   confirmed: {
     readonly host: string
@@ -533,6 +544,7 @@ export function createLoop(deps: LoopDeps): Loop {
         urgentOrigin: null,
         held: null,
         confirmed: null,
+        childConfirmed: null,
       }
       boxes.set(rootSessionId, box)
     }
@@ -541,7 +553,12 @@ export function createLoop(deps: LoopDeps): Loop {
 
   /** Drops a box with nothing left in it: no task, no lease, nothing held. */
   function dropIfIdle(box: RootBox): void {
-    if (canBeginAtEntry(box) && box.held === null && box.confirmed === null) {
+    if (
+      canBeginAtEntry(box) &&
+      box.held === null &&
+      box.confirmed === null &&
+      box.childConfirmed === null
+    ) {
       boxes.delete(box.rootSessionId)
     }
   }
@@ -620,11 +637,11 @@ export function createLoop(deps: LoopDeps): Loop {
   ): void {
     // A second card answer for the same host must reopen a dismissed prompt, too.
     clearHeld(ports, box, box.rootSessionId)
-    box.held = { ...pending, queuedId }
+    box.held = { host: pending.host, resume: pending, queuedId }
     emit(ports, {
       type: 'queue-held',
       rootSessionId: box.rootSessionId,
-      sessionId: box.rootSessionId,
+      sessionId: pending.sessionId,
       host: pending.host,
     })
   }
@@ -884,12 +901,18 @@ export function createLoop(deps: LoopDeps): Loop {
       return { kind: 'done', result: await abortedBeforeAppend(ports, box, resumed.aborted) }
     }
     if (resumed !== null) {
-      if (resumed === 'held')
-        return { kind: 'done', result: { status: 'not-sent', code: 'config-missing' } }
-      if (resumed !== 'started') return { kind: 'done', result: resumed }
-      if (!('text' in q))
-        return { kind: 'done', result: { status: 'queued', queuedId: q.queuedId } }
-      const { queuedId } = await ports.queue.enqueue(root, q.text, { urgent: false })
+      if (typeof resumed === 'object' && 'status' in resumed)
+        return { kind: 'done', result: resumed }
+      // A resumed batch inserts these messages at its normal boundary. Send-now already
+      // names a queued item, so retries never enqueue a second copy.
+      const queuedId =
+        'text' in q
+          ? (await ports.queue.enqueue(root, q.text, { urgent: false })).queuedId
+          : q.queuedId
+      if (resumed !== 'started') {
+        holdResume(ports, box, resumed, queuedId)
+        return { kind: 'done', result: { status: 'held', queuedId } }
+      }
       return { kind: 'done', result: { status: 'queued', queuedId } }
     }
     const waiting = await treeWaiting(root)
@@ -1330,7 +1353,11 @@ export function createLoop(deps: LoopDeps): Loop {
     origin: RunOrigin | null,
     held: RunLease | null,
   ): Promise<
-    'started' | 'held' | { aborted: RunLease } | { status: 'refused'; code: 'shutting-down' } | null
+    | 'started'
+    | ResumeHold
+    | { aborted: RunLease }
+    | { status: 'refused'; code: 'shutting-down' }
+    | null
   > {
     const root = box.rootSessionId
     const item = resumables.get(root)
@@ -1370,10 +1397,7 @@ export function createLoop(deps: LoopDeps): Loop {
     // Aborted before the append — a lease begun for a window already closed is aborted at once — so
     // nothing names the root yet, and it stays in the set.
     if (opened === null) return { aborted: lease }
-    if (opened !== 'opened') {
-      holdResume(ports, box, opened, null)
-      return 'held'
-    }
+    if (opened !== 'opened') return opened
     // Out of the set in the task that wrote the `run_started{ resume }` naming it, once it did
     // (§主进程与 kernel 的循环接口「recover」).
     resumables.delete(root)
@@ -1541,8 +1565,6 @@ export function createLoop(deps: LoopDeps): Loop {
     try {
       const frozen = await frozenBatchOf(tape, waiting)
       if (lease.signal.aborted) return { aborted: lease }
-      const facts = await questionAnswerFacts({ tape, now, host: deps.host, log, waiting, reply })
-      if (lease.signal.aborted) return { aborted: lease }
       opened = await openResumed(
         ports,
         box,
@@ -1556,7 +1578,7 @@ export function createLoop(deps: LoopDeps): Loop {
           calls: waiting.rest,
           approved: null,
         },
-        facts,
+        () => questionAnswerFacts({ tape, now, host: deps.host, log, waiting, reply }),
         waiting,
       )
     } catch (error) {
@@ -1881,7 +1903,7 @@ export function createLoop(deps: LoopDeps): Loop {
     paused: PausedBatch,
     setup: ResumeSetup,
     resume: ResumeBatch,
-    facts: readonly NewEntry[],
+    makeFacts: readonly NewEntry[] | (() => Promise<readonly NewEntry[]>),
     /** The answered call, when an answer opens it: its closures name that card, as the redraw does. */
     answered: WaitingCall | null = null,
   ): Promise<'opened' | ResumeHold | null> {
@@ -1906,7 +1928,7 @@ export function createLoop(deps: LoopDeps): Loop {
           sessionId,
           previous,
           choice,
-          history.modelChoice !== null,
+          history.modelChoice !== null || history.subagentOf !== null,
           assembly,
         )
       let host = check()
@@ -1928,9 +1950,24 @@ export function createLoop(deps: LoopDeps): Loop {
       }
       if (host !== null) {
         finish(box, lease)
-        return { host, resumeChoice: choice }
+        // A completed child has no approval card left to re-submit. Keep its
+        // already built handoff (including any spill) for the parent's own confirmation.
+        const handoff =
+          resume.handoff !== undefined && typeof makeFacts !== 'function'
+            ? { paused, setup, resume, facts: makeFacts }
+            : undefined
+        return {
+          host,
+          sessionId,
+          resumeChoice: choice,
+          ...(handoff === undefined ? {} : { handoff }),
+        }
       }
     }
+    // questionAnswerFacts can create a write-once spill file. A held answer has
+    // no Tape entry yet and must leave that name free for the confirmed attempt.
+    const facts = typeof makeFacts === 'function' ? await makeFacts() : makeFacts
+    if (lease.signal.aborted) return null
     // A removed provider still closes the answered call and fails on first use. Its
     // unusable assembly cannot change where the history last went.
     const { endpointOrigin: pausedOrigin, ...model } = setup.selected
@@ -1965,7 +2002,8 @@ export function createLoop(deps: LoopDeps): Loop {
       box.confirmed.modelId === choice.modelId
     )
       box.confirmed = null
-    if (box.held?.resumeChoice !== undefined) clearHeld(ports, box, sessionId)
+    if (box.childConfirmed?.sessionId === sessionId) box.childConfirmed = null
+    if (box.held?.resume?.sessionId === sessionId) clearHeld(ports, box, sessionId)
     startRun(ports, box, sessionId, opened, lease, choice.providerId, () =>
       prepared === undefined
         ? resumeSetup(box, sessionId, lease, setup, resume, choice)
@@ -2116,6 +2154,7 @@ export function createLoop(deps: LoopDeps): Loop {
       ),
     ]
     await appendTo(box.rootSessionId, facts)
+    box.childConfirmed = null
     emitClosures(ports, box, box.rootSessionId, facts)
   }
 
@@ -3397,6 +3436,20 @@ export function createLoop(deps: LoopDeps): Loop {
   ): Promise<SelectModelResult> {
     const facts = await readSessionFacts(tape, q.sessionId)
     let profile: Profile
+    const child = facts.subagentOf !== null
+    if (child) {
+      const pending = box.held?.resume
+      // A child only confirms its frozen model. A stale page cannot select a
+      // different model, change the parent, or authorize the next child.
+      if (
+        pending?.sessionId !== q.sessionId ||
+        pending.resumeChoice.providerId !== q.choice.providerId ||
+        pending.resumeChoice.modelId !== q.choice.modelId ||
+        !(await ofLiveTree(q.sessionId))
+      ) {
+        throw new Error('selectModel: no matching child awaiting confirmation')
+      }
+    }
     let confirmed: RootBox['confirmed'] = null
     const head = facts.established ? await tape.head(q.sessionId) : null
     if (head !== null) {
@@ -3414,6 +3467,12 @@ export function createLoop(deps: LoopDeps): Loop {
           return { needsConfirm: { host } }
         }
         confirmed = { host, generation, providerId, modelId }
+      }
+      if (child) {
+        // Child sessions inherit the model and never write a model_choice_set.
+        box.childConfirmed = confirmed === null ? null : { ...confirmed, sessionId: q.sessionId }
+        await releaseHeld(ports, box, q.origin)
+        return { profile: facts.profile }
       }
       await tape.appendEntries({
         sessionId: q.sessionId,
@@ -3437,8 +3496,16 @@ export function createLoop(deps: LoopDeps): Loop {
       profile = next.profile
     }
     // Only a successful choice replaces the previous one, before a held message can be taken.
-    if (q.sessionId === box.rootSessionId) box.confirmed = confirmed
-    await releaseHeld(ports, box, q.origin)
+    box.confirmed = confirmed
+    if (
+      box.childConfirmed !== null &&
+      (box.childConfirmed.providerId !== q.choice.providerId ||
+        box.childConfirmed.modelId !== q.choice.modelId)
+    )
+      box.childConfirmed = null
+    const pending = box.held?.resume
+    if (pending === undefined || pending.sessionId === q.sessionId)
+      await releaseHeld(ports, box, q.origin)
     return { profile }
   }
 
@@ -3457,7 +3524,39 @@ export function createLoop(deps: LoopDeps): Loop {
     const root = box.rootSessionId
     clearHeld(ports, box, root)
     if (box.lease !== null) return
-    if (held.resumeChoice !== undefined) {
+    if (held.resume !== undefined) {
+      const handoff = held.resume.handoff
+      if (handoff !== undefined) {
+        const begun = beginLease(ports, box, origin)
+        if ('refused' in begun) return
+        const lease = hold(box, begun)
+        try {
+          const opened = await openResumed(
+            ports,
+            box,
+            root,
+            lease,
+            handoff.paused,
+            handoff.setup,
+            handoff.resume,
+            handoff.facts,
+          )
+          if (opened === null) await closeAborted(ports, box, lease)
+          else if (opened !== 'opened') holdResume(ports, box, opened, null)
+        } catch (error) {
+          if (box.lease === lease) finish(box, lease)
+          throw error
+        }
+        return
+      }
+      if (resumables.has(root)) {
+        const resumed = await resumeFirst(ports, box, origin, null)
+        if (resumed !== null && typeof resumed === 'object') {
+          if ('aborted' in resumed) await closeAborted(ports, box, resumed.aborted)
+          else if ('resumeChoice' in resumed) holdResume(ports, box, resumed, held.queuedId)
+        }
+        return
+      }
       // A typed answer belongs to the waiting question, never to a new round. A card
       // stays pending for a fresh response and must not release unrelated queued text.
       if (held.queuedId !== null) {
@@ -3755,7 +3854,7 @@ export function createLoop(deps: LoopDeps): Loop {
     },
 
     async effectiveModelChoice(q): Promise<ModelChoice> {
-      const frozen = boxes.get(q.sessionId)?.held?.resumeChoice
+      const frozen = boxes.get(rootOf(q.sessionId))?.held?.resume?.resumeChoice
       if (frozen !== undefined) return frozen
       const facts = await readSessionFacts(tape, q.sessionId)
       const draft = facts.established ? null : drafts.get(q.sessionId)
@@ -3807,9 +3906,9 @@ export function createLoop(deps: LoopDeps): Loop {
         }
         const removed = await remove()
         if (root) {
-          if (box.held?.resumeChoice !== undefined && bound !== null)
-            clearHeld(bound, box, sessionId)
+          if (box.held?.resume !== undefined && bound !== null) clearHeld(bound, box, sessionId)
           box.confirmed = null
+          box.childConfirmed = null
           resumables.delete(sessionId)
           questionWaits.delete(sessionId)
         }
@@ -3871,6 +3970,8 @@ export function createLoop(deps: LoopDeps): Loop {
           await closeAborted(ports, box, resumed.aborted)
           return { status: 'none' }
         }
+        if (typeof resumed === 'object' && 'resumeChoice' in resumed)
+          holdResume(ports, box, resumed, null)
         return resumed === 'started' ? { status: 'started' } : { status: 'refused' }
       })
     },
@@ -4096,9 +4197,13 @@ function confirmedHostFor(
   choice: Pick<ModelChoice, 'providerId' | 'modelId'>,
   generation: number,
 ): string | null {
-  const saved = box.confirmed
-  return sessionId === box.rootSessionId &&
-    saved !== null &&
+  const saved =
+    sessionId === box.rootSessionId
+      ? box.confirmed
+      : box.childConfirmed?.sessionId === sessionId
+        ? box.childConfirmed
+        : null
+  return saved !== null &&
     saved.providerId === choice.providerId &&
     saved.modelId === choice.modelId &&
     saved.generation === generation

@@ -547,6 +547,155 @@ it('stops a child running a command: its closures and the parent handoff wait fo
   expect(h.logs).toEqual([])
 })
 
+async function childAwaitingConfirmation(decision: 'allow' | 'deny') {
+  const h = harness()
+  await setup(h)
+  h.loop.connector.use({
+    provider: h.provider,
+    model: MODEL,
+    endpointOrigin: 'http://localhost:11434',
+  })
+  h.provider.script(call('Agent', { description: 'write task', prompt: 'write' }))
+  h.provider.script(call('Write', { file_path: '/work/a', content: 'x' }))
+  await h.service.send({ sessionId: SESSION, origin: null, text: 'parent' })
+  await rootEnd(h.loop)
+  const pending = await h.service.currentPending({ sessionId: SESSION })
+  if (pending?.waitKind !== 'approval') throw new Error('missing child card')
+  const child = pending.card.sessionId
+  const answer = () =>
+    h.service.answer({
+      kind: 'approval',
+      sessionId: child,
+      requestId: pending.card.requestId,
+      decision,
+      origin: null,
+    })
+  h.loop.connector.use({ provider: h.provider, model: MODEL })
+  let generation = 1
+  h.loop.connector.confirmationHost = () => ['connector.test', generation]
+  const confirm = (sessionId: string) =>
+    h.service.selectModel({
+      sessionId,
+      choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+      confirmedHost: 'connector.test',
+      confirmedGeneration: generation,
+      origin: null,
+    })
+  return {
+    h,
+    child,
+    answer,
+    confirm,
+    changeSettings: () => {
+      generation++
+    },
+  }
+}
+
+it.each(['allow', 'deny'] as const)(
+  '复现：model-switch-confirm 验收 2 子任务审批单独确认，根确认不可借用也不被消耗（%s）',
+  async (decision) => {
+    const { h, child, answer, confirm, changeSettings } = await childAwaitingConfirmation(decision)
+    expect(await answer()).toEqual({ status: 'refused' })
+    expect(await confirm(SESSION)).toEqual({ profile: 'cowork' })
+    expect(await answer()).toEqual({ status: 'refused' })
+    expect(h.provider.starts).toBe(2)
+    expect(await confirm(child)).toEqual({ profile: 'cowork' })
+    changeSettings()
+    expect(await answer()).toEqual({ status: 'refused' })
+    expect(h.provider.starts).toBe(2)
+    expect(await confirm(SESSION)).toEqual({ profile: 'cowork' })
+    expect(await confirm(child)).toEqual({ profile: 'cowork' })
+    h.provider.script(scriptedTurn({ deltas: ['child done'], usage }))
+    h.provider.script(scriptedTurn({ deltas: ['parent done'], usage }))
+    expect(await answer()).toEqual({ status: 'applied' })
+    expect((await rootEnd(h.loop)).reason.code).toBe('completed')
+    expect(h.provider.starts).toBe(4)
+    const childFacts = (await h.store.readRange({ sessionId: child, limit: 1000 })).entries
+    expect(childFacts.filter((e) => e.name === 'session/model_choice_set')).toEqual([])
+    expect(childFacts.filter((e) => e.name === 'tool/result')).toHaveLength(1)
+    expect(h.logs).toEqual([])
+  },
+)
+
+it('复现：model-switch-confirm 验收 2 子会话获准后父会话另问，确认后只交接一次', async () => {
+  const { h, child, answer, confirm } = await childAwaitingConfirmation('allow')
+  expect(await answer()).toEqual({ status: 'refused' })
+  await confirm(child)
+  h.provider.script(scriptedTurn({ deltas: ['child done'], usage }))
+  h.provider.script(scriptedTurn({ deltas: ['parent done'], usage }))
+  expect(await answer()).toEqual({ status: 'applied' })
+  await expect.poll(() => h.loop.liveLease(SESSION)).toBeNull()
+  expect(h.provider.starts).toBe(3)
+  expect(h.loop.recorded.at(-1)).toMatchObject({
+    type: 'queue-held',
+    sessionId: SESSION,
+    host: 'connector.test',
+  })
+  await confirm(SESSION)
+  await expect.poll(() => h.provider.starts).toBe(4)
+  expect((await rootEnd(h.loop)).reason.code).toBe('completed')
+  const entries = (await h.store.readRange({ sessionId: SESSION, limit: 1000 })).entries
+  expect(entries.filter((e) => e.name === 'tool/result')).toHaveLength(1)
+  expect(h.logs).toEqual([])
+})
+
+it('model-switch-confirm 验收 2 子任务的确认不能跨重启，停止后旧确认不能生效', async () => {
+  const { h, child, answer, confirm } = await childAwaitingConfirmation('allow')
+  expect(await answer()).toEqual({ status: 'refused' })
+  await confirm(child)
+  const { service, loop } = restarted(h)
+  loop.connector.confirmationHost = () => ['connector.test', 1]
+  expect((await service.recover()).errors).toEqual([])
+  const pending = await service.currentPending({ sessionId: SESSION })
+  if (pending?.waitKind !== 'approval') throw new Error('missing child card')
+  expect(
+    await service.answer({
+      kind: 'approval',
+      sessionId: child,
+      requestId: pending.card.requestId,
+      decision: 'allow',
+      origin: null,
+    }),
+  ).toEqual({ status: 'refused' })
+  expect(await service.stop({ rootSessionId: SESSION })).toEqual({ stopped: true })
+  await expect(
+    service.selectModel({
+      sessionId: child,
+      origin: null,
+      choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+      confirmedHost: 'connector.test',
+      confirmedGeneration: 1,
+    }),
+  ).rejects.toThrow('no matching child')
+  expect(h.provider.starts).toBe(2)
+})
+
+it.each(['换模型', '换厂商'] as const)(
+  'model-switch-confirm 验收 2 子任务确认后%s须重问，清空后旧页失效',
+  async (change) => {
+    const { h, child, answer, confirm } = await childAwaitingConfirmation('allow')
+    expect(await answer()).toEqual({ status: 'refused' })
+    await confirm(child)
+    await h.service.selectModel({
+      sessionId: SESSION,
+      origin: null,
+      choice: {
+        providerId: change === '换厂商' ? 'openai' : MODEL.providerId,
+        modelId: change === '换模型' ? 'other' : MODEL.id,
+        effort: null,
+      },
+      confirmedHost: 'connector.test',
+      confirmedGeneration: 1,
+    })
+    expect(await answer()).toEqual({ status: 'refused' })
+    expect(h.provider.starts).toBe(2)
+    await h.service.resetSession(SESSION)
+    await expect(confirm(child)).rejects.toThrow('no matching child')
+    expect(await h.service.currentPending({ sessionId: SESSION })).toBeNull()
+  },
+)
+
 it('recovers a paused child before its parent and preserves the live Agent call', async () => {
   const h = harness()
   await setup(h)
