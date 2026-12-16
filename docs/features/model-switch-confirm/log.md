@@ -195,3 +195,25 @@ owner 回复：「用新模型开新会话」的迟到回包仍能关闭新确�
 owner 原话「都按建议」（2026-12-16 Claude Code 对话，答「新发现的 3 条一起修，子任务那个罕见情况选 A」）。
 - 单点核对（审过 1b63cbf8）的 3 条新发现现在修：`newRound` 覆盖待交接内容、`releaseHeld` 未核对已撤回的待发项、`heldForSend` 切回会话后丢失。修完只做单点核对。
 - 重启后策略收紧形成的无审批卡子任务恢复项：选 A，保持拦截、零请求，不扩展 IPC；记入以后再做，需要时另写小 spec。
+
+## 实施 · 2026-12-16 · 修单点核对新发现
+
+owner 回复：父会话等待交接确认时发新消息，交接结果丢失 · 「都按建议」（2026-12-16，Claude Code 对话）。
+owner 回复：撤回恢复队列里的待发消息后，确认模型仍按旧待发项续跑 · 「都按建议」（2026-12-16，Claude Code 对话）。
+owner 回复：子任务待批时发根消息被拦，切走再切回后确认请求带上子会话号 · 「都按建议」（2026-12-16，Claude Code 对话）。
+
+在 `c72282e4` 先跑复现，三条均失败。原评审记录保留。
+
+- 父会话等待交接确认时再发两条消息，确认后父会话的 `tool/result` 为 0 条。`packages/kernel/src/loop/mailbox.ts` 的 `send` 跳过新轮预建，`sendTurn` 保留原交接并将新消息入队，立即发送复用原队列项。确认后先写一次子任务结果，再按序插入两条消息。处置：已修 916c2bc5。
+- 重启恢复后发送两条消息，撤回第二条再确认，仍产生 1 次请求。`packages/kernel/src/loop/mailbox.ts` 的 `releaseHeld` 在恢复续跑前检查原 `queuedId`。已撤回时只清待发，保留第一条消息和可续跑项，确认后零请求，显式续跑仍有效。处置：已修 916c2bc5。
+- 子任务待批时根消息被拦，重新挂载后菜单提交了子会话号。`apps/desktop/src/renderer/src/runtime/queue-state.ts` 的 `markHeldForSend` 在窗口内按根会话保留当前待发对象，编辑时保留，解除或换主机时清除。`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `SessionStore` 重建时读回标记，`#heldSend` 按待发序号核对迟到回包并通知已挂载实例。菜单确认带根会话号。未增加 IPC 字段，确认主机不写盘、不进 Tape。处置：已修 916c2bc5。
+
+测试改动：packages/kernel/test/loop/subagent-run.test.ts · 复现：model-switch-confirm 验收 2 父会话等待交接确认时新消息排队，确认先交接再按序插入 · 核对交接内容、写入次序、立即发送不重复入队及请求次数。
+
+测试改动：packages/kernel/test/loop/recovery.test.ts · 复现：model-switch-confirm 验收 2 撤回恢复队列的待发项后确认只清待发，零请求 · 队列仍有其他消息时也必须核对目标项，并保留显式续跑能力。
+
+测试改动：apps/desktop/test/renderer-model-menu-race.test.ts · 复现：model-switch-confirm 验收 2 子任务待批时切回根会话，重新挂载后仍确认根消息 · 重建会话状态，调用实际菜单回调核对请求中的会话号。
+
+测试改动：apps/desktop/test/session-store.test.ts · 复现：model-switch-confirm 验收 2 切回后才收到根消息待发回包，只标记原待发（%s） · 覆盖旧实例收到回包时新实例已挂载和同主机出现下一次待发两种时序。
+
+核对结果：相关 Vitest 24 个文件、649 条通过。oxfmt、lint、强制类型检查和 `git diff --check` 通过。规格检查 10 拦、20 警，拦截均为原评审不通过及审后代码、测试变动，待协调者提交后单点核对。未跑 Electron，远端 CI 未核实。
