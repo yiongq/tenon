@@ -49,3 +49,36 @@
 - 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
 - 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
 - 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。
+
+## 实施 · 2026-12-16 · 第 3–6 步
+
+按已批导出同步壳底，侧栏宽 288px，顶栏高 44px。固定新对话、搜索与本机配置，调整分组、空提示、折叠和行尾状态。搜索复用全部会话页的按钮与焦点逻辑。当前待答取本次读取，其他根会话复用横幅已有列表，运行取已有推送，未读描述独立保留。运行点单程 960ms。顶栏补本机与文件夹提示。两种会话菜单宽 200px，侧栏和全部会话页共用行菜单。用户气泡、操作栏、排队气泡、步骤和进度只调外层间距。未改导航、共享契约、设计导出或规格。
+
+下表文件相对 `apps/desktop/`。单测通过，所有 Electron 用例待 CI，未在本机启动 Electron。
+
+| 验收 | 证据与剩余工作 |
+| --- | --- |
+| 1 | `e2e/shell-chrome.spec.ts` 的 fixed edges 测宽度、固定入口、滚动、收放和亮暗底色。 |
+| 2 | fixed edges 和 `e2e/composer-frame.spec.ts` 的 macOS title bar 测高度、系统按钮避让和拖动区。 |
+| 3 | `e2e/shell-i18n.spec.ts` 的 shell fits、account menu 和 zero sessions 测首页、快捷键、配置入口及新建次数。 |
+| 4 | `test/session-basics-sidebar.test.ts` 分组和分页通过。`e2e/session-basics-sidebar.spec.ts`、`e2e/session-basics-archive.spec.ts` 和 zero sessions 测折叠、仅归档和空列表。 |
+| 5 | zero sessions 和 `e2e/session-basics-page.spec.ts` 的 a task keeps running 测两种入口、焦点、草稿和任务。 |
+| 6 | fixed edges、sidebar rows 和原 `e2e/row-click-focus.spec.ts` 核对行样式、全文与焦点。`test/renderer-row-click-focus.test.ts` 通过。 |
+| 7 | `test/shell-chrome.test.ts` 的 waiting wins、only the current read 和 `test/session-store.test.ts` 通过。waiting line、a question follows 及 `e2e/subagent.spec.ts` 测单点、提问及转交审批。 |
+| 8 | 同上单测。another question、a question follows 和 `e2e/recovery.spec.ts` 测满页、失效和迟到结果、查询次数及三种横幅返回。 |
+| 9 | location uses the first basename 单测通过。late workspace facts 测首读、切换、迟到、多个与专用文件夹。同会话刷新限制见下。 |
+| 10 | shared row menus 测尺寸、图标、危险色、分段、进出动效、方向键与 Esc 回焦。 |
+| 11 | `test/session-basics-topbar-title.test.ts` 通过。shared row menus 和原 actions、archive 测记录、改名与归档。历史交 window-history 验收 4。 |
+| 12 | `test/session-basics-menu.test.ts` 通过。shared row menus、`e2e/session-basics-actions.spec.ts` 和原 delete 核对快捷键、退格和确认前零调用。 |
+| 13 | 正文、代码、步骤和状态行相关单测通过。`e2e/reply-layout.spec.ts`、`e2e/chat-polish-thread.spec.ts`、subagent、waiting line、a question follows 和原 reply-code 核对各自边线、操作栏与卡片。 |
+| 14 | shell fits 覆盖中英两档窗口与截图，fixed edges、waiting line 测主题、焦点、强制颜色和减弱动效。 |
+| 15 | （人工）按计划并入统一走查。旧暗色行悬停、选中与新底色的对比度分别约 1.10 和 1.12，待真窗判断。实际侧栏行按规格用 t-alpha-2、t-alpha-3，未自行改旧令牌。 |
+
+测试改动：apps/desktop/test/tokens-skin.test.ts · 亮暗 shell-bg 派生值 · 同步已批第二层表面色，保留其他令牌原期望。
+测试改动：apps/desktop/test/session-basics-sidebar.test.ts · an empty list still offers 查看全部 · 验收 4 要求零会话也有入口。以上两项先在原实现确认三处期望失败，实施后转绿。
+测试改动：apps/desktop/e2e/session-basics-archive.spec.ts · archiving the last row · 仅归档时按验收 4 改查无组名、无空提示、有查看全部，保留原焦点和数量断言。
+测试改动：apps/desktop/e2e/session-basics-page.spec.ts · a task keeps running · 先核对普通开页，再从搜索开页，保留任务结束、未读和焦点检查，增加草稿检查。
+
+本地 `pnpm exec oxfmt --write`、`python3 .sdd/spec-check.py --run build`、`pnpm lint`、`pnpm exec tsc -b --force` 通过。`python3 .sdd/spec-check.py --local-heavy -- pnpm exec vitest run <相关文件> --maxWorkers=2` 通过 51 个文件、902 条用例。沙箱不能写默认队列锁，重命令在同一共享锁上以只读打开并独占排队，项目入口使用临时主目录。未运行历史突变或 Electron。普通 `python3 .sdd/spec-check.py` 被 reply-parts、shell-chrome、window-history 的评审记录和评审后改动阻断，需由协调者核对实际提交与评审。PR 和 CI 未核实。
+
+独立只读复核（新上下文，未提交差异）后补了跨会话返回、迟到名称闪现、菜单退出动效、危险项交互、步骤及卡片位置检查。复核仍有一项 major，交协调者处理验收 9。已有文件夹时切换审批模式会经 `SessionStore.setApprovalMode` 调用 `refreshFacts`，挂起或失败不更新共享 facts，顶栏可能沿用旧名。任务分工限制跨路修改，未动 `runtime/session-store.ts`。需独立读取状态及同会话挂起、失败和恢复测试。未加请求，未清空其他功能依赖的数据。此轮不替代提交后的正式评审。

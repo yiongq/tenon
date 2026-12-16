@@ -80,7 +80,7 @@
   /* ================= 亮色 ================= */
 
   /* ---- shell ---- */
-  --t-shell-bg: #e2e3e2;
+  --t-shell-bg: #ebecea;
   --t-shell-row-hover: #d0d2d0;
   --t-shell-row-selected: #c7c9c8;
 
@@ -138,7 +138,7 @@
 /* ================= 暗色：跟随系统 ================= */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --t-shell-bg: #0d0f10;
+    --t-shell-bg: #1e2223;
     --t-shell-row-hover: #15191a;
     --t-shell-row-selected: #272b2b;
 
@@ -190,7 +190,7 @@
 
 /* ================= 暗色：显式切换 ================= */
 [data-theme='dark'] {
-  --t-shell-bg: #0d0f10;
+  --t-shell-bg: #1e2223;
   --t-shell-row-hover: #15191a;
   --t-shell-row-selected: #272b2b;
 

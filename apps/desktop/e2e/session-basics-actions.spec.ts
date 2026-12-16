@@ -28,7 +28,7 @@ import { expect, test } from './helpers/test.js'
  * and what `session.list` says is stored.
  */
 
-test('session-basics 验收 10: single-key shortcuts act on the focused row and D only opens the confirmation', async () => {
+test('shell-chrome 验收 12 · session-basics 验收 10: single-key shortcuts act on the focused row and D only opens the confirmation', async () => {
   const userData = freshProfile('actions-keys')
   const { app, page } = await launchSessions(userData)
   try {
@@ -80,6 +80,8 @@ test('session-basics 验收 10: single-key shortcuts act on the focused row and 
 
     // D opens the confirmation and deletes nothing; Esc closes it.
     await rowOf(page, 'MIDX').focus()
+    await page.keyboard.press('Backspace')
+    await expect(confirm).toHaveCount(0)
     await page.keyboard.press('d')
     await expect(confirm).toBeVisible()
     await page.keyboard.press('Escape')

@@ -592,3 +592,79 @@ html[data-lang='zh'] {
   background-image: none;
   -webkit-text-fill-color: currentColor;
 }
+
+/* Sidebar navigation and session rows share one interaction order. */
+.shell-row {
+  @apply flex h-8 shrink-0 items-center rounded-[8px] text-left font-sans text-ui text-text-primary select-none;
+  @variant dark {
+    &:not([aria-current]) {
+      color: var(--t-text-secondary);
+    }
+  }
+  &:hover,
+  &[data-menu-open] {
+    background-color: var(--t-alpha-2);
+  }
+  &:active,
+  &[aria-current] {
+    background-color: var(--t-alpha-3);
+  }
+}
+
+.session-menu {
+  transition: opacity var(--t-dur-snap) var(--t-ease-snap);
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+  &[data-ending-style] {
+    transition-duration: var(--t-dur-fast);
+  }
+  [data-slot='dropdown-menu-item'] {
+    @apply h-7 gap-2 rounded-[8px] px-2 text-ui;
+    &[data-highlighted],
+    &:active {
+      background-color: var(--t-alpha-2);
+      color: var(--t-text-primary);
+    }
+    &[data-variant='destructive'] {
+      color: var(--t-text-danger);
+      &[data-highlighted],
+      &:active {
+        @apply bg-fill-danger/10;
+      }
+    }
+  }
+  [data-slot='dropdown-menu-shortcut'] {
+    color: var(--t-text-muted);
+  }
+}
+
+:is([data-testid='sidebar'], [data-testid='topbar'], .session-menu)
+  :is(button, input, .shell-row, [role='menuitem']):focus-visible {
+  outline: 2px solid var(--t-border-focus);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .session-menu,
+  :is([data-testid='sidebar'], [data-testid='topbar']) :is(button, input) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  .shell-row[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-menu,
+  :is([data-testid='sidebar'], [data-testid='topbar']) button {
+    transition: none;
+  }
+}
+[data-reduce-motion]
+  :is(.session-menu, [data-testid='sidebar'] button, [data-testid='topbar'] button) {
+  transition: none;
+}

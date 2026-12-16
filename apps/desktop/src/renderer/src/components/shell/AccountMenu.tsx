@@ -1,5 +1,5 @@
 import type { LocaleSetting } from '@tenon-app/contracts'
-import { CircleUserIcon, LanguagesIcon } from 'lucide-react'
+import { LaptopIcon, LanguagesIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -52,11 +52,11 @@ export function AccountMenu({ locale, onLocaleChange }: AccountMenuProps): JSX.E
               size="sm"
               data-testid="account-row"
               aria-label={t('account.menu')}
-              className="w-full justify-start gap-2 px-2 font-sans text-ui text-text-primary hover:bg-shell-row-hover"
+              className="w-full justify-start gap-2 px-2 font-sans text-ui rounded-[8px] text-text-secondary hover:bg-alpha-2 dark:hover:bg-alpha-2 active:bg-alpha-3 focus-visible:ring-2"
             />
           }
         >
-          <CircleUserIcon className="text-text-muted" />
+          <LaptopIcon className="size-4" aria-hidden />
           <span className="truncate">{t('account.localUser')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" className="min-w-48">

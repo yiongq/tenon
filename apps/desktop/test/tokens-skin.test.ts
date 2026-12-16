@@ -105,7 +105,7 @@ const SAT = round(saturationOf(accent))
 const semantic = (hue: number, lightness: number): Rgb => hsl(hue, SAT, lightness)
 
 const LIGHT: Record<string, Rgb> = {
-  'shell-bg': N(8),
+  'shell-bg': N(4),
   'shell-row-hover': N(16),
   'shell-row-selected': N(20),
   'surface-0': bg,
@@ -140,7 +140,7 @@ const LIGHT: Record<string, Rgb> = {
 }
 
 const DARK: Record<string, Rgb> = {
-  'shell-bg': B(40),
+  'shell-bg': D(4),
   'shell-row-hover': D(0),
   'shell-row-selected': D(8),
   'surface-0': text,

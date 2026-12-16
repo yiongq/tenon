@@ -1,7 +1,9 @@
 import { approvalList, invokeRoute } from '@tenon-app/contracts'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ReportShellState, waitingRoots } from '@/components/shell/shell-state'
+import type { BannerRow } from '@/components/shell/shell-state'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
@@ -10,13 +12,11 @@ import { useNavigation } from '@/runtime/conversation'
 /** The banner lists at most this many other sessions (暂定，没校准). */
 export const BANNER_LIMIT = 20
 
-type Row = { readonly sessionId: string; readonly waitKind: 'approval' | 'question' | 'resume' }
-
 const BANNER_KEY = {
   approval: 'banner.approval',
   question: 'banner.question',
   resume: 'banner.resume',
-} as const satisfies Record<Row['waitKind'], string>
+} as const satisfies Record<BannerRow['waitKind'], string>
 
 /**
  * The sessions other than this one that wait on you (spec 02 §离开会话 第 5 条; B18, H6): read once
@@ -27,12 +27,23 @@ export function PendingApprovalBanner(): JSX.Element | null {
   const { t } = useTranslation()
   const store = useSessionStore()
   const { switchTo } = useNavigation()
-  const [rows, setRows] = useState<readonly Row[]>([])
+  const [rows, setRows] = useState<readonly BannerRow[]>([])
+  const report = useContext(ReportShellState)
+  const { pendingRead, pending, facts } = useSessionSnapshot()
+  const kind = pending?.waitKind
+  const workspace = facts?.workspace ?? null
+  useLayoutEffect(() => {
+    report({ waiting: waitingRoots(store.sessionId, pendingRead, kind, rows), workspace })
+    return () => report(null)
+  }, [report, store, rows, pendingRead, kind, workspace])
   useEffect(() => {
     let live = true
-    void invokeRoute(window.tenon, approvalList, { limit: BANNER_LIMIT }).then((result) => {
-      if (live && result.ok) setRows(result.data.filter((row) => row.sessionId !== store.sessionId))
-    })
+    void invokeRoute(window.tenon, approvalList, { limit: BANNER_LIMIT })
+      .catch(() => null)
+      .then((result) => {
+        if (live && result?.ok)
+          setRows(result.data.filter((row) => row.sessionId !== store.sessionId))
+      })
     return () => {
       live = false
     }
@@ -79,7 +90,7 @@ export function QueuedBubbles(): JSX.Element | null {
           key={item.queuedId}
           data-testid="queued-bubble"
           data-queued-id={item.queuedId}
-          className="flex max-w-[80%] flex-col items-end gap-1"
+          className="mr-4 flex max-w-[80%] flex-col items-end gap-1"
         >
           {editing?.queuedId === item.queuedId ? (
             <div className="flex w-full flex-col gap-1">

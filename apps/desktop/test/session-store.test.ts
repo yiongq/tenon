@@ -45,6 +45,7 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 import type { TenonBridge } from '../src/preload/index.js'
+import { waitingRoots } from '../src/renderer/src/components/shell/shell-state.js'
 import { availableReply } from '../src/renderer/src/lib/message-text.js'
 import { RESTORE_LIMIT } from '../src/renderer/src/runtime/restore.js'
 import { listenForQueue } from '../src/renderer/src/runtime/queue-state.js'
@@ -2799,7 +2800,7 @@ describe('reply-parts session snapshot', () => {
     })
   })
 
-  it('reply-parts 验收 10: a failed current response removes the card as before, without reporting a successful empty read', async () => {
+  it('shell-chrome 验收 7、8 · reply-parts 验收 10: a failed current response removes the card as before, without reporting a successful empty read', async () => {
     const fake = fakeBridge()
     const store = new SessionStore(SESSION, fake.bridge, rows)
     const child = card(R1, { card: { ...card(R1).card, sessionId: OTHER } })
@@ -2815,11 +2816,17 @@ describe('reply-parts session snapshot', () => {
     await store.open({ resume: false })
     const shown = store.getSnapshot().pending
     expect(shown).toEqual(child)
+    const roots = () => {
+      const { pending, pendingRead } = store.getSnapshot()
+      return [...waitingRoots(SESSION, pendingRead, pending?.waitKind, [])]
+    }
+    expect(roots()).toEqual([SESSION])
     expect(store.getSnapshot().pendingCall).toEqual({ name: 'Write', input })
     vi.spyOn(fake.bridge, 'invoke').mockRejectedValueOnce(new Error('offline'))
     await store.refreshPending()
     expect(store.getSnapshot().pendingRead).toBe('failed')
     expect(store.getSnapshot().pending).toBe(shown)
+    expect(roots()).toEqual([])
     fake.handle(approvalCurrent, failedRead)
     await store.refreshPending()
     expect(store.getSnapshot()).toMatchObject({

@@ -25,6 +25,10 @@
     "listFailed": "Couldn’t load the session list",
     "retry": "Retry",
     "unread": "Unread",
+    "waiting": "Waiting for you",
+    "running": "Running",
+    "localRun": "Running locally",
+    "localFolder": "Running locally, folder {folder}",
     "moreActions": "More actions",
     "menu": {
       "markUnread": "Mark as unread",

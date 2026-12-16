@@ -1,5 +1,8 @@
 import type { LocaleSetting } from '@tenon-app/contracts'
 import type { JSX, ReactNode } from 'react'
+import { useState } from 'react'
+import { ReportShellState, ShellStateContext } from './shell-state'
+import type { ShellState } from './shell-state'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 
@@ -37,32 +40,42 @@ export function AppShell(props: AppShellProps): JSX.Element {
     overlay,
     children,
   } = props
+  const [state, report] = useState<ShellState | null>(null)
   return (
-    <div
-      data-testid="app-root"
-      className="relative flex h-screen w-screen overflow-hidden bg-shell-bg"
-    >
-      {collapsed ? null : (
-        <Sidebar
-          onCollapse={() => onCollapsedChange(true)}
-          onNewChat={onNewChat}
-          locale={locale}
-          onLocaleChange={onLocaleChange}
-        />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col bg-surface-0">
-        <TopBar collapsed={collapsed} onExpand={() => onCollapsedChange(false)} title={title} />
-        <main data-testid="content" className="relative flex min-h-0 flex-1">
-          <div
-            inert={overlay !== undefined && overlay !== null}
-            className="flex min-w-0 flex-1 flex-col"
-          >
-            {children}
+    <ReportShellState value={report}>
+      <ShellStateContext value={state}>
+        <div
+          data-testid="app-root"
+          className="relative flex h-screen w-screen overflow-hidden bg-shell-bg"
+        >
+          {collapsed ? null : (
+            <Sidebar
+              home={title === ''}
+              onCollapse={() => onCollapsedChange(true)}
+              onNewChat={onNewChat}
+              locale={locale}
+              onLocaleChange={onLocaleChange}
+            />
+          )}
+          <div className="flex min-w-0 flex-1 flex-col bg-surface-0">
+            <TopBar collapsed={collapsed} onExpand={() => onCollapsedChange(false)} title={title} />
+            <main data-testid="content" className="relative flex min-h-0 flex-1">
+              <div
+                inert={overlay !== undefined && overlay !== null}
+                className="flex min-w-0 flex-1 flex-col"
+              >
+                {children}
+              </div>
+              <aside
+                data-testid="side-panel"
+                hidden
+                className="w-[400px] shrink-0 bg-surface-panel"
+              />
+              {overlay}
+            </main>
           </div>
-          <aside data-testid="side-panel" hidden className="w-[400px] shrink-0 bg-surface-panel" />
-          {overlay}
-        </main>
-      </div>
-    </div>
+        </div>
+      </ShellStateContext>
+    </ReportShellState>
   )
 }

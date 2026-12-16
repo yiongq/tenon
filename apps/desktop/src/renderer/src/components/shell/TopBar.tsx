@@ -1,7 +1,7 @@
 import { SESSION_TITLE_MAX } from '@tenon-app/contracts'
 import { ThreadTitleMenu } from '../thread/ThreadTitleMenu'
-import { PanelLeftOpenIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { LaptopIcon, PanelLeftOpenIcon } from 'lucide-react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { titleDraft, titleEdit, topBarTitle } from '@/lib/session-list'
 import type { ListRow } from '@/lib/session-list'
 import { cn } from '@/lib/utils'
 import { useSessionUi } from '@/runtime/session-ui'
+import { folderLabel, ShellStateContext } from './shell-state'
 import { useSessionMenu } from './session-menu'
 
 export interface TopBarProps {
@@ -17,6 +18,31 @@ export interface TopBarProps {
   onExpand: () => void
   /** The session on screen named by its loaded messages: used until the list has its row. */
   title: string
+}
+
+function RunLocation(): JSX.Element {
+  const { t } = useTranslation()
+  const workspace = useContext(ShellStateContext)?.workspace ?? null
+  const folder = folderLabel(workspace, t('folder.dedicated'))
+  const label = folder === null ? t('session.localRun') : t('session.localFolder', { folder })
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<button type="button" aria-label={label} />}
+        data-testid="run-location"
+        className="relative grid size-7 shrink-0 place-items-center rounded-[8px] text-text-secondary"
+      >
+        <LaptopIcon aria-hidden className="size-4" />
+        <span
+          aria-hidden
+          className="absolute right-1 bottom-1 size-1.5 rounded-full bg-text-success forced-color-adjust-none"
+        />
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="font-sans wrap-anywhere">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  )
 }
 
 /** The title turned into an input (§改名、归档、删除): Enter or losing focus saves, Esc puts it back. */
@@ -65,7 +91,7 @@ function TitleInput(props: {
 }
 
 /**
- * The title of a session the list has a row for: pressing it renames in place, and the ▾ beside it
+ * The title of a session the list has a row for: pressing it renames in place, and the … beside it
  * is the session's menu (without 「标为未读」: the session on show is not marked unread by a click).
  */
 function SessionTitle({
@@ -123,6 +149,7 @@ function SessionTitle({
           </button>
         )}
       </h1>
+      <RunLocation />
       <ThreadTitleMenu session={menu} />
     </>
   )
@@ -146,6 +173,7 @@ export function TopBar({ collapsed, onExpand, title }: TopBarProps): JSX.Element
       className={cn(
         'app-drag ctl-h-lg flex shrink-0 items-center gap-2 px-3',
         collapsed && 'mac:pl-20',
+        (row !== undefined || title !== '') && 'border-b border-border-subtle',
       )}
     >
       {collapsed ? (
@@ -177,6 +205,7 @@ export function TopBar({ collapsed, onExpand, title }: TopBarProps): JSX.Element
           >
             {title}
           </h1>
+          <RunLocation />
           <ThreadTitleMenu />
         </>
       )}

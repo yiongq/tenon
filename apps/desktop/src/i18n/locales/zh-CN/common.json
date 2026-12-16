@@ -25,6 +25,10 @@
     "listFailed": "会话列表没读出来",
     "retry": "重试",
     "unread": "未读",
+    "waiting": "等待处理",
+    "running": "运行中",
+    "localRun": "在本机运行",
+    "localFolder": "在本机运行，文件夹 {folder}",
     "moreActions": "更多操作",
     "menu": {
       "markUnread": "标为未读",

@@ -186,7 +186,7 @@ export interface SidebarGroups {
   readonly pinned: readonly ListRow[]
   /** 「最近」: neither pinned nor archived, the `RECENT_MAX` with the latest activity. */
   readonly recent: readonly ListRow[]
-  /** 「查看全部」 is drawn: there is any row at all. */
+  /** 「查看全部」 is available even for an empty list once the first page is read. */
   readonly viewAll: boolean
   /** There is none: 「还没有对话」. */
   readonly empty: boolean
@@ -204,7 +204,7 @@ export function sidebarGroups(rows: readonly ListRow[]): SidebarGroups {
     .filter((row) => row.pinnedAt === null)
     .toSorted(compareRows)
     .slice(0, RECENT_MAX)
-  return { pinned, recent, viewAll: rows.length > 0, empty: rows.length === 0 }
+  return { pinned, recent, viewAll: true, empty: rows.length === 0 }
 }
 
 /** What the sidebar's session section draws (spec §侧栏). */
@@ -212,8 +212,7 @@ export type SidebarBody = 'loading' | 'failed' | 'groups' | 'empty' | 'archived'
 
 /**
  * The section's body from the list's status and its groups: the two groups when any holds a row;
- * 「还没有对话」 only when there is no row at all; with archived rows alone the heading stands by
- * itself, because the sessions exist and the page that lists them is segment 3's.
+ * 「还没有对话」 only when there is no row at all; with archived rows alone only 「查看全部」 remains.
  */
 export function sidebarBody(
   status: 'loading' | 'failed' | 'ready',

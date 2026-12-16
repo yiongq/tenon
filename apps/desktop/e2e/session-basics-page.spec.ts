@@ -251,7 +251,7 @@ test('session-basics 验收 20: with a task running the page asks before a row o
   }
 })
 
-test('session-basics 验收 20: a task keeps running while the page is open', async () => {
+test('shell-chrome 验收 5 · session-basics 验收 20: a task keeps running while the page is open', async () => {
   const hold = deferred()
   fake = await startFakeAnthropic({ replies: [heldReply('还在写', hold.promise, '，写完了。')] })
   const userData = freshProfile('page-running')
@@ -262,8 +262,14 @@ test('session-basics 验收 20: a task keeps running while the page is open', as
     await send(page, '继续写。')
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写')
 
-    // The page goes up over the running task; the held reply is let go behind it.
+    // Search opens the same page over the running task and keeps the draft.
+    await page.getByTestId('composer-input').fill('下一个问题')
     await openAllSessions(page)
+    await expect(page.getByTestId('sessions-search')).toBeHidden()
+    await page.getByTestId('sessions-back').click()
+    await expect(pageOf(page)).toBeHidden()
+    await page.getByTestId('sidebar-search').click()
+    await expect(page.getByTestId('sessions-search')).toBeFocused()
     hold.resolve()
     await expect.poll(() => endCodes(app)).toEqual(['completed'])
     await expect(pageOf(page)).toBeVisible()
@@ -280,6 +286,7 @@ test('session-basics 验收 20: a task keeps running while the page is open', as
     await pageRow(page, 'CUR').click()
     await expect(pageOf(page)).toBeHidden()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('还在写，写完了。')
+    await expect(page.getByTestId('composer-input')).toHaveValue('下一个问题')
     await expect(rowOf(page, 'CUR').getByTestId('session-row-unread')).toHaveCount(0)
     await expect.poll(async () => (await listedRow(page, 'CUR')).unread).toBe(false)
     await expect(page.getByTestId('composer-input')).toBeFocused()
