@@ -333,7 +333,7 @@ export function createDesktopLoop(options: DesktopLoopOptions): DesktopLoop {
   const events = createRunEvents({
     send: options.send,
     onRunStarted: (root, runId) => registry.noteRunStarted(root, runId),
-    onHeld: (root, host) => queue.setHeld(root, host),
+    onHeld: queue.setHeld,
     log,
   })
   return {

@@ -47,6 +47,7 @@ import type { IdSource } from '../ids.js'
 import { createLoop } from '../loop/mailbox.js'
 import type {
   SelectModelQuery,
+  SelectModelResult,
   SelectProfileQuery,
   SelectProfileResult,
   SessionFactsView,
@@ -54,7 +55,6 @@ import type {
   WorkspaceResult,
 } from '../loop/mailbox.js'
 import type { LoopPorts, ModelChoice, RunConnector, RunOrigin } from '../loop/ports.js'
-import type { Profile } from './facts.js'
 import type { PendingCard, PendingRoot } from '../loop/answer.js'
 import type { AnswerCommand } from '../loop/waiting.js'
 import type { UserToolSetting } from '../permission/decide.js'
@@ -244,7 +244,7 @@ export interface SessionService {
    * `session.selectModel` (spec 02 §模型选择): the session's choice fact — the draft's before it
    * exists — then what a switch to a public host held goes out. Answers the profile it was made in.
    */
-  selectModel(q: SelectModelQuery): Promise<{ readonly profile: Profile }>
+  selectModel(q: SelectModelQuery): Promise<SelectModelResult>
   /** `session.modelChoice`: the choice the session's next Run takes, by the five layers. */
   effectiveModelChoice(q: { sessionId: string }): Promise<ModelChoice>
   /**

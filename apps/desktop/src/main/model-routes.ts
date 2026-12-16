@@ -8,7 +8,12 @@ import {
   isInstanceId,
   isProbedRow,
 } from './custom-vendors/registry.js'
-import { readConfig, withConfigLock, writeConfigHeld } from './host/profile.js'
+import {
+  providerSettingsGeneration,
+  readConfig,
+  withConfigLock,
+  writeConfigHeld,
+} from './host/profile.js'
 import { menuSelectionOf } from './provider-routes.js'
 
 /**
@@ -43,6 +48,14 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
   const { ipcMain, sessions, providers, host, gate } = deps
 
   registerRoute(ipcMain, sessionSelectModel, async (q, event) => {
+    // Capture before recovery, the config lock or another mailbox command can delay this click.
+    const confirmation =
+      q.confirmedHost === undefined
+        ? {}
+        : {
+            confirmedHost: q.confirmedHost,
+            confirmedGeneration: providerSettingsGeneration(host.identity, q.providerId),
+          }
     await gate
     if (sessions === null) throw new Error('no session store: nothing to choose a model for')
     const definition = providers.get(q.providerId)
@@ -65,8 +78,9 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
     const keepDefaults = q.intent === 'effort' || q.intent === 'confirm'
     // Outside the lock: the command waits behind a send still prebuilding, whose keychain read may
     // be a prompt on an unsigned build, and that must not hold every save (provider.ts).
-    const { profile } = await sessions.selectModel({
+    const selected = await sessions.selectModel({
       sessionId: q.sessionId,
+      ...confirmation,
       choice: {
         providerId: q.providerId,
         modelId: q.modelId,
@@ -75,6 +89,14 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
       },
       origin: originOf(event),
     })
+    if ('needsConfirm' in selected) {
+      return {
+        ok: false as const,
+        code: 'needs-confirm' as const,
+        host: selected.needsConfirm.host,
+      }
+    }
+    const { profile } = selected
     if (keepDefaults) return SAVED
     await withConfigLock(host.identity, async () => {
       const config = await readConfig(host.fs, host.identity)

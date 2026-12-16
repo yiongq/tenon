@@ -343,6 +343,7 @@
     "nextMessage": "Takes effect from the next message",
     "cacheNote": "Changing it makes the cache start over",
     "confirm": {
+      "childTitle": "Earlier messages from subtask “{task}” will be sent to {host}",
       "title": "Earlier messages will be sent to {host}",
       "switch": "Switch",
       "newChat": "New chat with this model"
