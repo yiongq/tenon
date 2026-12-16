@@ -866,3 +866,46 @@ describe('provider.select', () => {
     expect(config.defaultModelByProfile).toEqual({ chat: selection, cowork: selection })
   })
 })
+
+describe('settings-pages 验收 4、5、15: field flags and actual memory credentials', () => {
+  const id = ANTHROPIC_PROVIDER_ID
+  it.each([
+    { env: {}, configured: true, after: false },
+    { env: { ANTHROPIC_BASE_URL: 'https://other.example' }, configured: false, after: false },
+    { env: { ANTHROPIC_API_KEY: 'dev-fallback' }, configured: true, after: true },
+  ])('clearing each kind of blank with $env', async ({ env, configured, after }) => {
+    const h = await harness([], { env })
+    const name = keyFor(h.host.identity, 'provider', id, 'apiKey')
+    const status = async () =>
+      (await h.entry(id)).configKeys.find((key) => key.name === 'apiKey')?.configured
+    // Each edit starts with a stored credential. Reading and cancelling send no configure.
+    const clear = async (raw: string) => {
+      await h.host.secrets.set(name, KEY)
+      expect(await status()).toBe(configured)
+      expect(JSON.stringify(await h.list())).not.toContain(KEY)
+      expect(await h.host.secrets.get(name)).toBe(KEY)
+      expect(await h.call('provider.configure', { id, values: { apiKey: raw } })).toMatchObject({
+        ok: true,
+        data: { ok: true },
+      })
+      expect(await h.host.secrets.get(name)).toBeNull()
+      expect(await status()).toBe(after)
+      expect(JSON.stringify(await h.list())).not.toContain('dev-fallback')
+    }
+    await clear('')
+    await clear('  ')
+    await clear('\u3000')
+  })
+  it.each(['apiKey', 'authToken'])(
+    'only %s is configured, independent of the provider flag',
+    async (field) => {
+      const h = await harness()
+      await h.host.secrets.set(keyFor(h.host.identity, 'provider', id, field), KEY)
+      const entry = await h.entry(id)
+      expect(entry.configured).toBe(true)
+      expect(
+        entry.configKeys.filter((key) => key.secret && key.configured).map((key) => key.name),
+      ).toEqual([field])
+    },
+  )
+})

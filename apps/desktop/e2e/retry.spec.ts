@@ -217,7 +217,7 @@ test('presentation-r1 验收 11: with no key sending is blocked with only 去设
     expect(await routeCalls(app, 'chat.sendNow')).toBe(0)
     await page.getByTestId('composer-settings').click()
     await expect(page.getByTestId('provider-settings')).toBeVisible()
-    await page.getByTestId('provider-select').selectOption('anthropic')
+    await expect(page.getByTestId('provider-current')).toHaveAttribute('data-provider', 'anthropic')
     await page.getByTestId('provider-config-apiKey').fill('e2e-typed-key')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('provider-settings')).toBeHidden()

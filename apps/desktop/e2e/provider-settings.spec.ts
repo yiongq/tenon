@@ -70,12 +70,12 @@ test('claude-5-5-models 验收 15、acceptance 6: settings change new chats whil
     await expect(card).toBeVisible()
     // Focus rests on the dialog itself: no field wears a focus ring before the user touches one.
     await expect(card).toBeFocused()
-    await expect(page.getByTestId('provider-select')).not.toBeFocused()
+    await expect(page.getByTestId('provider-config-apiKey')).not.toBeFocused()
 
     // Everything below is rendered from `provider.list`: the option, both fields and the model
     // list come from the zhipu DEFINITION, not from any renderer code naming it.
-    await page.getByTestId('provider-select').selectOption('zhipu')
-    await expect(page.getByTestId('provider-status-apiKey')).toHaveText('No key stored yet.')
+    await page.getByTestId('provider-switch-zhipu').click()
+    await expect(page.getByTestId('provider-status-apiKey')).toHaveText('Not configured.')
     // The endpoint stays zhipu's official one: the key is all there is to type.
     await page.getByTestId('provider-config-apiKey').fill(ZHIPU_KEY)
     await page.getByTestId('model-select').selectOption(ZHIPU_MODEL)
@@ -121,7 +121,7 @@ test('claude-5-5-models 验收 15、acceptance 6: settings change new chats whil
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
     await expect(page.getByTestId('provider-status-apiKey')).toHaveText(
-      'A key is stored. Type a new one to replace it.',
+      'Configured. Type a new key to replace it.',
     )
     await expect(page.getByTestId('provider-config-apiKey')).toHaveValue('')
     // Emptying a stored key deletes it on save, so the field says so BEFORE the save rather than
@@ -129,7 +129,7 @@ test('claude-5-5-models 验收 15、acceptance 6: settings change new chats whil
     await page.getByTestId('provider-config-apiKey').fill('x')
     await page.getByTestId('provider-config-apiKey').fill('')
     await expect(page.getByTestId('provider-status-apiKey')).toHaveText(
-      'Cleared: saving removes the stored key.',
+      'Saving deletes any key saved on this device for this field.',
     )
     const listed = await page.evaluate(() => window.tenon.invoke('provider.list', {}))
     expect(JSON.stringify(listed)).not.toContain(ZHIPU_KEY)
@@ -139,7 +139,7 @@ test('claude-5-5-models 验收 15、acceptance 6: settings change new chats whil
   }
 })
 
-test('a base URL this wire cannot use is reported in the card, not as a crash', async () => {
+test('settings-pages 验收 6: a base URL this wire cannot use is reported in the card, not as a crash', async () => {
   anthropic = await startFakeAnthropic({ chunks: ['unused'] })
   const userData = makeUserDataDir('provider-card-invalid')
   seedConfig(userData, { locale: 'en' })
@@ -173,12 +173,17 @@ test('a base URL this wire cannot use is reported in the card, not as a crash', 
     )
     await expect(baseURL).toHaveAttribute('aria-invalid', 'true')
     expect(anthropic.requests).toHaveLength(0)
+    await page.getByTestId('provider-switch-zhipu').click()
+    await expect(error).toHaveCount(0)
+    await page.getByTestId('provider-switch-anthropic').click()
+    await expect(error).toHaveCount(0)
+    await expect(baseURL).not.toHaveValue('https://gateway.example')
   } finally {
     await app.close()
   }
 })
 
-test('M6 regression: saving keeps settings open on Escape and disables pane switching; hash preserves context', async () => {
+test('settings-pages 验收 6: M6 regression: saving keeps settings open on Escape and disables pane switching; hash preserves context', async () => {
   const userData = makeUserDataDir('settings-busy')
   seedConfig(userData, { locale: 'en' })
   const { app, page } = await launchTenon({ userData })
@@ -205,6 +210,7 @@ test('M6 regression: saving keeps settings open on Escape and disables pane swit
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#settings/providers')
     await page.getByTestId('provider-config-apiKey').fill('e2e-fixture-key')
     await page.getByTestId('provider-save').click()
+    await expect(page.getByTestId('provider-save')).toHaveText('Saving…')
     await expect(page.getByTestId('settings-connectors')).toBeDisabled()
     await page.keyboard.press('Escape')
     // Keep the IPC write held beyond the dialog exit animation; immediate visibility can race it.
@@ -349,7 +355,7 @@ test('claude-5-5-models 验收 19、presentation-r1 验收 12: fresh profile →
     await expect(page.getByTestId('composer-send-block')).toHaveAttribute('data-reason', 'noKey')
     await page.getByTestId('composer-settings').click()
     await expect(page.getByTestId('provider-settings')).toBeVisible()
-    await page.getByTestId('provider-select').selectOption('zhipu')
+    await page.getByTestId('provider-switch-zhipu').click()
     await page.getByTestId('provider-config-apiKey').fill(ZHIPU_KEY)
     // No model dropdown change: main, rather than provider.select, supplies the first row.
     await page.getByTestId('provider-save').click()
@@ -384,7 +390,7 @@ test('claude-5-5-models 验收 19、presentation-r1 验收 12: fresh profile →
 })
 
 for (const locale of ['zh-CN', 'en'] as const) {
-  test(`claude-5-5-models 验收 17: ${locale} settings list pointers first, preserve untouched defaults, save pointers and pinned rows`, async () => {
+  test(`settings-pages 验收 3、claude-5-5-models 验收 17: ${locale} settings list pointers first, preserve untouched defaults, save pointers and pinned rows`, async () => {
     anthropic = await startFakeAnthropic({ chunks: ['new default reply'] })
     const userData = makeUserDataDir(`provider-pointers-${locale}`)
     seedConfig(userData, { locale })
@@ -443,7 +449,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       ).toEqual({ ok: true, data: { ok: true } })
       const before = await config()
       await open()
-      await page.getByTestId('provider-select').selectOption('anthropic')
+      await page.getByTestId('provider-switch-anthropic').click()
       await expect(select).toHaveValue(opusValue!)
       await page.getByTestId('provider-config-apiKey').fill('e2e-pointer-key')
       await page.getByTestId('provider-save').click()
@@ -453,7 +459,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       expect(after.data.provider).toEqual(before.data.provider)
       expect(after.data.defaultModelByProfile).toEqual(before.data.defaultModelByProfile)
       await open()
-      await page.getByTestId('provider-select').selectOption('anthropic')
+      await page.getByTestId('provider-switch-anthropic').click()
       await select.selectOption(haikuValue!)
       await page.getByTestId('provider-save').click()
       await expect(page.getByTestId('provider-settings')).toBeHidden()
@@ -480,7 +486,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       expect(pinned.data.defaultModelByProfile).toEqual({ chat: opus, cowork: opus })
       await open()
       await expect(select).toHaveValue('claude-opus-5-5')
-      await page.getByTestId('provider-select').selectOption('ollama')
+      await page.getByTestId('provider-switch-ollama').click()
       await expect(options).toHaveCount(1)
       await expect(select).toHaveValue('qwen3:8b')
       await page.getByTestId('provider-cancel').click()
