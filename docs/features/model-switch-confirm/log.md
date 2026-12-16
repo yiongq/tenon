@@ -232,3 +232,19 @@ owner 回复：子任务待批时发根消息被拦，切走再切回后确认�
 owner 原话「按建议」（2026-12-16 Claude Code 对话，答「这 2 条现在修，以后不外发也能恢复的问题记进「以后再做」」）。
 - 审过 95548f53 的 2 条 major 现在修；修完的单点核对只看这 2 条及其改动。
 - 本 PR 之后的核对若再有新发现：不会把历史发往未确认主机、也不丢数据、用户自己能恢复的，记入 plan 的 Open（以后再做），不挡合并；会外发或丢数据的照旧先修。
+
+## 实施 · 2026-12-16 · 修第二次单点核对
+
+owner 回复：已有同主机待发时，迟到的根消息回包把新的子任务确认标成根消息 · 「按建议」（2026-12-16，Claude Code 对话）。
+owner 回复：交接期间撤回最后一条排队消息，切回会话后交接确认入口丢失 · 「按建议」（2026-12-16，Claude Code 对话）。
+
+- 在 `bc3a6329` 已有同主机待发时，发送或立即发送的回包迟到，清除重建后的子任务确认均被标为根消息，待发序号从 2 变成 3。`apps/desktop/src/renderer/src/runtime/queue-state.ts` 的 `listenForQueue` 和同目录 `session-store.ts` 的 `SessionStore.#onQueue` 在连续推送时复用同一个待发对象，清除或换主机后重新建立。`#heldSend` 同时核对发起时的会话快照和窗口队列中的对象身份与序号。连续待发仍能确认根消息，清除重建后旧回包不改确认对象或序号。处置：已修 19ffe319。
+- 在 `bc3a6329` 交接期间撤回最后一条消息，主进程推送只剩空队列，缺少交接确认。`packages/kernel/src/loop/mailbox.ts` 的 `holdResume` 在进程内的 `queue-held` 事件标明交接，主进程通过 `createRunEvents` 和 `createDesktopLoop` 传给 `apps/desktop/src/main/queue.ts` 的 `setHeld`。`store` 在队列清空时保留独立交接，`heldItem` 不将其绑定到消息。撤回后仍推送并回放原主机，kernel 清除后入口消失。普通待发和自动发送仍按原规则清理。未新增 IPC 字段，确认不写盘、不进 Tape。处置：已修 19ffe319。
+
+测试改动：apps/desktop/test/session-store.test.ts · 复现：model-switch-confirm 验收 2 已有同主机待发时，根消息迟到回包不能覆盖新子任务确认（%s，%s） · 发送和立即发送均核对连续待发、清除重建及重新挂载后的归属。
+
+测试改动：apps/desktop/test/run-loop.test.ts · 复现：model-switch-confirm 验收 2 交接期间撤回最后一条消息后仍推送并回放交接确认 · 核对主进程队列推送和回放的完整内容，以及显式清除后的空队列。
+
+测试改动：packages/kernel/test/loop/subagent-run.test.ts · 复现：model-switch-confirm 验收 2 父会话等待交接确认时新消息排队，确认先交接再按序插入 · 增加交接重新待发时的进程内事件断言，保留原有请求次数、交接内容和顺序断言。
+
+核对结果：相关 Vitest 28 个文件、702 条通过。oxfmt、lint 和强制类型检查通过。未运行 Electron，远端 CI 未核实。协调者提交后仅单点核对这两条及其改动。
