@@ -44,3 +44,19 @@
 - 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
 - 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
 - 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。
+
+## 实施 · 2026-12-16 · 第 3–6 步
+
+- 第 3 步（验收 1–4）。改名、会话删除局部启用 440 宽弹框，纯压暗、同底页脚、中间滚动。保留原焦点、提交及删除流程。消息区标题下先回列表再重载，整窗不变。新增 `e2e/dialogs-turn-end.spec.ts` 测量和预览等待，复用 `session-basics-actions`、`session-basics-delete`、`session-basics-page`、`session-basics-errors` 和 `reply-layout` 回归。
+- 第 4 步（验收 5–9、16）。设置外框最大 980 × 760，三页共用 44 高标题栏、218 宽导航和右栏滚动区。入口按当前语言原样筛选，左栏无匹配时隐藏分隔线并显示双语说明。搜索状态与右栏隔离，账号菜单顺序、关闭和保存保护不变。覆盖 `e2e/ux-craft.spec.ts`、`e2e/ux-foundation.spec.ts`、`e2e/provider-settings.spec.ts` 和 `e2e/dialogs-turn-end.spec.ts`，保留连接器测试。
+- 第 5 步（验收 10–14）。有结束原因的卡与独立发送错误行共用布局，保留原动作资格与聚合，仅在截断文案插值时分组。补 `test/renderer-end-card.test.ts`、`e2e/run-end.spec.ts`、`e2e/retry.spec.ts`，覆盖失效后不递补、结果分类、路径转义、三次断流、诊断范围和中英两档请求值。沿用 `e2e/reply-actions.spec.ts` 的操作栏回归。
+- 第 6 步。格式、`pnpm lint`、`pnpm exec tsc -b --force`、`git diff --check` 通过。Playwright 仅收集本次变动的七份桌面测试，59 条，未运行。九份关联单测为 `apps/desktop/test/` 下的 `session-basics-boxes`、`session-basics-error-focus`、`session-basics-error-views`、`session-basics-copy-errors`、`renderer-settings-sections`、`theme-css`、`renderer-end-card`、`end-reason-copy`、`renderer-message-text`（均为 `.test.ts`）。`python3 .sdd/spec-check.py --local-heavy -- pnpm exec vitest run <文件…> --maxWorkers=2` 因共享锁不可写退出 2，提权请求失败，未启动 Vitest。桌面交 CI，验收 15 待统一人工走查。
+- 独立只读预审与增量复核覆盖未提交差异。预审指出工具已派发后网络中断、拦截与主动停止的样式缺少直接断言，已补并复核。增量建议等待结束事件再取会话标识，已加等待。未实跑突变，未作提交级通过结论。`python3 .sdd/spec-check.py` 退出 1，review 仍引用 dialogs-turn-end 与 reply-parts 的旧评审，两份记录均不能覆盖未提交实现。未改其他路的记录。无架构和对外接口变更。
+- 预算初核以相邻的 reply-parts（15 项、#156 增 5425 行）为参照。本份 16 项，连同协调分支文档和新增文件约增 1400 行，均未超过 1.5 倍，入库前复核。全局样式归外壳路，弹窗底与阴影用现有语义令牌组合，暗色 `t-text-danger` 当前值与设计导出有差异，协调者汇合时核对。
+- 测试改动：apps/desktop/e2e/session-basics-errors.spec.ts · 消息区错误标题后的 Tab · 按验收 4 先到列表再到重载，保留外部焦点、离开确认与整窗断言。
+- 测试改动：apps/desktop/e2e/ux-foundation.spec.ts · 设置和连接器宽度上限 · 按验收 5 仅设置上限从 768 改为 980，连接器原上限不变。
+- 测试改动：apps/desktop/e2e/ux-craft.spec.ts · 设置三页等大与滚动 · 原 744 × 640 改为宽窗 980 × 760，增加两档窄窗和第三页，保留初始焦点与单层滚动。
+- 测试改动：apps/desktop/test/theme-css.test.ts · 设置尺寸编译 · 验收 5 改为 980 × 760，上限覆盖所有宽度，实窗另验窄窗断点。
+- 测试改动：apps/desktop/test/renderer-settings-sections.test.ts · 设置入口顺序 · 保留原账号顺序、去重与集合断言，另核左栏顺序和三个地址。
+- 测试改动：apps/desktop/e2e/run-end.spec.ts · 截断上限与诊断 · 由直接转字符串改为按界面语言分组，核对请求数值与中英两档，诊断保留 HTTP 400 并补断网分支。
+- 测试改动：apps/desktop/test/renderer-sandbox.test.ts · 04 验收 30「one 权限与网络 pane」 · 设置条目新增左栏排序字段 railOrder（验收 6 的左栏顺序），期望对象补上该字段，原有 id 与文案断言不变。CI 在 da598665 上发现，协调者补。

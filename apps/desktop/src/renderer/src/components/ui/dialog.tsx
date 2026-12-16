@@ -21,12 +21,17 @@ function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
 }
 
-function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
+function DialogOverlay({
+  className,
+  dimOnly,
+  ...props
+}: DialogPrimitive.Backdrop.Props & { dimOnly?: boolean }) {
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 isolate z-[var(--t-z-modal)] bg-scrim duration-[var(--t-dur-sheet)] ease-out data-closed:duration-[var(--t-dur-fast)] supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        'fixed inset-0 isolate z-[var(--t-z-modal)] bg-scrim duration-[var(--t-dur-sheet)] ease-out data-closed:duration-[var(--t-dur-fast)] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        !dimOnly && 'supports-backdrop-filter:backdrop-blur-xs',
         className,
       )}
       {...props}
@@ -34,24 +39,37 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   )
 }
 
+// The approved modal surface matches overlay in light and surface-2 in dark.
+// The dark shadow uses the scrim at 56% alpha (60% × 14/15).
+export const modalSurface =
+  'rounded-xl bg-surface-overlay font-sans shadow-lg ring-0 dark:bg-surface-2 dark:shadow-scrim/[calc(1400%/15)]'
+export const sessionBox =
+  'max-h-[calc(100vh-24px)] max-w-[min(440px,100vw-24px)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-6'
+export const sessionFooter = 'mx-0 mt-2 mb-0 flex-row justify-end border-0 bg-transparent p-0'
+export const sessionCancel = 'rounded-[8px] bg-alpha-2 hover:bg-alpha-3'
+
 function DialogContent({
+  appearance,
   className,
   children,
   showCloseButton = true,
   closeLabel,
   ...props
 }: DialogPrimitive.Popup.Props & {
+  appearance?: 'settings' | 'session'
   showCloseButton?: boolean
   // spec「国际化」: 用户可见文案由调用方用 t() 传进来，组件不内嵌字面量。
   closeLabel?: string
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay dimOnly={appearance !== undefined} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-[var(--t-z-modal)] grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border-subtle duration-[var(--t-dur-sheet)] ease-out data-closed:duration-[var(--t-dur-fast)] outline-none sm:max-w-sm data-nested-dialog-open:pointer-events-none data-nested-dialog-open:opacity-0 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-1/2 left-1/2 z-[var(--t-z-modal)] grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-border-subtle duration-[var(--t-dur-sheet)] ease-out data-closed:duration-[var(--t-dur-fast)] outline-none data-nested-dialog-open:pointer-events-none data-nested-dialog-open:opacity-0 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          appearance === undefined ? 'sm:max-w-sm' : modalSurface,
+          appearance === 'session' && sessionBox,
           className,
         )}
         {...props}

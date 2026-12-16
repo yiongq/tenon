@@ -178,7 +178,7 @@ test('a base URL this wire cannot use is reported in the card, not as a crash', 
   }
 })
 
-test('M6 regression: saving keeps settings open on Escape and disables pane switching; hash preserves context', async () => {
+test('dialogs-turn-end 验收 8: M6 regression: saving keeps settings open on Escape and disables pane switching; hash preserves context', async () => {
   const userData = makeUserDataDir('settings-busy')
   seedConfig(userData, { locale: 'en' })
   const { app, page } = await launchTenon({ userData })
@@ -206,6 +206,12 @@ test('M6 regression: saving keeps settings open on Escape and disables pane swit
     await page.getByTestId('provider-config-apiKey').fill('e2e-fixture-key')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('settings-connectors')).toBeDisabled()
+    await expect(page.getByTestId('settings-permissions')).toBeDisabled()
+    await page
+      .getByTestId('provider-settings')
+      .locator('[data-slot="dialog-close"]:not([data-testid])')
+      .click()
+    await expect(page.getByTestId('settings-providers')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Escape')
     // Keep the IPC write held beyond the dialog exit animation; immediate visibility can race it.
     await page.waitForTimeout(350)

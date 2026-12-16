@@ -3,7 +3,14 @@ import { useRef } from 'react'
 import type { FormEvent, JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+  sessionFooter,
+  sessionCancel,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import type { RowScope } from '@/lib/session-boxes'
 import { rowElementOf } from '@/runtime/session-ui'
@@ -40,31 +47,40 @@ export function RenameDialog(props: {
         showCloseButton={false}
         initialFocus={input}
         finalFocus={() => rowElementOf(props.sessionId, props.from ?? 'sidebar') ?? true}
-        className="font-sans"
+        appearance="session"
       >
         <form onSubmit={submit} className="contents">
-          <DialogTitle className="font-sans">{t('session.rename.title')}</DialogTitle>
-          <Input
-            ref={input}
-            data-testid="rename-input"
-            aria-label={t('session.rename.label')}
-            defaultValue={props.title}
-            maxLength={SESSION_TITLE_MAX}
-            autoComplete="off"
-            // The box gives the focus to this input when it opens, and the title is selected with it.
-            onFocus={(event) => event.currentTarget.select()}
-            className="font-sans"
-          />
-          <DialogFooter>
+          <DialogTitle className="font-sans text-[16px] leading-7">
+            {t('session.rename.title')}
+          </DialogTitle>
+          <div className="min-h-0 overflow-y-auto">
+            <Input
+              ref={input}
+              data-testid="rename-input"
+              aria-label={t('session.rename.label')}
+              defaultValue={props.title}
+              maxLength={SESSION_TITLE_MAX}
+              autoComplete="off"
+              // The box gives the focus to this input when it opens, and the title is selected with it.
+              onFocus={(event) => event.currentTarget.select()}
+              className="rounded-[8px] border-border-strong bg-surface-1 px-3 font-sans focus-visible:inset-ring-1 focus-visible:inset-ring-ring focus-visible:ring-0 dark:border-border-default dark:bg-surface-1 dark:focus-visible:border-ring"
+            />
+          </div>
+          <DialogFooter className={sessionFooter}>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
+              className={sessionCancel}
               data-testid="rename-cancel"
               onClick={props.onClose}
             >
               {t('session.rename.cancel')}
             </Button>
-            <Button type="submit" data-testid="rename-save">
+            <Button
+              type="submit"
+              className="rounded-[8px] hover:bg-primary-hover"
+              data-testid="rename-save"
+            >
               {t('session.rename.save')}
             </Button>
           </DialogFooter>

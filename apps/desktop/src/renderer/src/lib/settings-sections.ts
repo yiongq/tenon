@@ -1,21 +1,21 @@
 /**
- * The sections of the settings dialog, as data: one place that names them, in the order the left
- * rail lists them. The rail, the panels, the account menu's entries and the `#settings/<id>` hash
- * that makes a section linkable all read this list, so adding a section is one entry here plus its
- * icon and panel in components/settings/sections.tsx (a `Record` over the ids, so a section
- * without a panel does not compile) — not four edits that can disagree.
+ * Account menu order is the catalogue order. Only the settings rail uses railOrder.
+ * Every id also supplies a hash target, a panel and an icon.
  */
 export const SETTINGS_SECTIONS = [
   {
     id: 'providers',
+    railOrder: 0,
     /** The rail's label. */
     labelKey: 'settings.providers.title',
     /** The account menu's label for the same section. */
     menuKey: 'account.providers',
   },
-  { id: 'connectors', labelKey: 'mcp.title', menuKey: 'mcp.title' },
-  { id: 'permissions', labelKey: 'sandbox.title', menuKey: 'sandbox.title' },
+  { id: 'connectors', railOrder: 2, labelKey: 'mcp.title', menuKey: 'mcp.title' },
+  { id: 'permissions', railOrder: 1, labelKey: 'sandbox.title', menuKey: 'sandbox.title' },
 ] as const
+
+export const SETTINGS_NAVIGATION = SETTINGS_SECTIONS.toSorted((a, b) => a.railOrder - b.railOrder)
 
 export type SettingsPane = (typeof SETTINGS_SECTIONS)[number]['id']
 

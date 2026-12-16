@@ -2,6 +2,7 @@ import * as React from 'react'
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog'
 import { cn } from '@/lib/utils'
 
+import { modalSurface, sessionBox } from './dialog'
 import { Button } from '@/components/ui/button'
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
@@ -16,12 +17,17 @@ function AlertDialogPortal({ ...props }: AlertDialogPrimitive.Portal.Props) {
   return <AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" {...props} />
 }
 
-function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdrop.Props) {
+function AlertDialogOverlay({
+  className,
+  dimOnly,
+  ...props
+}: AlertDialogPrimitive.Backdrop.Props & { dimOnly?: boolean }) {
   return (
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
       className={cn(
-        'fixed inset-0 isolate z-[var(--t-z-modal)] bg-scrim duration-[var(--t-dur-sheet)] ease-out data-closed:duration-[var(--t-dur-fast)] supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        'fixed inset-0 isolate z-[var(--t-z-modal)] bg-scrim duration-[var(--t-dur-sheet)] ease-out data-closed:duration-[var(--t-dur-fast)] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        !dimOnly && 'supports-backdrop-filter:backdrop-blur-xs',
         className,
       )}
       {...props}
@@ -34,16 +40,17 @@ function AlertDialogContent({
   size = 'default',
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
-  size?: 'default' | 'sm'
+  size?: 'default' | 'sm' | 'session'
 }) {
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
+      <AlertDialogOverlay dimOnly={size === 'session'} />
       <AlertDialogPrimitive.Popup
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
           'group/alert-dialog-content fixed top-1/2 left-1/2 z-[var(--t-z-modal)] grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground ring-1 ring-border-subtle duration-[var(--t-dur-sheet)] ease-out data-closed:duration-[var(--t-dur-fast)] outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          size === 'session' && [modalSurface, sessionBox],
           className,
         )}
         {...props}
