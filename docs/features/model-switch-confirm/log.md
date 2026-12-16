@@ -248,3 +248,11 @@ owner 回复：交接期间撤回最后一条排队消息，切回会话后交�
 测试改动：packages/kernel/test/loop/subagent-run.test.ts · 复现：model-switch-confirm 验收 2 父会话等待交接确认时新消息排队，确认先交接再按序插入 · 增加交接重新待发时的进程内事件断言，保留原有请求次数、交接内容和顺序断言。
 
 核对结果：相关 Vitest 28 个文件、702 条通过。oxfmt、lint 和强制类型检查通过。未运行 Electron，远端 CI 未核实。协调者提交后仅单点核对这两条及其改动。
+
+## 评审 · 2026-12-16 · 审过 19979256
+
+结论：通过（第三次单点核对，只看审过 db6d1e1f 之后的修复，不计轮数；新上下文，只读，Codex）。第二次核对的 2 条 major 都修好了；`queue-held` 的 `handoff` 标记只在进程内传递，不进 IPC、renderer、磁盘或 Tape，旧调用方不传时行为不变。
+
+突变：0 个（本轮未跑）。
+
+- [建议] 子任务在 A 等确认时改址到 B 再发根消息，确认菜单误选子任务；子任务确认被拒、零新增请求，再点「立即发送」可正确确认根消息 · 证据：`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `holdReplaced` · 不修：按 owner 收口规则（不外发、不丢数据、用户可恢复）记入 plan 的 Open。
