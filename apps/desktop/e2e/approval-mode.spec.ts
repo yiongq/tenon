@@ -215,7 +215,7 @@ test('settings-pages 验收 7、8、06 验收 35: a kept default and kept folder
   }
 })
 
-test('settings-pages 验收 7: 新任务采用自动档，当前任务仍为手动', async () => {
+test('settings-pages 验收 7: 新任务采用自动档，当前任务仍为手动，复现重开后 Esc 归还焦点', async () => {
   const userData = makeUserDataDir('new-task-mode')
   seedConfig(userData, { locale: 'zh-CN' })
   const { app, page } = await launchTenon({ userData })
@@ -228,6 +228,7 @@ test('settings-pages 验收 7: 新任务采用自动档，当前任务仍为手�
       await page.getByTestId('account-permissions').click()
     }
     await open()
+    const settings = page.getByTestId('provider-settings')
     const trigger = page.getByTestId('approval-default-trigger')
     await expect(trigger).toHaveText('手动')
     await trigger.click()
@@ -235,7 +236,7 @@ test('settings-pages 验收 7: 新任务采用自动档，当前任务仍为手�
     await page.getByTestId('approval-default-auto').click()
     await expect(trigger).toHaveText('自动')
     await page.keyboard.press('Escape')
-    await expect(page.getByTestId('provider-settings')).toBeHidden()
+    await expect(settings).toBeHidden()
     await expect(current).toHaveAttribute('data-mode', 'manual')
     await open()
     await expect(trigger).toHaveText('自动')
@@ -243,9 +244,11 @@ test('settings-pages 验收 7: 新任务采用自动档，当前任务仍为手�
     await expect(page.getByTestId('approval-default-auto')).toBeChecked()
     await expect(page.getByTestId('approval-default-manual')).not.toBeChecked()
     await page.keyboard.press('Escape')
+    await expect(page.getByTestId('approval-default-menu')).toBeHidden()
     await expect(trigger).toBeFocused()
+    await expect(settings).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page.getByTestId('provider-settings')).toBeHidden()
+    await expect(settings).toBeHidden()
     await newChatFromSidebar(page)
     await page.getByTestId('folder-toggle').click()
     await expect(current).toHaveAttribute('data-mode', 'auto')

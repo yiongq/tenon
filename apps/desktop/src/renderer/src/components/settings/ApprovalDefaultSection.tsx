@@ -22,6 +22,7 @@ const MODES: readonly ApprovalMode[] = ['manual', 'auto']
 export function ApprovalDefaultSection(): JSX.Element {
   const { t } = useTranslation()
   const dialog = useRef<HTMLElement | null>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
   const [mode, setMode] = useState<ApprovalMode | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -55,9 +56,16 @@ export function ApprovalDefaultSection(): JSX.Element {
         <p id="approval-default-hint" className="min-w-0 text-ui-sm text-text-muted">
           {t('approvalMode.settings.hint')}
         </p>
-        <DropdownMenu>
+        <DropdownMenu
+          onOpenChange={(open, details) => {
+            if (open || details.reason !== 'escape-key') return
+            // Move focus before the item disappears and the dialog's focus trap takes over.
+            trigger.current?.focus({ preventScroll: true, focusVisible: true })
+          }}
+        >
           <DropdownMenuTrigger
             ref={(button) => {
+              trigger.current = button
               dialog.current = button?.closest<HTMLElement>('[role="dialog"]') ?? null
             }}
             data-testid="approval-default-trigger"
