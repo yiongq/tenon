@@ -38,3 +38,14 @@
 - 原话（对话）：「批准设计系统待批清单 1–20；shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu 改 ready」。
 - 执行授权：同日先前原话「批准，开工」，回答的是协调者「批完我就开 5 路同时写」。
 - 设计系统待批清单 1–20 一并批准；实施照设计系统重新导出后的值。
+
+## 评审 · 2026-12-16 · 可测性试译
+
+结论：先澄清再开工。Codex 只读，新上下文，审过 `5b709d0e`。
+突变：0 个（本轮未跑）
+
+- [major] 验收 1 限定 440 对照为改名框和删除确认框，修正实施依赖 · 证据：dialogs-turn-end「改名和删除确认框」及验收 1，共用默认宽度不变 · 已修 81841d6b
+- [建议] 验收 1、2 明确各阶段无 × 及关闭方式 · 证据：设计系统 Dialog「已批变体」的清单型 · 已修 81841d6b
+- [建议] 验收 5、6 分开统计首次取消与过期取消刷新次数 · 证据：`apps/desktop/src/renderer/src/lib/snapshots.ts` 的 `RestoreFlow.confirm` 与 `RestoreFlow.cancel` · 已修 81841d6b
+- [建议] 验收 6 用获焦事件与 30 秒定时器观察后台请求 · 证据：`apps/desktop/src/renderer/src/runtime/SnapshotProvider.tsx` 的 `SnapshotProvider` 与组件测试的模拟差异 · 已修 81841d6b
+- [建议] 验收 7 补执行阶段五种业务拒绝 · 证据：`packages/contracts/src/ipc/snapshot.ts` 的 `snapshotRestore` 和 `apps/desktop/src/renderer/src/lib/snapshots.ts` 的 `RestoreFlow.confirm` · 已修 81841d6b
