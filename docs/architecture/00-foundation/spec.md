@@ -11,6 +11,7 @@ Revisions: 2026-09-17 验收 3 的措辞由「完成 MCP v2 协议协商」改�
 Changed by: 05（§HostAdapter）；05（§本地持久化布局）
 Changed by: session-basics（§本地持久化布局）
 Changed by: reply-parts（§国际化）
+Changed by: shell-chrome（§UI 最小集）
 
 ## 背景与问题
 

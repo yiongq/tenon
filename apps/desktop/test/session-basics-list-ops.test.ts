@@ -247,10 +247,11 @@ describe('session-basics 验收 33: the re-reads of the first page are one at a 
     const bridge = bridgeOf({ 'session.list': () => first.promise })
     const list = createSessionList(bridge)
     const starting = list.start()
-    await list.refresh()
+    // An unexpected second read would also wait on first. Release it before awaiting refresh.
+    const refreshing = list.refresh()
     expect(bridge.calls.filter((call) => call.channel === 'session.list')).toHaveLength(1)
     first.resolve(failed())
-    await starting
+    await Promise.all([starting, refreshing])
     expect(list.getSnapshot().status).toBe('failed')
     await list.refresh()
     expect(bridge.calls.filter((call) => call.channel === 'session.list')).toHaveLength(1)

@@ -10,6 +10,16 @@ import {
 import { menuItems, shortcutAction } from '@/lib/session-menu'
 import { useSessionUi } from '@/runtime/session-ui'
 import type { MenuAction, MenuRow, MenuWhere } from '@/lib/session-menu'
+import { ShellIcon } from './ShellIcon'
+
+const TITLE_ICONS = {
+  pin: 'Pin',
+  unpin: 'Pin',
+  rename: 'EditPencil',
+  archive: 'Archive',
+  unarchive: 'Archive',
+  delete: 'Trash',
+} as const
 
 /** What an item says. */
 function labelOf(t: TFunction, action: MenuAction): string {
@@ -52,6 +62,10 @@ function SessionMenuItems(props: {
           {index > 0 ? <DropdownMenuSeparator /> : null}
           {section.map((item) => {
             const label = labelOf(t, item.action)
+            const icon =
+              props.where === 'topbar' && item.action in TITLE_ICONS
+                ? TITLE_ICONS[item.action as keyof typeof TITLE_ICONS]
+                : null
             return (
               <DropdownMenuItem
                 key={item.action}
@@ -60,6 +74,7 @@ function SessionMenuItems(props: {
                 aria-keyshortcuts={item.key?.toLowerCase()}
                 onClick={() => props.onChoose(item.action)}
               >
+                {icon ? <ShellIcon name={icon} /> : null}
                 {label}
                 {item.key === null ? null : <DropdownMenuShortcut>{item.key}</DropdownMenuShortcut>}
               </DropdownMenuItem>
@@ -79,6 +94,7 @@ export interface SessionMenuHandle {
     readonly onOpenChangeComplete: (open: boolean) => void
   }
   readonly content: {
+    readonly sessionMenu: true
     readonly 'data-testid': string
     readonly onKeyDown: (event: KeyboardEvent) => void
     readonly finalFocus: () => boolean
@@ -112,7 +128,7 @@ export function useSessionMenu(
   // the Run, a delete that did not finish) takes the menu's place: it closes, it does not stay under.
   const pending = useRef<MenuAction | null>(null)
   /** The menu closed for an item that opens something: the focus is not handed back to the trigger. */
-  const keepFocus = useRef(false)
+  const [keepFocus, setKeepFocus] = useState(false)
   const [boxWas, setBoxWas] = useState(boxOpen)
   if (boxWas !== boxOpen) {
     setBoxWas(boxOpen)
@@ -121,7 +137,7 @@ export function useSessionMenu(
   const choose = (action: MenuAction): void => {
     if (OPENS_SOMETHING.has(action)) {
       pending.current = action
-      keepFocus.current = true
+      setKeepFocus(true)
     } else {
       onAct(action, open)
     }
@@ -135,7 +151,7 @@ export function useSessionMenu(
         // and may open a box (R, D). The menu then does not open over the box: it would take the focus
         // from it, and Esc would close one of the two and leave the other over the whole page.
         if (next && boxOpen) return
-        if (next) keepFocus.current = false
+        if (next) setKeepFocus(false)
         setOpen(next)
       },
       onOpenChangeComplete: (opened) => {
@@ -146,6 +162,7 @@ export function useSessionMenu(
       },
     },
     content: {
+      sessionMenu: true,
       'data-testid': 'session-menu',
       onKeyDown: (event) => {
         const action = shortcutAction(event, where, row, { typing: false, selecting })
@@ -153,8 +170,7 @@ export function useSessionMenu(
         event.preventDefault()
         choose(action)
       },
-      // Not while a box is up: the focus is the box's.
-      finalFocus: () => !keepFocus.current && !boxOpen,
+      finalFocus: () => !keepFocus && !boxOpen,
     },
     items: <SessionMenuItems where={where} row={row} onChoose={choose} />,
     press: (action) => (open ? choose(action) : onAct(action, false)),

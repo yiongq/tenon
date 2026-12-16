@@ -45,6 +45,7 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 import type { TenonBridge } from '../src/preload/index.js'
+import { waitingRoots } from '../src/renderer/src/components/shell/shell-state.js'
 import { availableReply } from '../src/renderer/src/lib/message-text.js'
 import { RESTORE_LIMIT } from '../src/renderer/src/runtime/restore.js'
 import { listenForQueue } from '../src/renderer/src/runtime/queue-state.js'
@@ -1238,6 +1239,40 @@ describe('reads that answer out of order', () => {
 })
 
 describe('opening a session', () => {
+  it('复现：session-basics 验收 8 · 离开会话后迟到的待答查询不能续跑旧会话', async () => {
+    const fake = fakeBridge()
+    const current = Promise.withResolvers<null>()
+    fake.handle(approvalCurrent, ({ sessionId }) =>
+      sessionId === SESSION ? current.promise : null,
+    )
+    fake.handle(approvalList, () => [{ sessionId: SESSION, waitKind: 'resume' as const }])
+    const rows = [row('u1', 'user', 'first', 1)]
+    fake.handle(sessionMessages, () => rows)
+    const first = new SessionStore(SESSION, fake.bridge, rows)
+    const detach = first.attach()
+    const opening = first.open({ resume: true })
+    await settle()
+    expect(first.getSnapshot()).toMatchObject({ pendingRead: 'loading', resumable: true })
+    detach()
+
+    const next = new SessionStore(OTHER, fake.bridge, [])
+    // StrictMode immediately reattaches the same store. This opening still resumes once.
+    const unmount = next.attach()
+    const switching = next.open({ resume: true })
+    unmount()
+    const leave = next.attach()
+    try {
+      await Promise.all([switching, next.open({ resume: true })])
+      const shown = next.getSnapshot()
+      current.resolve(null)
+      await opening
+      expect(fake.calls(approvalResume)).toEqual([{ sessionId: OTHER }])
+      expect(next.getSnapshot()).toBe(shown)
+    } finally {
+      leave()
+    }
+  })
+
   it('opens once per store: a second open, even a concurrent one, reads and resumes nothing', async () => {
     // §离开会话 第 4 条: exactly one `approval.resume` — React's StrictMode runs the effect twice.
     const fake = fakeBridge()
@@ -1896,6 +1931,141 @@ describe('a question (plan step 26; §答复与投递, §插话与输入框状�
     })
     expect(store.getSnapshot().asked.has(ASK)).toBe(false)
     detach()
+  })
+
+  it.each(['manual', 'broadcast'])(
+    '复现：question-cards 验收 10 · %s restores the same draft owner after both routes fail',
+    async (via) => {
+      const fake = fakeBridge()
+      fake.handle(approvalCurrent, () => question())
+      const store = new SessionStore(SESSION, fake.bridge, [askingRow()])
+      const detach = store.attach()
+      await store.open({ resume: false })
+      const owner = store.getSnapshot().pending
+      const answers = { 'Which colour?': ['blue'], 'Sizes?': ['x', '  more  '], 'Shape?': null }
+      fake.handle(approvalRespond, failedRead)
+      fake.handle(approvalCurrent, failedRead)
+      await store.answerQuestion(answers)
+      expect(store.getSnapshot().pendingRead).toBe('failed')
+      // The widget owns all pages. Losing this request even for one render discards them.
+      expect(store.getSnapshot().pending).toBe(owner)
+      await store.answerQuestion(answers)
+      const before = fake.calls(approvalCurrent).length
+      await store.refreshPending()
+      expect(fake.calls(approvalCurrent).slice(before)).toEqual([{ sessionId: SESSION }])
+      expect(store.getSnapshot().pending).toBe(owner)
+      expect(store.getSnapshot().pendingRead).toBe('failed')
+
+      fake.handle(approvalCurrent, () => question())
+      if (via === 'broadcast') {
+        fake.emit(confirmRequestEvent, { ...card(R2).card, sessionId: OTHER })
+        await settle()
+      } else {
+        await store.refreshPending()
+      }
+      expect(fake.calls(approvalCurrent).slice(before + 1)).toEqual([{ sessionId: SESSION }])
+      expect(store.getSnapshot().pendingRead).toBe('ready')
+      expect(store.getSnapshot().pending).toBe(owner)
+      expect(fake.calls(chatSend)).toEqual([])
+      expect(fake.calls(approvalRespond)).toEqual([
+        { kind: 'question', sessionId: SESSION, requestId: Q1, answers },
+      ])
+      const edited = { ...answers, 'Which colour?': ['red'] }
+      await store.answerQuestion(edited)
+      expect(fake.calls(approvalRespond)).toHaveLength(2)
+      expect(fake.calls(approvalRespond)[1]).toEqual({
+        kind: 'question',
+        sessionId: SESSION,
+        requestId: Q1,
+        answers: edited,
+      })
+      expect(store.getSnapshot().pending).toBe(owner)
+      detach()
+    },
+  )
+
+  it('复现：question-cards 验收 9、10 · a superseded recheck cannot unlock another submission', async () => {
+    const fake = fakeBridge()
+    fake.handle(approvalCurrent, () => question())
+    const store = new SessionStore(SESSION, fake.bridge, [askingRow()])
+    const detach = store.attach()
+    await store.open({ resume: false })
+    const answers = { 'Which colour?': ['blue'] }
+    const first = Promise.withResolvers<PendingQuestion>()
+    const latest = Promise.withResolvers<PendingQuestion>()
+    fake.handle(approvalRespond, failedRead)
+    fake.handle(approvalCurrent, () => first.promise)
+    const sending = store.answerQuestion(answers)
+    await settle()
+    fake.handle(approvalCurrent, () => latest.promise)
+    fake.emit(confirmRequestEvent, { ...card(R2).card, sessionId: OTHER })
+    await settle()
+    first.reject(new Error('earlier read failed'))
+    await sending
+    expect(store.getSnapshot().pendingRead).toBe('loading')
+    fake.handle(approvalCurrent, () => question())
+    await store.answerQuestion(answers)
+    expect(fake.calls(approvalRespond)).toHaveLength(1)
+
+    latest.resolve(question())
+    await settle()
+    expect(store.getSnapshot().pendingRead).toBe('ready')
+    expect(fake.calls(approvalRespond)).toHaveLength(1)
+    await store.answerQuestion(answers)
+    expect(fake.calls(approvalRespond)).toHaveLength(2)
+    detach()
+  })
+
+  it('question-cards 验收 9、10 · double submit, ended request and no invented summary', async () => {
+    const fake = fakeBridge()
+    fake.handle(approvalCurrent, () => question())
+    const store = new SessionStore(SESSION, fake.bridge, [askingRow()])
+    await store.open({ resume: false })
+    fake.handle(approvalRespond, failedRead)
+    fake.handle(approvalCurrent, failedRead)
+    const answers = { 'Which colour?': null }
+    await Promise.all([store.answerQuestion(answers), store.answerQuestion(answers)])
+    expect(store.getSnapshot().pendingRead).toBe('failed')
+    fake.handle(approvalCurrent, () => null)
+    const before = fake.calls(approvalCurrent).length
+    await store.refreshPending()
+    expect(fake.calls(approvalCurrent).slice(before)).toEqual([{ sessionId: SESSION }])
+    expect(store.getSnapshot().pending).toBeNull()
+    expect(store.getSnapshot().asked.size).toBe(0)
+    expect(fake.calls(approvalRespond)).toEqual([
+      { kind: 'question', sessionId: SESSION, requestId: Q1, answers },
+    ])
+    expect(fake.calls(chatSend)).toEqual([])
+  })
+
+  it('question-cards 验收 10 · settle a failed submission after another session opened the same questions', async () => {
+    const fake = fakeBridge()
+    const gate = Promise.withResolvers<void>()
+    fake.handle(approvalCurrent, ({ sessionId }) => ({ ...question(), sessionId }))
+    fake.handle(approvalRespond, async () => {
+      await gate.promise
+      return failedRead()
+    })
+    const first = new SessionStore(SESSION, fake.bridge, [askingRow()])
+    const detach = first.attach()
+    await first.open({ resume: false })
+    const answers = { 'Which colour?': ['blue'] }
+    const sent = first.answerQuestion(answers)
+    detach()
+    const second = new SessionStore(OTHER, fake.bridge, [{ ...askingRow(), sessionId: OTHER }])
+    const close = second.attach()
+    await second.open({ resume: false })
+    const before = second.getSnapshot()
+    expect(before.pending).toEqual({ ...question(), sessionId: OTHER })
+    fake.handle(approvalCurrent, failedRead)
+    gate.resolve()
+    await sent
+    expect(second.getSnapshot()).toBe(before)
+    expect(fake.calls(approvalRespond)).toEqual([
+      { kind: 'question', sessionId: SESSION, requestId: Q1, answers },
+    ])
+    expect(fake.calls(chatSend)).toEqual([])
+    close()
   })
 
   it('a stale answer reads the question again and records nothing', async () => {
@@ -2799,7 +2969,7 @@ describe('reply-parts session snapshot', () => {
     })
   })
 
-  it('reply-parts 验收 10: a failed current response removes the card as before, without reporting a successful empty read', async () => {
+  it('shell-chrome 验收 7、8 · reply-parts 验收 10: a failed current response removes the card as before, without reporting a successful empty read', async () => {
     const fake = fakeBridge()
     const store = new SessionStore(SESSION, fake.bridge, rows)
     const child = card(R1, { card: { ...card(R1).card, sessionId: OTHER } })
@@ -2815,11 +2985,17 @@ describe('reply-parts session snapshot', () => {
     await store.open({ resume: false })
     const shown = store.getSnapshot().pending
     expect(shown).toEqual(child)
+    const roots = () => {
+      const { pending, pendingRead } = store.getSnapshot()
+      return [...waitingRoots(SESSION, pendingRead, pending?.waitKind, [])]
+    }
+    expect(roots()).toEqual([SESSION])
     expect(store.getSnapshot().pendingCall).toEqual({ name: 'Write', input })
     vi.spyOn(fake.bridge, 'invoke').mockRejectedValueOnce(new Error('offline'))
     await store.refreshPending()
     expect(store.getSnapshot().pendingRead).toBe('failed')
     expect(store.getSnapshot().pending).toBe(shown)
+    expect(roots()).toEqual([])
     fake.handle(approvalCurrent, failedRead)
     await store.refreshPending()
     expect(store.getSnapshot()).toMatchObject({
@@ -3056,4 +3232,113 @@ describe('reply-parts session snapshot', () => {
     expect(thread(store).at(-1)).toBe('assistant: live')
     detach()
   })
+})
+
+it.each(['原待发', '同主机新待发'] as const)(
+  '复现：model-switch-confirm 验收 2 切回后才收到根消息待发回包，只标记原待发（%s）',
+  async (phase) => {
+    const fake = fakeBridge()
+    const off = listenForQueue(fake.bridge)
+    const sessionId = randomUUID()
+    const items = [{ queuedId: 'q1', text: 'root message' }]
+    const push = () =>
+      fake.emit(chatQueueEvent, { sessionId, items, held: { host: 'connector.test' } })
+    const response = Promise.withResolvers<void>()
+    fake.handle(chatSend, async () => {
+      push()
+      await response.promise
+      return { accepted: true as const, status: 'held' as const }
+    })
+    const store = new SessionStore(sessionId, fake.bridge, [])
+    const detach = store.attach()
+    const sending = store.send('root message')
+    expect(store.getSnapshot().held).toEqual({ host: 'connector.test' })
+    detach()
+    if (phase === '同主机新待发') {
+      fake.emit(chatQueueEvent, { sessionId, items })
+      push()
+    }
+    const restored = new SessionStore(sessionId, fake.bridge, [])
+    const detachAgain = restored.attach()
+    response.resolve()
+    await sending
+    expect(restored.getSnapshot().heldForSend).toBe(phase === '原待发')
+    expect(new SessionStore(sessionId, fake.bridge, []).getSnapshot().heldForSend).toBe(
+      phase === '原待发',
+    )
+    detachAgain()
+    off()
+  },
+)
+
+it.each([
+  ['发送', '连续待发'],
+  ['发送', '清除后重建'],
+  ['立即发送', '连续待发'],
+  ['立即发送', '清除后重建'],
+] as const)(
+  '复现：model-switch-confirm 验收 2 已有同主机待发时，根消息迟到回包不能覆盖新子任务确认（%s，%s）',
+  async (action, phase) => {
+    const fake = fakeBridge()
+    const off = listenForQueue(fake.bridge)
+    const sessionId = randomUUID()
+    const items = [{ queuedId: 'q1', text: 'root message' }]
+    const push = () =>
+      fake.emit(chatQueueEvent, { sessionId, items, held: { host: 'connector.test' } })
+    push()
+    const store = new SessionStore(sessionId, fake.bridge, [])
+    const detach = store.attach()
+    const response = Promise.withResolvers<void>()
+    fake.handle(chatSend, async () => {
+      push()
+      await response.promise
+      return { accepted: true as const, status: 'held' as const }
+    })
+    fake.handle(chatQueueAct, async () => {
+      push()
+      await response.promise
+      return { status: 'applied' as const, sendStatus: 'held' as const }
+    })
+    const sending =
+      action === '发送'
+        ? store.send('root message')
+        : store.queueAct({ action: 'send-now', queuedId: 'q1' })
+    detach()
+    if (phase === '清除后重建') fake.emit(chatQueueEvent, { sessionId, items })
+    push()
+    const restored = new SessionStore(sessionId, fake.bridge, [])
+    const detachAgain = restored.attach()
+    const before = restored.getSnapshot().heldSeq
+    response.resolve()
+    await sending
+    const same = phase === '连续待发'
+    expect(restored.getSnapshot()).toMatchObject({
+      held: { host: 'connector.test' },
+      heldForSend: same,
+      heldSeq: same ? before + 1 : before,
+    })
+    expect(new SessionStore(sessionId, fake.bridge, []).getSnapshot().heldForSend).toBe(same)
+    detachAgain()
+    off()
+  },
+)
+
+it('复现：model-switch-confirm 验收 2 根消息待发与下一次同主机审批待发区分', async () => {
+  const fake = fakeBridge()
+  const store = new SessionStore(SESSION, fake.bridge, [])
+  const detach = store.attach()
+  const items = [{ queuedId: 'q1', text: 'new text' }]
+  const held = { host: 'connector.test' }
+  const push = () => fake.emit(chatQueueEvent, { sessionId: SESSION, items, held })
+  fake.handle(chatSend, () => {
+    push()
+    return { accepted: true as const, status: 'held' as const }
+  })
+  await store.send('new text')
+  push()
+  expect(store.getSnapshot()).toMatchObject({ heldForSend: true })
+  fake.emit(chatQueueEvent, { sessionId: SESSION, items })
+  push()
+  expect(store.getSnapshot()).toMatchObject({ heldForSend: false })
+  detach()
 })

@@ -186,18 +186,19 @@ describe('stream-progress 验收 27: 先后，有卡时没有「正在连接」'
     expect(html.indexOf('approval-card')).toBeLessThan(html.indexOf('data-testid="banner"'))
   })
 
-  it('keeps the connecting line away while a card waits, as while a question does', () => {
+  it('question-cards 验收 2 · keeps the connecting line away while a card waits, as while a question does', () => {
     scene.servers = [connecting()]
     snapshot({ pending: waitingOn('a') })
     expect(count(draw(), 'connecting')).toBe(0)
     snapshot({})
     expect(count(draw(), 'connecting')).toBe(1)
     expect(composerSlot('approval', [connecting()])).toEqual({ kind: 'approval' })
-    expect(composerSlot('question', [connecting()])).toEqual({ kind: 'question' })
+    expect(composerSlot('question', [connecting()])).toBeNull()
     expect(composerSlot(null, [connecting()])).toEqual({ kind: 'connecting', name: 'Notes' })
   })
 
-  it('still asks a question there, with no card', () => {
+  it('question-cards 验收 1、2 · no question copy, approval or connecting line', () => {
+    scene.servers = [connecting()]
     snapshot({
       pending: { waitKind: 'question', callKey: 'q', requestId: 'r9' },
       model: {
@@ -217,7 +218,8 @@ describe('stream-progress 验收 27: 先后，有卡时没有「正在连接」'
       },
     })
     const html = draw()
-    expect(count(html, 'ask-widget')).toBe(1)
+    expect(count(html, 'ask-widget')).toBe(0)
+    expect(count(html, 'connecting')).toBe(0)
     expect(count(html, 'approval-card')).toBe(0)
   })
 })

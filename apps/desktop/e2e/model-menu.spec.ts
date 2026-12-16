@@ -7,6 +7,7 @@ import type { Config, IpcResult } from '@tenon-app/contracts'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { LaunchedApp } from './helpers/launch.js'
 import { COUNT_ROUTES, routeCalls } from './helpers/navigation.js'
+import { heldRouteArrived, holdRoute } from './helpers/sessions.js'
 import { named, tapeFacts } from './helpers/tape.js'
 import { expect, test } from './helpers/test.js'
 import {
@@ -259,6 +260,66 @@ test('asks before history on this computer goes to a public host, and can open a
   }
 })
 
+test('model-switch-confirm 验收 1、2: needs-confirm reopens the menu, rechecks a moved host and allows cancelling and choosing again', async () => {
+  ollama = await startFakeOpenAI({ chunks: ['local answer'] })
+  const userData = makeUserDataDir('model-reopen')
+  seedConfig(userData, {
+    locale: 'en',
+    provider: { id: 'ollama', modelId: LOCAL_MODEL },
+    providerConfig: { ollama: { baseURL: ollama.baseURL } },
+  })
+  const { app, page } = await launchTenon({
+    userData,
+    env: originMap({
+      'https://first.example.com': ollama.baseURL,
+      'https://second.example.com': ollama.baseURL,
+    }),
+  })
+  const move = async (host: string) => {
+    expect(
+      await page.evaluate(
+        (baseURL) =>
+          window.tenon.invoke('provider.configure', { id: 'ollama', values: { baseURL } }),
+        `https://${host}/v1/`,
+      ),
+    ).toEqual({ ok: true, data: { ok: true } })
+  }
+  try {
+    await send(page, 'keep this local')
+    await expect(page.getByTestId('assistant-text')).toHaveText('local answer')
+    const trigger = page.getByTestId('model-menu-trigger')
+    const menu = page.getByTestId('model-menu')
+    const row = page.getByTestId('model-row-ollama-qwen3:8b')
+    const confirm = page.getByTestId('model-confirm')
+    const release = await holdRoute(app, 'session.selectModel')
+    await trigger.click()
+    await row.click()
+    await expect.poll(() => heldRouteArrived(app)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    // The menu saw a local row. Only the main-process refusal can open it again.
+    await move('first.example.com')
+    await release()
+    await expect(confirm).toContainText('Earlier messages will be sent to first.example.com')
+    await move('second.example.com')
+    await page.getByTestId('model-confirm-switch').click()
+    await expect(confirm).toContainText('Earlier messages will be sent to second.example.com')
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    expect(named(tapeFacts(userData), 'session/model_choice_set')).toHaveLength(0)
+    await trigger.click()
+    await expect(row).toContainText('second.example.com')
+    await row.click()
+    await expect(confirm).toContainText('Earlier messages will be sent to second.example.com')
+    await page.getByTestId('model-confirm-switch').click()
+    await expect(menu).toBeHidden()
+    expect(named(tapeFacts(userData), 'session/model_choice_set')).toHaveLength(1)
+    expect(ollama.requests).toHaveLength(1)
+  } finally {
+    await app.close()
+  }
+})
+
 test('asks by where the history went, not by the model in effect, and a typed model’s row names its host as the others do (A9, A15, s19-spec-1)', async () => {
   ollama = await startFakeOpenAI({ chunks: ['local ', 'answer'], delayMs: 5 })
   const userData = makeUserDataDir('model-public')
@@ -349,7 +410,7 @@ test('claude-5-5-models 验收 15: a round held for a public host opens the menu
     // The default moves to a public host in the settings card — not through this session's menu.
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
-    await page.getByTestId('provider-select').selectOption('zhipu')
+    await page.getByTestId('provider-switch-zhipu').click()
     await page.getByTestId('model-select').selectOption('glm-5.3-flash')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('provider-settings')).toBeHidden()
@@ -381,7 +442,7 @@ async function heldRound(page: Page, server: FakeOpenAI): Promise<void> {
   await removeLocal(page)
   await page.getByTestId('account-row').click()
   await page.getByTestId('account-providers').click()
-  await page.getByTestId('provider-select').selectOption('zhipu')
+  await page.getByTestId('provider-switch-zhipu').click()
   await page.getByTestId('model-select').selectOption('glm-5.3-flash')
   await page.getByTestId('provider-save').click()
   await expect(page.getByTestId('provider-settings')).toBeHidden()
@@ -509,6 +570,104 @@ test('「立即发送」 on the held message is held again for the same host, an
     await bubble.getByTestId('queued-send-now').click()
     await expect(page.getByTestId('model-confirm')).toContainText(HELD_FOR_ZHIPU)
     await expect(bubble).toContainText('and this?')
+    expect(server.requests).toHaveLength(1)
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：model-switch-confirm 验收 2 迟到的改档预判覆盖已打开的待发确认', async () => {
+  const { app, page, server } = await launchHeld('model-stale-effort')
+  try {
+    await heldRound(page, server)
+    await page.getByTestId('model-menu-trigger').click()
+    await page.getByTestId('model-effort').hover()
+    await expect(page.getByTestId('model-effort-high')).toBeVisible()
+    const release = await holdRoute(app, 'session.facts')
+    await page.getByTestId('model-effort-high').click()
+    await expect.poll(() => heldRouteArrived(app)).toBe(true)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('model-menu')).toBeHidden()
+    await page.getByTestId('queued-send-now').click()
+    await expect(page.getByTestId('model-confirm')).toContainText(HELD_FOR_ZHIPU)
+    await release()
+    // Wait for the earlier facts reply and the renderer's next paint before accepting the hold.
+    await page.evaluate(async () => {
+      const latest = (await window.tenon.invoke('session.latest', { limit: 1 })) as {
+        data: { sessionId: string }
+      }
+      await window.tenon.invoke('session.facts', { sessionId: latest.data.sessionId })
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    })
+    await page.getByTestId('model-confirm-switch').click()
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('zhipu')
+    await expect(page.getByTestId('model-menu-current')).toHaveText('GLM-5.3 Flash · Max')
+    expect(zhipu?.requests).toHaveLength(1)
+    expect(server.requests).toHaveLength(1)
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：model-switch-confirm 验收 2 待发刷新中发起的选择迟到返回 needs-confirm，覆盖已显示的待发确认', async () => {
+  const { app, page, server } = await launchHeld('model-late-confirm')
+  try {
+    await heldRound(page, server)
+    // The hold has advanced heldSeq, but its refreshed choice has not reached the menu yet.
+    const releaseModel = await holdRoute(app, 'session.modelChoice')
+    await page.getByTestId('queued-send-now').click()
+    await expect.poll(() => heldRouteArrived(app)).toBe(true)
+    await page.getByTestId('model-menu-trigger').click()
+    const row = page.getByTestId('model-row-ollama-qwen3:8b')
+    await expect(row).toContainText('This computer')
+    // Only the transport is mapped to a fake. Main now sees a public host on the stale local row.
+    expect(
+      await page.evaluate(
+        (origin) =>
+          window.tenon.invoke('provider.configure', {
+            id: 'ollama',
+            values: { baseURL: origin + '/v1/' },
+          }),
+        ANTHROPIC_ORIGIN,
+      ),
+    ).toEqual({ ok: true, data: { ok: true } })
+    const reply = await app.evaluateHandle(({ ipcMain }) => {
+      const table = (ipcMain as unknown as Record<string, unknown>)['_invokeHandlers'] as Map<
+        string,
+        (...args: unknown[]) => unknown
+      >
+      const channel = 'session.selectModel'
+      const original = table.get(channel)
+      if (original === undefined) throw new Error('no selection handler')
+      const gate = Promise.withResolvers<void>()
+      const response = Promise.withResolvers<unknown>()
+      table.set(channel, async (...args) => {
+        table.set(channel, original)
+        const result = await original(...args)
+        response.resolve(result)
+        await gate.promise
+        return result
+      })
+      return { release: gate.resolve, response: response.promise }
+    })
+    await row.click()
+    expect(await reply.evaluate((pending) => pending.response)).toMatchObject({
+      data: { code: 'needs-confirm', host: 'api.anthropic.com' },
+    })
+    await releaseModel()
+    const confirm = page.getByTestId('model-confirm')
+    await expect(confirm).toContainText(HELD_FOR_ZHIPU)
+    await reply.evaluate((pending) => pending.release())
+    await page.evaluate(async () => {
+      await window.tenon.invoke('session.latest', { limit: 1 })
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    })
+    await expect(confirm).toContainText(HELD_FOR_ZHIPU)
+    await page.getByTestId('model-confirm-switch').click()
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('zhipu')
+    expect(zhipu?.requests).toHaveLength(1)
+    expect(anthropic?.requests).toHaveLength(0)
     expect(server.requests).toHaveLength(1)
   } finally {
     await app.close()
@@ -830,7 +989,7 @@ test('writes the default model only when the card’s model field changed (旧 1
     ).toEqual({ ok: true, data: { ok: true } })
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
-    await page.getByTestId('provider-select').selectOption('zhipu')
+    await page.getByTestId('provider-switch-zhipu').click()
     await page.getByTestId('provider-config-apiKey').fill('e2e-zhipu-key')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('provider-settings')).toBeHidden()
@@ -845,7 +1004,7 @@ test('writes the default model only when the card’s model field changed (旧 1
     // Changing the field writes both profiles' defaults and `provider`.
     await page.getByTestId('account-row').click()
     await page.getByTestId('account-providers').click()
-    await page.getByTestId('provider-select').selectOption('zhipu')
+    await page.getByTestId('provider-switch-zhipu').click()
     await page.getByTestId('model-select').selectOption('glm-5.3-flash')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('provider-settings')).toBeHidden()

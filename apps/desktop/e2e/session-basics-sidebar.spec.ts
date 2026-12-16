@@ -60,7 +60,7 @@ test('session-basics 验收 6: a first page that cannot be read says so and 「�
   }
 })
 
-test('session-basics 验收 7: sidebar rows truncate, mark the current and unread rows, reveal the menu button and collapse', async () => {
+test('shell-chrome 验收 4、6 · session-basics 验收 7: sidebar rows truncate, mark the current and unread rows, reveal the menu button and collapse', async () => {
   fake = await startFakeAnthropic({ replies: [textReply('记下了。')] })
   const userData = freshProfile('sidebar-rows')
   let launched = await launchSessions(userData, { baseURL: fake.baseURL })
@@ -107,7 +107,16 @@ test('session-basics 验收 7: sidebar rows truncate, mark the current and unrea
     const heights = await Promise.all(
       [long, rowOf(page, 'CUR')].map(async (row) => (await row.boundingBox())?.height ?? 0),
     )
-    expect(heights[0]).toBeGreaterThan(0)
+    expect(heights[0]).toBe(32)
+    const recent = groupOf(page, 'recent')
+    const toggleParts = recent.getByTestId('sidebar-group-toggle')
+    await expect(toggleParts.locator('span + svg')).toHaveCount(1)
+    const rows = recent.getByTestId('session-row')
+    const tops = await rows.evaluateAll((items) =>
+      items.map((item) => item.getBoundingClientRect().top),
+    )
+    expect(tops[1]! - tops[0]!).toBe(34)
+    await expect(long).toHaveCSS('border-radius', '8px')
     expect(heights[0]).toBe(heights[1])
     await expect.poll(() => fullNameOnHover(page, long)).toBe(FIXTURE.LONG.title)
 

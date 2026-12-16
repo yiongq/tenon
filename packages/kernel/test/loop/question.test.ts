@@ -131,6 +131,34 @@ async function spilledAnswer(h: Harness) {
 }
 
 describe('question answers', () => {
+  it('model-switch-confirm 验收 2 续跑复核期间停止不等装配，不写回答或发送（02 验收 34）', async () => {
+    const h = harness()
+    await pause(h)
+    h.loop.connector.confirmationHost = () => null
+    const gate = h.loop.connector.holdAssemble()
+    const sending = h.service.send({ sessionId: SESSION, text: 'my answer', origin: null })
+    await gate.reached
+    try {
+      const next = h.service.selectModel({
+        sessionId: SESSION,
+        choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+        origin: null,
+      })
+      expect(await h.service.stop({ rootSessionId: SESSION })).toEqual({ stopped: true })
+      expect(await sending).toEqual({ status: 'not-sent', code: 'stopped' })
+      expect(await next).toEqual({ profile: 'chat' })
+      expect(h.loop.liveLease(SESSION)).toBeNull()
+      expect(h.provider.requests).toHaveLength(1)
+      const facts = await entries(h.store)
+      expect(facts.filter((e) => e.name === 'session/model_selected')).toHaveLength(1)
+      expect(facts.find((e) => e.name === 'execution/tool_outcome')?.payload['source']).toBe(
+        'unanswered',
+      )
+    } finally {
+      gate.release()
+    }
+  })
+
   it('joins arrays without splitting labels, skips only null/missing, rejects unknown keys', () => {
     const reply = answeredReply(['Pick?', 'Why?', 'Empty?'], {
       'Pick?': ['x, y', 'z'],
@@ -440,6 +468,67 @@ function long(seed: string): string {
 }
 
 describe('a long answer', () => {
+  it.each(['打字', '队列立即发送', '卡片'])(
+    '复现：model-switch-confirm 验收 2 长回答被拦后只在确认通过时落盘一次（%s）',
+    async (source) => {
+      const h = harness()
+      h.loop.connector.use({
+        provider: h.provider,
+        model: MODEL,
+        endpointOrigin: 'http://localhost:11434',
+      })
+      const pending = await pause(h)
+      const text = long('answer')
+      const writes: string[] = []
+      const write = h.host.fs.writeFile.bind(h.host.fs)
+      h.host.fs.writeFile = async (path, bytes) => {
+        if (path.includes('/tool-output/')) writes.push(path)
+        await write(path, bytes)
+      }
+      h.loop.connector.use({ provider: h.provider, model: MODEL })
+      h.loop.connector.confirmationHost = () => ['connector.test', 1]
+      const respond = () =>
+        h.service.answer({
+          kind: 'question',
+          sessionId: SESSION,
+          requestId: pending.requestId,
+          answers: { 'Pick?': [text] },
+          origin: null,
+        })
+      const card = source === '卡片'
+      const send = async () => {
+        if (card) return respond()
+        const input =
+          source === '打字'
+            ? { text }
+            : { queuedId: (await h.loop.queue.enqueue(SESSION, text, { urgent: false })).queuedId }
+        return h.service.send({ sessionId: SESSION, origin: null, ...input })
+      }
+      expect(await send()).toMatchObject({ status: card ? 'refused' : 'held' })
+      expect(h.loop.queued(SESSION).map((item) => item.text)).toEqual(card ? [] : [text])
+      expect((await entries(h.store)).filter((e) => e.name === 'tool/result')).toHaveLength(0)
+      expect(writes).toHaveLength(0)
+      h.provider.script(done())
+      await h.service.selectModel({
+        sessionId: SESSION,
+        origin: null,
+        choice: { providerId: MODEL.providerId, modelId: MODEL.id, effort: null },
+        confirmedHost: 'connector.test',
+        confirmedGeneration: 1,
+      })
+      const reply = card ? await respond() : null
+      expect(reply).toEqual(card ? { status: 'applied' } : null)
+      expect((await h.loop.runEnded()).reason.code).toBe('completed')
+      const { facts, result, file } = await spilledAnswer(h)
+      expect(file).toContain(text)
+      expect(writes).toHaveLength(1)
+      expect(result.payload).toMatchObject({ isError: false, question: { preview: 'spilled' } })
+      expect(facts.filter((e) => e.name === 'tool/result')).toHaveLength(1)
+      expect(h.loop.queued(SESSION)).toEqual([])
+      expect(h.provider.starts).toBe(2)
+    },
+  )
+
   it('spills a 40 000-character typed reply: the record keeps its start, no payload the whole', async () => {
     const h = harness()
     await pause(h)

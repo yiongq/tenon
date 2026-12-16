@@ -16,14 +16,13 @@ import type { ListRow } from '@/lib/session-list'
 import { shortcutAction, shortcutKeys } from '@/lib/session-menu'
 import type { MenuAction } from '@/lib/session-menu'
 import { cn } from '@/lib/utils'
+import { SessionCheck } from './SessionCheck'
 import { useSessionMenu } from './session-menu'
 
 export interface SessionsPageRowProps {
   readonly row: ListRow
   /** The coarse clock the time is counted from. */
   readonly now: number
-  /** The session the message area shows. */
-  readonly current: boolean
   /** Select mode is on: a press ticks the row instead of opening it, and the single keys do nothing. */
   readonly selecting: boolean
   readonly picked: boolean
@@ -56,7 +55,7 @@ function mine(event: MouseEvent | KeyboardEvent): boolean {
 export const SessionsPageRow = memo(function SessionsPageRow(
   props: SessionsPageRowProps,
 ): JSX.Element {
-  const { row, now, current, selecting, picked, onPress, onAct } = props
+  const { row, now, selecting, picked, onPress, onAct } = props
   const { t, i18n } = useTranslation()
   const name = rowTitle(row, i18n.language, t('session.untitled'))
   const titleId = useId()
@@ -76,7 +75,7 @@ export const SessionsPageRow = memo(function SessionsPageRow(
 
   const onClick = (event: MouseEvent): void => {
     if (!mine(event)) return
-    if ((event.target as Element).closest('[data-row-actions]') !== null) return
+    if ((event.target as Element).closest('button') !== null) return
     onPress(row.sessionId, openedBy(event.detail))
   }
 
@@ -117,26 +116,20 @@ export const SessionsPageRow = memo(function SessionsPageRow(
       aria-labelledby={titleId}
       aria-describedby={row.unread ? unreadId : undefined}
       aria-keyshortcuts={selecting ? undefined : shortcutKeys('page', row)}
-      aria-current={current && !selecting ? 'page' : undefined}
       onClick={onClick}
       onKeyDown={onKeyDown}
       className={cn(
-        'group/row ctl-h-lg flex cursor-default items-center gap-3 border-b border-border-subtle px-3 font-sans text-ui text-text-primary outline-none select-none hover:bg-shell-row-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-        picked && 'bg-shell-row-selected',
+        'group/row group/check relative -mx-2.5 flex h-[52px] shrink-0 cursor-default items-center gap-3 rounded-[var(--t-radius-control,8px)] px-2.5 font-sans text-ui text-text-primary transition-colors outline-none select-none active:bg-alpha-3 focus-visible:inset-ring-2 focus-visible:inset-ring-border-focus',
+        'forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
+        picked ? 'bg-alpha-1' : 'hover:bg-alpha-2',
       )}
     >
-      {selecting ? (
-        // Looks at the row's state; the row is what is pressed and what the keyboard reaches.
-        <input
-          type="checkbox"
-          data-testid="sessions-row-check"
-          aria-hidden
-          tabIndex={-1}
-          checked={picked}
-          readOnly
-          className="pointer-events-none size-4 shrink-0 accent-primary"
-        />
-      ) : null}
+      <span
+        aria-hidden
+        data-testid="sessions-row-divider"
+        className="pointer-events-none absolute inset-x-2.5 bottom-0 h-px bg-border-subtle"
+      />
+      {selecting && <SessionCheck state={picked ? 'all' : 'none'} testId="sessions-row-check" />}
       <span
         id={titleId}
         data-testid="sessions-row-title"
@@ -154,12 +147,12 @@ export const SessionsPageRow = memo(function SessionsPageRow(
           <span className="sr-only">{t('session.unread')}</span>
         </span>
       ) : null}
-      <span data-row-actions className="grid min-w-14 shrink-0 place-items-center">
+      <span className="grid min-w-14 shrink-0 place-items-center">
         <time
           data-testid="sessions-row-time"
           dateTime={new Date(row.activeAt).toISOString()}
           className={cn(
-            'pointer-events-none col-start-1 row-start-1 justify-self-end text-ui-sm text-text-muted group-hover/row:invisible group-has-[:focus-visible]/row:invisible group-focus-visible/row:invisible',
+            'pointer-events-none col-start-1 row-start-1 justify-self-end text-micro text-text-muted group-hover/row:invisible group-has-[:focus-visible]/row:invisible group-focus-visible/row:invisible',
             menu.root.open && 'invisible',
           )}
         >

@@ -157,6 +157,10 @@ import type { ToolPart, RunEnd } from '../src/renderer/src/runtime/thread-model.
 const context = vi.hoisted(() => ({
   end: null as RunEnd | null,
   parts: [] as ToolPart[],
+  running: false,
+  queued: false,
+  held: false,
+  later: false,
 }))
 vi.mock('@assistant-ui/react', () => ({
   useAuiState: () => ({ turnId: 'end', end: context.end }),
@@ -168,11 +172,12 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
       turns: [
         { id: 'user', role: 'user', parts: [] },
         { id: 'end', role: 'assistant', parts: context.parts },
+        ...(context.later ? [{ id: 'later', role: 'user', parts: [] }] : []),
       ],
     },
-    running: false,
-    queue: [],
-    held: null,
+    running: context.running,
+    queue: context.queued ? [{}] : [],
+    held: context.held ? {} : null,
   }),
 }))
 vi.mock('../src/renderer/src/runtime/conversation', () => ({
@@ -188,12 +193,17 @@ beforeAll(async () => {
   ;[zh, en] = await Promise.all([createI18n('zh-CN', () => {}), createI18n('en', () => {})])
 })
 
-function renderEnd(reason: RunEndReasonContract | null, parts: ToolPart[] = [], i18n = zh): string {
+function renderEnd(
+  reason: RunEndReasonContract | null,
+  parts: ToolPart[] = [],
+  i18n = zh,
+  options: { retryOf?: string; code?: RunEnd['errorCode'] } = {},
+): string {
   context.end = {
     runId: 'run',
-    retryOf: null,
+    retryOf: options.retryOf ?? null,
     endReason: reason,
-    errorCode: reason === null ? 'auth' : null,
+    errorCode: reason === null ? (options.code ?? 'auth') : null,
   }
   context.parts = parts
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(RunEndCard)))
@@ -356,4 +366,71 @@ it('06 验收 26: the run-end card says a round’s cumulative blocks apart from
   expect(what(renderEnd({ code: 'blocked-repeatedly', count: 3 }, [], zh))).toBe(
     zh.t('runEnd.blocked-repeatedly', { count: 3 }),
   )
+})
+
+it('dialogs-turn-end 验收 12: both locales group the output limit and leave the request and step limit alone', () => {
+  for (const locale of [zh, en]) {
+    for (const [maxTokens, display] of [
+      [8192, '8,192'],
+      [64000, '64,000'],
+    ] as const) {
+      const reason = { code: 'output-truncated', maxTokens } as const
+      const html = renderEnd(reason, [], locale)
+      expect(textOf(html)).toContain(display)
+      expect(html).toContain('data-action="continue"')
+      expect(reason.maxTokens).toBe(maxTokens)
+    }
+    expect(slotsOf(SAMPLE['step-limit'], locale.language, locale.t, [])).toEqual({ limit: 100 })
+  }
+})
+
+it.each(['running', 'queued', 'held', 'later'] as const)(
+  'dialogs-turn-end 验收 11、14: %s removes retry without substituting diagnostics',
+  (state) => {
+    const error = { ...SAMPLE['provider-error'], errorCode: 'network' as const }
+    const retry = () => renderEnd(error, [], en, { retryOf: 'user' })
+    const unsent = () => renderEnd(null, [], en, { code: 'unknown' })
+    expect(retry()).toContain('data-action="retry"')
+    expect(unsent()).toContain('message-retry')
+    context[state] = true
+    try {
+      const card = retry()
+      expect(card).not.toContain('<button')
+      expect(textOf(card)).toContain('Tried 3 times.')
+      expect(textOf(card)).toContain('No actions were taken.')
+      expect(unsent()).not.toContain('<button')
+      expect(textOf(unsent())).toBe('Something went wrong.')
+      expect(textOf(renderEnd(null, [], zh, { code: 'unknown' }))).toBe('出了点问题。')
+    } finally {
+      context[state] = false
+    }
+  },
+)
+
+it('dialogs-turn-end 验收 10、13: escaped objects and all outcome groups survive expiry of continue', () => {
+  const parts: ToolPart[] = [
+    read('/tmp/<b>link</b>.txt', 1),
+    read('/tmp/<img src=x>\u202e.txt', 2),
+    ...['c', 'd', 'e', 'f', 'g'].map((name, i) => read('/tmp/' + name, i + 3)),
+    {
+      ...read('blocked', 8),
+      outcome: { state: 'not-run', effect: 'blocked', source: 'policy', output: '' },
+    },
+    {
+      ...read('unknown', 9),
+      outcome: { state: 'uncertain', effect: 'read', source: null, output: '' },
+    },
+  ]
+  context.later = true
+  try {
+    const html = renderEnd(SAMPLE['step-limit'], parts, en)
+    expect(html).not.toMatch(/<(?:a|img|button|b)\b/)
+    expect(html).toContain('&lt;img src=x&gt;\\u{202E}.txt')
+    expect(html).toContain('failure-effects-more')
+    expect(html).toContain('<summary')
+    expect(textOf(html)).toContain('1 call did not happen.')
+    expect(textOf(html)).toContain('1 call may have run.')
+  } finally {
+    context.later = false
+  }
 })

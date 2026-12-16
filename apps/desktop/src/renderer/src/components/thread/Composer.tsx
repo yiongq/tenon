@@ -158,12 +158,12 @@ export function Composer(): JSX.Element {
         />
         <div
           data-testid="composer-tools"
-          className="flex min-h-12 items-center justify-between gap-2 px-2 pt-1 pb-2"
+          className="flex min-h-12 items-center justify-between gap-2 px-2 pt-1 pb-2 @max-[576px]:gap-1 @max-[576px]:px-0.5"
         >
           <div
             data-testid="composer-lead"
-            // Wraps rather than overflows: a narrow window puts the task's mode menu on a second line.
-            className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1"
+            // Save horizontal space at the shell's minimum width before wrapping long folder names.
+            className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 @max-[576px]:gap-x-1"
           >
             <ComposerLead />
           </div>

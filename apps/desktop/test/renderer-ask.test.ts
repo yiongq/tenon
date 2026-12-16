@@ -9,6 +9,7 @@ import {
   EMPTY_DRAFT,
   answerOf,
   answersOf,
+  canAsk,
   questionsOf,
   summaryOf,
   withOther,
@@ -38,6 +39,19 @@ const SIZES: AskQuestion = {
 }
 
 describe('the questions of a call (its stored tool-request block)', () => {
+  it('question-cards 验收 1 · no partial, duplicated or missing question can be submitted', () => {
+    for (const questions of [
+      [],
+      [COLOUR, COLOUR],
+      [COLOUR, {}],
+      [{ ...COLOUR, options: [] }],
+      [{ ...COLOUR, options: [COLOUR.options[0], COLOUR.options[0]] }],
+    ]) {
+      expect(canAsk({ questions }, questionsOf({ questions }))).toBe(false)
+    }
+    expect(canAsk({ questions: [COLOUR] }, [COLOUR])).toBe(true)
+  })
+
   it('reads each question as the schema gives it, and leaves out what does not have its shape', () => {
     expect(
       questionsOf({
@@ -62,7 +76,7 @@ describe('the questions of a call (its stored tool-request block)', () => {
 })
 
 describe('what the widget answers (approval.respond question)', () => {
-  it('a single choice is one label; words in 「其他」 take its place, and a pick takes theirs', () => {
+  it('question-cards 验收 4、6 · a single choice is one label; words in 「其他」 take its place, and a pick takes theirs', () => {
     let draft = withPick(COLOUR, EMPTY_DRAFT, 'blue')
     expect(answerOf(COLOUR, draft)).toEqual(['blue'])
     draft = withPick(COLOUR, draft, 'red, dark')
@@ -74,11 +88,10 @@ describe('what the widget answers (approval.respond question)', () => {
     draft = withPick(COLOUR, draft, 'blue')
     expect(draft.other).toBe('')
     expect(answerOf(COLOUR, draft)).toEqual(['blue'])
-    // Picking the chosen option again takes it back: nothing chosen is no answer.
-    expect(answerOf(COLOUR, withPick(COLOUR, draft, 'blue'))).toBeNull()
+    expect(answerOf(COLOUR, withPick(COLOUR, draft, 'blue'))).toEqual(['blue'])
   })
 
-  it('multiSelect toggles, in the options’ order, with the words in 「其他」 last', () => {
+  it('question-cards 验收 5、6 · multiSelect toggles, in the options’ order, with the words in 「其他」 last', () => {
     let draft = withPick(SIZES, EMPTY_DRAFT, 'z')
     draft = withPick(SIZES, draft, 'x')
     expect(answerOf(SIZES, draft)).toEqual(['x', 'z'])
@@ -91,21 +104,23 @@ describe('what the widget answers (approval.respond question)', () => {
     expect(answerOf(SIZES, withOther(SIZES, EMPTY_DRAFT, '   '))).toBeNull()
   })
 
-  it('names every question by its own text: an array, or null when skipped or left unanswered', () => {
+  it('question-cards 验收 7、8、9 · only explicit skips yield null entries', () => {
     const picked = withPick(SIZES, withPick(SIZES, EMPTY_DRAFT, 'x'), 'y')
     expect(answersOf([COLOUR, SIZES], [{ ...EMPTY_DRAFT, skipped: true }, picked])).toEqual({
       'Which colour?': null,
       'Which sizes?': ['x', 'y'],
     })
-    // A question never reached (fewer drafts than questions) is null too, never missing.
-    expect(answersOf([COLOUR, SIZES], [withPick(COLOUR, EMPTY_DRAFT, 'blue')])).toEqual({
-      'Which colour?': ['blue'],
-      'Which sizes?': null,
+    expect(answersOf([COLOUR, SIZES], [withPick(COLOUR, EMPTY_DRAFT, 'blue')])).toBeNull()
+    const cleared = withPick(SIZES, withPick(SIZES, picked, 'x'), 'y')
+    expect(answersOf([SIZES], [cleared])).toBeNull()
+    expect(answersOf([SIZES], [withOther(SIZES, cleared, '  ')])).toBeNull()
+    expect(answersOf([SIZES], [withOther(SIZES, cleared, '  other  ')])).toEqual({
+      'Which sizes?': ['  other  '],
     })
     // A skip that follows a pick wins; a pick after a skip answers again.
     const skipped = { ...withPick(COLOUR, EMPTY_DRAFT, 'blue'), skipped: true }
     expect(answerOf(COLOUR, skipped)).toBeNull()
-    expect(answerOf(COLOUR, withPick(COLOUR, skipped, 'blue'))).toBeNull()
+    expect(answerOf(COLOUR, withPick(COLOUR, skipped, 'blue'))).toEqual(['blue'])
     expect(answerOf(COLOUR, withPick(COLOUR, { ...EMPTY_DRAFT, skipped: true }, 'blue'))).toEqual([
       'blue',
     ])
@@ -113,7 +128,7 @@ describe('what the widget answers (approval.respond question)', () => {
 })
 
 describe('the summary card (open question 18)', () => {
-  it('shows each answer’s items apart, so a label holding 「, 」 stays one item, and null as 无偏好', () => {
+  it('question-cards 验收 12 · shows each answer’s items apart, so a label holding 「, 」 stays one item, and null as skipped', () => {
     const summary = summaryOf(
       [COLOUR, SIZES],
       {
@@ -149,7 +164,7 @@ describe('the summary card (open question 18)', () => {
     ).toEqual({ kind: 'answered', items: [] })
   })
 
-  it('a typed reply shows as typed, once, and no question claims it', () => {
+  it('question-cards 验收 11 · a typed reply shows as typed, once, and no question claims it', () => {
     expect(
       summaryOf(
         [COLOUR, SIZES],
@@ -166,7 +181,7 @@ describe('the summary card (open question 18)', () => {
     })
   })
 
-  it('says where a long answer’s full text is when the record kept only its start (H9)', () => {
+  it('question-cards 验收 12 · says where a long answer’s full text is when the record kept only its start (H9)', () => {
     for (const preview of ['spilled', 'unsaved'] as const) {
       expect(
         summaryOf(
@@ -186,7 +201,7 @@ describe('the summary card (open question 18)', () => {
     expect(summaryOf([COLOUR], { source: 'unanswered' }, null)?.preview).toBeNull()
   })
 
-  it('a stop shows 未作答 on every question, whatever this window recorded', () => {
+  it('question-cards 验收 11 · a stop shows 未作答 on every question, whatever this window recorded', () => {
     const summary = summaryOf(
       [COLOUR, SIZES],
       { source: 'unanswered' },

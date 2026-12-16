@@ -80,9 +80,10 @@
   /* ================= 亮色 ================= */
 
   /* ---- shell ---- */
-  --t-shell-bg: #e2e3e2;
-  --t-shell-row-hover: #d0d2d0;
-  --t-shell-row-selected: #c7c9c8;
+  --t-shadow-md: 0 4px 12px -2px var(--t-alpha-2);
+  --t-shell-bg: #ebecea;
+  --t-shell-row-hover: var(--t-alpha-2);
+  --t-shell-row-selected: var(--t-alpha-3);
 
   /* ---- surface ---- */
   --t-surface-0: #f4f5f3;
@@ -91,6 +92,7 @@
   --t-surface-3: #d9dbd9;
   --t-surface-panel: #f6f7f5;
   --t-surface-overlay: #fcfcfb;
+  --t-surface-modal: #fcfcfb;
   --t-surface-inverse: #15191a;
 
   /* ---- text ---- */
@@ -108,6 +110,8 @@
   /* ---- border ---- */
   --t-border-subtle: #d9dbd9;
   --t-border-default: #c7c9c8;
+  --t-border-control: #808382;
+  --t-border-control-hover: #5c5f5f;
   --t-border-strong: #808382;
   --t-border-focus: #1e5e4a;
 
@@ -126,6 +130,7 @@
   --t-alpha-1: rgb(21 25 26 / 0.04);
   --t-alpha-2: rgb(21 25 26 / 0.08);
   --t-alpha-3: rgb(21 25 26 / 0.16);
+  --t-alpha-4: rgb(21 25 26 / 0.24);
   --t-scrim: rgb(21 25 26 / 0.48);
 
   /* ---- role（别名层） ---- */
@@ -138,9 +143,10 @@
 /* ================= 暗色：跟随系统 ================= */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --t-shell-bg: #0d0f10;
-    --t-shell-row-hover: #15191a;
-    --t-shell-row-selected: #272b2b;
+    --t-shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.44);
+    --t-shell-bg: #1e2223;
+    --t-shell-row-hover: var(--t-alpha-2);
+    --t-shell-row-selected: var(--t-alpha-3);
 
     --t-surface-0: #15191a;
     --t-surface-1: #272b2b;
@@ -148,6 +154,7 @@
     --t-surface-3: #303334;
     --t-surface-panel: #111415;
     --t-surface-overlay: #393c3d;
+    --t-surface-modal: #1e2223;
     --t-surface-inverse: #f4f5f3;
 
     --t-text-primary: #f4f5f3;
@@ -155,7 +162,7 @@
     --t-text-muted: #adafae;
     --t-text-disabled: #656868;
     --t-text-accent: #92b0a5;
-    --t-text-danger: #d37377;
+    --t-text-danger: #e09da0;
     --t-text-success: #5ccc90;
     --t-text-warning: #cca65c;
     --t-text-on-accent: #15191a;
@@ -163,6 +170,8 @@
 
     --t-border-subtle: #303334;
     --t-border-default: #898b8b;
+    --t-border-control: #898b8b;
+    --t-border-control-hover: #adafae;
     --t-border-strong: #adafae;
     --t-border-focus: #7ca094;
 
@@ -179,6 +188,7 @@
     --t-alpha-1: rgb(244 245 243 / 0.06);
     --t-alpha-2: rgb(244 245 243 / 0.1);
     --t-alpha-3: rgb(244 245 243 / 0.18);
+    --t-alpha-4: rgb(244 245 243 / 0.26);
     --t-scrim: rgb(0 0 0 / 0.6);
 
     --t-role-user-bubble: var(--t-surface-2);
@@ -190,9 +200,10 @@
 
 /* ================= 暗色：显式切换 ================= */
 [data-theme='dark'] {
-  --t-shell-bg: #0d0f10;
-  --t-shell-row-hover: #15191a;
-  --t-shell-row-selected: #272b2b;
+  --t-shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.44);
+  --t-shell-bg: #1e2223;
+  --t-shell-row-hover: var(--t-alpha-2);
+  --t-shell-row-selected: var(--t-alpha-3);
 
   --t-surface-0: #15191a;
   --t-surface-1: #272b2b;
@@ -200,6 +211,7 @@
   --t-surface-3: #303334;
   --t-surface-panel: #111415;
   --t-surface-overlay: #393c3d;
+  --t-surface-modal: #1e2223;
   --t-surface-inverse: #f4f5f3;
 
   --t-text-primary: #f4f5f3;
@@ -207,7 +219,7 @@
   --t-text-muted: #adafae;
   --t-text-disabled: #656868;
   --t-text-accent: #92b0a5;
-  --t-text-danger: #d37377;
+  --t-text-danger: #e09da0;
   --t-text-success: #5ccc90;
   --t-text-warning: #cca65c;
   --t-text-on-accent: #15191a;
@@ -215,6 +227,8 @@
 
   --t-border-subtle: #303334;
   --t-border-default: #898b8b;
+  --t-border-control: #898b8b;
+  --t-border-control-hover: #adafae;
   --t-border-strong: #adafae;
   --t-border-focus: #7ca094;
 
@@ -231,12 +245,19 @@
   --t-alpha-1: rgb(244 245 243 / 0.06);
   --t-alpha-2: rgb(244 245 243 / 0.1);
   --t-alpha-3: rgb(244 245 243 / 0.18);
+  --t-alpha-4: rgb(244 245 243 / 0.26);
   --t-scrim: rgb(0 0 0 / 0.6);
 
   --t-role-user-bubble: var(--t-surface-2);
   --t-role-code-bg: var(--t-surface-3);
   --t-role-tooltip-bg: var(--t-surface-inverse);
   --t-role-tooltip-fg: #15191a;
+}
+
+/* Menu/preview.html: mix against transparency so the menu surface shows through. */
+.session-menu {
+  --t-menu-danger-hover: color-mix(in srgb, var(--t-fill-danger) 18%, transparent);
+  --t-menu-danger-pressed: color-mix(in srgb, var(--t-fill-danger) 28%, transparent);
 }
 
 /* reply-parts D1：只在助手正文替换共享字号。界面语言决定行高，和段落内容无关。 */
