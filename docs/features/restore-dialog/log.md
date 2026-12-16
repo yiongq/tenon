@@ -60,3 +60,95 @@
 
 - 更正（协调者，2026-12-16）：上面「审过 5b709d0e」那节原标题写成「评审 · 2026-12-16 · 可测性试译」、结论写成「先澄清再开工」，是协调者任务说明给错了格式，检查器认不出；只改了标题和结论一行的写法，内容和处置不变。
 - 测试改动：apps/desktop/test/renderer-history-refresh.test.ts · 05 验收 18 两条 · 还原框改用底层弹框的 Popup 和 DialogPortal、DialogOverlay，测试替身补上这几个导出（与 renderer-restore-components.test.ts 的替身一致），断言不变。CI 在 400e2432 上发现，协调者补。
+
+## 评审 · 2026-12-16 · 审过 b72c8670
+
+结论：不通过    评审：#170 实施第 1 轮，heavy。对照规格（GPT-6）、安全、突变（后两者为独立 Codex 子会话，型号未核实），GPT-6 新上下文汇总。缺少桌面验收用例全绿证据，不开自动合并。
+突变：手工提出 8 项，隔离运行 6 项，首跑断言均失败，存活 0 项，登记 6 项供 CI 重放。桌面 2 项未跑。StrykerJS 另出报告。
+
+机器评审包覆盖 `5b709d0e..b72c8670`，本份实施范围为 `d945cfcf..b72c8670`。已核对两段 Git 差异及试译标题校正。原始单测输出未标提交号，突变视角在合并范围的隔离副本上确认基线 11 文件 226 项通过。三视角原文另记。下文代码路径相对 `apps/desktop/`。
+
+发现：
+
+三视角未发现有证据的 blocker 或 major。下列未核项没有实测失败记录。
+
+- 规格与安全视角核对验收 1–4、8。`src/renderer/src/components/thread/RestoreDialog.tsx` 的 `RestoreList` 按预览计数，`ConflictChoice` 以 `useId` 分组，用原路径选择。`test/renderer-restore-components.test.ts` 查三组含零、条件动作和承诺区别，跳过原因的期望来自同一语言目录，译文准确性待走查。`test/renderer-snapshots.test.ts` 查改回保留后仅提交另一条原路径。`e2e/restore.spec.ts` 有各阶段尺寸、长清单、焦点、取消和显示同名路径真实点击后唯一请求的断言。`e2e/restore-controls.spec.ts` 的两种普通框宽 440 对照依赖 #166。
+- 验收 5–7 中，`RestoreLink` 执行时阻止关闭并锁住选择，结果取实际数量及失败路径。上述流程测试覆盖过期重读、清空选择、新标识、迟到回复及取消刷新。组件测试直接注入部分和全部失败结果，执行拒绝等错误通过 `RestoreFlow` 检查调用顺序及关闭刷新。手动与自动还原、文件字节和权限、重启后历史还原、获焦与定时刷新后入口消失而结果仍在均有桌面用例。未见修改主进程判定、文件操作或 IPC 契约。
+- 三视角复核测试改动，路径和动作拆开核对，结果核对五项实数，执行锁同时检查已选路径，历史与还原组件补 Portal 测试替身。未见门禁或硬规则变更。对应提交的 CI、真实文件还原、跨平台窗口用例、#166 联调及现场走查未核。
+- 突变视角逐项改动并复原，相关 Vitest 均因断言失败退出 1。验收 2 覆盖既有取消逻辑。桌面未验证项为验收 1 将还原框宽从 480 改为 440、8 将 `ConflictChoice` 的选择参数从原路径换成显示文本，均未计入存活或检出。
+- StrykerJS 10.1.1 对两份改动共 7 个 TSX 文件的变更片段运行相关单测。本份 95 项中，检出 72 项，局部存活 17 项，未覆盖 6 项。确认动作和单选回调仍需真实点击核验。局部报告不能证明全量门禁存活。
+
+### 突变 M1 · restore-dialog 验收 2 · 门禁 test
+文件：apps/desktop/src/renderer/src/lib/snapshots.ts
+测试：apps/desktop/test/renderer-snapshots.test.ts
+原文：
+```
+this.#epoch++
+    const refresh
+```
+改成：
+```
+const refresh
+```
+
+### 突变 M2 · restore-dialog 验收 3 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RestoreDialog.tsx
+测试：apps/desktop/test/renderer-restore-components.test.ts
+原文：
+```
+item.promised ? 'promisedSkip' : 'skip'
+```
+改成：
+```
+'skip'
+```
+
+### 突变 M3 · restore-dialog 验收 4 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RestoreDialog.tsx
+测试：apps/desktop/test/renderer-restore-components.test.ts
+原文：
+```
+overwrite={selected.has(path)}
+```
+改成：
+```
+overwrite={!selected.has(path)}
+```
+
+### 突变 M4 · restore-dialog 验收 5 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RestoreDialog.tsx
+测试：apps/desktop/test/renderer-restore-components.test.ts
+原文：
+```
+<fieldset
+      disabled={applying}
+```
+改成：
+```
+<fieldset
+      disabled={false}
+```
+
+### 突变 M5 · restore-dialog 验收 6 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RestoreDialog.tsx
+测试：apps/desktop/test/renderer-restore-components.test.ts
+原文：
+```
+{state.done === null ? null : (
+```
+改成：
+```
+{state.done === null || !state.done.failed.length ? null : (
+```
+
+### 突变 M6 · restore-dialog 验收 7 · 门禁 test
+文件：apps/desktop/src/renderer/src/components/thread/RestoreDialog.tsx
+测试：apps/desktop/test/renderer-restore-components.test.ts
+原文：
+```
+state.done.failed.map((path) => (
+```
+改成：
+```
+state.done.failed.slice(0, 1).map((path) => (
+```

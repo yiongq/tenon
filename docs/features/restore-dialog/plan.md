@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：ready。第 4–6 步已写实现和测试。第 7 步本地格式、lint、类型与 106 项单测通过，spec-check 的 review 检查仍拦截。窗口用例只核对收集，待 CI 执行。
-需要你：无新增设计或接口决定。协调者先核对评审记录和轮次，再安排第 7 步。设计与执行授权见 log.md「owner 决定 · 2026-12-16 · 改 ready」。
+当前：第 7 步。首轮独立汇总未通过，尚缺桌面用例证据。等待与 #166 的普通框宽度联验，6 项手工突变已登记。
+需要你：暂无新增决定，现场走查另核。
 
 ## 步骤
 
@@ -20,9 +20,7 @@
 
 ## 交接
 
-2026-12-16 · `feat/ui-restore-dialog` 基于 `d945cfcf`，未提交、未推送，本路尚无 PR。第 7 步由协调者接手，核对试译记录和 reply-parts 审后差异，安排独立评审、突变与 CI。合入 #166 后核对两项 440 对照，未合入时仍保留断言。现场验收未做。
-
-关联 PR 均为草稿。#161（`5b709d0e` → dev）spec-check、draft-ok 失败，#163（`f8862de2` → dev）draft-ok 通过。#166（`da598665` → docs/ui-dialogs）ci 失败，#168（`d945cfcf` → docs/ui-settings）ci 通过。均非本路工作树结果。
+2026-12-16 · #170 的实现已推送至 `feat/ui-restore-dialog`。首轮审过 `b72c8670`，未发现有证据的 blocker 或 major。合入 #168 的设置页修复和 #166 的普通框，核对两条 440 对照、重启及还原结果，再做增量复审。现场验收未做。
 
 ## Open
 
@@ -30,15 +28,15 @@
 
 ## 验收矩阵
 
-路径相对 `apps/desktop/`。每行给出主验证用例名片段，其他层补充断言见步骤和实施记录。突变列待汇总评审登记。
+路径相对 `apps/desktop/`。每行给出主验证用例名片段，其他层补充断言见步骤和实施记录。突变列按验收号列出相关单测检出的手工突变。桌面断言另看 CI。
 
 | 验收号 | 层 | 测试用例名片段 | 门禁命令 | 突变 | 平台 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | e2e | `e2e/restore.spec.ts` · 纯压暗、双语长清单、焦点与取消、点击显示同名的冲突控件、手动档获焦刷新；`e2e/restore-controls.spec.ts` · 普通框宽 440（依赖 #166） | test:e2e | — | macOS、Linux |
-| 2 | e2e | `e2e/restore.spec.ts` · 纯压暗、双语长清单、焦点与取消 | test:e2e | — | macOS、Linux |
-| 3 | 集成 | `test/renderer-restore-components.test.ts` · 三组含零、动作与跳过原因 | test | — | 任意 |
-| 4 | 集成 | `test/renderer-snapshots.test.ts` · 冲突默认保留且只送明确覆盖项 | test | — | 任意 |
-| 5 | 集成 | `test/renderer-snapshots.test.ts` · 执行锁与清单过期后重新确认、过期后在 %s 取消只刷新一次 | test | — | 任意 |
-| 6 | e2e | `e2e/restore.spec.ts` · 手动档获焦刷新、自动档还原后 30 秒刷新移除入口、重启后从历史还原 | test:e2e | — | macOS、Linux |
-| 7 | 集成 | `test/renderer-restore-components.test.ts` · 部分完成或全失败、执行被拒或过期后重读失败、stays visible until closing | test | — | 任意 |
+| 2 | e2e | `e2e/restore.spec.ts` · 纯压暗、双语长清单、焦点与取消 | test:e2e | M1 | macOS、Linux |
+| 3 | 集成 | `test/renderer-restore-components.test.ts` · 三组含零、动作与跳过原因 | test | M2 | 任意 |
+| 4 | 集成 | `test/renderer-snapshots.test.ts` · 冲突默认保留且只送明确覆盖项 | test | M3 | 任意 |
+| 5 | 集成 | `test/renderer-snapshots.test.ts` · 执行锁与清单过期后重新确认、过期后在 %s 取消只刷新一次 | test | M4 | 任意 |
+| 6 | e2e | `e2e/restore.spec.ts` · 手动档获焦刷新、自动档还原后 30 秒刷新移除入口、重启后从历史还原 | test:e2e | M5 | macOS、Linux |
+| 7 | 集成 | `test/renderer-restore-components.test.ts` · 部分完成或全失败、执行被拒或过期后重读失败、stays visible until closing | test | M6 | 任意 |
 | 8 | e2e | `e2e/restore.spec.ts` · 点击显示同名的冲突控件后仅提交选中的原路径 | test:e2e | — | macOS、Linux |
