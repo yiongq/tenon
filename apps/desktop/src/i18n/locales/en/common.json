@@ -4,6 +4,7 @@
   },
   "sidebar": {
     "newChat": "New chat",
+    "newChatShortcut": "{platform, select, darwin {⌘N} other {Ctrl+N}}",
     "projects": "Projects",
     "artifacts": "Artifacts",
     "scheduled": "Scheduled tasks",
@@ -25,6 +26,11 @@
     "listFailed": "Couldn’t load the session list",
     "retry": "Retry",
     "unread": "Unread",
+    "waiting": "Waiting for you",
+    "running": "Running",
+    "localRun": "Running locally",
+    "localFolder": "Running locally, folder {folder}",
+    "moreFolders": "{name} +{count, number}",
     "moreActions": "More actions",
     "menu": {
       "markUnread": "Mark as unread",

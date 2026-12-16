@@ -1,11 +1,6 @@
 import type { LocaleSetting } from '@tenon-app/contracts'
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  MessageSquarePlusIcon,
-  PanelLeftCloseIcon,
-} from 'lucide-react'
-import { useId } from 'react'
+import { ChevronDownIcon, ChevronRightIcon, PanelLeftCloseIcon } from 'lucide-react'
+import { useEffect, useId, useRef } from 'react'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -17,8 +12,11 @@ import type { GroupName } from '@/runtime/session-ui'
 import { AccountMenu } from './AccountMenu'
 import { NavItem } from './NavItem'
 import { SessionRow } from './SessionRow'
+import { ShellIcon } from './ShellIcon'
 
 export interface SidebarProps {
+  pageOpen: boolean
+  home: boolean
   onCollapse: () => void
   onNewChat: () => void
   locale: LocaleSetting
@@ -29,6 +27,7 @@ export interface SidebarProps {
 function Group(props: {
   readonly name: GroupName
   readonly label: string
+  readonly currentId: string | null
   readonly rows: readonly ListRow[]
 }): JSX.Element {
   const ui = useSessionUi()
@@ -43,10 +42,10 @@ function Group(props: {
         aria-expanded={!folded}
         aria-controls={body}
         onClick={() => ui.toggleGroup(props.name)}
-        className="flex w-full items-center gap-1 rounded-sm px-2 py-1 text-left font-sans text-micro font-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex w-full items-center gap-1 rounded-sm px-2 py-1 text-left font-sans text-micro font-medium text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <Chevron className="size-3 shrink-0" aria-hidden />
         <span>{props.label}</span>
+        <Chevron className="size-3 shrink-0" aria-hidden />
       </button>
       <div id={body} className="flex flex-col gap-0.5">
         {folded
@@ -55,7 +54,7 @@ function Group(props: {
               <SessionRow
                 key={row.sessionId}
                 row={row}
-                current={row.sessionId === ui.currentId}
+                current={row.sessionId === props.currentId}
                 onOpen={ui.open}
                 onAct={ui.act}
               />
@@ -65,23 +64,13 @@ function Group(props: {
   )
 }
 
-/**
- * 264px, the shell's own background layer, from the top of the window down. On macOS the title bar
- * is hidden, so the traffic lights sit over the head row's left end (`mac:pl-18` keeps them clear)
- * and the row is the window's drag handle; it holds the collapse button and no name. Order follows
- * master-reference §8.5: head row ·
- * new chat · sessions (「置顶」 and 「最近」, then 「查看全部」, which opens the all-sessions page) ·
- * account row. The navigation rows for
- * projects, artifacts, scheduled tasks and skills and connectors (`sidebar.projects` ...
- * `sidebar.customize` in the catalogues) are not drawn: each was an inert button, and a row that does
- * nothing reads as a bug. They come back, one by one, with the page each opens.
- *
- * While the list is loading, did not load, or is empty, the section's heading stands over the one
- * thing there is to say; once there are sessions the two groups name themselves. With archived
- * sessions only there is nothing to say under the heading (「还没有对话」 would be false) but
- * 「查看全部」, which leads to them.
- */
+// The page owns the search input, query and focus. Activate its own button once mounted.
+const search = (): void =>
+  document.querySelector<HTMLButtonElement>('[data-testid="sessions-search-toggle"]')?.click()
+
 export function Sidebar({
+  pageOpen,
+  home,
   onCollapse,
   onNewChat,
   locale,
@@ -89,17 +78,25 @@ export function Sidebar({
 }: SidebarProps): JSX.Element {
   const { t } = useTranslation()
   const ui = useSessionUi()
+  const currentId = pageOpen ? null : ui.currentId
   const groups = sidebarGroups(ui.list.rows)
   const body = sidebarBody(ui.list.status, groups)
+  const searchRequested = useRef(false)
+  useEffect(() => {
+    if (pageOpen && searchRequested.current) {
+      searchRequested.current = false
+      search()
+    }
+  }, [pageOpen])
   return (
     <aside
       data-testid="sidebar"
-      className="flex h-full w-[264px] shrink-0 flex-col gap-1 bg-shell-bg px-2 py-2 mac:pt-0"
+      className="flex h-full w-[288px] shrink-0 flex-col gap-0.5 bg-shell-bg px-2 pb-2"
     >
       {/* No name here: the window's title and the app's own menu already say whose window it is. */}
       <div
         data-testid="sidebar-head"
-        className="app-drag flex items-center justify-end px-2 pt-1 pb-2 mac:ctl-h-lg mac:py-0 mac:pl-18"
+        className="app-drag ctl-h-lg flex shrink-0 items-center px-2 mac:pl-18"
       >
         <Tooltip>
           <TooltipTrigger
@@ -120,29 +117,56 @@ export function Sidebar({
       </div>
 
       <NavItem
-        icon={<MessageSquarePlusIcon />}
+        icon={<ShellIcon name="Plus" />}
+        current={home && !pageOpen && !ui.rowOf(ui.currentId)}
+        shortcut={t('sidebar.newChatShortcut', { platform: window.tenon.platform })}
         label={t('sidebar.newChat')}
         onClick={onNewChat}
         testId="nav-item"
       />
 
-      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+      <NavItem
+        testId="sidebar-search"
+        icon={<ShellIcon name="Search" />}
+        label={t('sidebar.search')}
+        onClick={() => {
+          if (pageOpen) search()
+          else {
+            searchRequested.current = true
+            ui.openPage()
+          }
+        }}
+      />
+      <div
+        data-testid="sidebar-list"
+        className="mt-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
+      >
         {body === 'groups' ? (
           <>
             {groups.pinned.length > 0 ? (
-              <Group name="pinned" label={t('session.groupPinned')} rows={groups.pinned} />
+              <Group
+                currentId={currentId}
+                name="pinned"
+                label={t('session.groupPinned')}
+                rows={groups.pinned}
+              />
             ) : null}
             {groups.recent.length > 0 ? (
-              <Group name="recent" label={t('session.groupRecent')} rows={groups.recent} />
+              <Group
+                currentId={currentId}
+                name="recent"
+                label={t('session.groupRecent')}
+                rows={groups.recent}
+              />
             ) : null}
           </>
-        ) : (
+        ) : body === 'archived' || (body === 'empty' && ui.list.more !== 'done') ? null : (
           <div className="flex flex-col">
             <h2
               data-testid="sidebar-section"
               className="px-2 py-1 font-sans text-micro font-medium text-text-secondary"
             >
-              {t('sidebar.chats')}
+              {t('session.groupRecent')}
             </h2>
             {body === 'loading' ? (
               <p
@@ -173,7 +197,6 @@ export function Sidebar({
               </div>
             ) : null}
             {body === 'empty' ? (
-              // Information, not a disabled control: muted (4.8:1 on the shell), not disabled (1.9:1).
               // Under the heading, not level with it: the heading is darker, the hint no larger.
               <p
                 data-testid="sidebar-chats-empty"
@@ -184,18 +207,13 @@ export function Sidebar({
             ) : null}
           </div>
         )}
-        {/* The page that lists every session, archived ones too: drawn once there is a row to list
-            (with archived rows alone it is the only way to them). */}
-        {groups.viewAll && (body === 'groups' || body === 'archived') ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="sidebar-view-all"
+        {pageOpen || (groups.viewAll && ui.list.status === 'ready') ? (
+          <NavItem
+            current={pageOpen}
+            testId="sidebar-view-all"
+            label={t('session.viewAll')}
             onClick={ui.openPage}
-            className="w-full justify-start px-2 font-sans text-ui text-text-primary hover:bg-shell-row-hover"
-          >
-            <span className="truncate">{t('session.viewAll')}</span>
-          </Button>
+          />
         ) : null}
       </div>
 

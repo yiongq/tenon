@@ -37,7 +37,7 @@ function WaitingLine(): JSX.Element {
   return (
     <output
       data-testid="status-line"
-      className="flex items-center gap-2 font-sans text-ui-sm text-text-muted"
+      className="ml-5 mr-4 flex max-w-[680px] items-center gap-2 font-sans text-ui-sm text-text-muted"
     >
       <span
         aria-hidden

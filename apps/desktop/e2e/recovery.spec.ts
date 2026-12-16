@@ -398,7 +398,7 @@ test('the stop button of a resumable session stops it: no request, no resume row
   }
 })
 
-test('claude-5-5-models 验收 15: a resumable session the window does not open is the banner’s resume row; 「回去」 resumes it once, on the paused Run’s provider and model (打开时续跑)', async () => {
+test('shell-chrome 验收 8 · claude-5-5-models 验收 15: a resumable session the window does not open is the banner’s resume row; 「回去」 resumes it once, on the paused Run’s provider and model (打开时续跑)', async () => {
   // The default is another provider by the second launch: a resume that followed it would go there.
   const other = await startFakeOpenAI({ chunks: ['wrong ', 'provider'], delayMs: 5 })
   ollama = other
@@ -427,6 +427,8 @@ test('claude-5-5-models 验收 15: a resumable session the window does not open 
     const banner = page.getByTestId('pending-banner-row')
     await expect(banner).toHaveCount(1)
     await expect(banner).toHaveAttribute('data-wait-kind', 'resume')
+    await expect(page.getByTestId('session-row').filter({ hasText: 'read x' })).toHaveCount(1)
+    await expect(page.getByTestId('session-row-waiting')).toHaveCount(0)
     await page.waitForTimeout(1_000)
     expect(await routeCalls(app, 'approval.resume')).toBe(0)
     expect(server.requests).toHaveLength(2)

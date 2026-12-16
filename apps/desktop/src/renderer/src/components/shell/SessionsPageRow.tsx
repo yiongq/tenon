@@ -22,8 +22,6 @@ export interface SessionsPageRowProps {
   readonly row: ListRow
   /** The coarse clock the time is counted from. */
   readonly now: number
-  /** The session the message area shows. */
-  readonly current: boolean
   /** Select mode is on: a press ticks the row instead of opening it, and the single keys do nothing. */
   readonly selecting: boolean
   readonly picked: boolean
@@ -56,7 +54,7 @@ function mine(event: MouseEvent | KeyboardEvent): boolean {
 export const SessionsPageRow = memo(function SessionsPageRow(
   props: SessionsPageRowProps,
 ): JSX.Element {
-  const { row, now, current, selecting, picked, onPress, onAct } = props
+  const { row, now, selecting, picked, onPress, onAct } = props
   const { t, i18n } = useTranslation()
   const name = rowTitle(row, i18n.language, t('session.untitled'))
   const titleId = useId()
@@ -117,7 +115,6 @@ export const SessionsPageRow = memo(function SessionsPageRow(
       aria-labelledby={titleId}
       aria-describedby={row.unread ? unreadId : undefined}
       aria-keyshortcuts={selecting ? undefined : shortcutKeys('page', row)}
-      aria-current={current && !selecting ? 'page' : undefined}
       onClick={onClick}
       onKeyDown={onKeyDown}
       className={cn(

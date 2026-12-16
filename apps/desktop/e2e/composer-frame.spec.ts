@@ -325,7 +325,7 @@ async function platformOf(page: Page): Promise<string | undefined> {
   return await page.evaluate(() => document.documentElement.dataset['platform'])
 }
 
-test('on macOS the title bar is hidden: the sidebar runs to the top, clears the traffic lights and drags the window', async () => {
+test('shell-chrome 验收 2 · on macOS the title bar is hidden: the sidebar runs to the top, clears the traffic lights and drags the window', async () => {
   test.skip(process.platform !== 'darwin', 'the hidden title bar is macOS-only')
   const userData = makeUserDataDir('shell-mac')
   seedConfig(userData, { locale: 'en' })
@@ -342,6 +342,8 @@ test('on macOS the title bar is hidden: the sidebar runs to the top, clears the 
     expect(sidebar.y).toBe(0)
     // The lights sit in the first ~72px: the head keeps that room clear, and its button is past it.
     const header = page.getByTestId('sidebar-head')
+    await expect(header).toHaveCSS('height', '44px')
+    await expect(page.getByTestId('topbar')).toHaveCSS('height', '44px')
     expect(await leftPadOf(header)).toBeGreaterThanOrEqual(72)
     expect((await rectOf(page.getByTestId('sidebar-collapse'))).x).toBeGreaterThanOrEqual(76)
     // The header is the window's handle, its button is not.

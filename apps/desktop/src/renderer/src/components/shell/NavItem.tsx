@@ -1,31 +1,40 @@
 import type { JSX, ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
 export interface NavItemProps {
-  icon: ReactNode
+  icon?: ReactNode
   label: string
   current?: boolean
-  onClick?: () => void
+  onClick: () => void
   testId?: string
+  shortcut?: string
 }
 
-/** One sidebar row: interface font, one line, never wraps (acceptance 12 measures this). */
-export function NavItem({ icon, label, current, onClick, testId }: NavItemProps): JSX.Element {
+export function NavItem({
+  icon,
+  label,
+  current,
+  onClick,
+  testId,
+  shortcut,
+}: NavItemProps): JSX.Element {
   return (
-    <Button
-      variant="ghost"
-      size="sm"
+    <button
+      type="button"
       data-testid={testId ?? 'nav-item'}
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      className={cn(
-        'w-full justify-start gap-2 px-2 font-sans text-ui text-text-primary hover:bg-shell-row-hover',
-        current && 'bg-shell-row-selected',
-      )}
+      className="shell-row group/nav w-full gap-2 px-2"
     >
-      <span className="text-text-muted">{icon}</span>
+      {icon}
       <span className="truncate">{label}</span>
-    </Button>
+      {shortcut ? (
+        <kbd
+          aria-hidden
+          className="ml-auto hidden font-sans text-micro text-text-secondary group-hover/nav:block group-focus-visible/nav:block"
+        >
+          {shortcut}
+        </kbd>
+      ) : null}
+    </button>
   )
 }

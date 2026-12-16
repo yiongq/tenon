@@ -314,7 +314,7 @@ test('the composer’s box holds its place: the stop button and the hint under i
   }
 })
 
-test('presentation-r1 验收 10: at the narrowest window a task with a folder keeps its toggle and folder chip in one tool row', async () => {
+test('shell-chrome 验收 14 · presentation-r1 验收 10 复现: at the narrowest window a task with a folder keeps its toggle and folder chip in one tool row', async () => {
   const userData = makeUserDataDir('ux-craft-mode-row')
   seedConfig(userData, { locale: 'zh-CN' })
   tree = makeFolderTree('ux-craft-mode-row', { 'my-project/a.txt': 'alpha\n' })
@@ -323,6 +323,7 @@ test('presentation-r1 验收 10: at the narrowest window a task with a folder ke
     contentSize: { width: MIN_WINDOW_WIDTH, height: 700 },
   })
   try {
+    await expect(page.getByTestId('sidebar')).toHaveCSS('width', '288px')
     const toggle = page.getByTestId('folder-toggle')
     await expect(toggle).toBeVisible()
     const rowHeight = async () => (await page.getByTestId('composer-tools').boundingBox())!.height
@@ -346,6 +347,7 @@ test('presentation-r1 验收 10: at the narrowest window a task with a folder ke
     expect(chip!.y + chip!.height).toBeLessThanOrEqual(tools!.y + tools!.height)
     await expectSingleLineUnclipped(toggle.locator('xpath=..'))
     await expectSingleLineUnclipped(page.getByTestId('folder-chip'))
+    await expectSingleLineUnclipped(page.getByTestId('approval-mode-trigger'))
 
     // A checked switch shows its state through its thumb's position in both themes.
     const switchState = async (scheme: 'light' | 'dark'): Promise<void> => {
