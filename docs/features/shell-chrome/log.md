@@ -125,3 +125,13 @@
 - 其他色值仅核对。应用两主题的 role-code-bg 默认指向 surface-3，导出为 surface-1，ReplyCode 已局部覆盖。暗色 border-default 应用为 #898b8b，导出为 #5c5f5f。应用两主题尚无导出的 surface-modal、border-control、border-control-hover、alpha-4。本轮未同步这六项。
 - 独立增量复核（新上下文，只读，未提交补丁 f771177dd0cb）核对了五项修复、编译样式、图标路径和联验调用方，未发现确定的新缺陷。逐图比对七个路径、填充规则及 MIT 声明均匹配导出。未跑突变或 Electron，正式复审须绑定协调者提交。
 - 普通 `python3 .sdd/spec-check.py` 仍有 210 条 review 阻断，其中本份 26 条，涉及第 1 轮不通过、五项处置待补提交号及评审后的工作区改动。另有 reply-parts 100 条、window-history 84 条。未代填提交号，未改其他路记录。
+
+## 实施 · 2026-12-16 · 补令牌与旧 E2E
+
+- shell-chrome 验收 14 · 按[设计导出](../../ux/design-system/tokens.css)在亮色、系统暗色、显式暗色各补 `--t-border-control`、`--t-border-control-hover`、`--t-surface-modal`、`--t-alpha-4`。同步[令牌表](../../ux/tokens.md)与 Tailwind 内联主题。两份样式文件逐行核对只有新增。暗色 border-default、亮暗 role-code-bg 未改，未改 #167 提问卡。
+- `apps/desktop/test/tokens-skin.test.ts` 逐块核对派生值、双暗色一致性与 3∶1 承诺。按设计系统「颜色」核对内容、卡片、弹窗与浮层，相邻实色最低约 3.25∶1。列表、提问卡和设置开关的交互叠色最低约 3.20∶1。#167 空勾选框与卡片、输入框与自身底色的常态比值，亮色约 3.63、3.50，暗色约 4.18、5.17。亮色常态边框与 surface-3 仅约 2.75∶1，当前控件未使用这一组合，已在令牌表标明限制。
+- `apps/desktop/test/theme-css.test.ts` 实编译四个工具类，检查生成的属性仍引用主题变量。补样式前五条测试因缺少令牌和映射失败，补齐后通过。
+- 测试改动：apps/desktop/e2e/session-basics-page.spec.ts · session-basics 验收 20 的两次「留在这里」和验收 24 的多选 · 按 list-and-model-menu 验收 3 与 #165 的 expectPageOverCurrent 对齐，开页时仅「查看全部」标当前，按首条用户消息确认后台仍是原会话。保留任务、选中、焦点与草稿断言。该文件与 #165 的 `0eaea468` 三方模拟合并无冲突。
+- `pnpm exec oxfmt --write`、`pnpm lint`、`pnpm exec tsc -b --force` 与 `git diff --check` 通过。沿用共享锁排队运行 `python3 .sdd/spec-check.py --local-heavy -- pnpm exec vitest run <相关文件> --maxWorkers=2`，tokens-skin、theme-css、shell-chrome、shell-page、session-basics 系列与 renderer-row-click-focus 共 38 文件、450 条通过。Playwright 仅收集会话页的 15 条用例，未启动 Electron，实际运行待 CI。
+- 独立增量核对（新上下文，只读，未提交补丁 494498d8ed5b）复算相邻底色和交互叠色，核对 #165 联验与 #167 用色，未发现本次增量阻断问题。未提交、未推送。
+- 普通 `python3 .sdd/spec-check.py` 退出 1，共 223 条 review 阻断。本份 27 条涉及第 1 轮不通过及评审后的提交和未提交改动，另有 reply-parts 106 条、window-history 90 条。协调者提交后按实际版本复审。
