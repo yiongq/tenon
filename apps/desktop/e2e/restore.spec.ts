@@ -509,10 +509,39 @@ for (const locale of ['zh-CN', 'en'] as const) {
         expect(
           await rows.evaluateAll((items) => items.every((el) => el.scrollWidth <= el.clientWidth)),
         ).toBe(true)
-        await dialog.getByRole('button', { name: confirm }).focus()
-        await page.keyboard.press('Tab')
-        expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
-        if (zh) await dialog.getByRole('button', { name: cancel }).click()
+        const confirmButton = dialog.getByRole('button', { name: confirm })
+        const cancelButton = dialog.getByRole('button', { name: cancel })
+        await confirmButton.focus()
+        await expect(confirmButton).toBeFocused()
+        // Base UI wraps Tab through a sibling focus guard and queues focus for the next frame.
+        const focus = await dialog.evaluateHandle((el) => {
+          const outside: string[] = []
+          const listener = new AbortController()
+          document.addEventListener(
+            'focusin',
+            ({ target }) => {
+              if (!(target instanceof Element) || el.contains(target)) return
+              const sibling =
+                target === el.previousElementSibling || target === el.nextElementSibling
+              if (sibling && target.hasAttribute('data-base-ui-focus-guard')) return
+              outside.push(target.id || target.getAttribute('data-slot') || target.tagName)
+            },
+            { capture: true, signal: listener.signal },
+          )
+          return { outside, listener }
+        })
+        try {
+          await page.keyboard.press('Tab')
+          await expect(cancelButton).toBeFocused()
+          expect(
+            await focus.evaluate(({ outside }) => outside),
+            'Tab focused an element outside the restore dialog',
+          ).toEqual([])
+        } finally {
+          await focus.evaluate(({ listener }) => listener.abort())
+          await focus.dispose()
+        }
+        if (zh) await cancelButton.click()
         else await page.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
         expect(await requests()).toEqual([])
