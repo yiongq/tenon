@@ -1,6 +1,8 @@
 # 消息流与任务进度
 
 Status: implemented
+Changed by: question-cards（§步骤组）；question-cards（§审批卡的位置与排队）；question-cards（§对 02 §阶段 2 做的组件 的改动）；question-cards（§开放问题）
+Changed by: approval-card-look（§审批卡的位置与排队）；approval-card-look（§一直要成立的规矩）；approval-card-look（§验收标准）；approval-card-look（§步骤组）
 Approved: ready · 2026-12-11 · 「stream-progress 改 ready」 · 对话
 Approved: implemented · 2026-12-15 · 「stream-progress：规矩加令牌例外；排队行归第 5 步可以；进行中照 spec 写「运行 X · 12 秒」；首轮 blocker 知道了；验收 22 输出的制表符换行照原样；评审不再加轮；stream-progress 改 implemented」 · 对话
 Tier: heavy — 授权信息挪进点开才看得见的详情、审批卡的位置与排队、放行入口与撤不回标记的位置，都属权限语义的展示（本项目补充第 2、3 条），见 D1

@@ -24,6 +24,8 @@ Changed by: session-basics（§大响应落盘）；session-basics（§界面范
 Changed by: stream-progress（§阶段 2 做的组件）；stream-progress（§思考的默认与显示）；stream-progress（§最小审批卡）；stream-progress（§多卡、拒绝与取代）
 Changed by: stream-progress（§一批工具怎么执行）；stream-progress（§验收标准）
 Changed by: stream-progress（§暂停、转发、排队与期限）；stream-progress（§目标与非目标）；stream-progress（§开工前裁决）
+Changed by: question-cards（§阶段 2 做的组件）；question-cards（§提问工具 AskUserQuestion）
+Changed by: approval-card-look（§最小审批卡）
 
 ## 背景与问题
 
