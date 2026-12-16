@@ -533,6 +533,16 @@
     "goBack": "回去"
   },
   "ask": {
+    "asking": "正在提问",
+    "needsYou": "需要你处理",
+    "details": "详情",
+    "multiple": "（可以多选）",
+    "selected": "已选 {count} 项",
+    "skipped": "已跳过",
+    "sendAll": "全部发送",
+    "forward": "下一页",
+    "failed": "无法确认问题是否仍在等你回答。重试只会查询，不会重发答案。",
+    "retry": "重试",
     "label": "Tenon 在问你",
     "pager": "{index} / {count}",
     "previous": "上一题",

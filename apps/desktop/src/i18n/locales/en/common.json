@@ -533,6 +533,16 @@
     "goBack": "Go back"
   },
   "ask": {
+    "asking": "Asking you",
+    "needsYou": "Needs your attention",
+    "details": "Details",
+    "multiple": " (Select all that apply)",
+    "selected": "{count} selected",
+    "skipped": "Skipped",
+    "sendAll": "Send all",
+    "forward": "Next page",
+    "failed": "Couldn’t check if this question is still open. Retrying only checks its status. Your answers won’t be resent.",
+    "retry": "Retry",
     "label": "Tenon is asking you",
     "pager": "{index} / {count}",
     "previous": "Previous",
