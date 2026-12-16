@@ -7,9 +7,9 @@ import {
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
-  AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { sessionCancel, sessionFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import type { RowScope } from '@/lib/session-boxes'
 import type { DeletePreview } from '@/runtime/session-list'
@@ -78,31 +78,38 @@ export function DeleteSessionsDialog(props: {
       <AlertDialogContent
         data-testid="delete-dialog"
         finalFocus={() => focusAfter(sessionIds, props.from ?? 'sidebar')}
-        className="font-sans"
+        size="session"
       >
-        <AlertDialogHeader>
-          <AlertDialogTitle className="font-sans">
-            {count === 1 ? t('session.delete.titleOne') : t('session.delete.titleMany', { count })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>{t('session.delete.body')}</AlertDialogDescription>
+        <AlertDialogTitle className="font-sans text-[16px] leading-7">
+          {count === 1 ? t('session.delete.titleOne') : t('session.delete.titleMany', { count })}
+        </AlertDialogTitle>
+        <div className="grid min-h-0 gap-1.5 overflow-y-auto text-micro text-text-secondary">
+          <AlertDialogDescription className="text-micro text-text-secondary">
+            {t('session.delete.body')}
+          </AlertDialogDescription>
           {facts !== undefined && facts !== null && facts.withFolder > 0 ? (
-            <p className="text-sm text-muted-foreground">{t('session.delete.folder')}</p>
+            <p>{t('session.delete.folder')}</p>
           ) : null}
           {facts !== undefined && facts !== null && facts.running ? (
-            <p className="text-sm text-muted-foreground">{t('session.delete.running')}</p>
+            <p>{t('session.delete.running')}</p>
           ) : null}
           {props.left > 0 ? (
-            <p role="alert" className="text-sm text-text-danger">
+            <p role="alert" className="text-micro text-text-danger">
               {t('session.delete.left', { count: props.left })}
             </p>
           ) : null}
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel data-testid="delete-cancel">
+        </div>
+        <AlertDialogFooter className={sessionFooter}>
+          <AlertDialogCancel
+            variant="secondary"
+            className={sessionCancel}
+            data-testid="delete-cancel"
+          >
             {props.working ? t('session.delete.close') : t('session.delete.cancel')}
           </AlertDialogCancel>
           <Button
             variant="destructive"
+            className="rounded-[8px] border-text-danger bg-fill-danger/10 text-text-danger hover:bg-fill-danger/18 active:bg-fill-danger/28 dark:bg-fill-danger/10 dark:hover:bg-fill-danger/18"
             data-testid="delete-confirm"
             disabled={facts === undefined || props.working}
             onClick={props.onConfirm}

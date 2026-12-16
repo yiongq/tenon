@@ -15,6 +15,7 @@ Changed by: stream-progress（§验收标准）；stream-progress（§拦截回�
 Changed by: reply-parts（§00 的两条）
 Changed by: settings-pages（§00 的两条）
 Changed by: restore-dialog（§00 的两条）
+Changed by: dialogs-turn-end（§00 的两条）；dialogs-turn-end（§失败卡）
 
 ## 背景
 

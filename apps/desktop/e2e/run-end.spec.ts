@@ -1,3 +1,6 @@
+import { chatEventSchema } from '@tenon-app/contracts'
+import type { ChatEvent } from '@tenon-app/contracts'
+import { checkEndCard, tokenColor } from './helpers/dialogs-turn-end.js'
 import { join } from 'node:path'
 import { deferred, messageBodies, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic, ScriptedReply } from '../test/support/fake-anthropic.js'
@@ -66,7 +69,7 @@ function lastText(message: { content: unknown } | undefined): string {
   return texts.at(-1)?.text ?? ''
 }
 
-test('the step limit ends the Run on 「继续」, which opens a new Run counting from 0; once that Run ends the button is gone (旧 221, 旧 27)', async () => {
+test('dialogs-turn-end 验收 10、13: the step limit ends the Run on 「继续」, which opens a new Run counting from 0; once that Run ends the button is gone (旧 221, 旧 27)', async () => {
   test.setTimeout(180_000)
   const folders = makeFolderTree('step-limit', { 'ws/a.txt': 'alpha\n' })
   tree = folders
@@ -117,6 +120,7 @@ test('the step limit ends the Run on 「继续」, which opens a new Run countin
     const action = card.getByTestId('failure-action')
     await expect(action).toHaveAttribute('data-action', 'continue')
     await expect(action).toHaveText('继续')
+    await checkEndCard(card, 'border-default', false)
     expect(server.requests).toHaveLength(STEP_LIMIT + 1)
     // The 101st call never ran: the round's calls are one group (no text between them) whose line
     // counts the files read (by path: one) and the step that did not run, and whose last row says why.
@@ -163,46 +167,62 @@ test('the step limit ends the Run on 「继续」, which opens a new Run countin
   }
 })
 
-test('a truncated reply ends on 「继续」 too, which continues without a message of the user’s (旧 221, A2)', async () => {
-  fake = await startFakeAnthropic({
-    replies: [
-      { steps: [{ type: 'text', text: ['The first ', 'half'] }], stopReason: 'max_tokens' },
-      textReply(' and the rest.'),
-    ],
-    delayMs: 5,
-  })
-  const server = fake
-  const userData = makeUserDataDir('truncated')
-  seedConfig(userData, { locale: 'en' })
-  const { app, page } = await launchTenon({ userData, env: providerEnv(server.baseURL) })
-  try {
-    await send(page, 'write it all')
-    const card = page.getByTestId('failure-card')
-    await expect(card).toHaveAttribute('data-code', 'output-truncated')
-    await expect(card).toHaveAttribute('data-visual', 'neutral')
-    const sent = server.requests[0]?.body as { max_tokens?: number } | undefined
-    await expect(card.getByTestId('failure-what')).toHaveText(
-      `The reply was cut off at the output limit of ${String(sent?.max_tokens)} tokens.`,
-    )
-    await expect(card.getByTestId('failure-effects')).toHaveText('No actions were taken.')
-    // The half that arrived is kept.
-    await expect(page.getByTestId('assistant-text').first()).toHaveText('The first half')
-    const action = card.getByTestId('failure-action')
-    await expect(action).toHaveAttribute('data-action', 'continue')
-    await expect(action).toHaveText('Continue')
+for (const locale of ['en', 'zh-CN'] as const) {
+  for (const limit of [8192, 64000]) {
+    test(`dialogs-turn-end 验收 10、12: ${locale} ${limit} a truncated reply ends on 「继续」 too, which continues without a message of the user’s (旧 221, A2)`, async () => {
+      fake = await startFakeAnthropic({
+        replies: [
+          { steps: [{ type: 'text', text: ['The first ', 'half'] }], stopReason: 'max_tokens' },
+          textReply(' and the rest.'),
+        ],
+        delayMs: 5,
+      })
+      const server = fake
+      const userData = makeUserDataDir('truncated')
+      seedConfig(userData, { locale })
+      const { app, page } = await launchTenon({
+        userData,
+        env: { ...providerEnv(server.baseURL), TENON_MAX_TOKENS: String(limit) },
+      })
+      try {
+        await send(page, 'write it all')
+        const card = page.getByTestId('failure-card')
+        await expect(card).toHaveAttribute('data-code', 'output-truncated')
+        await expect(card).toHaveAttribute('data-visual', 'neutral')
+        const sent = server.requests[0]?.body as { max_tokens?: number } | undefined
+        if (typeof sent?.max_tokens !== 'number') throw new Error('missing numeric max_tokens')
+        expect(sent.max_tokens).toBe(limit)
+        const formatted = sent.max_tokens.toLocaleString(locale)
+        await expect(card.getByTestId('failure-what')).toHaveText(
+          locale === 'zh-CN'
+            ? `回复在 ${formatted} tokens 的输出上限处被截断。`
+            : `The reply was cut off at the output limit of ${formatted} tokens.`,
+        )
+        await expect(card.getByTestId('failure-effects')).toHaveText(
+          locale === 'zh-CN' ? '没有执行任何操作。' : 'No actions were taken.',
+        )
+        // The half that arrived is kept.
+        await expect(page.getByTestId('assistant-text').first()).toHaveText('The first half')
+        const action = card.getByTestId('failure-action')
+        await expect(action).toHaveAttribute('data-action', 'continue')
+        await expect(action).toHaveText(locale === 'zh-CN' ? '继续' : 'Continue')
+        await checkEndCard(card, 'border-default', false)
+        await expect(page.getByTestId('assistant-actions')).toHaveCount(0)
 
-    await action.click()
-    await expect(page.getByTestId('assistant-text').last()).toHaveText('and the rest.')
-    const bodies = messageBodies(server)
-    expect(bodies).toHaveLength(2)
-    expect(lastText(bodies[1]?.messages.at(-1))).toBe(CONTINUATION['output-truncated'])
-    await expect(page.getByTestId('user-message')).toHaveCount(1)
-    await expect(card.getByTestId('failure-action')).toHaveCount(0)
-    expect(server.requests).toHaveLength(2)
-  } finally {
-    await app.close()
+        await action.click()
+        await expect(page.getByTestId('assistant-text').last()).toHaveText('and the rest.')
+        const bodies = messageBodies(server)
+        expect(bodies).toHaveLength(2)
+        expect(lastText(bodies[1]?.messages.at(-1))).toBe(CONTINUATION['output-truncated'])
+        await expect(page.getByTestId('user-message')).toHaveCount(1)
+        await expect(card.getByTestId('failure-action')).toHaveCount(0)
+        expect(server.requests).toHaveLength(2)
+      } finally {
+        await app.close()
+      }
+    })
   }
-})
+}
 
 /**
  * §重试与「继续」 makes 「继续」 clickable only while the session's latest Run ended as step-limit or
@@ -275,8 +295,13 @@ test('a new message takes 「继续」 away at once, while its own Run is still 
   }
 })
 
-/** A task whose one call runs, then a 400 (never retried) ends the Run: a Run that dispatched. */
-async function ranThenFailed(tag: string) {
+const dropped: ScriptedReply = {
+  steps: [{ type: 'text', text: 'interrupted' }, { type: 'cut' }],
+  delayMs: 20,
+}
+
+/** The Read dispatches before the next request fails, permanently or on all three attempts. */
+async function ranThenFailed(tag: string, network = false) {
   const folders = makeFolderTree(tag, { 'ws/a.txt': 'alpha-content\n' })
   tree = folders
   const ws = join(folders.real, 'ws')
@@ -284,7 +309,9 @@ async function ranThenFailed(tag: string) {
   fake = await startFakeAnthropic({
     replies: [
       callsReply(readCall('toolu_a', file)),
-      { failWith: { status: 400, type: 'invalid_request_error', message: 'boom' } },
+      ...(network
+        ? [dropped, dropped, dropped]
+        : [{ failWith: { status: 400, type: 'invalid_request_error', message: 'boom' } }]),
     ],
   })
   const server = fake
@@ -296,7 +323,7 @@ async function ranThenFailed(tag: string) {
     await startTask(launched.app, launched.page, ws)
     await send(launched.page, 'read a secret-question')
     const card = launched.page.getByTestId('failure-card')
-    await expect(card).toHaveAttribute('data-code', 'provider-error')
+    await expect(card).toHaveAttribute('data-code', 'provider-error', { timeout: 30000 })
     return card
   }
   return { ...launched, server, file, drive }
@@ -327,55 +354,62 @@ test('a provider error after a call already ran offers diagnostics to copy, not 
  * §失败卡与结束原因: the copy holds codes, slots, runId and providerId, never a secret or the text —
  * through the system clipboard, which main lets only the app's own document write.
  */
-test('「复制诊断信息」 copies the end reason, the runId and the providerId, and nothing else (§失败卡与结束原因)', async () => {
-  const { app, page, drive } = await ranThenFailed('copy-diagnostics')
-  // The copy goes to the system clipboard: keep the developer's and put it back.
-  const kept = await app.evaluate(({ clipboard }) => clipboard.readText())
-  try {
-    const card = await drive()
-    const action = card.getByTestId('failure-action')
-    await app.evaluate(({ clipboard }) => clipboard.writeText(''))
-    await action.click()
-    await expect(action).toHaveText('Copied')
-    const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
-    const diagnostics = JSON.parse(copied) as Record<string, unknown>
-    // Exactly these three: the Run's end reason as main sent it (its code and slots), its runId —
-    // the one run.state reported while it ran — and the provider.
-    const ends = await endsOf(app)
-    expect(ends).toHaveLength(1)
-    const [ended] = ends
-    expect(ended?.type).toBe('error')
-    expect(diagnostics).toEqual({
-      endReason: ended?.endReason,
-      runId: ended?.runId,
-      providerId: 'anthropic',
-    })
-    expect(diagnostics['endReason']).toMatchObject({
-      code: 'provider-error',
-      providerId: 'anthropic',
-      attempts: 1,
-    })
-    const states = await pushesOf<{ running: boolean; runId: string | null }>(app, 'run.state')
-    const ran = new Set(
-      states.flatMap((state) => (state.running && state.runId !== null ? [state.runId] : [])),
-    )
-    expect([...ran]).toEqual([diagnostics['runId']])
-    expect(copied).not.toContain('secret-question')
-    expect(copied).not.toContain('alpha-content')
-    expect(copied).not.toContain('e2e-test-key')
-    // Writing is the one permission the document has: reading the clipboard back stays denied.
-    const read = await page.evaluate(() =>
-      navigator.clipboard.readText().then(
-        () => 'read',
-        (error: unknown) => (error instanceof Error ? error.name : 'denied'),
-      ),
-    )
-    expect(read).toBe('NotAllowedError')
-  } finally {
-    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), kept)
-    await app.close()
-  }
-})
+for (const network of [false, true]) {
+  test(`dialogs-turn-end 验收 11: ${network ? 'network' : 'HTTP 400'} 「复制诊断信息」 copies the end reason, the runId and the providerId, and nothing else (§失败卡与结束原因)`, async () => {
+    const { app, page, drive, server } = await ranThenFailed('copy-diagnostics', network)
+    // The copy goes to the system clipboard: keep the developer's and put it back.
+    const kept = await app.evaluate(({ clipboard }) => clipboard.readText())
+    try {
+      const card = await drive()
+      await expect(card.getByRole('button')).toHaveCount(1)
+      await expect(card.getByTestId('failure-effects-done')).toHaveText('Read a.txt')
+      expect(server.requests).toHaveLength(network ? 4 : 2)
+      const action = card.getByTestId('failure-action')
+      await expect(action).toHaveAttribute('data-action', 'copy')
+      await app.evaluate(({ clipboard }) => clipboard.writeText(''))
+      await action.click()
+      await expect(action).toHaveText('Copied')
+      const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+      const diagnostics = JSON.parse(copied) as Record<string, unknown>
+      // Exactly these three: the Run's end reason as main sent it (its code and slots), its runId —
+      // the one run.state reported while it ran — and the provider.
+      const ends = await endsOf(app)
+      expect(ends).toHaveLength(1)
+      const [ended] = ends
+      expect(ended?.type).toBe('error')
+      expect(diagnostics).toEqual({
+        endReason: ended?.endReason,
+        runId: ended?.runId,
+        providerId: 'anthropic',
+      })
+      expect(diagnostics['endReason']).toMatchObject({
+        code: 'provider-error',
+        providerId: 'anthropic',
+        attempts: network ? 3 : 1,
+        errorCode: network ? 'network' : 'invalid-request',
+      })
+      const states = await pushesOf<{ running: boolean; runId: string | null }>(app, 'run.state')
+      const ran = new Set(
+        states.flatMap((state) => (state.running && state.runId !== null ? [state.runId] : [])),
+      )
+      expect([...ran]).toEqual([diagnostics['runId']])
+      expect(copied).not.toContain('secret-question')
+      expect(copied).not.toContain('alpha-content')
+      expect(copied).not.toContain('e2e-test-key')
+      // Writing is the one permission the document has: reading the clipboard back stays denied.
+      const read = await page.evaluate(() =>
+        navigator.clipboard.readText().then(
+          () => 'read',
+          (error: unknown) => (error instanceof Error ? error.name : 'denied'),
+        ),
+      )
+      expect(read).toBe('NotAllowedError')
+    } finally {
+      await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), kept)
+      await app.close()
+    }
+  })
+}
 
 /** The sentence a spent quota ends on, by interface language, around its reset time. */
 const QUOTA = {
@@ -429,11 +463,16 @@ test('a spent quota says when it resets, in the interface’s language, not the 
   }
 })
 
-test('presentation-r1 验收 8: the cards span the content column; the provider is named, not its id', async () => {
+test('dialogs-turn-end 验收 10、11、presentation-r1 验收 8: the cards span the content column; the provider is named, not its id', async () => {
   const { app, page, drive } = await ranThenFailed('presentation-r1-card-width')
   try {
     const card = await drive()
     await expect(card.getByTestId('failure-what')).toHaveText('Anthropic turned down this request.')
+    await checkEndCard(card, 'text-danger', false)
+    const effects = card.getByTestId('failure-effects')
+    await expect(effects).toHaveCSS('font-size', '13px')
+    await expect(effects).toHaveCSS('line-height', '20px')
+    await expect(effects).toHaveCSS('color', await tokenColor(card, 'text-secondary'))
     const column = page.getByTestId('assistant-message').last()
     const bounds = await column.boundingBox()
     const cardBounds = await card.boundingBox()
@@ -490,6 +529,82 @@ test('presentation-r1 验收 8: same-name files keep full paths and groups after
     await expect(more.locator('li').first()).toBeVisible()
     await more.locator('summary').click()
     await expect(more.locator('li').first()).not.toBeVisible()
+  } finally {
+    await app.close()
+  }
+})
+
+test('dialogs-turn-end 验收 8、10、11: three dropped streams leave one retry, then bad auth opens only provider settings', async () => {
+  fake = await startFakeAnthropic({
+    replies: [
+      dropped,
+      dropped,
+      dropped,
+      { failWith: { status: 401, type: 'authentication_error', message: 'invalid key' } },
+    ],
+  })
+  const userData = makeUserDataDir('end-retry')
+  seedConfig(userData, { locale: 'zh-CN' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await send(page, 'retry this')
+    const cards = page.getByTestId('failure-card')
+    const first = cards.first()
+    await expect(first.getByTestId('failure-what')).toContainText('已试 3 次。', { timeout: 30000 })
+    await checkEndCard(first, 'text-danger', true)
+    expect(fake.requests).toHaveLength(3)
+    await expect(first.getByTestId('failure-action')).toHaveAttribute('data-action', 'retry')
+    await first.getByTestId('failure-action').click()
+    await expect(cards).toHaveCount(2)
+    await expect(first.getByRole('button')).toHaveCount(0)
+    await expect(page.getByTestId('user-message')).toHaveCount(1)
+    expect(fake.requests).toHaveLength(4)
+    await checkEndCard(cards.last(), 'text-danger', true)
+    await cards.last().getByRole('button', { name: '去设置' }).click()
+    await expect(page.getByTestId('provider-config-apiKey')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe('#settings/providers')
+  } finally {
+    await app.close()
+  }
+})
+
+test('dialogs-turn-end 验收 10、14: blocking, stopping and unsent auth have distinct borders and a single action', async () => {
+  fake = await startFakeAnthropic({ chunks: ['ready'] })
+  const userData = makeUserDataDir('end-styles')
+  seedConfig(userData, { locale: 'en' })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(fake.baseURL) })
+  try {
+    await recordPushes(app)
+    await send(page, 'layout')
+    await expect(page.getByTestId('assistant-text')).toHaveText('ready')
+    await expect.poll(() => endsOf(app)).toHaveLength(1)
+    const sessionId = (await pushesOf<ChatEvent>(app, 'chat.event')).find(
+      (event) => event.type === 'done',
+    )!.sessionId
+    const events = [
+      {
+        type: 'error',
+        sessionId,
+        code: 'provider',
+        endReason: { code: 'blocked-repeatedly', count: 3 },
+      },
+      { type: 'done', sessionId, stopReason: 'aborted', endReason: { code: 'user-stopped' } },
+      { type: 'error', sessionId, code: 'auth' },
+    ].map((event) => chatEventSchema.parse(event))
+    await app.evaluate(({ BrowserWindow }, payloads) => {
+      for (const event of payloads)
+        BrowserWindow.getAllWindows()[0]!.webContents.send('chat.event', event)
+    }, events)
+    const blocked = page.locator('[data-testid="failure-card"][data-code="blocked-repeatedly"]')
+    const stopped = page.locator('[data-testid="failure-card"][data-code="user-stopped"]')
+    await checkEndCard(blocked, 'text-warning', false)
+    await checkEndCard(stopped, 'border-default', false)
+    await expect(blocked.getByRole('button')).toHaveText('Copy diagnostics')
+    await expect(stopped.getByRole('button')).toHaveText('Copy diagnostics')
+    const auth = page.getByTestId('message-error')
+    await checkEndCard(auth, 'text-danger', true)
+    await expect(auth.getByTestId('message-settings')).toBeVisible()
+    await expect(auth.getByTestId('failure-effects')).toHaveCount(0)
   } finally {
     await app.close()
   }

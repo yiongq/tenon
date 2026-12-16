@@ -81,7 +81,7 @@ describe('04 sandbox settings', () => {
   it('04 验收 30: one 权限与网络 pane, no separate sandbox or allowlist pane', async () => {
     expect(SETTINGS_PANES).toEqual(['providers', 'connectors', 'permissions'])
     expect(SETTINGS_SECTIONS.filter((section) => section.id === 'permissions')).toEqual([
-      { id: 'permissions', labelKey: 'sandbox.title', menuKey: 'sandbox.title' },
+      { id: 'permissions', railOrder: 1, labelKey: 'sandbox.title', menuKey: 'sandbox.title' },
     ])
     expect(language.t('sandbox.title')).toBe('Permissions & network')
     await language.changeLanguage('zh-CN')
