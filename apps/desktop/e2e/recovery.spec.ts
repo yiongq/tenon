@@ -4,6 +4,7 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import { startFakeOpenAI } from '../test/support/fake-openai.js'
 import type { FakeOpenAI } from '../test/support/fake-openai.js'
 import type { Page } from '@playwright/test'
+import { RESTORE_LIMIT } from '../src/renderer/src/runtime/restore.js'
 import type { FakeAnthropic, ScriptedReply } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import {
@@ -27,6 +28,7 @@ import {
   textReply,
 } from './helpers/tools.js'
 import type { FolderTree } from './helpers/tools.js'
+import { traceHistoryCalls } from './helpers/window-history.js'
 
 /**
  * Startup recovery as the window meets it (spec 02 §启动恢复与发送防护; plan step 20: 旧 18, 旧 138,
@@ -523,3 +525,53 @@ test('the Run a send resumed hides 「继续」 while it goes, and once it has e
     await second.app.close()
   }
 })
+
+for (const entry of ['history', 'sidebar'] as const) {
+  test(`window-history 验收 8 · startup waits, then ${entry} opens and resumes the saved run once`, async () => {
+    const { userData, server } = await resumableTask(`history-resume-${entry}`, {}, [
+      textReply('Resumed once.'),
+    ])
+    const { app, page } = await launchTenon({
+      userData,
+      env: { ...providerEnv(server.baseURL), ...COUNT_ROUTES, ...DELAYED },
+    })
+    try {
+      const block = page.getByTestId('composer-send-block')
+      await expect(block).toHaveAttribute('data-reason', 'restoring')
+      await expect(page.getByTestId('composer-send')).toBeDisabled()
+      await expect(page.getByTestId('history-back')).toBeDisabled()
+      await expect(page.getByTestId('history-forward')).toBeDisabled()
+      await expect(page.getByTestId('resume-continue')).toBeVisible({
+        timeout: RECOVERY_DELAY_MS + 10_000,
+      })
+      expect(await routeCalls(app, 'approval.resume')).toBe(0)
+      expect(server.requests).toHaveLength(1)
+
+      const row = page.getByRole('link', { name: 'read x' })
+      const sessionId = await row.getAttribute('data-session-id')
+      const trace = await traceHistoryCalls(app)
+      await newChatFromSidebar(page)
+      await expect(page.getByTestId('thread-empty')).toBeVisible()
+      await (entry === 'history' ? page.getByTestId('history-back') : row).click()
+      await expect(page.getByTestId('user-text')).toHaveText('read x')
+      await expect(page.getByTestId('assistant-text').last()).toHaveText('Resumed once.')
+      const calls = (await trace.calls()).filter((call) => call.sessionId === sessionId)
+      const firstResume = calls.findIndex((call) => call.channel === 'approval.resume')
+      expect(firstResume).toBeGreaterThan(0)
+      expect(
+        calls
+          .slice(0, firstResume + 1)
+          .filter((call) => call.channel !== 'session.messages' || call.limit === RESTORE_LIMIT)
+          .map((call) => call.channel),
+      ).toEqual(['session.messages', 'approval.current', 'approval.resume'])
+      expect(
+        calls.filter((call) => call.channel === 'session.messages' && call.limit === RESTORE_LIMIT),
+      ).toHaveLength(1)
+      expect(await routeCalls(app, 'approval.resume')).toBe(1)
+      expect(server.requests).toHaveLength(2)
+      expectResumedRequest(server, 1)
+    } finally {
+      await app.close()
+    }
+  })
+}
