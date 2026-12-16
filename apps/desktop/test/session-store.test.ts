@@ -1932,6 +1932,109 @@ describe('a question (plan step 26; §答复与投递, §插话与输入框状�
     detach()
   })
 
+  it.each(['manual', 'broadcast'])(
+    '复现：question-cards 验收 10 · %s restores the same draft owner after both routes fail',
+    async (via) => {
+      const fake = fakeBridge()
+      fake.handle(approvalCurrent, () => question())
+      const store = new SessionStore(SESSION, fake.bridge, [askingRow()])
+      const detach = store.attach()
+      await store.open({ resume: false })
+      const owner = store.getSnapshot().pending
+      const answers = { 'Which colour?': ['blue'], 'Sizes?': ['x', '  more  '], 'Shape?': null }
+      fake.handle(approvalRespond, failedRead)
+      fake.handle(approvalCurrent, failedRead)
+      await store.answerQuestion(answers)
+      expect(store.getSnapshot().pendingRead).toBe('failed')
+      // The widget owns all pages. Losing this request even for one render discards them.
+      expect(store.getSnapshot().pending).toBe(owner)
+      await store.answerQuestion(answers)
+      const before = fake.calls(approvalCurrent).length
+      await store.refreshPending()
+      expect(fake.calls(approvalCurrent).slice(before)).toEqual([{ sessionId: SESSION }])
+      expect(store.getSnapshot().pending).toBe(owner)
+      expect(store.getSnapshot().pendingRead).toBe('failed')
+
+      fake.handle(approvalCurrent, () => question())
+      if (via === 'broadcast') {
+        fake.emit(confirmRequestEvent, { ...card(R2).card, sessionId: OTHER })
+        await settle()
+      } else {
+        await store.refreshPending()
+      }
+      expect(fake.calls(approvalCurrent).slice(before + 1)).toEqual([{ sessionId: SESSION }])
+      expect(store.getSnapshot().pendingRead).toBe('ready')
+      expect(store.getSnapshot().pending).toBe(owner)
+      expect(fake.calls(chatSend)).toEqual([])
+      expect(fake.calls(approvalRespond)).toEqual([
+        { kind: 'question', sessionId: SESSION, requestId: Q1, answers },
+      ])
+      const edited = { ...answers, 'Which colour?': ['red'] }
+      await store.answerQuestion(edited)
+      expect(fake.calls(approvalRespond)).toHaveLength(2)
+      expect(fake.calls(approvalRespond)[1]).toEqual({
+        kind: 'question',
+        sessionId: SESSION,
+        requestId: Q1,
+        answers: edited,
+      })
+      expect(store.getSnapshot().pending).toBe(owner)
+      detach()
+    },
+  )
+
+  it('question-cards 验收 9、10 · double submit, ended request and no invented summary', async () => {
+    const fake = fakeBridge()
+    fake.handle(approvalCurrent, () => question())
+    const store = new SessionStore(SESSION, fake.bridge, [askingRow()])
+    await store.open({ resume: false })
+    fake.handle(approvalRespond, failedRead)
+    fake.handle(approvalCurrent, failedRead)
+    const answers = { 'Which colour?': null }
+    await Promise.all([store.answerQuestion(answers), store.answerQuestion(answers)])
+    expect(store.getSnapshot().pendingRead).toBe('failed')
+    fake.handle(approvalCurrent, () => null)
+    const before = fake.calls(approvalCurrent).length
+    await store.refreshPending()
+    expect(fake.calls(approvalCurrent).slice(before)).toEqual([{ sessionId: SESSION }])
+    expect(store.getSnapshot().pending).toBeNull()
+    expect(store.getSnapshot().asked.size).toBe(0)
+    expect(fake.calls(approvalRespond)).toEqual([
+      { kind: 'question', sessionId: SESSION, requestId: Q1, answers },
+    ])
+    expect(fake.calls(chatSend)).toEqual([])
+  })
+
+  it('question-cards 验收 10 · settle a failed submission after another session opened the same questions', async () => {
+    const fake = fakeBridge()
+    const gate = Promise.withResolvers<void>()
+    fake.handle(approvalCurrent, ({ sessionId }) => ({ ...question(), sessionId }))
+    fake.handle(approvalRespond, async () => {
+      await gate.promise
+      return failedRead()
+    })
+    const first = new SessionStore(SESSION, fake.bridge, [askingRow()])
+    const detach = first.attach()
+    await first.open({ resume: false })
+    const answers = { 'Which colour?': ['blue'] }
+    const sent = first.answerQuestion(answers)
+    detach()
+    const second = new SessionStore(OTHER, fake.bridge, [{ ...askingRow(), sessionId: OTHER }])
+    const close = second.attach()
+    await second.open({ resume: false })
+    const before = second.getSnapshot()
+    expect(before.pending).toEqual({ ...question(), sessionId: OTHER })
+    fake.handle(approvalCurrent, failedRead)
+    gate.resolve()
+    await sent
+    expect(second.getSnapshot()).toBe(before)
+    expect(fake.calls(approvalRespond)).toEqual([
+      { kind: 'question', sessionId: SESSION, requestId: Q1, answers },
+    ])
+    expect(fake.calls(chatSend)).toEqual([])
+    close()
+  })
+
   it('a stale answer reads the question again and records nothing', async () => {
     const fake = fakeBridge()
     const answers: Array<PendingQuestion | null> = [question(), question(`${Q1}:rejudge:1`)]

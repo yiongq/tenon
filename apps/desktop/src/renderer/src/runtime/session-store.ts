@@ -189,6 +189,7 @@ export class SessionStore {
   #snapshot: SessionSnapshot
   /** The text of each queued item seen, for the `user-message` that inserts it. */
   readonly #queuedTexts = new Map<string, string>()
+  #answering: PendingQuestion | null = null
   /** Each read is numbered; an answer older than the newest one asked for is dropped. */
   readonly #asked = { pending: 0, facts: 0, resumable: 0, model: 0 }
   #modelRefresh: Promise<void> = Promise.resolve()
@@ -599,13 +600,18 @@ export class SessionStore {
 
   async refreshPending(): Promise<void> {
     const asked = (this.#asked.pending += 1)
-    if (this.#snapshot.pendingRead !== 'loading') this.#set({ pendingRead: 'loading' })
+    // A failed question stays unavailable during further reads, including confirm broadcasts.
+    const recovering =
+      this.#snapshot.pending?.waitKind === 'question' && this.#snapshot.pendingRead === 'failed'
+    if (!recovering && this.#snapshot.pendingRead !== 'loading')
+      this.#set({ pendingRead: 'loading' })
     const result = await readCurrent(this.#bridge, this.sessionId)
     if (asked !== this.#asked.pending) return
     if (!result?.ok) {
-      // As before, a failure response takes the old card away. A rejected call supplied no update.
+      // Keep the question mounted (and thus its drafts), but show only retry until confirmed.
+      // An approval still goes away on a failure response.
       this.#set(
-        result === undefined
+        result === undefined || this.#snapshot.pending?.waitKind === 'question'
           ? { pendingRead: 'failed' }
           : { pendingRead: 'failed', pending: null, pendingSince: 0 },
       )
@@ -618,6 +624,9 @@ export class SessionStore {
       pending !== null &&
       before.waitKind === pending.waitKind &&
       requestIdOf(before) === requestIdOf(pending) &&
+      (before.waitKind !== 'question' ||
+        pending.waitKind !== 'question' ||
+        (before.sessionId === pending.sessionId && before.callKey === pending.callKey)) &&
       (before.waitKind !== 'approval' ||
         pending.waitKind !== 'approval' ||
         before.card.sessionId === pending.card.sessionId)
@@ -886,26 +895,33 @@ export class SessionStore {
    */
   async answerQuestion(answers: Readonly<Record<string, readonly string[] | null>>): Promise<void> {
     const pending = this.#snapshot.pending
-    if (pending?.waitKind !== 'question') return
-    const answered = await invokeRoute(this.#bridge, approvalRespond, {
-      kind: 'question',
-      sessionId: pending.sessionId,
-      requestId: pending.requestId,
-      answers,
-    })
-    if (answered.ok && answered.data.status === 'applied') {
-      const asked = new Map(this.#snapshot.asked)
-      if (!hasOutcome(this.#snapshot.model, pending.callKey)) {
-        asked.set(pending.callKey, { answers })
+    if (
+      pending?.waitKind !== 'question' ||
+      pending.sessionId !== this.sessionId ||
+      this.#snapshot.pendingRead === 'failed' ||
+      this.#answering === pending
+    )
+      return
+    this.#answering = pending
+    try {
+      const answered = await invokeRoute(this.#bridge, approvalRespond, {
+        kind: 'question',
+        sessionId: pending.sessionId,
+        requestId: pending.requestId,
+        answers,
+      }).catch(() => undefined)
+      if (this.#snapshot.pending !== pending) return
+      if (answered?.ok && answered.data.status === 'applied') {
+        const asked = new Map(this.#snapshot.asked)
+        if (!hasOutcome(this.#snapshot.model, pending.callKey)) {
+          asked.set(pending.callKey, { answers })
+        }
+        this.#set({ asked, pending: null, pendingRead: 'loading', pendingSince: 0 })
       }
-      this.#set({
-        asked,
-        ...(this.#snapshot.pending === pending
-          ? { pending: null, pendingRead: 'loading', pendingSince: 0 }
-          : {}),
-      })
+      await this.refreshPending()
+    } finally {
+      if (this.#answering === pending) this.#answering = null
     }
-    await this.refreshPending()
   }
 
   async queueAct(
