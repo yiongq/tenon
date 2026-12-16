@@ -169,3 +169,14 @@ owner 回复：「用新模型开新会话」的迟到回包仍能关闭新确�
 测试改动：packages/kernel/test/loop/subagent-run.test.ts · 子任务确认后换模型或厂商须重问，清空后旧页失效 · 检查失效后的零请求及旧子会话号被拒。
 
 核对结果：相关 Vitest 23 个文件、613 条通过。oxfmt、lint、强制类型检查和 `git diff --check` 通过。排队锁在工作树外，以只读描述符打开原锁并由原脚本独占排队。未跑 Electron，远端 PR 和 CI 未核实。保留最后一轮评审原结论，待协调者单点核对。
+
+## 评审 · 2026-12-16 · 审过 1b63cbf8
+
+结论：不通过（单点核对第 3 轮各条的修复，不计轮数；新上下文，只读，Codex）。blocker 和 3 条 major 修好了；无审批卡的子任务恢复项保持拦截、零请求。
+
+突变：0 个（本轮未跑）。
+
+- [major] 「用新模型开新会话」迟到回包：同一菜单实例内已修，但切换会话卸载旧菜单后，旧成功回包仍调用 `startSession` · 证据：`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `newSessionWith`（`stillCurrent` 只查旧实例） · 交 owner，建议现在修：回包时同时核对旧菜单是否仍挂载、仍是当前会话。
+- [major] 父会话等待交接确认时发新消息，`newRound` 覆盖 `box.held`，交接结果丢失 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `newRound` · 交 owner，建议现在修：保留待交接内容，新消息入队，确认后先交接再插入。
+- [major] 撤回恢复队列里的待发消息后，确认模型仍按旧待发项续跑 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `releaseHeld`（`resumables.has(root)` 分支未核对 `queuedId`） · 交 owner，建议现在修：续跑前核对待发项仍在，已撤回只清待发状态。
+- [major] 子任务待批时发根消息被拦，切走再切回后确认请求带上子会话号，kernel 拒绝 · 证据：`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `heldForSend` · 交 owner，建议现在修：会话切换期间保留待发对象，覆盖重新挂载。
