@@ -31,6 +31,12 @@ export interface RunConnector {
   // desktop 的 run-assembly.ts 实现
   /** 同步、不读密钥：同批写 session/model_selected 时用（§执行日志与恢复表 同批规则 2、3） */
   endpointOrigin(providerId: ProviderId): string | null
+  /** Current public destination and provider settings revision. A move away and back invalidates
+   *  a pending confirmation too. Synchronous, no credential read (§模型选择). */
+  confirmationHost?(
+    previousOrigin: string | null,
+    target: ProviderId,
+  ): readonly [host: string, generation: number] | null
   /**
    * M6, 02 修补 4 (T13): at most this many tools in one request for this provider — the
    * definition's `maxToolsPerRequest`. Synchronous, reads no secret; absent or null = no cap by count.
@@ -46,7 +52,7 @@ export interface RunConnector {
     readonly truncated: boolean
   } | null
   /** 五层的 ②–⑤ 加数据去向检查（§模型选择）；① 由 kernel 从 Tape 读出传入。不读密钥。
-   *  数据去向检查只在 sessionChoice 为 null（选择来自 ②–⑤）时做，① 已在菜单里确认过 */
+   *  这里预判默认选择（②–⑤），预建还会对所有选择（含 ①）复核最终地址 */
   resolveChoice(q: {
     sessionId: string
     profile: 'chat' | 'cowork'
