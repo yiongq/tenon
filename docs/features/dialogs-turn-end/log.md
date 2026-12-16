@@ -60,3 +60,18 @@
 - 测试改动：apps/desktop/test/renderer-settings-sections.test.ts · 设置入口顺序 · 保留原账号顺序、去重与集合断言，另核左栏顺序和三个地址。
 - 测试改动：apps/desktop/e2e/run-end.spec.ts · 截断上限与诊断 · 由直接转字符串改为按界面语言分组，核对请求数值与中英两档，诊断保留 HTTP 400 并补断网分支。
 - 测试改动：apps/desktop/test/renderer-sandbox.test.ts · 04 验收 30「one 权限与网络 pane」 · 设置条目新增左栏排序字段 railOrder（验收 6 的左栏顺序），期望对象补上该字段，原有 id 与文案断言不变。CI 在 da598665 上发现，协调者补。
+
+## 评审 · 2026-12-16 · 审过 6aff4dd9
+
+结论：不通过    评审：独立 Codex 子会话（GPT-6），standard 实施第一轮，全面核对第 6 步评审包及 `f057525d..6aff4dd9`。草稿阶段未运行桌面测试，尚缺自动验收全绿证据。未开自动合并。
+突变：按验收 1–16 各设计 1 个，在隔离副本逐个运行。已完成 14 个，其中 6 个被相关单测检出。另 8 个仅通过相关单测，未跑完整门禁，不能判定存活。第 15、16 个仍在排队。
+发现：
+
+- 被审范围无待处置的 blocker 或 major。验收 1–14、16 有相应用例，验收 15 已标人工。四份相关单测在原树与隔离副本分别通过 67/67。核对 10 处 tamper 提示，原有尺寸、键盘次序、导航顺序和输出上限预期调整均对应规格，未改门禁和硬规矩。
+- 设置高度和导航顺序改错分别由 `apps/desktop/test/theme-css.test.ts`、`apps/desktop/test/renderer-settings-sections.test.ts` 检出（验收 5、6）。去掉两类重试的队列保护、去掉上限分组、漏报单次可能执行，均由 `apps/desktop/test/renderer-end-card.test.ts` 检出（验收 11–14）。验收 1–4、7–10 的宽度、全选、预览、标题、空格匹配、忙碌、内距、拦截描边还需桌面门禁判断。
+- 依赖核对。暗色危险色在 `6aff4dd9` 仍是旧值。已核对 #169 的 `379471fb` 更新了自动与显式暗色，整合提交 `571cf0b8` 同时包含两个提交。颜色以整合版联验。
+- 联验风险。整合提交 `571cf0b8` 的 `apps/desktop/e2e/run-end.spec.ts` 三次断流后打开设置、`apps/desktop/e2e/ux-foundation.spec.ts` 暗色输入边框两例仍查找 `provider-select`。该标识在 `6aff4dd9` 的 `ProviderSettings` 存在，在整合版渲染进程已经移除。建议在整合分支改查 `provider-config-apiKey`，保留地址与对比度断言。上述检查只核对源码，未将尚未运行的 E2E 记为失败。
+
+## 实施 · 2026-12-16 · 设置页联验
+
+测试改动：apps/desktop/e2e/run-end.spec.ts · three dropped streams leave one retry · 整合版本已移除厂商选择框，改查新旧设置页都有的当前厂商输入框，保留错误操作、可见性和设置页地址断言。暗色输入框的同类改动见 settings-pages 的「设置页联验修复」。
