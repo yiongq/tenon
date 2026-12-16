@@ -120,6 +120,7 @@ export const SessionsPageRow = memo(function SessionsPageRow(
       onKeyDown={onKeyDown}
       className={cn(
         'group/row group/check relative -mx-2.5 flex h-[52px] shrink-0 cursor-default items-center gap-3 rounded-[var(--t-radius-control,8px)] px-2.5 font-sans text-ui text-text-primary transition-colors outline-none select-none active:bg-alpha-3 focus-visible:inset-ring-2 focus-visible:inset-ring-border-focus',
+        'forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight]',
         picked ? 'bg-alpha-1' : 'hover:bg-alpha-2',
       )}
     >

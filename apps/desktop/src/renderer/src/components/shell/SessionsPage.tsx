@@ -335,7 +335,7 @@ export function SessionsPage(): JSX.Element {
                 size="icon-sm"
                 data-testid="sessions-search-clear"
                 aria-label={t('session.page.searchClear')}
-                className="absolute top-1/2 right-1 -translate-y-1/2"
+                className="absolute top-1/2 right-1 -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2"
                 onClick={closeSearch}
               >
                 <XIcon />

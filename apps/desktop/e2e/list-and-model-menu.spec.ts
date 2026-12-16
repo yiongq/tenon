@@ -1,6 +1,7 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import type { SessionListItem } from '@tenon-app/contracts'
 import { FIXTURE } from '../test/support/session-list-fixture.js'
+import { contrastOf } from './helpers/contrast.js'
 import {
   batchButton,
   checkState,
@@ -319,6 +320,113 @@ test('list-and-model-menu 验收 5: 多选栏、未读描述、键盘勾选与�
     }
     await checkAll('light')
     await checkAll('dark')
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：list-and-model-menu 验收 8: 按住搜索框内的 × 不偏移，原地松开清空并收起搜索', async () => {
+  const { app, page } = await launchSessions(freshProfile('list-clear-press'))
+  try {
+    await listLoaded(page)
+    await openAllSessions(page)
+    const open = page.getByTestId('sessions-search-toggle')
+    const input = page.getByTestId('sessions-search')
+    const clear = page.getByTestId('sessions-search-clear')
+    await open.click()
+    await input.fill('周报')
+    await clear.hover()
+    const before = await bounds(clear)
+    await page.mouse.down()
+    try {
+      // Measure after the pressed transition, while the pointer is still at the original centre.
+      await clear.evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((animation) => animation.finished))
+      })
+      expect(await bounds(clear)).toEqual(before)
+    } finally {
+      await page.mouse.up()
+    }
+    await expect(input).toHaveCount(0)
+    await expect(open).toBeFocused()
+    await open.click()
+    await expect(input).toHaveValue('')
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：list-and-model-menu 验收 5: 强制颜色下表头和行的空框、键盘焦点及选中标识可见', async () => {
+  const { app, page } = await launchSessions(freshProfile('list-forced-colors'))
+  try {
+    await page.emulateMedia({ forcedColors: 'active' })
+    await listLoaded(page)
+    await openAllSessions(page)
+    await page.getByTestId('sessions-select-toggle').click()
+    const header = page.getByTestId('sessions-all-check')
+    const row = pageRow(page, 'CUR')
+    const mark = row.getByTestId('sessions-row-check')
+    await Promise.all(
+      [header, mark].map(async (box) => {
+        await expect(box).toHaveCSS('border-top-style', 'solid')
+        await expect(box).toHaveCSS('border-top-width', '1px')
+      }),
+    )
+    await page.getByTestId('sessions-search-toggle').focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByTestId('sessions-select-all')).toBeFocused()
+    await expect(header).toHaveCSS('outline-style', 'solid')
+    await expect(header).toHaveCSS('outline-width', '2px')
+    await page.getByTestId('sessions-select-exit').focus()
+    await page.keyboard.press('Tab')
+    await expect(row).toBeFocused()
+    await expect(row).toHaveCSS('outline-style', 'solid')
+    await expect(row).toHaveCSS('outline-width', '2px')
+    await page.keyboard.press('Space')
+    await expect(row).toBeChecked()
+    await expect(mark).toHaveCSS('border-top-width', '2px')
+    await expect(header).toHaveCSS('border-top-width', '2px')
+  } finally {
+    await app.close()
+  }
+})
+
+test('list-and-model-menu 验收 2、5: 选中底优先于悬停，亮暗主题的时间文字对比度达标', async () => {
+  const { app, page } = await launchSessions(freshProfile('list-selected-hover'))
+  try {
+    await listLoaded(page)
+    await openAllSessions(page)
+    await page.getByTestId('sessions-select-toggle').click()
+    const row = pageRow(page, 'CUR')
+    const time = row.getByTestId('sessions-row-time')
+    await row.click()
+    await expect(row).toBeChecked()
+    const verify = async (scheme: 'light' | 'dark'): Promise<void> => {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
+      const selected = await color(page, 'alpha-1')
+      await page.mouse.move(0, 0)
+      await expect(time).toBeVisible()
+      await expect(row).toHaveCSS('background-color', selected)
+      // Composite the translucent row over the actual page surface before computing contrast.
+      const background = await row.evaluate((el) => {
+        const surface = el.closest('[data-testid="sessions-page"]')!
+        const ctx = document.createElement('canvas').getContext('2d')!
+        for (const layer of [surface, el]) {
+          ctx.fillStyle = getComputedStyle(layer).backgroundColor
+          ctx.fillRect(0, 0, 1, 1)
+        }
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+        return `rgb(${r}, ${g}, ${b})`
+      })
+      const ink = await time.evaluate((el) => getComputedStyle(el).color)
+      expect(contrastOf(ink, background)).toBeGreaterThanOrEqual(4.5)
+      await row.hover()
+      await expect(time).toBeHidden()
+      await expect(row).toHaveCSS('background-color', selected)
+    }
+    await verify('light')
+    await verify('dark')
   } finally {
     await app.close()
   }
