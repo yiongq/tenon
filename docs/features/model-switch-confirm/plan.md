@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：2026-12-16 · draft。PR #157 第 2 轮评审不通过，三项修复已写入工作树。待协调者提交、CI 验证和第 3 轮独立复审。
-需要你：暂无新决定。owner 现场验收时请知悉主机字符串不能证明真人确认、专用目录在延迟创建前仍可被链接抢占。既有装配改址漏洞待协调者核对回归结果。
+当前：2026-12-16 · draft。PR #157 第 3 轮（最后一轮）评审不通过。仅修复删除暂停中的本机厂商后历史端点失效的 blocker，待协调者提交和核验。4 条 major 均未改动。
+需要你：请裁决 4 条 major。建议现在修长回答重试丢正文、恢复续跑吞新消息和另开会话的迟到回包关闭新确认页。子会话审批重复确认需 owner 定独立授权方式，保持禁止借用根会话确认。
 
 ## 步骤
 
@@ -38,11 +38,15 @@
 | 2 | 集成 | 复现：model-switch-confirm 验收 2 排队中的确认不能授权点击后才改出的端口（%s） | test | macOS、Linux | — |
 | 2 | 单元 | 复现：model-switch-confirm 验收 2 待发刷新期间的旧选择不能提交或关闭新确认页（%s） | test | macOS、Linux | — |
 | 2 | 单元 | model-switch-confirm 验收 2 续跑复核期间停止不等装配，不写回答或发送（02 验收 34） | test | macOS、Linux | — |
+| 2 | 集成 | 复现：model-switch-confirm 验收 2 · 02 验收 34 删除提问暂停中的本机厂商，续跑失败后切公网仍须确认 | test | macOS、Linux | — |
+| 2 | 集成 | 复现：model-switch-confirm 验收 2 · 02 验收 34 旧记录的无效端点 %s 不能覆盖本机历史或免除确认 | test | macOS、Linux | — |
+| 2 | 集成 | 复现：model-switch-confirm 验收 2 · 02 验收 34 续跑装配地址无法解析时禁止请求并保留原端点 | test | macOS、Linux | — |
+| 2 | 单元 | 复现：model-switch-confirm 验收 2 · 02 验收 34 普通轮次的无效装配地址不能覆盖历史 | test | macOS、Linux | — |
 | 3 | 单元 | claude-5-5-models 验收 16、model-switch-confirm 验收 3: selection intent is optional, validated, and separate from the kernel choice | test | macOS、Linux | — |
 
 ## 交接
 
-2026-12-16 · 从第 3、4 步接手。分支 `test/live-defect-repro`，第 2 轮审过 `a841e964`。本轮未提交、未推送。协调者提交后请回填三条处置的提交号，核对该提交的 CI、菜单端到端测试及 mutants，再派第 3 轮独立复审。若仍有 blocker，继续挡合并。独立挑刺与可测性试译仍待执行。
+2026-12-16 · 第 4 步。分支 `test/live-defect-repro`，最后一轮审过 `8e97a2a3`。本轮修复未提交、未推送。协调者提交后回填 blocker 的处置提交号，核对该提交的 CI 和 mutants。评审结论仍为不通过，不能合并。待 owner 裁决 4 条 major，独立挑刺与可测性试译仍待执行。
 
 ## Open
 

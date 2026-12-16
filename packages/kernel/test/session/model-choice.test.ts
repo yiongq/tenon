@@ -134,6 +134,21 @@ async function send(h: Harness, sessionId: string, text: string): Promise<void> 
 }
 
 describe('the model choice (§模型选择)', () => {
+  it('复现：model-switch-confirm 验收 2 · 02 验收 34 普通轮次的无效装配地址不能覆盖历史', async () => {
+    const h = harness()
+    await send(h, A, 'first')
+    h.loop.connector.use({ provider: h.provider, model: ONE, endpointOrigin: 'not an origin' })
+    expect(await h.service.send({ sessionId: A, origin: null, text: 'next' })).toMatchObject({
+      status: 'not-sent',
+      code: 'config-missing',
+    })
+    expect(h.provider.requests).toHaveLength(1)
+    expect(named(await entries(h.store, A), 'session/model_selected')).toHaveLength(1)
+    expect((await h.service.sessionFacts({ sessionId: A })).lastEndpointOrigin).toBe(
+      'https://connector.test',
+    )
+  })
+
   it('model-switch-confirm 验收 2 预建失败保留确认，成功发送用掉一次，清空会话作废', async () => {
     const h = harness()
     await send(h, A, 'local history')

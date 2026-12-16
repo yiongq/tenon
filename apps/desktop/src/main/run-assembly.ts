@@ -99,8 +99,8 @@ export interface RunConnectorOptions {
 }
 
 function publicSwitchHost(previousOrigin: string | null, target: string | null): string | null {
-  const before = endpointOf(previousOrigin ?? undefined)
-  if (before === null || before.reach === 'public') return null
+  // Only null means no history. An unreadable historical destination still needs consent.
+  if (previousOrigin === null || endpointOf(previousOrigin)?.reach === 'public') return null
   const next = endpointOf(target ?? undefined)
   return next?.reach === 'public' ? next.host : null
 }

@@ -169,6 +169,7 @@ import {
   creationEntries,
   modelChoiceEntry,
   readSessionFacts,
+  validEndpointOrigin,
   workspaceEntry,
 } from '../session/facts.js'
 import type { Profile, SessionFacts } from '../session/facts.js'
@@ -716,7 +717,7 @@ export function createLoop(deps: LoopDeps): Loop {
         signal,
       })
       if (signal.aborted) return { kind: 'aborted' }
-      const provider = assembly.provider()
+      const provider = checkedProvider(assembly)
       // A save during readSettledInputs can rebuild the client for a different host. Check
       // the frozen client's origin before committing a Run or letting it send any history.
       const host = unconfirmedDestination(
@@ -1894,11 +1895,11 @@ export function createLoop(deps: LoopDeps): Loop {
       effort: setup.effort,
       capabilitySource: setup.selected.capabilitySource ?? 'builtin',
     }
+    const history = await readSessionFacts(tape, sessionId)
+    if (lease.signal.aborted) return null
+    const previous = previousOriginOf(history)
     let prepared: RunSetup | undefined
     if (connector.confirmationHost !== undefined) {
-      const history = await readSessionFacts(tape, sessionId)
-      if (lease.signal.aborted) return null
-      const previous = previousOriginOf(history)
       const check = (assembly?: RunAssembly) =>
         unconfirmedDestination(
           box,
@@ -1930,6 +1931,17 @@ export function createLoop(deps: LoopDeps): Loop {
         return { host, resumeChoice: choice }
       }
     }
+    // A removed provider still closes the answered call and fails on first use. Its
+    // unusable assembly cannot change where the history last went.
+    const { endpointOrigin: pausedOrigin, ...model } = setup.selected
+    const destination =
+      prepared === undefined
+        ? connector.endpointOrigin(choice.providerId)
+        : prepared.assembly.endpointOrigin
+    const origin =
+      validEndpointOrigin(destination) ??
+      validEndpointOrigin(previous) ??
+      validEndpointOrigin(pausedOrigin)
     const opened = await appendOpening(ports, box, sessionId, runId, head.incarnationId, [
       ...facts.map((fact) =>
         resume.handoff === undefined ||
@@ -1937,19 +1949,13 @@ export function createLoop(deps: LoopDeps): Loop {
           ? fact
           : { ...fact, payload: { ...fact.payload, writer: { by: 'run', runId } } },
       ),
-      // The paused Run's model and capabilities; where it sends now, by the synchronous read.
       ...resumeHead({
         tape,
         now,
         sessionId,
         runId,
         paused,
-        selected: {
-          ...setup.selected,
-          ...(prepared === undefined
-            ? originNow(choice.providerId, setup.selected.endpointOrigin)
-            : { endpointOrigin: prepared.assembly.endpointOrigin }),
-        },
+        selected: origin === null ? model : { ...model, endpointOrigin: origin },
       }),
     ])
     emitClosures(ports, box, sessionId, facts, answered)
@@ -1996,7 +2002,7 @@ export function createLoop(deps: LoopDeps): Loop {
     let built: Provider | undefined
     const { profile } = await readSessionFacts(tape, sessionId)
     return {
-      provider: () => (built ??= assembly.provider()),
+      provider: () => (built ??= checkedProvider(assembly)),
       profile,
       model: setup.model,
       maxTokens: setup.maxTokens,
@@ -3363,24 +3369,18 @@ export function createLoop(deps: LoopDeps): Loop {
   }
 
   /**
-   * Where the session's history last went (§模型选择「数据去向」): the latest Run's recorded origin.
-   * A row written before plan step 19 recorded one has none; where its provider sends now is the
-   * nearest reading there is, and without it such a session — Ollama's history, say — would reach a
-   * public host with no confirmation.
+   * Only a session with no previous Run passes null (no history) to the connector.
+   * Legacy rows can use the provider's current origin. If that too is missing, or the
+   * recorded origin was invalid, pass an unknown origin for a conservative public-host check.
    */
   function previousOriginOf(facts: SessionFacts): string | null {
     const last = facts.lastSelected
     if (last === null) return null
-    return last.endpointOrigin ?? connector.endpointOrigin(last.providerId)
-  }
-
-  /** `connector.endpointOrigin` for a resumed Run's `model_selected`, or what the paused Run had. */
-  function originNow(
-    providerId: ProviderId,
-    before: string | undefined,
-  ): { endpointOrigin?: string } {
-    const origin = connector.endpointOrigin(providerId) ?? before
-    return origin === undefined ? {} : { endpointOrigin: origin }
+    const origin =
+      last.endpointOrigin === null
+        ? validEndpointOrigin(connector.endpointOrigin(last.providerId))
+        : last.endpointOrigin
+    return origin ?? ''
   }
 
   // ----- the home page's choices (§会话形态「建立前暂存」, §工作区) ---------------------------------
@@ -3498,7 +3498,7 @@ export function createLoop(deps: LoopDeps): Loop {
         drafted: false,
         profile: facts.profile,
         workspace: facts.workspace,
-        lastEndpointOrigin: previousOriginOf(facts),
+        lastEndpointOrigin: previousOriginOf(facts) || null,
         chosen: chosenOf(facts.modelChoice),
         approvalMode: shown(facts.approvalMode),
         autoModeDisabled,
@@ -4314,6 +4314,16 @@ function hold(box: RootBox, lease: RunLease): RunLease {
   box.lease = lease
   box.runOpen = false
   return lease
+}
+
+/** Both new rounds and lazy resumes must have a usable destination. Preserve the
+ * provider's own error first, including a deleted instance on a paused call. */
+function checkedProvider(assembly: RunAssembly): Provider {
+  const provider = assembly.provider()
+  if (validEndpointOrigin(assembly.endpointOrigin) === null) {
+    throw new ProviderConfigMissingError(provider.id, 'a valid endpoint')
+  }
+  return provider
 }
 
 /** A prebuild failure that is the user's configuration, as the failure card names it. */
