@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：第 7 步。首轮两处修复已落地。验收 7、13 的 Esc 归还焦点已修，待独立复审和修订后的 macOS、Linux 桌面 CI。#168 首轮突变的 M6 片段因撤销按钮修订已过期，待评审处置。
+当前：第 7 步。首轮两处修复已落地。验收 7、13 的 Esc 归还焦点已修，待独立复审和修订后的 macOS、Linux 桌面 CI。原 M6 已由独立评审撤销，改用 M14 保留同一覆盖。
 需要你：无新增设计或接口决定。原授权见 log.md「owner 决定 · 2026-12-16 · 改 ready」。
 
 ## 步骤
@@ -20,7 +20,7 @@
 
 ## 交接
 
-2026-12-16 · #168 首轮汇总审过 `d945cfcf`，前两处修复在 `937bb737`。本轮 Esc 修复和复现断言待复审，浏览器复现及本地检查见 log.md「设置审批菜单 Esc 焦点」。核对 #168 和 #170 余下 Linux 分片并在新提交复跑桌面 CI。合并保存保护用例时保留两份验收号、保存中状态和禁用切换及关闭的检查。
+2026-12-16 · #168 已修复两条首轮发现，补齐两份规格的修订出处。审批下拉 Esc 回焦修复在 `2d7a56f5`，两种外框各验证鼠标和键盘路径。验收 8 更新为 M14，仍有 13 条有效手工突变。待 CI 重放及桌面执行后，由独立汇总人完成本轮复核。
 
 ## Open
 
@@ -39,7 +39,7 @@
 | 5 | e2e | `e2e/settings-providers.spec.ts` · 空白提示、取消与原值提交 | test:e2e | M4 | macOS、Linux |
 | 6 | e2e | `e2e/settings-providers.spec.ts` · 加载禁用、写入失败保留页面和草稿 | test:e2e | — | macOS、Linux |
 | 7 | e2e | `e2e/approval-mode.spec.ts` · 新任务采用自动档，当前任务仍为手动 | test:e2e | M5 | macOS、Linux |
-| 8 | e2e | `e2e/approval-mode.spec.ts` · a kept default and kept folder show in settings, and revoking brings the dialog back | test:e2e | M6 | macOS、Linux |
+| 8 | e2e | `e2e/approval-mode.spec.ts` · a kept default and kept folder show in settings, and revoking brings the dialog back | test:e2e | M14 | macOS、Linux |
 | 9 | e2e | `e2e/sandbox.spec.ts` · 组合尺寸、去重、移除、拒绝及重开后的列表 | test:e2e | M7 | macOS、Linux |
 | 10 | e2e | `e2e/sandbox.spec.ts` · 组合尺寸、去重、移除、拒绝及重开后的列表 | test:e2e | M8 | macOS、Linux |
 | 11 | e2e | `e2e/sandbox.spec.ts` · permissions pane validates, saves and restores command settings | test:e2e | M9 | macOS、Linux |
