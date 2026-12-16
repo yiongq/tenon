@@ -29,6 +29,21 @@ import type { SessionDraft } from './draft.js'
 
 export type Profile = ProfileSetPayload['profile']
 
+/** Tape records URL.origin, never a base path, an opaque origin or a hostless URL. */
+export function validEndpointOrigin(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'https:' || url.protocol === 'http:') &&
+      url.origin === value &&
+      url.hostname.replace(/\.+$/, '') !== ''
+      ? value
+      : null
+  } catch {
+    return null
+  }
+}
+
 export interface SessionFacts {
   readonly approvalMode: 'manual' | 'auto'
   readonly approvalModeFact: ApprovalModeSetPayload | null
@@ -47,16 +62,15 @@ export interface SessionFacts {
   readonly modelChoice: ModelChoiceSetPayload | null
   readonly modelChoiceFacts: number
   /**
-   * The latest Run's `session/model_selected`: its provider, model, capability source and destination
-   * (`endpointOrigin`,
-   * null on the rows phase 1 and plan steps 9–18 wrote without it). What the data-flow check compares
-   * a new target with (§模型选择「数据去向」); null before the first Run.
+   * The latest Run's model and the last valid destination of this incarnation. Only legacy
+   * rows without the field can fall back to the provider's current origin (null). An explicitly
+   * broken origin with no valid predecessor is unknown (undefined). No Run means no lastSelected.
    */
   readonly lastSelected: {
     readonly providerId: string
     readonly modelId: string
     readonly capabilitySource?: ModelChoice['capabilitySource']
-    readonly endpointOrigin: string | null
+    readonly endpointOrigin: string | null | undefined
   } | null
 }
 
@@ -89,6 +103,7 @@ export function sessionFactsOf(entries: readonly TapeEntry[]): SessionFacts {
   let modelChoice: ModelChoiceSetPayload | null = null
   let modelChoiceFacts = 0
   let lastSelected: SessionFacts['lastSelected'] = null
+  let lastOrigin: string | null | undefined = null
   for (const entry of entries) {
     if (entry.name === 'session/approval_mode_set') {
       approvalModeFact = entry.payload as unknown as ApprovalModeSetPayload
@@ -107,6 +122,9 @@ export function sessionFactsOf(entries: readonly TapeEntry[]): SessionFacts {
       modelChoiceFacts += 1
     } else if (entry.name === 'session/model_selected') {
       const origin = entry.payload['endpointOrigin']
+      // An unsuccessful resume used to append the string "null". Keep the earlier
+      // destination without rolling back the latest provider or model.
+      if (origin !== undefined) lastOrigin = validEndpointOrigin(origin) ?? lastOrigin ?? undefined
       const capabilitySource = entry.payload['capabilitySource'] as
         | ModelChoice['capabilitySource']
         | undefined
@@ -114,7 +132,7 @@ export function sessionFactsOf(entries: readonly TapeEntry[]): SessionFacts {
         providerId: String(entry.payload['providerId']),
         modelId: String(entry.payload['modelId']),
         ...(capabilitySource === undefined ? {} : { capabilitySource }),
-        endpointOrigin: typeof origin === 'string' ? origin : null,
+        endpointOrigin: lastOrigin,
       }
     }
   }

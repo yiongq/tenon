@@ -17,8 +17,8 @@
  *
  * `resolveChoice` answers ②–⑤ of the five layers (01 修补 6「五层解析」): ② the profile's default
  * (`defaultModelByProfile`), ③ `config.json`'s `provider`, ④ the development variables, ⑤ the first
- * builtin. ① — the session's own choice — arrives from the kernel and wins; the data-flow check is
- * only for a choice ②–⑤ made, which nobody confirmed in the menu (§模型选择「数据去向」). Search
+ * builtin. ① — the session's own choice — arrives from the kernel and wins; this first check is
+ * for ②–⑤. The kernel rechecks all five after assembly (§模型选择「数据去向」). Search
  * selection uses this same endpoint and resolved credentials; `searchTarget` reads only the snapshot.
  */
 import type { Config } from '@tenon-app/contracts'
@@ -55,7 +55,12 @@ import {
 import type { InstanceRow } from './custom-vendors/registry.js'
 import { endpointOf, hostOf, originOf } from './endpoint.js'
 import { appLog } from './log/app-log.js'
-import { configGeneration, readConfig, watchConfig } from './host/profile.js'
+import {
+  configGeneration,
+  providerSettingsGeneration,
+  readConfig,
+  watchConfig,
+} from './host/profile.js'
 import {
   BASE_URL_KEY,
   boundHost,
@@ -93,6 +98,13 @@ export interface RunConnectorOptions {
   readonly config?: Config
 }
 
+function publicSwitchHost(previousOrigin: string | null, target: string | null): string | null {
+  // Only null means no history. An unreadable historical destination still needs consent.
+  if (previousOrigin === null || endpointOf(previousOrigin)?.reach === 'public') return null
+  const next = endpointOf(target ?? undefined)
+  return next?.reach === 'public' ? next.host : null
+}
+
 export function createRunConnector(options: RunConnectorOptions): RunConnector {
   const { host, providers } = options
   const log = options.log ?? appLog.line('provider', 'warn')
@@ -119,13 +131,20 @@ export function createRunConnector(options: RunConnectorOptions): RunConnector {
     return config
   }
 
+  const endpointOrigin = (providerId: ProviderId): string | null => {
+    const definition = providers.get(providerId)
+    if (definition === null) return null
+    return originOf(baseURLOf(definition, stored[providerId], env()) ?? undefined)
+  }
+
   return {
-    endpointOrigin(providerId): string | null {
-      // Synchronous by contract: `baseURLOf` over the snapshot, the way `assemble` resolves it —
-      // the stored base URL, the development variable, the declared default.
-      const definition = providers.get(providerId)
-      if (definition === null) return null
-      return originOf(baseURLOf(definition, stored[providerId], env()) ?? undefined)
+    endpointOrigin,
+
+    confirmationHost(previousOrigin, target) {
+      const destination = publicSwitchHost(previousOrigin, endpointOrigin(target))
+      return destination === null
+        ? null
+        : [destination, providerSettingsGeneration(host.identity, target)]
     },
 
     // M6 §对 02 的修补 4 (T13): the definition's cap, as data; synchronous and reads no secret.
@@ -151,7 +170,7 @@ export function createRunConnector(options: RunConnectorOptions): RunConnector {
     },
 
     async resolveChoice(q): Promise<ModelChoice | { needsConfirm: { host: string } }> {
-      // ① wins, and was confirmed in the menu when it was chosen.
+      // ① wins. The kernel checks the assembled destination against the session's confirmation.
       if (q.sessionChoice !== null) return q.sessionChoice
       const config = await currentConfig()
       const vars = env()
@@ -198,13 +217,11 @@ export function createRunConnector(options: RunConnectorOptions): RunConnector {
       }
       // 「数据去向」: a session with history that sent to this machine or a private network is not
       // switched to a public host without the menu's confirmation (A9, B18).
-      const before = endpointOf(q.previousOrigin ?? undefined)
-      if (before !== null && before.reach !== 'public') {
-        const next = endpointOf(
-          baseURLOf(definition, config.providerConfig[providerId], vars) ?? undefined,
-        )
-        if (next !== null && next.reach === 'public') return { needsConfirm: { host: next.host } }
-      }
+      const destination = publicSwitchHost(
+        q.previousOrigin,
+        baseURLOf(definition, config.providerConfig[providerId], vars),
+      )
+      if (destination !== null) return { needsConfirm: { host: destination } }
       return choice
     },
 

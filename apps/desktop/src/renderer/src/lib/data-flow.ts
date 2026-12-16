@@ -17,10 +17,9 @@ import { hostOfUrl } from './url-host'
  * ask. `last` is where the history went (null: no Run has sent anything; undefined: it could not be
  * read, and then only a session with history on screen asks, as if it had stayed on this side).
  * `target` is where the chosen row's provider sends now. `confirmed` is where the session's own
- * choice (①, `session.facts`' `chosen`) sends now: the user said yes to that host when choosing it,
- * and the kernel sends ① with no check of its own, so a level of it, its row again or a model typed
- * for the same host asks nothing more until a Run has gone there (rrE-1). Null while a default
- * (②–⑤) is in effect: nobody confirmed that one.
+ * choice (①, `session.facts`' `chosen`) sends now. This hint avoids prompting for a level change.
+ * The kernel can still require confirmation if the model or destination changed, or if the
+ * session no longer has an unused confirmation. A default (②–⑤) supplies no hint.
  */
 export function confirmHostFor(
   last: ProviderEndpoint | null | undefined,
