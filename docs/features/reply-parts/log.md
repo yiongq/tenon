@@ -163,3 +163,50 @@ owner 回复：不可见图片前的软换行 · 「现在修」 · 2026-12-15 �
 突变：0 个。本轮只评审，突变由 CI 的 mutants 跑。
 
 测试改动：apps/desktop/e2e/reply-layout.spec.ts · reply-parts 验收 7、14: link states and three confirmations without navigation · 「主动聚焦后按 Tab 再按 Esc 关闭」从断言改为只记录：spec 验收 7 只要求「外链仅沿用现有确认与关闭行为」，正常打开后按 Esc 关闭仍断言；Tab 后 Esc 失效来自 Streamdown 面板阻止键盘事件冒泡，属既有行为，不在本 spec 验收内。
+
+## owner 决定 · 2026-12-16 · 令牌例外修订
+
+- owner 原话（2026-12-16 对话）：「reply-parts 令牌例外按推荐修订」。所指推荐：九份 UI 规格草稿（shell-chrome、window-history、question-cards、approval-card-look、dialogs-turn-end、settings-pages、restore-dialog、list-and-model-menu、max-effort-notice）各自的开放问题都写到「reply-parts 仍为 ready，局部令牌例外只覆盖回复」，建议由协调者统一修订本份，范围只放到各份负责的区域。
+- 落实：§对 presentation-r1 §00 的两条「设计令牌的值」的替换放宽到八份规格各自的区域，在相应规格 ready 后生效：shell-chrome（侧栏、顶栏、会话菜单，用户气泡和排队气泡的外层定位）、question-cards（提问卡与答完汇总）、approval-card-look（审批卡与降档提示）、dialogs-turn-end（设置窗口与结束卡）、settings-pages（设置页）、restore-dialog（还原框及其遮罩）、list-and-model-menu（全部会话页与模型菜单）、max-effort-notice（最高强度提醒框）。window-history 不涉及令牌，未列。验收 1 改为只要求用户气泡本身样式不变，外层定位归 shell-chrome。修订记录记一行。
+- 这是放宽，已有 owner 点名批准；不改契约、IPC、Tape、权限语义。
+
+## 评审 · 2026-12-16 · 审过 3b387484
+
+结论：不通过（新上下文，只读，Codex）。
+突变：0 个。只改规格文字。
+
+- [blocker] 修订记录缺提交号或 PR 号 · 证据：spec「修订记录」12-16 条 · 已修 5062f093（补 PR #163）
+- [major] 上一节「令牌例外修订」列的区域不全：dialogs-turn-end 的改名框、删除框、消息区错误页，question-cards 的离屏提醒，approval-card-look 的等待签都没列 · 证据：各稿「局部设计令牌」或令牌替换条款 · 已修 5062f093：spec 改为「在各自令牌条款写明的区域」，区域以各稿条款为准；上一节的括号清单只作举例，以本节为准（log 只追加，不改上一节）
+- [建议] 验收 1 括号可能被读成输入框定位也放开 · 证据：验收 1 · 已修 5062f093：改为「用户气泡本身计算样式不变（外层定位除外），输入框计算样式不变」
+- [建议] 上一节说九份草稿都提到 reply-parts，window-history 与 max-effort-notice 没有提 · 证据：两稿开放问题 · 更正：是七份草稿提出，owner 批准的范围不变
+
+## 评审 · 2026-12-16 · 审过 3fd4d76f
+
+结论：不通过（第 2 轮，新上下文，只读，Codex）。第 1 轮四条均已妥善处置。
+突变：0 个。只改规格文字。
+
+- [blocker] 八份规格名单的引用没写节名，当天 log 有两节 · 证据：spec「对 presentation-r1 §00 的两条『设计令牌的值』的替换」写「见 log.md 12-16 一节」 · 已修 00ee5a6c：改为引用 log.md「令牌例外修订」一节
+
+## 评审 · 2026-12-16 · 审过 f3104c9f
+
+结论：通过（第 3 轮，新上下文，只读，Codex）。前两轮各条都已妥善处置，spec 14988 字符。
+突变：0 个。只改规格文字。
+
+- [建议] 第 1 轮最后一条写成「更正：」，spec-check 认不出处置 · 证据：上文「审过 3b387484」末条 · 补记：那一条的处置是「已修 3fd4d76f」（log 更正随该提交写入），原记录不动
+
+## 评审 · 2026-12-16 · 审过 71a34d55
+
+结论：不通过（新上下文，只读，Codex；复核设计系统「已批变体」导出）。20 项均有落点，数值一致；只改 11 份组件说明和两份令牌文件，令牌只有 `t-shell-bg` 变；reply-parts 令牌例外仍只在八份规格各自区域生效。
+
+突变：0 个（纯文档导出，无代码）。
+
+- [major] 清单第 19 项漏写「左隔 6」原文和「双标签加勾」待补状态 · 证据：`docs/ux/design-system/components/Menu/README.md`「已批变体（2026-12-16）」 · 已修 c4b25617
+- [建议] 第 7 项没写危险态的折叠 · 证据：`docs/ux/design-system/components/ApprovalCard/README.md`「已批变体（2026-12-16）」 · 已修 c4b25617
+- [建议] 总说明「颜色」仍写侧栏底色没定 · 证据：`docs/ux/design-system/README.md`「颜色」 · 已修 c4b25617
+- [建议] 上一轮末条用「补记：」，检查器认不出处置 · 证据：上文「审过 f3104c9f」末条 · 已修 3fd4d76f（更正随第一轮修复写入，原记录不动）
+
+## 评审 · 2026-12-16 · 审过 c4b25617
+
+结论：通过（新上下文，只读，Codex；复核上一节三条修复）。只改三份说明，3 行增、3 行删，没有改动任何设计数值；上一节记录格式完整。
+
+突变：0 个（纯文档）。

@@ -24,6 +24,8 @@ Changed by: stream-progress（§阶段 2 做的组件）；stream-progress（§�
 Changed by: stream-progress（§一批工具怎么执行）；stream-progress（§验收标准）
 Changed by: stream-progress（§暂停、转发、排队与期限）；stream-progress（§目标与非目标）；stream-progress（§开工前裁决）
 Changed by: model-switch-confirm（§6 desktop 与 contracts 接线）；model-switch-confirm（§主进程与 kernel 的循环接口）；model-switch-confirm（§模型选择）；model-switch-confirm（§模型菜单与输入框）
+Changed by: question-cards（§阶段 2 做的组件）；question-cards（§提问工具 AskUserQuestion）
+Changed by: approval-card-look（§最小审批卡）
 
 ## 背景与问题
 
