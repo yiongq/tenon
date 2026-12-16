@@ -1,3 +1,4 @@
+import { checkEndCard } from './helpers/dialogs-turn-end.js'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -217,7 +218,7 @@ test('presentation-r1 验收 11: with no key sending is blocked with only 去设
     expect(await routeCalls(app, 'chat.sendNow')).toBe(0)
     await page.getByTestId('composer-settings').click()
     await expect(page.getByTestId('provider-settings')).toBeVisible()
-    await page.getByTestId('provider-select').selectOption('anthropic')
+    await expect(page.getByTestId('provider-current')).toHaveAttribute('data-provider', 'anthropic')
     await page.getByTestId('provider-config-apiKey').fill('e2e-typed-key')
     await page.getByTestId('provider-save').click()
     await expect(page.getByTestId('provider-settings')).toBeHidden()
@@ -242,7 +243,7 @@ test('presentation-r1 验收 11: with no key sending is blocked with only 去设
 // line by its code and 「重试」, which sends the message just above it again and goes, like the failure
 // card's, once a later message was sent (§重试与「继续」). Main answers every send that way when the
 // conversation store could not open (tape/open.ts): nothing is written, and each send's echo stays.
-test('a send the store never took shows the error line under it; 「重试」 resends that message, and goes once a later one was sent (§失败卡与结束原因 ①)', async () => {
+test('dialogs-turn-end 验收 14: a send the store never took shows the error line under it; 「重试」 resends that message, and goes once a later one was sent (§失败卡与结束原因 ①)', async () => {
   const userData = makeUserDataDir('retry-no-store')
   seedConfig(userData, { locale: 'en' })
   // A directory where the store's file goes: it cannot open, and main keeps running without it.
@@ -254,6 +255,16 @@ test('a send the store never took shows the error line under it; 「重试」 re
     await expect(page.getByTestId('message-error-text')).toHaveText('Something went wrong.')
     await expect(page.getByTestId('message-retry')).toHaveCount(1)
     expect(await threadOrder(page)).toEqual(['user: alpha', 'assistant: '])
+    const error = page.getByTestId('message-error')
+    await checkEndCard(error, 'text-danger', true)
+    await expect(error.getByTestId('failure-effects')).toHaveCount(0)
+    await expect(page.getByTestId('user-message').getByTestId('message-error')).toHaveCount(0)
+    const bubble = (await page.getByTestId('user-message').boundingBox())!
+    const column = (await page.getByTestId('assistant-message').boundingBox())!
+    const bounds = (await error.boundingBox())!
+    expect(bounds.y).toBeGreaterThanOrEqual(bubble.y + bubble.height)
+    expect(bounds.x).toBe(column.x)
+    expect(bounds.width).toBe(column.width)
 
     await send(page, 'beta')
     await expect(page.getByTestId('message-error')).toHaveCount(2)
@@ -270,7 +281,9 @@ test('a send the store never took shows the error line under it; 「重试」 re
     ).toHaveCount(0)
 
     // The latest one's 「重试」 sends the message above it — beta, not the first one sent.
+    await page.getByTestId('composer-input').fill('draft')
     await page.getByTestId('message-retry').click()
+    await expect(page.getByTestId('composer-input')).toHaveValue('draft')
     await expect(page.getByTestId('message-error')).toHaveCount(3)
     await expect(page.getByTestId('user-text')).toHaveText(['alpha', 'beta', 'beta'])
     await expect(page.getByTestId('message-retry')).toHaveCount(1)

@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test'
 import { startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { configPathIn, launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
-import { allowCard } from './helpers/navigation.js'
+import { allowCard, newChatFromSidebar } from './helpers/navigation.js'
 import { named, tapeFacts } from './helpers/tape.js'
 import { expect, test } from './helpers/test.js'
 import {
@@ -154,15 +154,16 @@ test('06 验收 40: auto mode writes and restores unasked, the banner returns to
   }
 })
 
-test('06 验收 35: a kept default and kept folder show in settings, and revoking brings the dialog back', async () => {
-  const folders = makeFolderTree('approval-settings', { 'kept/a.txt': 'a\n' })
+test('settings-pages 验收 7、8、06 验收 35: a kept default and kept folder show in settings, and revoking brings the dialog back', async () => {
+  const folders = makeFolderTree('approval-settings', { 'kept/a.txt': 'a\n', 'second/b.txt': 'b' })
   tree = folders
   const kept = join(folders.real, 'kept')
+  const second = join(folders.real, 'second')
   const userData = makeUserDataDir('approval-settings')
   seedConfig(userData, { locale: 'zh-CN' })
   writeFileSync(
     configPathIn(userData),
-    JSON.stringify({ locale: 'zh-CN', approvalMode: 'auto', folderAccess: [kept] }),
+    JSON.stringify({ locale: 'zh-CN', approvalMode: 'auto', folderAccess: [kept, second] }),
   )
   const { app, page } = await launchTenon({ userData })
   try {
@@ -183,9 +184,18 @@ test('06 验收 35: a kept default and kept folder show in settings, and revokin
     await popup.getByTestId('folder-access-settings').click()
     const settings = page.getByTestId('provider-settings')
     await expect(settings).toBeVisible()
-    await expect(settings.getByTestId('approval-default-auto')).toBeChecked()
-    await expect(settings.getByTestId('folder-access-item')).toHaveCount(1)
-    await expect(settings.getByTestId('folder-access-item')).toContainText('kept')
+    await page.getByTestId('approval-default-trigger').click()
+    await expect(page.getByTestId('approval-default-auto')).toBeChecked()
+    await page.keyboard.press('Escape')
+    const items = settings.getByTestId('folder-access-item')
+    await expect(items).toHaveCount(2)
+    await expect(settings.getByTestId('folder-access')).toContainText('下次再选')
+    const revoke = items.filter({ hasText: kept }).getByTestId('folder-access-revoke')
+    await expect(revoke).toHaveAccessibleDescription(/下次再选/)
+    await revoke.click()
+    await expect(items).toHaveCount(1)
+    await expect(items).toContainText(second)
+    expect(savedConfig(userData)['folderAccess']).toEqual([second])
     await settings.getByTestId('folder-access-revoke').click()
     await expect(settings.getByTestId('folder-access-empty')).toBeVisible()
     expect(savedConfig(userData)['folderAccess']).toEqual([])
@@ -200,6 +210,48 @@ test('06 验收 35: a kept default and kept folder show in settings, and revokin
     await grantFolder(page, 'cancel')
     await expect(page.getByTestId('folder-item')).toHaveCount(1)
     expect(savedConfig(userData)['folderAccess']).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('settings-pages 验收 7: 新任务采用自动档，当前任务仍为手动，复现重开后 Esc 归还焦点', async () => {
+  const userData = makeUserDataDir('new-task-mode')
+  seedConfig(userData, { locale: 'zh-CN' })
+  const { app, page } = await launchTenon({ userData })
+  try {
+    await page.getByTestId('folder-toggle').click()
+    const current = page.getByTestId('approval-mode-trigger')
+    await expect(current).toHaveAttribute('data-mode', 'manual')
+    const open = async () => {
+      await page.getByTestId('account-row').click()
+      await page.getByTestId('account-permissions').click()
+    }
+    await open()
+    const settings = page.getByTestId('provider-settings')
+    const trigger = page.getByTestId('approval-default-trigger')
+    await expect(trigger).toHaveText('手动')
+    await trigger.click()
+    await expect(page.getByTestId('approval-default-manual')).toBeChecked()
+    await page.getByTestId('approval-default-auto').click()
+    await expect(trigger).toHaveText('自动')
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+    await expect(current).toHaveAttribute('data-mode', 'manual')
+    await open()
+    await expect(trigger).toHaveText('自动')
+    await trigger.click()
+    await expect(page.getByTestId('approval-default-auto')).toBeChecked()
+    await expect(page.getByTestId('approval-default-manual')).not.toBeChecked()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('approval-default-menu')).toBeHidden()
+    await expect(trigger).toBeFocused()
+    await expect(settings).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+    await newChatFromSidebar(page)
+    await page.getByTestId('folder-toggle').click()
+    await expect(current).toHaveAttribute('data-mode', 'auto')
   } finally {
     await app.close()
   }

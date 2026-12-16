@@ -10,6 +10,16 @@ import {
 import { menuItems, shortcutAction } from '@/lib/session-menu'
 import { useSessionUi } from '@/runtime/session-ui'
 import type { MenuAction, MenuRow, MenuWhere } from '@/lib/session-menu'
+import { ShellIcon } from './ShellIcon'
+
+const TITLE_ICONS = {
+  pin: 'Pin',
+  unpin: 'Pin',
+  rename: 'EditPencil',
+  archive: 'Archive',
+  unarchive: 'Archive',
+  delete: 'Trash',
+} as const
 
 /** What an item says. */
 function labelOf(t: TFunction, action: MenuAction): string {
@@ -52,6 +62,10 @@ function SessionMenuItems(props: {
           {index > 0 ? <DropdownMenuSeparator /> : null}
           {section.map((item) => {
             const label = labelOf(t, item.action)
+            const icon =
+              props.where === 'topbar' && item.action in TITLE_ICONS
+                ? TITLE_ICONS[item.action as keyof typeof TITLE_ICONS]
+                : null
             return (
               <DropdownMenuItem
                 key={item.action}
@@ -60,6 +74,7 @@ function SessionMenuItems(props: {
                 aria-keyshortcuts={item.key?.toLowerCase()}
                 onClick={() => props.onChoose(item.action)}
               >
+                {icon ? <ShellIcon name={icon} /> : null}
                 {label}
                 {item.key === null ? null : <DropdownMenuShortcut>{item.key}</DropdownMenuShortcut>}
               </DropdownMenuItem>
@@ -79,6 +94,7 @@ export interface SessionMenuHandle {
     readonly onOpenChangeComplete: (open: boolean) => void
   }
   readonly content: {
+    readonly sessionMenu: true
     readonly 'data-testid': string
     readonly onKeyDown: (event: KeyboardEvent) => void
     readonly finalFocus: () => boolean
@@ -146,6 +162,7 @@ export function useSessionMenu(
       },
     },
     content: {
+      sessionMenu: true,
       'data-testid': 'session-menu',
       onKeyDown: (event) => {
         const action = shortcutAction(event, where, row, { typing: false, selecting })

@@ -4,6 +4,7 @@
   },
   "sidebar": {
     "newChat": "新对话",
+    "newChatShortcut": "{platform, select, darwin {⌘N} other {Ctrl+N}}",
     "projects": "项目",
     "artifacts": "产物",
     "scheduled": "定时任务",
@@ -25,6 +26,11 @@
     "listFailed": "会话列表没读出来",
     "retry": "重试",
     "unread": "未读",
+    "waiting": "等待处理",
+    "running": "运行中",
+    "localRun": "在本机运行",
+    "localFolder": "在本机运行，文件夹 {folder}",
+    "moreFolders": "{name} +{count, number}",
     "moreActions": "更多操作",
     "menu": {
       "markUnread": "标为未读",
@@ -82,11 +88,19 @@
     "languageEn": "English"
   },
   "settings": {
+    "search": "搜索设置",
+    "noMatch": "没有匹配的设置",
     "providers": {
       "title": "模型与密钥",
       "description": "选择新会话默认使用的供应商与模型。密钥存在系统钥匙串里，不写进任何配置文件。",
       "close": "关闭",
       "loading": "加载中…",
+      "intro": "选择新会话默认使用的供应商与模型。",
+      "others": "其他供应商",
+      "secretHint": "密钥不会写入配置文件。",
+      "configured": "已配置。输入新密钥即可替换。",
+      "notConfigured": "未配置。",
+      "removeLocal": "保存会删除本机为此项保存的密钥（如有）。",
       "provider": "供应商",
       "model": "新会话默认模型",
       "stored": "已存有密钥。要更换请直接填入新的。",
@@ -193,6 +207,8 @@
       "close": "关闭"
     },
     "settings": {
+      "defaultManual": "改动前先问你。",
+      "defaultAuto": "免问不保证能还原。任务支持快照时，即使单个文件无法留底，在工作区写入或编辑它也可能免问。只有文件级快照时，符合条件的 macOS 沙箱命令也可能免问。Linux 命令、越界操作和没有快照的删除仍要问。禁止的操作仍会被拦下。",
       "title": "审批档",
       "hint": "新任务默认用这一档；正在用的任务不变。"
     }
@@ -855,6 +871,7 @@
       "manage": "管理文件夹访问",
       "title": "文件夹访问",
       "hint": "点过「以后都允许」的文件夹列在这里，以后选它们不再弹框。撤销只影响以后的选择，正在用的任务照用。",
+      "revokeHint": "正在用的任务仍能访问。撤销后，下次再选这个文件夹要重新确认。",
       "empty": "还没有。",
       "revoke": "撤销",
       "revokeLabel": "撤销 {path}"
@@ -1049,6 +1066,8 @@
     "proxyWarning": "本机与内网地址只对走代理的客户端有效；允许这个端口也会开放对本机或内网服务的访问。",
     "remove": "移除 {domain}",
     "removeButton": "移除",
+    "domainAccess": "命令可以连接并上传内容。",
+    "addSite": "添加网站",
     "domainLabel": "添加网站或地址",
     "add": "添加",
     "domainHint": "例如 example.com、*.example.com 或 localhost:3000；不要带协议或路径。本机与内网地址必须带端口，最多 256 条。",

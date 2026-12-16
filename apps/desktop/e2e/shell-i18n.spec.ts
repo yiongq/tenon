@@ -32,7 +32,7 @@ test.afterEach(async () => {
 })
 
 for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
-  test(`shell fits at 1280x800 in ${locale}`, async () => {
+  test(`shell-chrome 验收 3、14 · shell fits at 1280x800 in ${locale}`, async () => {
     fake = await startFakeAnthropic({ chunks: ['ok'] })
     const testInfo = test.info()
     const userData = makeUserDataDir(`fit-${locale}`)
@@ -56,6 +56,17 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
       await expect(page.getByTestId('composer-disclaimer')).toBeVisible()
       await expectSingleLineUnclipped(page.getByTestId('composer-disclaimer'))
       await expectSingleLineUnclipped(page.getByTestId('account-row'))
+      const nav = page.getByTestId('nav-item')
+      await expect(nav).toHaveAttribute('aria-current', 'page')
+      await expect(nav.locator('svg')).toHaveCSS('width', '16px')
+      await expect(page.getByTestId('account-row')).toHaveCSS('height', '28px')
+      await expect(page.getByTestId('sidebar-search')).toHaveAccessibleName(
+        locale === 'en' ? 'Search' : '搜索',
+      )
+      await nav.hover()
+      await expect(nav.locator('kbd')).toBeVisible()
+      await expect(nav.locator('kbd')).toHaveText(process.platform === 'darwin' ? '⌘N' : 'Ctrl+N')
+      await page.mouse.move(0, 0)
 
       // The baseline is a review artifact, not the gate - see maxDiffPixelRatio in the config.
       // Baselines are committed for darwin; other platforms attach the screenshot instead.
@@ -67,13 +78,44 @@ for (const locale of ['zh-CN', 'en'] as const satisfies readonly Locale[]) {
           contentType: 'image/png',
         })
       }
+      await page.getByTestId('composer-input').fill('Menu')
+      await page.getByTestId('composer-send').click()
+      await expect(page.getByTestId('assistant-text')).toHaveText('ok')
+      const checkMenu = async (width: number) => {
+        await expectSingleLineUnclipped(page.getByTestId('sidebar-search'))
+        await expectSingleLineUnclipped(page.getByTestId('sidebar-view-all'))
+        await expectSingleLineUnclipped(page.getByTestId('account-row'))
+        const tools = page.getByTestId('composer-tools')
+        expect(
+          await tools.evaluate(
+            (el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height === 48,
+          ),
+        ).toBe(true)
+        await page.getByTestId('thread-title-menu').click()
+        const items = page.getByTestId('session-menu').getByRole('menuitem')
+        await expect(items.first()).toBeVisible()
+        await expectSingleLineUnclipped(items, await items.count())
+        await testInfo.attach(`shell-menu-${locale}-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        await page.keyboard.press('Escape')
+        await expect(page.getByTestId('session-menu')).toHaveCount(0)
+      }
+      await checkMenu(1280)
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]!.setContentSize(800, 520),
+      )
+      await page.waitForFunction(() => innerWidth === 800 && innerHeight === 520)
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await checkMenu(800)
     } finally {
       await app.close()
     }
   })
 }
 
-test('acceptance 9: the account menu switches language and it survives a relaunch', async () => {
+test('shell-chrome 验收 3 · acceptance 9: the account menu switches language and it survives a relaunch', async () => {
   const userData = makeUserDataDir('locale-persist')
   const first = await launchTenon({ userData, systemLanguages: ['en-US'] })
 
@@ -82,6 +124,8 @@ test('acceptance 9: the account menu switches language and it survives a relaunc
     await expect(first.page.locator('html')).toHaveAttribute('lang', 'en')
 
     await first.page.getByTestId('account-row').click()
+    await expect(first.page.getByTestId('account-connectors')).toBeVisible()
+    await expect(first.page.getByTestId('account-providers')).toBeVisible()
     // Open the submenu from the keyboard: a mouse click races the trigger's own
     // open-on-hover and can toggle it shut again.
     await first.page.getByTestId('account-language').focus()

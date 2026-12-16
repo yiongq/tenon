@@ -219,7 +219,10 @@ export function ToolStepRow(props: {
         data-testid="tool-row-line"
         aria-expanded={props.open}
         onClick={props.onToggle}
-        className="flex min-h-(--t-h-control-nested) w-full min-w-0 items-center gap-1.5 text-left"
+        className={cn(
+          'flex min-h-(--t-h-control-nested) min-w-0 items-center gap-1.5 text-left',
+          props.alone ? 'ml-5 mr-4 max-w-[680px]' : 'w-full',
+        )}
       >
         {props.lead}
         {notRunLead ? (
@@ -246,7 +249,7 @@ export function ToolStepRow(props: {
       <StepClosure closure={closure} />
       {props.receipts}
       {props.open ? (
-        <div className="unfold">
+        <div className={cn('unfold', props.alone && 'mx-4 max-w-[736px]')}>
           <ToolDetails
             callKey={callKey}
             toolName={name}

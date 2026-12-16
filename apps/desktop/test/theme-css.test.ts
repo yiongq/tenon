@@ -97,13 +97,26 @@ function sourceWords(): Set<string> {
 
 const NAMED_STEP = '(?:3xs|2xs|xs|sm|md|lg|xl|[2-9]xl)'
 
+it('复现：shell-chrome 验收 14 · Tailwind keeps the new control and surface colours theme-aware', async () => {
+  const utilities = [
+    ['border-border-control', 'border-color', 'border-control'],
+    ['border-border-control-hover', 'border-color', 'border-control-hover'],
+    ['bg-surface-modal', 'background-color', 'surface-modal'],
+    ['bg-alpha-4', 'background-color', 'alpha-4'],
+  ] as const
+  const css = await compileTheme(utilities.map(([utility]) => utility))
+  for (const [utility, property, token] of utilities) {
+    expect(declarationOf(css, utility, property)).toBe(`var(--t-${token})`)
+  }
+})
+
 describe('theme.css container steps', () => {
   it('compiles every named max-w / w step the sources use', async () => {
     const used = [...sourceWords()].filter((w) =>
       new RegExp(`^(?:[a-z-]+:)*(?:max-w|min-w|w)-${NAMED_STEP}$`).test(w),
     )
     // Not vacuous: the dialogs, Streamdown and the tooltip all write named steps. (The settings
-    // dialog sets its own 744px and no longer writes one.)
+    // dialog sets its own 980px and no longer writes one.)
     expect(used).toEqual(expect.arrayContaining(['sm:max-w-xl', 'max-w-md']))
     const css = await compileTheme(used)
     for (const word of used) {
@@ -210,7 +223,7 @@ describe('theme.css craft utilities', () => {
     )
   })
 
-  it('keeps the settings dialog at one fixed width and height', async () => {
+  it('dialogs-turn-end 验收 5: keeps the settings dialog at one fixed width and height', async () => {
     // The classes the dialog really carries, read from its source: a fixed height and a width,
     // each of which must compile (an arbitrary value Tailwind cannot parse compiles to nothing).
     const source = readFileSync(
@@ -218,13 +231,13 @@ describe('theme.css craft utilities', () => {
       'utf8',
     )
     const height = /(?<=[\s"])h-\[[^\]\s]+\]/.exec(source)?.[0]
-    const width = /(?<=[\s"])sm:max-w-\[[^\]\s]+\]/.exec(source)?.[0]
+    const width = /(?<=[\s"])max-w-\[[^\]\s]+\]/.exec(source)?.[0]
     expect(height, 'SettingsModal.tsx sets no fixed h-[…]').toBeDefined()
-    expect(width, 'SettingsModal.tsx sets no sm:max-w-[…]').toBeDefined()
+    expect(width, 'SettingsModal.tsx sets no max-w-[…]').toBeDefined()
     const css = await compileTheme([height!, width!])
-    // 640px tall at most and 744px wide at most (e2e/ux-craft.spec.ts measures the real dialog).
-    expect(css).toMatch(/height:\s*min\(640px,/)
-    expect(css).toMatch(/max-width:\s*min\(744px,/)
+    // 760px tall at most and 980px wide at most (e2e/ux-craft.spec.ts measures the real dialog).
+    expect(css).toMatch(/height:\s*min\(760px,/)
+    expect(css).toMatch(/max-width:\s*min\(980px,/)
   })
 })
 

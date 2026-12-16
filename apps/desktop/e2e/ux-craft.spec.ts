@@ -1,14 +1,21 @@
+import { tokenColor } from './helpers/dialogs-turn-end.js'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { MIN_WINDOW_WIDTH } from '../src/main/window-theme.js'
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
-import { addStdio, connected, openConnectors, stdioConfig } from './helpers/connectors.js'
+import {
+  addStdio,
+  closeSettings,
+  connected,
+  openConnectors,
+  stdioConfig,
+} from './helpers/connectors.js'
 import { contrastOf } from './helpers/contrast.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { Locale } from './helpers/launch.js'
-import { newChatFromSidebar } from './helpers/navigation.js'
+import { COUNT_ROUTES, newChatFromSidebar, routeCalls } from './helpers/navigation.js'
 import { openStepGroups, openToolRow } from './helpers/steps.js'
 import { expect, test } from './helpers/test.js'
 import { expectSingleLineUnclipped, expectWrappedUnclipped } from './helpers/text-fit.js'
@@ -307,7 +314,7 @@ test('the composer’s box holds its place: the stop button and the hint under i
   }
 })
 
-test('presentation-r1 验收 10: at the narrowest window a task with a folder keeps its toggle and folder chip in one tool row', async () => {
+test('shell-chrome 验收 14 · presentation-r1 验收 10 复现: at the narrowest window a task with a folder keeps its toggle and folder chip in one tool row', async () => {
   const userData = makeUserDataDir('ux-craft-mode-row')
   seedConfig(userData, { locale: 'zh-CN' })
   tree = makeFolderTree('ux-craft-mode-row', { 'my-project/a.txt': 'alpha\n' })
@@ -316,6 +323,7 @@ test('presentation-r1 验收 10: at the narrowest window a task with a folder ke
     contentSize: { width: MIN_WINDOW_WIDTH, height: 700 },
   })
   try {
+    await expect(page.getByTestId('sidebar')).toHaveCSS('width', '288px')
     const toggle = page.getByTestId('folder-toggle')
     await expect(toggle).toBeVisible()
     const rowHeight = async () => (await page.getByTestId('composer-tools').boundingBox())!.height
@@ -339,6 +347,7 @@ test('presentation-r1 验收 10: at the narrowest window a task with a folder ke
     expect(chip!.y + chip!.height).toBeLessThanOrEqual(tools!.y + tools!.height)
     await expectSingleLineUnclipped(toggle.locator('xpath=..'))
     await expectSingleLineUnclipped(page.getByTestId('folder-chip'))
+    await expectSingleLineUnclipped(page.getByTestId('approval-mode-trigger'))
 
     // A checked switch shows its state through its thumb's position in both themes.
     const switchState = async (scheme: 'light' | 'dark'): Promise<void> => {
@@ -412,11 +421,12 @@ async function scrollers(page: Page, testId: string): Promise<string[]> {
   )
 }
 
-test('the settings dialog keeps one size across its sections, scrolls in one place and opens with nothing focused', async () => {
+test('dialogs-turn-end 验收 5、9: the settings dialog keeps one size across its sections, scrolls in one place and opens with nothing focused', async () => {
   const userData = makeUserDataDir('ux-craft-settings')
   seedConfig(userData, { locale: 'zh-CN' })
   const { app, page } = await launchTenon({ userData })
   try {
+    await page.setViewportSize({ width: 1280, height: 900 })
     await page.getByTestId('account-row').click()
     // Every entry of the account menu has an icon, 「连接器」 included.
     await Promise.all(
@@ -427,10 +437,10 @@ test('the settings dialog keeps one size across its sections, scrolls in one pla
     await page.getByTestId('account-providers').click()
     const card = page.getByTestId('provider-settings')
     await expect(card).toBeVisible()
-    await expect(page.getByTestId('provider-select')).toBeVisible()
+    await expect(page.getByTestId('provider-config-apiKey')).toBeVisible()
     // Focus rests on the dialog, not on its first field: no focus ring before anything is touched.
     await expect(card).toBeFocused()
-    await expect(page.getByTestId('provider-select')).not.toBeFocused()
+    await expect(page.getByTestId('provider-config-apiKey')).not.toBeFocused()
 
     const size = async () => {
       const box = await card.boundingBox()
@@ -438,9 +448,13 @@ test('the settings dialog keeps one size across its sections, scrolls in one pla
       return { width: box.width, height: box.height }
     }
     // The dialog zooms in on open: measure once it has settled.
-    await expect.poll(async () => (await size()).width).toBe(744)
+    await expect.poll(size).toEqual({ width: 980, height: 760 })
+    const header = card.getByTestId('settings-header')
+    await expect(header).toHaveCSS('height', '44px')
+    await expect(header).toContainText('设置')
+    await expect(header.getByRole('button')).toHaveAccessibleName('关闭')
     const providers = await size()
-    expect(providers.height).toBeLessThanOrEqual(640)
+    expect(providers.height).toBe(760)
     // One scroll area, and it is the panel's, not the dialog's.
     expect(
       (await scrollers(page, 'provider-settings')).filter((id) => id !== 'settings-scroll'),
@@ -448,6 +462,8 @@ test('the settings dialog keeps one size across its sections, scrolls in one pla
 
     await page.getByTestId('settings-connectors').click()
     await expect(page.getByTestId('connectors-pane')).toBeVisible()
+    await expect(page.getByTestId('connector-add')).toBeVisible()
+    expect(await scrollers(page, 'provider-settings')).toEqual([])
     const connectors = await size()
     expect(connectors).toEqual(providers)
     // The rail's labels sit at the left edge of their buttons.
@@ -479,6 +495,31 @@ test('the settings dialog keeps one size across its sections, scrolls in one pla
         .first()
         .evaluate((el) => getComputedStyle(el).textWrapStyle),
     ).toBe('balance')
+    await page.getByTestId('settings-permissions').click()
+    await expect(page.getByTestId('sandbox-pane')).toBeVisible()
+    expect(await size()).toEqual(providers)
+    await page.setViewportSize({ width: 800, height: 520 })
+    await expect.poll(size).toEqual({ width: 752, height: 472 })
+    await page.getByTestId('settings-connectors').click()
+    expect(await size()).toEqual({ width: 752, height: 472 })
+    await page.getByTestId('settings-providers').click()
+    await expect(page.getByTestId('model-custom')).toBeVisible()
+    expect(await size()).toEqual({ width: 752, height: 472 })
+    const scroll = page.getByTestId('settings-scroll')
+    await expect(scroll).toHaveCSS('padding-left', '20px')
+    await expect(scroll).toHaveCSS('padding-right', '20px')
+    expect(await scrollers(page, 'provider-settings')).toEqual(['settings-scroll'])
+    const fixed = () => Promise.all([header.boundingBox(), card.getByRole('tablist').boundingBox()])
+    const beforeScroll = await fixed()
+    expect(
+      await scroll.evaluate((el) => {
+        el.scrollTop = el.scrollHeight
+        return el.scrollTop > 0 && Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) < 1
+      }),
+    ).toBe(true)
+    expect(await fixed()).toEqual(beforeScroll)
+    await page.setViewportSize({ width: 760, height: 520 })
+    await expect.poll(size).toEqual({ width: 736, height: 472 })
   } finally {
     await app.close()
   }
@@ -753,6 +794,117 @@ for (const locale of ['en', 'zh-CN'] as const) {
       writeFileSync(gate, 'ready')
       await connected(page)
       await expect(notice).toHaveCount(0)
+    } finally {
+      await app.close()
+    }
+  })
+}
+
+for (const locale of ['zh-CN', 'en'] as const) {
+  test(`dialogs-turn-end 验收 6、7、8、16: ${locale} settings filters the rail without changing the draft or URL`, async () => {
+    const userData = makeUserDataDir('settings-filter')
+    seedConfig(userData, { locale })
+    const { app, page } = await launchTenon({ userData, env: COUNT_ROUTES })
+    const zh = locale === 'zh-CN'
+    const labels = zh
+      ? ['模型与密钥', '权限与网络', '连接器']
+      : ['Models and keys', 'Permissions & network', 'Connectors']
+    const match = zh ? '网络' : 'network'
+    const hash = () => page.evaluate(() => window.location.hash)
+    try {
+      const original = await hash()
+      await page.getByTestId('account-row').click()
+      await expect(page.getByRole('menu').locator('[data-testid^="account-"]')).toHaveCount(4)
+      expect(
+        await page
+          .getByRole('menu')
+          .locator('[data-testid^="account-"]')
+          .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid'))),
+      ).toEqual([
+        'account-providers',
+        'account-connectors',
+        'account-permissions',
+        'account-language',
+      ])
+      await page.getByTestId('account-providers').click()
+      const box = page.getByTestId('provider-settings')
+      const rail = box.getByRole('navigation')
+      const tabs = rail.getByRole('tab')
+      const search = rail.getByRole('searchbox', { name: zh ? '搜索设置' : 'Search settings' })
+      const divider = rail.getByRole('separator')
+      const empty = rail.getByText(zh ? '没有匹配的设置' : 'No matching settings', { exact: true })
+      const draft = box.getByTestId('model-custom')
+      await expect(rail).toHaveCSS('width', '218px')
+      await expect(rail).toHaveCSS('padding', '16px')
+      await expect(search).toHaveCSS('height', '28px')
+      await expect(search).toHaveCSS('background-color', await tokenColor(search, 'alpha-1'))
+      await expect(tabs.first()).toHaveCSS('background-color', await tokenColor(rail, 'alpha-3'))
+      await expect(rail.locator('svg')).toHaveCount(4)
+      await expect(tabs).toHaveText(labels)
+      expect(
+        await tabs.evaluateAll((els) =>
+          els.map((el) => [el.clientHeight, el.querySelector('svg')?.clientWidth]),
+        ),
+      ).toEqual([
+        [32, 16],
+        [32, 16],
+        [32, 16],
+      ])
+      await expect(divider).toBeVisible()
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
+      await draft.fill('draft-example-42')
+      const calls = () =>
+        Promise.all(
+          ['provider.list', 'config.get', 'provider.configure'].map((channel) =>
+            routeCalls(app, channel),
+          ),
+        )
+      const before = await calls()
+      const unchanged = async () => {
+        await expect(draft).toHaveValue('draft-example-42')
+        expect(await hash()).toBe('#settings/providers')
+        expect(await calls()).toEqual(before)
+      }
+      await search.fill(match)
+      await expect(tabs).toHaveText([labels[1]!])
+      await expect(divider).toHaveCount(0)
+      await unchanged()
+      await search.fill('draft-example-42')
+      await expect(tabs).toHaveCount(0)
+      await expect(divider).toHaveCount(0)
+      await expect(empty).toBeVisible()
+      await unchanged()
+      await search.fill(zh ? ' 网络' : 'NETWORK')
+      await expect(empty).toBeVisible()
+      await search.clear()
+      await expect(empty).toHaveCount(0)
+      await expect(tabs).toHaveText(labels)
+      await expect(divider).toBeVisible()
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
+      await unchanged()
+      await search.fill('draft-example-42')
+      await search.fill(match)
+      await expect(empty).toHaveCount(0)
+      await tabs.first().click()
+      await expect(box.getByTestId('sandbox-pane')).toBeVisible()
+      await expect.poll(hash).toBe('#settings/permissions')
+      await closeSettings(page)
+      await expect.poll(hash).toBe(original)
+      await openConnectors(page)
+      await expect(search).toHaveValue('')
+      await expect.poll(hash).toBe('#settings/connectors')
+      await closeSettings(page)
+      await page.getByTestId('account-row').click()
+      await page.getByTestId('account-permissions').click()
+      await expect(box.getByTestId('sandbox-pane')).toBeVisible()
+      await expect.poll(hash).toBe('#settings/permissions')
+      await closeSettings(page)
+      await page.getByTestId('model-menu-trigger').click()
+      await page.getByTestId('model-manage').click()
+      await expect(draft).toBeVisible()
+      await expect.poll(hash).toBe('#settings/providers')
+      await closeSettings(page)
+      await expect.poll(hash).toBe(original)
     } finally {
       await app.close()
     }

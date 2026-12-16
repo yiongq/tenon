@@ -52,6 +52,9 @@ export function slotsOf(
     const model = entry?.models.find((row) => row.id === reason.modelId)
     names.model = model?.nameKey === undefined ? reason.modelId : tx(t, model.nameKey)
   }
+  if (reason.code === 'output-truncated') {
+    return { ...fields, maxTokens: reason.maxTokens.toLocaleString(locale) }
+  }
   if (reason.code === 'quota-exhausted') {
     const resetAt = (fields as { resetAt?: number | null }).resetAt
     return {
@@ -64,10 +67,15 @@ export function slotsOf(
 }
 
 const VISUAL_CLASS: Readonly<Record<EndVisual, string>> = {
-  neutral: 'border-border-default text-text-secondary',
-  danger: 'border-text-danger text-text-danger',
-  warning: 'border-text-warning text-text-warning',
+  neutral: 'border-border-default',
+  danger: 'border-text-danger',
+  warning: 'border-text-warning',
 }
+
+const CARD =
+  'flex w-full flex-col gap-2 rounded-md border bg-surface-1 p-3 font-sans text-ui text-text-primary'
+const PRIMARY = 'self-end rounded-[8px] hover:bg-primary-hover'
+const OUTLINE = 'self-end rounded-[8px] bg-transparent dark:bg-transparent'
 
 /**
  * Under a Run's last assistant turn: the summary line (what the round's calls did — read, changed,
@@ -159,12 +167,12 @@ function MessageError(props: {
       role="alert"
       data-testid="message-error"
       data-error-code={props.code}
-      className="flex w-full items-center justify-between gap-3 rounded-sm border border-text-danger px-3 py-2 font-sans text-ui-sm text-text-danger"
+      className={`${CARD} ${VISUAL_CLASS.danger}`}
     >
       <span data-testid="message-error-text">{t(ERROR_KEY[props.code])}</span>
       {props.code === 'auth' ? (
         <Button
-          variant="secondary"
+          className={PRIMARY}
           size="sm"
           data-testid="message-settings"
           onClick={() => setSettings(true)}
@@ -173,7 +181,7 @@ function MessageError(props: {
         </Button>
       ) : canRetry ? (
         <Button
-          variant="secondary"
+          className={PRIMARY}
           size="sm"
           data-testid="message-retry"
           onClick={() => void store.retry(sent.id)}
@@ -317,6 +325,7 @@ function FailureCard(props: {
       }
     }
   }
+  const primary = shape.action === 'settings' || shape.action === 'retry'
   const actionKey =
     shape.action === 'continue'
       ? 'failure.continue'
@@ -342,7 +351,7 @@ function FailureCard(props: {
       data-testid="failure-card"
       data-code={props.reason.code}
       data-visual={shape.visual}
-      className={`flex w-full flex-col gap-1 rounded-sm border px-3 py-2 font-sans text-ui-sm ${VISUAL_CLASS[shape.visual]}`}
+      className={`${CARD} ${VISUAL_CLASS[shape.visual]}`}
     >
       <p data-testid="failure-what" data-custom-vendor-gone={gone}>
         {gone
@@ -352,7 +361,7 @@ function FailureCard(props: {
           ? t('failure.attempts', { count: props.reason.attempts })
           : null}
       </p>
-      <div data-testid="failure-effects" className="text-text-secondary">
+      <div data-testid="failure-effects" className="min-w-0 text-ui-sm text-text-secondary">
         {effects.none ? <p>{t('failure.effects.none')}</p> : null}
         {effects.done.length === 0 ? null : (
           <>
@@ -381,17 +390,16 @@ function FailureCard(props: {
         {counted.length === 0 ? null : <p>{counted.join(' ')}</p>}
       </div>
       {(shape.action === 'continue' || shape.action === 'retry') && later ? null : (
-        <div>
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="failure-action"
-            data-action={shape.action}
-            onClick={act}
-          >
-            {t(actionKey as never)}
-          </Button>
-        </div>
+        <Button
+          variant={primary ? 'default' : 'outline'}
+          className={primary ? PRIMARY : OUTLINE}
+          size="sm"
+          data-testid="failure-action"
+          data-action={shape.action}
+          onClick={act}
+        >
+          {t(actionKey as never)}
+        </Button>
       )}
       {shape.action === 'settings' ? (
         <SettingsModal open={settings} onOpenChange={setSettings} />

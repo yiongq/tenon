@@ -59,7 +59,11 @@ function Heading(props: {
       ref={heading}
       tabIndex={-1}
       data-testid={props.testId}
-      className="font-sans text-h2 font-semibold text-text-primary outline-none"
+      className={
+        always
+          ? 'font-sans text-h2 font-semibold text-text-primary outline-none'
+          : 'font-sans text-[15px] font-medium text-text-primary outline-none'
+      }
     >
       {props.children}
     </p>
@@ -80,26 +84,26 @@ export function MessageAreaError(props: {
     <div
       data-testid="error-message"
       role="alert"
-      className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center"
+      className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center"
     >
       <Heading testId="error-message-title">{t('boundary.message.title')}</Heading>
       <div className="flex items-center gap-2">
-        <Button
-          size="sm"
-          data-testid="error-message-reload"
-          onClick={props.onReload}
-          className="font-sans text-ui"
-        >
-          {t('boundary.message.reload')}
-        </Button>
         <Button
           variant="outline"
           size="sm"
           data-testid="error-message-list"
           onClick={props.onList}
-          className="font-sans text-ui"
+          className="rounded-[8px] bg-transparent font-sans dark:bg-transparent"
         >
           {t('boundary.message.list')}
+        </Button>
+        <Button
+          size="sm"
+          data-testid="error-message-reload"
+          onClick={props.onReload}
+          className="rounded-[8px] font-sans hover:bg-primary-hover"
+        >
+          {t('boundary.message.reload')}
         </Button>
       </div>
     </div>

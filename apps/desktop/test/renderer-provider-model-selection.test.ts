@@ -183,3 +183,16 @@ describe('settings model choices', () => {
     })
   })
 })
+
+it('settings-pages 验收 3、14: new typed catalog ID pins, historical user ID stays typed, empty list accepts an ID', () => {
+  const draft = { modelId: pointerValue(ENTRY, 'opus'), customModel: '  ' + OLD_OPUS + '  ' }
+  expect(modelSelectionRequest(ENTRY, draft)).toEqual(
+    modelSelectionRequest(ENTRY, { modelId: OLD_OPUS, customModel: '' }),
+  )
+  expect(
+    modelDraftOf(ENTRY, { id: ENTRY.id, modelId: OLD_OPUS, source: 'user', latestOf: 'opus' }),
+  ).toEqual({ modelId: OLD_OPUS, customModel: OLD_OPUS })
+  expect(
+    modelSelectionRequest({ ...ENTRY, models: [] }, { modelId: '', customModel: '  outside  ' }),
+  ).toEqual({ providerId: ENTRY.id, modelId: 'outside' })
+})

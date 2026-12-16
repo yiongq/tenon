@@ -17,7 +17,7 @@ const LONG = `${WORDS}.`
 const CUT = LONG.slice(0, 200)
 
 describe('session-basics 验收 12: the top bar title of a session with no name of its own is the whole first sentence', () => {
-  it('session-basics 验收 12: a sentence longer than the list keeps is shown whole, not as the row has it', () => {
+  it('shell-chrome 验收 11 · session-basics 验收 12: a sentence longer than the list keeps is shown whole, not as the row has it', () => {
     const listed = row(1, { activeAt: 100, firstText: CUT })
     expect(LONG.length).toBeGreaterThan(200)
     expect(topBarTitle(listed, LONG, 'en', UNTITLED)).toBe(LONG)

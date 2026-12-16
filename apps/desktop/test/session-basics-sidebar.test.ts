@@ -26,7 +26,7 @@ import {
   titleOf,
 } from './support/session-basics-ui.js'
 
-describe('session-basics 验收 6: sidebar groups split pinned and the eight most recent and show the view-all, empty, loading and failed states', () => {
+describe('shell-chrome 验收 4 · session-basics 验收 6: sidebar groups split pinned and the eight most recent and show the view-all, empty, loading and failed states', () => {
   it('session-basics 验收 6: 「置顶」 holds the pinned rows that are not archived, the latest pin first', async () => {
     const groups = await groupsOf([
       row(31, { activeAt: 900, pinnedAt: 10 }),
@@ -93,8 +93,8 @@ describe('session-basics 验收 6: sidebar groups split pinned and the eight mos
     expect(archivedOnly).toEqual({ pinned: [], recent: [], viewAll: true, empty: false })
   })
 
-  it('session-basics 验收 6: with no row at all there is no 「查看全部」 and the list is empty (「还没有对话」)', async () => {
-    expect(await groupsOf([])).toEqual({ pinned: [], recent: [], viewAll: false, empty: true })
+  it('session-basics 验收 6: shell-chrome 验收 4 · an empty list still offers 「查看全部」 (「还没有对话」)', async () => {
+    expect(await groupsOf([])).toEqual({ pinned: [], recent: [], viewAll: true, empty: true })
   })
 
   it('session-basics 验收 6: what the section draws: loading and failed say so, rows make the groups, none at all is 「还没有对话」, and archived rows alone are not 「还没有对话」', async () => {
@@ -151,7 +151,7 @@ describe('session-basics 验收 6: sidebar groups split pinned and the eight mos
   })
 })
 
-describe('session-basics 验收 6: the list is read a page at a time, the first page at once', () => {
+describe('shell-chrome 验收 4 · session-basics 验收 6: the list is read a page at a time, the first page at once', () => {
   const first = {
     items: [row(1, { activeAt: 3000 }), row(2, { activeAt: 2000, pinnedAt: 20 })],
     next: { activeAt: 2000, sessionId: sid(2) },
@@ -279,7 +279,7 @@ describe('session-basics 验收 6: the list is read a page at a time, the first 
 // A variable specifier, so a module that lacks the export fails the case and not the type check.
 const SESSION_UI = '../src/renderer/src/runtime/session-ui.ts'
 
-describe('session-basics 验收 6: both groups start unfolded', () => {
+describe('shell-chrome 验收 4 · session-basics 验收 6: both groups start unfolded', () => {
   it('session-basics 验收 6: the folded state a window opens with has neither group folded', async () => {
     const loaded = (await import(SESSION_UI)) as { INITIAL_FOLDED?: unknown }
     expect(loaded.INITIAL_FOLDED).toEqual({ pinned: false, recent: false })

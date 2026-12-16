@@ -151,7 +151,7 @@ test('stream-progress 验收 3: waiting for the first word the line writes a rot
   }
 })
 
-test('stream-progress 验收 20: with reduced motion both dots hold still and a group opens without animating', async () => {
+test('shell-chrome 验收 13 · stream-progress 验收 20: with reduced motion both dots hold still and a group opens without animating', async () => {
   const beforeAnything = deferred()
   const afterThinking = deferred()
   fake = await startFakeAnthropic({
@@ -185,7 +185,11 @@ test('stream-progress 验收 20: with reduced motion both dots hold still and a 
     await expect(groupDot).toBeVisible()
     expect(await groupDot.evaluate(animationOf)).toBe('none')
     // Opened, nothing in the group animates its height or anything else.
-    await group.getByTestId('step-group-line').click()
+    const progress = group.getByTestId('step-group-line')
+    const rect = (await progress.boundingBox())!
+    expect(rect.x - (await page.getByTestId('composer').boundingBox())!.x).toBe(20)
+    expect(rect.width).toBeLessThanOrEqual(680)
+    await progress.click()
     const box = group.getByTestId('step-group-box')
     await expect(box).toBeVisible()
     for (const el of [group, box]) {
@@ -204,7 +208,7 @@ test('stream-progress 验收 20: with reduced motion both dots hold still and a 
   }
 })
 
-test('a running tool row glints and has no 「进行中…」 on screen; a stopped one stops glinting', async () => {
+test('shell-chrome 验收 13 · a running tool row glints and has no 「进行中…」 on screen; a stopped one stops glinting', async () => {
   tree = makeFolderTree('chat-polish-running', { 'ws/keep.txt': 'keep\n' })
   fake = await startFakeAnthropic({
     replies: [callsReply(bashCall('toolu_1', 'sleep 30')), textReply('never')],
@@ -220,6 +224,9 @@ test('a running tool row glints and has no 「进行中…」 on screen; a stopp
     // The sentence's own span: the in-progress dot comes before it in the line.
     const label = line.locator(':scope > span').filter({ hasText: 'sleep 30' })
     await expect(label).toContainText('sleep 30')
+    const rect = (await line.boundingBox())!
+    expect(rect.x - (await page.getByTestId('composer').boundingBox())!.x).toBe(20)
+    expect(rect.width).toBeLessThanOrEqual(680)
     // One call and nothing else, so the call's own row is the group, running: the status line
     // steps aside while a group works (§状态行).
     await expect(page.getByTestId('step-group')).toHaveAttribute('data-state', 'running')

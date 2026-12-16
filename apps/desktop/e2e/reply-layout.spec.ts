@@ -73,6 +73,22 @@ async function checkLayout(page: Page, locale: Locale, wide: boolean) {
   const composer = (await page.getByTestId('composer').boundingBox())!
   if (wide) expect(composer.width).toBe(768)
   else expect(composer.width).toBeLessThan(768)
+  const thread = (await page.getByTestId('thread').boundingBox())!
+  if (!wide) {
+    expect(composer.x - thread.x).toBe(24)
+    expect(thread.width - composer.width).toBe(48)
+  }
+  const bubble = page.getByTestId('user-message-body').locator('..')
+  const actions = page.getByTestId('user-actions')
+  const inset = async (el: Locator) => {
+    const rect = (await el.boundingBox())!
+    return composer.x + composer.width - rect.x - rect.width
+  }
+  expect(await inset(bubble)).toBeCloseTo(16)
+  expect(await inset(actions)).toBeCloseTo(16)
+  await bubble.hover()
+  await expect(actions).toHaveCSS('opacity', '1')
+  await expect(actions.getByTestId('message-time')).toBeVisible()
   const body = (await first.boundingBox())!
   expect(body.x - composer.x).toBe(20)
   expect((await summary.boundingBox())!.x - composer.x).toBe(20)
@@ -101,7 +117,7 @@ for (const contentSize of [
   { width: 1280, height: 800 },
   { width: 800, height: 520 },
 ]) {
-  test(`reply-parts 验收 1、2、14: same-message summary and prose follow a language switch at ${contentSize.width}×${contentSize.height}`, async () => {
+  test(`shell-chrome 验收 13 · reply-parts 验收 1、2、14: same-message summary and prose follow a language switch at ${contentSize.width}×${contentSize.height}`, async () => {
     const userData = makeUserDataDir('reply-layout')
     seedConfig(userData, { locale: 'en' })
     fake = await startFakeAnthropic({
@@ -131,11 +147,19 @@ for (const contentSize of [
       await page.getByTestId('account-language').focus()
       await page.keyboard.press('ArrowRight')
       await page.getByTestId('account-language-zh-CN').click()
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('account-language-zh-CN')).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('account-providers')).toBeHidden()
       await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
       await checkLayout(page, 'zh-CN', contentSize.width === 1280)
       await page.getByTestId('step-group-line').press('Enter')
       const box = page.getByTestId('step-group-box')
       await expect(box).toBeVisible()
+      const composer = (await page.getByTestId('composer').boundingBox())!
+      const expanded = (await box.boundingBox())!
+      expect(expanded.x - composer.x).toBe(16)
+      expect(expanded.width).toBe(composer.width - 32)
       expect(await gap(box, page.getByTestId('assistant-text').locator('p').first())).toBe(8)
     } finally {
       await app.close()
