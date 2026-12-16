@@ -180,3 +180,12 @@ owner 回复：「用新模型开新会话」的迟到回包仍能关闭新确�
 - [major] 父会话等待交接确认时发新消息，`newRound` 覆盖 `box.held`，交接结果丢失 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `newRound` · 交 owner，建议现在修：保留待交接内容，新消息入队，确认后先交接再插入。
 - [major] 撤回恢复队列里的待发消息后，确认模型仍按旧待发项续跑 · 证据：`packages/kernel/src/loop/mailbox.ts` 的 `releaseHeld`（`resumables.has(root)` 分支未核对 `queuedId`） · 交 owner，建议现在修：续跑前核对待发项仍在，已撤回只清待发状态。
 - [major] 子任务待批时发根消息被拦，切走再切回后确认请求带上子会话号，kernel 拒绝 · 证据：`apps/desktop/src/renderer/src/runtime/session-store.ts` 的 `heldForSend` · 交 owner，建议现在修：会话切换期间保留待发对象，覆盖重新挂载。
+
+## 实施 · 2026-12-16 · 补修迟到回包
+
+- 复现：在 `0883e03c` 调用实际菜单的「用新模型开新会话」回调，保持旧视图和待发序号不变，切换会话并卸载旧菜单，再返回成功。旧回包调用了 1 次 `startSession`。复用菜单切换会话时也调用了 1 次。
+- 修法：`apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 `newSessionWith` 记录发起请求时挂载的会话。卸载或会话变更时由 `useLayoutEffect` 同步清除旧标记。处理回包前核对同一次挂载、视图和待发序号，过期回包直接丢弃。
+- 结果：两条复现的 `startSession` 调用均降为 0 次，当前确认页正常成功仍只跳转一次。相关 Vitest 4 个文件、139 条通过，oxfmt、lint 和强制类型检查通过。
+- 处置：已修 011d56fb。
+
+测试改动：apps/desktop/test/renderer-model-menu-race.test.ts · 复现：model-switch-confirm 验收 2 另开会话后切换会话，旧成功回包不能跳走（%s） · 分别模拟卸载旧菜单和复用菜单，验证旧实例的视图与序号即使没变也不能跳转。保留原断言。
