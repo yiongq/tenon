@@ -259,11 +259,9 @@ export function App(): JSX.Element {
           resumeOnOpen: false,
         })
         const covered = pageUp.current
-        setHistory((before) =>
-          covered
-            ? establish(before, restored.sessionId)
-            : visit(before, { sessionId: restored.sessionId }),
-        )
+        const page = { sessionId: restored.sessionId }
+        // A startup restore fills the space under an already visible list without a visit.
+        setHistory((before) => (covered ? { ...before, covered: page } : visit(before, page)))
       })
     }
     // From the menu bar (Cmd+N): taken once, never over a box that is already up (it would stack a
