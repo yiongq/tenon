@@ -43,9 +43,15 @@ export function arrive(
 /** The first stored message promotes the draft, including when the list has just covered it. */
 export function establish(history: WindowHistory, sessionId: string): WindowHistory {
   if (conversationPage(history) !== 'new') return history
-  return history.entries[history.position] === 'all'
-    ? { ...history, covered: { sessionId } }
-    : visit(history, { sessionId })
+  const page = { sessionId }
+  if (history.entries[history.position] !== 'all') return visit(history, page)
+  // The first message belongs to the conversation already under the list. Record it as if its
+  // confirmation had arrived before the list covered it, keeping the list and its forward stops.
+  return {
+    entries: history.entries.toSpliced(history.position, 0, page),
+    position: history.position + 1,
+    covered: page,
+  }
 }
 
 export function historyTarget(

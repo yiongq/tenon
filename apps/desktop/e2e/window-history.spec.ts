@@ -8,6 +8,8 @@ import {
   chooseFromRow,
   freshProfile,
   heldReply,
+  heldRouteArrived,
+  holdRoute,
   launchSessions,
   listLoaded,
   openAllSessions,
@@ -80,6 +82,47 @@ test('window-history 验收 1 · restored startup, two arrow controls, collapse 
   }
 })
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`复现 · window-history 验收 1 · arrow hover and pressed colors in ${colorScheme}`, async () => {
+    const { app, page } = await launchSessions(freshProfile(`history-states-${colorScheme}`))
+    try {
+      await shown(page, 'CUR')
+      await switchTo(page, 'LONG')
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      const button = back(page)
+      await expect(button).toBeEnabled()
+      const [hover, pressed, restingIcon, activeIcon] = await button.evaluate((node) => {
+        const swatch = document.createElement('span')
+        node.append(swatch)
+        const colors = ['alpha-2', 'alpha-3', 'text-secondary', 'text-primary'].map((token) => {
+          swatch.style.backgroundColor = `var(--t-${token})`
+          return getComputedStyle(swatch).backgroundColor
+        })
+        swatch.remove()
+        return colors
+      })
+      const arrow = button.locator('svg')
+      await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(arrow).toHaveCSS('fill', restingIcon!)
+      expect(hover).not.toBe(pressed)
+      await button.hover()
+      await expect.soft(button).toHaveCSS('background-color', hover!)
+      await expect(arrow).toHaveCSS('fill', activeIcon!)
+      await page.mouse.down()
+      try {
+        await expect(button).toHaveCSS('background-color', pressed!)
+        await expect(arrow).toHaveCSS('fill', activeIcon!)
+      } finally {
+        await page.mouse.move(400, 100)
+        await page.mouse.up()
+      }
+    } finally {
+      await app.close()
+    }
+  })
+}
+
 test('window-history 验收 1、5 · blank startup in English, reduced motion and forced colors', async () => {
   const userData = makeUserDataDir('history-blank')
   seedConfig(userData, { locale: 'en' })
@@ -111,7 +154,7 @@ test('window-history 验收 1、5 · blank startup in English, reduced motion an
   }
 })
 
-test('window-history 验收 2、5 · ordered visits, unchanged search and real underlying draft', async () => {
+test('window-history 验收 2、5 · ordered visits after search and rename, and real underlying draft', async () => {
   const { app, page } = await launchSessions(freshProfile('history-pages'))
   try {
     await listLoaded(page)
@@ -122,6 +165,12 @@ test('window-history 验收 2、5 · ordered visits, unchanged search and real u
     await page.getByTestId('sessions-search').fill('two searches')
     await back(page).click()
     await shown(page, 'LONG')
+    await chooseFromRow(page, 'LONG', 'rename')
+    await page.getByTestId('rename-input').fill('Renamed during navigation')
+    await page.getByTestId('rename-save').click()
+    await expect(rowOf(page, 'LONG').getByTestId('session-row-title')).toHaveText(
+      'Renamed during navigation',
+    )
     await back(page).click()
     await shown(page, 'CUR')
     await forward(page).click()
@@ -243,6 +292,49 @@ test('window-history 验收 2 · sending the first message is a visit from the b
     await fake.close()
   }
 })
+
+for (const timing of ['before', 'after'] as const) {
+  test(`复现 · window-history 验收 2、5 · first message arrives ${timing} opening the list`, async () => {
+    const holdRun = deferred()
+    const fake = await startFakeAnthropic({ replies: [heldReply('Working', holdRun.promise, '.')] })
+    const { app, page } = await launchSessions(freshProfile(`history-first-message-${timing}`), {
+      baseURL: fake.baseURL,
+    })
+    try {
+      await shown(page, 'CUR')
+      await newChatFromSidebar(page)
+      const release = timing === 'after' ? await holdRoute(app, 'chat.send') : undefined
+      await send(page, 'start under the list')
+      await expect(page.getByTestId('user-text')).toHaveText('start under the list')
+      const reply = page.getByTestId('assistant-text').last()
+      if (release !== undefined) {
+        await expect.poll(() => heldRouteArrived(app)).toBe(true)
+        expect(fake.requests).toHaveLength(0)
+      } else {
+        await expect(reply).toHaveText('Working')
+      }
+
+      const draft = page.getByTestId('composer-input')
+      await draft.fill('draft during first send')
+      await openAllSessions(page)
+      await release?.()
+      await expect(reply).toHaveText('Working')
+      await back(page).click()
+      await expect(page.getByTestId('leave-run')).toHaveCount(0)
+      await expect(page.getByTestId('sessions-page')).toHaveCount(0)
+      await expect(draft).toHaveValue('draft during first send')
+      await expect(page.getByTestId('composer-stop')).toBeVisible()
+      expect(await routeCalls(app, 'chat.stop')).toBe(0)
+      expect(await routeCalls(app, 'approval.resume')).toBe(0)
+      await forward(page).click()
+      await expect(page.getByTestId('sessions-page')).toBeVisible()
+    } finally {
+      holdRun.resolve()
+      await app.close()
+      await fake.close()
+    }
+  })
+}
 
 test('window-history 验收 4 · a failed message read still opens the requested session', async () => {
   const { app, page } = await launchSessions(freshProfile('history-read-failed'), {
@@ -503,6 +595,46 @@ for (const direction of ['back', 'forward'] as const) {
     }
   })
 }
+
+test('window-history 验收 6、7 · forward to New Chat asks, preserves the branch on cancel, then stops once', async () => {
+  const holdRun = deferred()
+  const fake = await startFakeAnthropic({ replies: [heldReply('Working', holdRun.promise, '.')] })
+  const { app, page } = await launchSessions(freshProfile('history-forward-new'), {
+    baseURL: fake.baseURL,
+  })
+  try {
+    await shown(page, 'CUR')
+    await newChatFromSidebar(page)
+    await expect(page.getByTestId('thread-empty')).toBeVisible()
+    await back(page).click()
+    await shown(page, 'CUR')
+    await expect.poll(() => routeCalls(app, 'approval.resume')).toBe(1)
+    await send(page, 'stay before going forward')
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('Working')
+
+    await forward(page).click()
+    await expect(page.getByTestId('leave-run')).toHaveCount(1)
+    await page.getByTestId('leave-stay').click()
+    await shown(page, 'CUR')
+    await expect(page.getByTestId('composer-stop')).toBeVisible()
+    await expect(forward(page)).toBeEnabled()
+    expect(await routeCalls(app, 'chat.stop')).toBe(0)
+
+    await forward(page).click()
+    await expect(page.getByTestId('leave-run')).toHaveCount(1)
+    await page.getByTestId('leave-stop').click()
+    await expect(page.getByTestId('thread-empty')).toBeVisible()
+    await expect(forward(page)).toBeDisabled()
+    await expect(back(page)).toBeEnabled()
+    expect(await routeCalls(app, 'chat.stop')).toBe(1)
+    expect(await routeCalls(app, 'approval.resume')).toBe(1)
+    expect(fake.requests).toHaveLength(1)
+  } finally {
+    holdRun.resolve()
+    await app.close()
+    await fake.close()
+  }
+})
 
 test('window-history 验收 5、6 · opening the list keeps a run and draft, cancellation keeps the list', async () => {
   const holdRun = deferred()

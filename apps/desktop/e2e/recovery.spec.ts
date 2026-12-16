@@ -526,6 +526,35 @@ test('the Run a send resumed hides 「继续」 while it goes, and once it has e
   }
 })
 
+test('window-history 验收 2、8 · startup restores behind the list without recording the temporary blank', async () => {
+  const { userData, server } = await oneConversation('history-startup-list')
+  const { app, page } = await launchTenon({
+    userData,
+    env: { ...providerEnv(server.baseURL), ...COUNT_ROUTES, ...DELAYED },
+  })
+  try {
+    await expect(page.getByTestId('composer-send-block')).toHaveAttribute(
+      'data-reason',
+      'restoring',
+    )
+    await page.getByTestId('sidebar-search').click()
+    await expect(page.getByTestId('sessions-page')).toBeVisible()
+    await expect(page.getByTestId('user-text')).toHaveText('remember tenon-7', {
+      timeout: RECOVERY_DELAY_MS + 10_000,
+    })
+    await expect(page.getByTestId('history-back')).toBeDisabled()
+    await page.getByTestId('sessions-back').click()
+    await expect(page.getByTestId('sessions-page')).toHaveCount(0)
+    await expect(page.getByTestId('user-text')).toBeVisible()
+    await page.getByTestId('history-back').click()
+    await expect(page.getByTestId('sessions-page')).toBeVisible()
+    await expect(page.getByTestId('history-back')).toBeDisabled()
+    expect(await routeCalls(app, 'approval.resume')).toBe(0)
+  } finally {
+    await app.close()
+  }
+})
+
 for (const entry of ['history', 'sidebar'] as const) {
   test(`window-history 验收 8 · startup waits, then ${entry} opens and resumes the saved run once`, async () => {
     const { userData, server } = await resumableTask(`history-resume-${entry}`, {}, [

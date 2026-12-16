@@ -1,7 +1,13 @@
 import { expect, it } from 'vitest'
 import { SessionListStore } from '../src/renderer/src/runtime/session-list'
 import { FIXTURE } from './support/session-list-fixture'
-import { EMPTY_HISTORY, historyTarget, visit } from '../src/renderer/src/lib/window-history'
+import {
+  EMPTY_HISTORY,
+  arrive,
+  establish,
+  historyTarget,
+  visit,
+} from '../src/renderer/src/lib/window-history'
 import type { WindowHistory, WindowPage } from '../src/renderer/src/lib/window-history'
 
 const a = { sessionId: 'a' }
@@ -22,6 +28,23 @@ it('window-history 验收 2 · first send is a visit, and opening or searching t
   expect(backToB).toEqual({ position: 2, page: b })
   expect(historyTarget({ ...history, position: 2 }, -1, noneDeleted)?.page).toEqual(a)
   expect(historyTarget({ ...history, position: 1 }, -1, noneDeleted)?.page).toBe('new')
+})
+
+it('复现 · window-history 验收 2、5 · a first message received under the list keeps the same back stop', () => {
+  const blank = visited('new')
+  const sentBeforeList = visit(establish(blank, a.sessionId), 'all')
+  const sentUnderList = establish(visit(blank, 'all'), a.sessionId)
+  expect(historyTarget(sentUnderList, -1, noneDeleted)).toEqual({ position: 1, page: a })
+  expect(sentUnderList).toEqual(sentBeforeList)
+})
+
+it('复现 · window-history 验收 2、3 · a first message under the list preserves its existing forward branch', () => {
+  const stops = visited('new', 'all', b)
+  const listOverBlank = arrive(arrive(stops, 0), 1)
+  const established = establish(listOverBlank, a.sessionId)
+  expect(historyTarget(established, -1, noneDeleted)?.page).toEqual(a)
+  expect(historyTarget(established, 1, noneDeleted)?.page).toEqual(b)
+  expect(established.entries).toEqual(['new', a, 'all', b])
 })
 
 it('window-history 验收 3 · walking preserves the forward branch until a distinct visit replaces it', () => {

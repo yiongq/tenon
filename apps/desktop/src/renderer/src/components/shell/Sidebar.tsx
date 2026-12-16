@@ -274,7 +274,7 @@ function HistoryButton({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="app-no-drag size-7 rounded-[8px] text-text-secondary hover:text-text-primary active:not-aria-[haspopup]:translate-y-0 motion-reduce:transition-none disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-ring forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight]"
+            className="app-no-drag size-7 rounded-[8px] text-text-secondary hover:bg-alpha-2 hover:text-text-primary active:bg-alpha-3 active:text-text-primary active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-alpha-2 dark:active:bg-alpha-3 motion-reduce:transition-none disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-ring forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight]"
             data-testid={direction === 'back' ? 'history-back' : 'history-forward'}
             aria-label={label}
             disabled={disabled}
