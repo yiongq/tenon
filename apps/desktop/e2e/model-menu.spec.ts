@@ -1,9 +1,17 @@
+// The fake providers stream and record requests at the real provider wire formats. IPC doubles below
+// replay the catalogue's row/default/level shape, a refused selection write and main's needs-confirm
+// reply. A paused reply preserves its original result while the real pending-send flow can advance.
 import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { startFakeOpenAI } from '../test/support/fake-openai.js'
 import type { FakeOpenAI } from '../test/support/fake-openai.js'
-import type { Locator, Page } from '@playwright/test'
-import type { Config, IpcResult } from '@tenon-app/contracts'
+import type { ElectronApplication, Locator, Page } from '@playwright/test'
+import type {
+  Config,
+  IpcResult,
+  ProviderEntryContract,
+  SessionModelChoice,
+} from '@tenon-app/contracts'
 import { contrastOf } from './helpers/contrast.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { LaunchedApp } from './helpers/launch.js'
@@ -880,14 +888,115 @@ test('复现：model-switch-confirm 验收 2 迟到的改档预判覆盖已打�
   }
 })
 
-test('复现：model-switch-confirm 验收 2 待发刷新中发起的选择迟到返回 needs-confirm，覆盖已显示的待发确认', async () => {
+test('复现：model-switch-confirm 验收 2 待发刷新中点击旧模型行不得提交', async () => {
+  const { app, page, server } = await launchHeld('model-held-old-row')
+  try {
+    await heldRound(page, server)
+    const trigger = page.getByTestId('model-menu-trigger')
+    const menu = page.getByTestId('model-menu')
+    const row = page.getByTestId('model-row-ollama-qwen3:8b')
+    await expect(menu).toHaveCount(0)
+    await trigger.click()
+    await expect(row).toContainText('This computer')
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+
+    const requests = await watchSelections(app)
+    const release = await holdRoute(app, 'session.modelChoice')
+    try {
+      await page.getByTestId('queued-send-now').click()
+      await expect.poll(() => heldRouteArrived(app)).toBe(true)
+      await awaitRendererAfterReply(page)
+      if (
+        (await trigger.getAttribute('aria-expanded')) === 'false' &&
+        (await trigger.isEnabled())
+      ) {
+        await trigger.click()
+      }
+      if ((await row.isVisible()) && (await row.isEnabled())) await row.click()
+      await awaitRendererAfterReply(page)
+      expect(await requests.calls()).toEqual([])
+      await expect(page.getByTestId('queued-bubble')).toContainText('and this?')
+      expect(server.requests).toHaveLength(1)
+      expect(zhipu?.requests).toHaveLength(0)
+      expect(anthropic?.requests).toHaveLength(0)
+    } finally {
+      await release()
+    }
+    await expect(page.getByTestId('model-confirm')).toContainText(HELD_FOR_ZHIPU)
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：max-effort-notice 验收 8 待发刷新中手填模型不能覆盖确认', async () => {
+  const { app, page, server } = await launchHeld('model-held-manual-entry')
+  try {
+    await heldRound(page, server)
+    const trigger = page.getByTestId('model-menu-trigger')
+    const menu = page.getByTestId('model-menu')
+    const more = page.getByTestId('model-more')
+    const manual = page.getByTestId('model-type-ollama')
+    const dialog = page.getByTestId('type-model')
+    const confirm = page.getByTestId('model-confirm')
+    const queue = page.getByTestId('queued-bubble')
+    // Intercept any stale manual choice before it reaches the host's real selection handler.
+    const requests = await watchSelections(app, [{ fail: true }])
+    await expect(menu).toHaveCount(0)
+    const release = await holdRoute(app, 'session.modelChoice')
+    try {
+      await page.getByTestId('queued-send-now').click()
+      await expect.poll(() => heldRouteArrived(app)).toBe(true)
+      await awaitRendererAfterReply(page)
+      await trigger.click()
+      await more.hover()
+      await expect(manual).toBeVisible()
+      if (await manual.isEnabled()) await manual.click()
+      await expect(queue).toContainText('and this?')
+      expect(await requests.calls()).toEqual([])
+    } finally {
+      await release()
+    }
+
+    await expect(confirm).toHaveCount(1)
+    await expect(confirm).toContainText(HELD_FOR_ZHIPU)
+    await awaitRendererAfterReply(page)
+    const staleDialog = await dialog.isVisible()
+    if (staleDialog) {
+      await page.getByTestId('type-model-input').fill('qwen3:8b')
+      await page.getByTestId('type-model-use').click()
+      await awaitRendererAfterReply(page)
+    }
+    expect(await requests.calls()).toEqual([])
+    expect(staleDialog).toBe(false)
+    await expect(confirm).toBeVisible()
+    await expect(queue).toContainText('and this?')
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(queue).toContainText('and this?')
+
+    await trigger.click()
+    await expect(confirm).toHaveCount(0)
+    await more.hover()
+    await manual.click()
+    await expect(dialog).toBeVisible()
+    await page.getByTestId('type-model-cancel').click()
+    await expect(dialog).toBeHidden()
+    await expect(queue).toContainText('and this?')
+    expect(await requests.calls()).toEqual([])
+    expect(server.requests).toHaveLength(1)
+    expect(zhipu?.requests).toHaveLength(0)
+    expect(anthropic?.requests).toHaveLength(0)
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：model-switch-confirm 验收 2 真实 needs-confirm 迟到不得覆盖已显示的待发确认', async () => {
   const { app, page, server } = await launchHeld('model-late-confirm')
   try {
     await heldRound(page, server)
-    // The hold has advanced heldSeq, but its refreshed choice has not reached the menu yet.
-    const releaseModel = await holdRoute(app, 'session.modelChoice')
-    await page.getByTestId('queued-send-now').click()
-    await expect.poll(() => heldRouteArrived(app)).toBe(true)
+    await expect(page.getByTestId('model-menu')).toHaveCount(0)
     await page.getByTestId('model-menu-trigger').click()
     const row = page.getByTestId('model-row-ollama-qwen3:8b')
     await expect(row).toContainText('This computer')
@@ -925,14 +1034,17 @@ test('复现：model-switch-confirm 验收 2 待发刷新中发起的选择迟�
     expect(await reply.evaluate((pending) => pending.response)).toMatchObject({
       data: { code: 'needs-confirm', host: 'api.anthropic.com' },
     })
+    // Start the real selection before the hold makes the old list unavailable.
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('model-menu')).toHaveCount(0)
+    const releaseModel = await holdRoute(app, 'session.modelChoice')
+    await page.getByTestId('queued-send-now').click()
+    await expect.poll(() => heldRouteArrived(app)).toBe(true)
     await releaseModel()
     const confirm = page.getByTestId('model-confirm')
     await expect(confirm).toContainText(HELD_FOR_ZHIPU)
     await reply.evaluate((pending) => pending.release())
-    await page.evaluate(async () => {
-      await window.tenon.invoke('session.latest', { limit: 1 })
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    })
+    await awaitRendererAfterReply(page)
     await expect(confirm).toContainText(HELD_FOR_ZHIPU)
     await page.getByTestId('model-confirm-switch').click()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('zhipu')
@@ -1388,3 +1500,1020 @@ test('presentation-r1 验收 11 / presentation-r1 不变量 7: with history only
     await app.close()
   }
 })
+
+const OPUS = { id: 'anthropic', modelId: 'claude-opus-5-5' }
+const GLM = { id: 'zhipu', modelId: 'glm-5.3' }
+const USE_MAX = 'Use Max'
+const USE_MEDIUM = 'Use Medium'
+const KEEP_EFFORT = 'Keep current effort'
+const NOTICE = 'Most tasks don’t need Max effort'
+const USE_NOTE =
+  'Max may not give you a better answer. It takes much longer and uses more of your quota.'
+
+function effortNotice(page: Page, title = NOTICE): Locator {
+  return page.getByRole('dialog', { name: title })
+}
+
+async function pickEffort(page: Page, effort: string): Promise<void> {
+  const trigger = page.getByTestId('model-menu-trigger')
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click()
+  await clickEffortInOpenMenu(page, effort)
+}
+
+async function clickEffortInOpenMenu(page: Page, effort: string): Promise<void> {
+  await page.getByTestId('model-effort').hover()
+  await page.getByTestId(`model-effort-${effort}`).click()
+}
+
+interface SelectionRequest {
+  readonly sessionId: string
+  readonly providerId: string
+  readonly modelId: string
+  readonly effort: string | null
+  readonly intent?: 'row' | 'effort' | 'confirm'
+  readonly confirmedHost?: string
+  readonly capabilitySource?: SessionModelChoice['capabilitySource']
+}
+
+interface SelectionReply {
+  readonly host?: string
+  readonly fail?: boolean
+  readonly pause?: boolean
+}
+
+/** Observe the real route, optionally replaying one main-process refusal per scripted request. */
+async function watchSelections(app: ElectronApplication, replies: readonly SelectionReply[] = []) {
+  const handle = await app.evaluateHandle(({ ipcMain }, scripted) => {
+    const routes = (ipcMain as unknown as Record<string, unknown>)['_invokeHandlers'] as Map<
+      string,
+      (event: unknown, payload: unknown) => unknown
+    >
+    const route = routes.get('session.selectModel')
+    if (route === undefined) throw new Error('no session.selectModel handler')
+    const calls: SelectionRequest[] = []
+    const gate = Promise.withResolvers<void>()
+    routes.set('session.selectModel', async (event, payload) => {
+      const reply = scripted[calls.length]
+      calls.push(payload as SelectionRequest)
+      if (reply?.pause) await gate.promise
+      if (reply?.host !== undefined)
+        return { ok: true, data: { ok: false, code: 'needs-confirm', host: reply.host } }
+      if (reply?.fail)
+        return { ok: true, data: { ok: false, code: 'invalid-value', configKey: null } }
+      return route(event, payload)
+    })
+    return { calls, release: gate.resolve }
+  }, replies)
+  return {
+    calls: () => handle.evaluate(({ calls }) => calls),
+    release: () => handle.evaluate(({ release }) => release()),
+  }
+}
+
+type Catalogue = 'no-medium' | 'default-max' | 'empty' | 'unavailable' | 'no-effort' | 'loading'
+
+/** Keep the genuine list shape and change only its rows or its read result. */
+async function replaceCatalogue(app: ElectronApplication, variant: Catalogue) {
+  const handle = await app.evaluateHandle(({ ipcMain }, kind) => {
+    const routes = (ipcMain as unknown as Record<string, unknown>)['_invokeHandlers'] as Map<
+      string,
+      (event: unknown, payload: unknown) => unknown
+    >
+    const route = routes.get('provider.list')
+    if (route === undefined) throw new Error('no provider.list handler')
+    const gate = Promise.withResolvers<void>()
+    let reads = 0
+    routes.set('provider.list', async (event, payload) => {
+      reads++
+      if (kind === 'loading') await gate.promise
+      if (kind === 'empty') return { ok: true, data: [] }
+      if (kind === 'unavailable') throw new Error('controlled catalogue read failure')
+      const result = (await route(event, payload)) as IpcResult<ProviderEntryContract[]>
+      if (!result.ok || kind === 'loading') return result
+      const data = structuredClone(result.data)
+      const model = data
+        .find((entry) => entry.id === 'anthropic')
+        ?.models.find((row) => row.id === 'claude-opus-5-5')
+      if (model === undefined) throw new Error('missing fixture model')
+      if (kind === 'no-effort') {
+        delete model.defaultEffort
+        delete model.effortLevels
+      } else if (kind === 'no-medium') {
+        model.defaultEffort = 'low'
+        model.effortLevels = ['low', 'high', 'max']
+      } else {
+        model.defaultEffort = 'max'
+      }
+      return { ok: true, data }
+    })
+    return { readCount: () => reads, release: gate.resolve }
+  }, variant)
+  return {
+    reads: () => handle.evaluate(({ readCount }) => readCount()),
+    release: () => handle.evaluate(({ release }) => release()),
+  }
+}
+
+async function launchEffort(
+  tag: string,
+  options: { locale?: 'en' | 'zh-CN'; provider?: typeof OPUS } = {},
+) {
+  const userData = makeUserDataDir(tag)
+  const pinned = options.provider ?? OPUS
+  seedConfig(userData, {
+    locale: options.locale ?? 'en',
+    provider: pinned,
+    defaultModelByProfile: { chat: pinned, cowork: pinned },
+  })
+  return {
+    ...(await launchTenon({
+      userData,
+      env: { ANTHROPIC_API_KEY: 'e2e-test-key', ZHIPU_API_KEY: 'e2e-test-key' },
+    })),
+    userData,
+  }
+}
+
+test('max-effort-notice 验收 1：用中和用最高只提交实际选择', async () => {
+  const { app, page } = await launchEffort('effort-recommend-medium')
+  try {
+    const requests = await watchSelections(app)
+    const current = page.getByTestId('model-menu-current')
+    await expect(current).toHaveText('Opus 5.5 · Medium')
+    const dialog = effortNotice(page)
+    const useMax = dialog.getByRole('button', { name: USE_MAX })
+    const useMedium = dialog.getByRole('button', { name: USE_MEDIUM })
+
+    await pickEffort(page, 'max')
+    await expect(dialog).toBeVisible()
+    await expect(current).toHaveText('Opus 5.5 · Medium')
+    expect(await requests.calls()).toEqual([])
+    expect((await useMax.boundingBox())!.x).toBeLessThan((await useMedium.boundingBox())!.x)
+    await useMedium.click()
+    await expect(dialog).toBeHidden()
+    await expect.poll(requests.calls).toEqual([
+      {
+        sessionId: expect.any(String),
+        providerId: 'anthropic',
+        modelId: 'claude-opus-5-5',
+        effort: 'medium',
+        intent: 'effort',
+      },
+    ])
+
+    await pickEffort(page, 'low')
+    await expect(current).toHaveText('Opus 5.5 · Low')
+    await pickEffort(page, 'max')
+    await expect(dialog).toBeVisible()
+    expect((await requests.calls()).map((call) => call.effort)).toEqual(['medium', 'low'])
+    await useMedium.click()
+    await expect(current).toHaveText('Opus 5.5 · Medium')
+
+    await pickEffort(page, 'high')
+    await expect(current).toHaveText('Opus 5.5 · High')
+    await pickEffort(page, 'max')
+    await expect(dialog).toBeVisible()
+    expect((await requests.calls()).map((call) => call.effort)).toEqual([
+      'medium',
+      'low',
+      'medium',
+      'high',
+    ])
+    await useMax.click()
+    await expect(current).toHaveText('Opus 5.5 · Max')
+    expect((await requests.calls()).map((call) => call.effort)).toEqual([
+      'medium',
+      'low',
+      'medium',
+      'high',
+      'max',
+    ])
+  } finally {
+    await app.close()
+  }
+})
+
+for (const { variant, provider, name, start } of [
+  { variant: 'GLM', provider: GLM, name: 'GLM-5.3', start: 'low' },
+  { variant: 'no-medium', provider: OPUS, name: 'Opus 5.5', start: 'high' },
+  { variant: 'default-max', provider: OPUS, name: 'Opus 5.5', start: 'low' },
+] as const) {
+  test(`max-effort-notice 验收 2：无中档或默认最高可保持原档 · ${variant}`, async () => {
+    const { app, page } = await launchEffort('effort-keep-' + variant, { provider })
+    try {
+      if (variant !== 'GLM') {
+        await replaceCatalogue(app, variant)
+        await page.reload()
+      }
+      const requests = await watchSelections(app)
+      const current = page.getByTestId('model-menu-current')
+      await expect(current).toHaveText(`${name} · ${variant === 'no-medium' ? 'Low' : 'Max'}`)
+      await pickEffort(page, start)
+      await expect(current).toHaveText(`${name} · ${start === 'low' ? 'Low' : 'High'}`)
+      await pickEffort(page, 'max')
+      const dialog = effortNotice(page)
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByRole('button', { name: USE_MEDIUM })).toHaveCount(0)
+      await dialog.getByRole('button', { name: KEEP_EFFORT }).click()
+      await expect(dialog).toBeHidden()
+      await expect(current).toHaveText(`${name} · ${start === 'low' ? 'Low' : 'High'}`)
+      expect((await requests.calls()).map((call) => call.effort)).toEqual([start])
+
+      await pickEffort(page, 'max')
+      await dialog.getByRole('button', { name: USE_MAX }).click()
+      await expect(current).toHaveText(`${name} · Max`)
+      expect((await requests.calls()).map((call) => call.effort)).toEqual([start, 'max'])
+    } finally {
+      await app.close()
+    }
+  })
+}
+
+test('max-effort-notice 验收 3：重复、默认、恢复及缺行不提醒 · 已有会话', async () => {
+  anthropic = await startFakeAnthropic({ chunks: ['unused'] })
+  zhipu = await startFakeOpenAI({ chunks: ['fake answer'] })
+  const userData = makeUserDataDir('effort-no-automatic-notice')
+  seedConfig(userData, {
+    locale: 'en',
+    provider: OPUS,
+    defaultModelByProfile: { chat: OPUS, cowork: OPUS },
+  })
+  const env = {
+    ...providerEnv(anthropic.baseURL, { [ZHIPU_ORIGIN]: zhipu.baseURL }),
+    ZHIPU_API_KEY: 'e2e-test-key',
+  }
+  const first = await launchTenon({ userData, env })
+  try {
+    const { page, app } = first
+    const current = page.getByTestId('model-menu-current')
+    const requests = await watchSelections(app)
+    await expect(current).toHaveText('Opus 5.5 · Medium')
+    await pickEffort(page, 'high')
+    await expect(current).toHaveText('Opus 5.5 · High')
+    await expect(effortNotice(page)).toBeHidden()
+    await page.getByTestId('model-menu-trigger').click()
+    await page.getByTestId('model-row-zhipu-glm-5.3').click()
+    await expect(current).toHaveText('GLM-5.3 · Max')
+    await expect(effortNotice(page)).toBeHidden()
+    await pickEffort(page, 'max')
+    await expect
+      .poll(async () => (await requests.calls()).map((call) => call.effort))
+      .toEqual(['high', null, 'max'])
+    await expect(page.getByTestId('model-menu')).toBeHidden()
+    await expect(effortNotice(page)).toBeHidden()
+    await send(page, 'a saved conversation')
+    await expect(page.getByTestId('assistant-text')).toHaveText('fake answer')
+  } finally {
+    await first.app.close()
+  }
+  const reopened = await launchTenon({ userData, env })
+  try {
+    await expect(reopened.page.getByTestId('user-text')).toHaveText('a saved conversation')
+    await expect(reopened.page.getByTestId('model-menu-current')).toHaveText('GLM-5.3 · Max')
+    await expect(effortNotice(reopened.page)).toBeHidden()
+  } finally {
+    await reopened.app.close()
+  }
+})
+
+for (const mode of ['loading', 'empty', 'unavailable', 'no-effort'] as const) {
+  test(`max-effort-notice 验收 3：重复、默认、恢复及缺行不提醒 · ${mode}`, async () => {
+    const { app, page } = await launchEffort('missing-effort-' + mode)
+    try {
+      const catalogue = await replaceCatalogue(app, mode)
+      const requests = await watchSelections(app)
+      await page.reload()
+      await expect.poll(catalogue.reads).toBeGreaterThan(0)
+      await page.getByTestId('model-menu-trigger').click()
+      await expect(page.getByTestId('model-menu')).toBeVisible()
+      if (mode === 'no-effort')
+        await expect(page.getByTestId('model-row-anthropic-claude-opus-5-5')).toBeVisible()
+      else await expect(page.getByTestId('model-row-anthropic-claude-opus-5-5')).toHaveCount(0)
+      await expect(page.getByTestId('model-effort')).toHaveCount(0)
+      await expect(effortNotice(page)).toBeHidden()
+      expect(await requests.calls()).toEqual([])
+      await catalogue.release()
+    } finally {
+      await app.close()
+    }
+  })
+}
+
+async function chooseMaxWithKeyboard(page: Page): Promise<void> {
+  const trigger = page.getByTestId('model-menu-trigger')
+  await expect(page.getByTestId('model-menu')).toHaveCount(0)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  // Scrolling a row under the stationary pointer can move focus to that row.
+  await page.mouse.move(0, 0)
+  await trigger.press('Enter')
+  await expect(page.getByTestId('model-row-anthropic-claude-opus-5-5')).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(page.getByTestId('model-manage')).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByTestId('model-more')).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByTestId('model-effort')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('model-effort-low')).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(page.getByTestId('model-effort-max')).toBeFocused()
+  await page.keyboard.press('Enter')
+}
+
+for (const locale of ['en', 'zh-CN'] as const) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`max-effort-notice 验收 4：紧凑弹窗双语、键盘与取消 · ${locale} · ${colorScheme}`, async () => {
+      const { app, page } = await launchEffort('notice-keyboard', { locale })
+      try {
+        const english = locale === 'en'
+        const trigger = page.getByTestId('model-menu-trigger')
+        const requests = await watchSelections(app)
+        const dialog = effortNotice(page, english ? NOTICE : '多数任务用不着最高档')
+        const description = dialog.getByText(
+          english ? USE_NOTE : '最高档不一定答得更好，但会慢很多，额度也用得更快。',
+        )
+        const useMax = dialog.getByRole('button', { name: english ? USE_MAX : '用最高' })
+        const medium = dialog.getByRole('button', { name: english ? USE_MEDIUM : '用中' })
+        const keep = dialog.getByRole('button', { name: english ? KEEP_EFFORT : '保持当前档' })
+        const close = dialog.getByRole('button', { name: english ? 'Close' : '关闭' })
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+        await expect(page.getByTestId('model-menu-current')).toHaveText(
+          english ? 'Opus 5.5 · Medium' : 'Opus 5.5 · 中',
+        )
+        await chooseMaxWithKeyboard(page)
+        await expect(medium).toBeFocused()
+        await expect(description).toBeVisible()
+        await expect.poll(async () => (await dialog.boundingBox())?.width).toBe(340)
+        const box = (await dialog.boundingBox())!
+        const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+        expect(box.width).toBe(340)
+        expect(box.x * 2 + box.width).toBeCloseTo(viewport.width, 0)
+        expect(box.y * 2 + box.height).toBeCloseTo(viewport.height, 0)
+        const leftAction = (await useMax.boundingBox())!
+        const rightAction = (await medium.boundingBox())!
+        expect(rightAction.x - leftAction.x - leftAction.width).toBeCloseTo(8)
+        const closeBox = (await close.boundingBox())!
+        expect(closeBox.x).toBeGreaterThan(box.x + box.width / 2)
+        expect(closeBox.y).toBeLessThan(rightAction.y)
+        await page.keyboard.press('Tab')
+        await expect(dialog.locator(':focus')).toHaveCount(1)
+        await page.keyboard.press('Shift+Tab')
+        await expect(medium).toBeFocused()
+        await page.keyboard.press('Shift+Tab')
+        await expect(dialog.locator(':focus')).toHaveCount(1)
+        await page.keyboard.press('Tab')
+        await expect(medium).toBeFocused()
+
+        await page.keyboard.press('Escape')
+        await expect(dialog).toBeHidden()
+        await expect(trigger).toBeFocused()
+        expect(await requests.calls()).toEqual([])
+
+        await app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0]!.setContentSize(800, 520),
+        )
+        await page.waitForFunction(() => innerWidth === 800 && innerHeight === 520)
+        await chooseMaxWithKeyboard(page)
+        await expect(medium).toBeFocused()
+        await expect(description).toBeInViewport({ ratio: 1 })
+        expect(
+          await description.evaluate((element) => ({
+            clipped:
+              element.scrollHeight > element.clientHeight ||
+              element.scrollWidth > element.clientWidth,
+          })),
+        ).toEqual({ clipped: false })
+        await expect.poll(async () => (await dialog.boundingBox())?.width).toBe(340)
+        const narrowBox = (await dialog.boundingBox())!
+        expect(narrowBox.x).toBeGreaterThanOrEqual(12)
+        expect(800 - narrowBox.x - narrowBox.width).toBeGreaterThanOrEqual(12)
+        await close.click()
+        await expect(dialog).toBeHidden()
+        await expect(trigger).toBeFocused()
+        expect(await requests.calls()).toEqual([])
+
+        await chooseMaxWithKeyboard(page)
+        await expect(medium).toBeFocused()
+        await page.keyboard.press('Enter')
+        await expect(dialog).toBeHidden()
+        await expect
+          .poll(async () => (await requests.calls()).map((call) => call.effort))
+          .toEqual(['medium'])
+        await expect(trigger).toBeFocused()
+
+        await trigger.click()
+        await page.getByTestId('model-row-zhipu-glm-5.3').click()
+        await expect(page.getByTestId('model-menu-current')).toHaveText(
+          english ? 'GLM-5.3 · Max' : 'GLM-5.3 · 最高',
+        )
+        await pickEffort(page, 'high')
+        await expect(page.getByTestId('model-menu-current')).toHaveText(
+          english ? 'GLM-5.3 · High' : 'GLM-5.3 · 高',
+        )
+        await chooseMaxWithKeyboard(page)
+        await expect(keep).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(dialog.locator(':focus')).toHaveCount(1)
+        await page.keyboard.press('Shift+Tab')
+        await expect(keep).toBeFocused()
+        await page.keyboard.press('Enter')
+        await expect(dialog).toBeHidden()
+        await expect(trigger).toBeFocused()
+        expect((await requests.calls()).map((call) => call.effort)).toEqual([
+          'medium',
+          null,
+          'high',
+        ])
+      } finally {
+        await app.close()
+      }
+    })
+  }
+}
+
+test('max-effort-notice 验收 5：只改档、下一条生效与失败保留', async () => {
+  const wait = deferred()
+  anthropic = await startFakeAnthropic({
+    chunks: ['second answer'],
+    replies: [
+      {
+        steps: [
+          { type: 'text', text: 'first ' },
+          { type: 'wait', until: wait.promise },
+          { type: 'text', text: 'answer' },
+        ],
+      },
+    ],
+  })
+  const userData = makeUserDataDir('effort-next-message')
+  seedConfig(userData, {
+    locale: 'en',
+    provider: OPUS,
+    defaultModelByProfile: { chat: OPUS, cowork: OPUS },
+  })
+  const { app, page } = await launchTenon({ userData, env: providerEnv(anthropic.baseURL) })
+  try {
+    const current = page.getByTestId('model-menu-current')
+    await send(page, 'first question')
+    await expect(page.getByTestId('assistant-text')).toHaveText('first')
+    await expect(current).toHaveText('Opus 5.5 · Medium')
+    const defaults = await defaultsOf(page)
+    const requests = await watchSelections(app, [
+      {},
+      { fail: true },
+      {},
+      { fail: true, pause: true },
+    ])
+    await page.getByTestId('model-menu-trigger').click()
+    await page.getByTestId('model-effort').hover()
+    await expect(page.getByTestId('model-next-message')).toHaveText(
+      'Takes effect from the next message',
+    )
+    await expect(page.getByTestId('model-next-message-cache')).toHaveText(
+      'Takes effect from the next message · Changing it makes the cache start over',
+    )
+    await page.getByTestId('model-effort-max').click()
+    await effortNotice(page).getByRole('button', { name: USE_MAX }).click()
+    await expect(current).toHaveText('Opus 5.5 · Max')
+    expect(await requests.calls()).toEqual([
+      {
+        sessionId: expect.any(String),
+        providerId: 'anthropic',
+        modelId: 'claude-opus-5-5',
+        effort: 'max',
+        intent: 'effort',
+      },
+    ])
+    expect(anthropic.requests).toHaveLength(1)
+    expect(anthropic.requests[0]?.body).not.toMatchObject({ output_config: { effort: 'max' } })
+    wait.resolve()
+    await expect(page.getByTestId('assistant-text')).toHaveText('first answer')
+    await send(page, 'second question')
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('second answer')
+    expect(anthropic.requests).toHaveLength(2)
+    expect(anthropic.requests[1]?.body).toMatchObject({ output_config: { effort: 'max' } })
+
+    await pickEffort(page, 'high')
+    await expect(page.getByTestId('model-menu')).toBeHidden()
+    await expect(current).toHaveText('Opus 5.5 · Max')
+    expect((await requests.calls()).map((call) => call.effort)).toEqual(['max', 'high'])
+    expect(await defaultsOf(page)).toEqual(defaults)
+    expect(
+      named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload['effort']),
+    ).toEqual(['max'])
+
+    // An answer to the notice must obey the same failure rules as an ordinary level pick.
+    await pickEffort(page, 'high')
+    await expect(current).toHaveText('Opus 5.5 · High')
+    const before = await requests.calls()
+    expect(before.map((call) => call.effort)).toEqual(['max', 'high', 'high'])
+    await pickEffort(page, 'max')
+    const dialog = effortNotice(page)
+    await expect(dialog).toBeVisible()
+    expect(await requests.calls()).toEqual(before)
+    await dialog.getByRole('button', { name: USE_MAX }).click()
+    await expect(dialog).toBeHidden()
+    const expected = [...before, before[0]]
+    await expect.poll(requests.calls).toEqual(expected)
+    await expect(current).toHaveText('Opus 5.5 · High')
+    await requests.release()
+    await awaitRendererAfterReply(page)
+    await expect(current).toHaveText('Opus 5.5 · High')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('model-menu')).toBeHidden()
+    expect(await requests.calls()).toEqual(expected)
+    expect(await defaultsOf(page)).toEqual(defaults)
+    expect(anthropic.requests).toHaveLength(2)
+    expect(
+      named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload['effort']),
+    ).toEqual(['max', 'high'])
+  } finally {
+    wait.resolve()
+    await app.close()
+  }
+})
+
+const ANTHROPIC_HOST = 'api.anthropic.com'
+const ANTHROPIC_CONFIRM = 'Earlier messages will be sent to api.anthropic.com'
+const HELD_TEXT = 'waiting for the pending send'
+
+/** Establish real local history, then move the default to an official public origin mapped to a fake. */
+async function launchPublicEffort(tag: string, streaming = false) {
+  const local = await startFakeOpenAI({
+    chunks: ['local ', 'answer'],
+    delayMs: 5,
+    ...(streaming ? { holdAfter: 1 } : {}),
+  })
+  ollama = local
+  const target = await startFakeAnthropic({ chunks: ['public answer'] })
+  anthropic = target
+  const userData = makeUserDataDir(tag)
+  seedConfig(userData, localSeed(local.baseURL))
+  const launched = await launchTenon({ userData, env: providerEnv(target.baseURL) })
+  const { app, page } = launched
+  try {
+    await send(page, 'keep this local')
+    await expect(page.getByTestId('assistant-text')).toHaveText(
+      streaming ? 'local' : 'local answer',
+    )
+    if (!streaming) await expect(page.getByTestId('composer-stop')).toBeHidden()
+    await removeLocal(page)
+    expect(
+      await page.evaluate(
+        ({ id: providerId, modelId }) =>
+          window.tenon.invoke('provider.select', { providerId, modelId }),
+        OPUS,
+      ),
+    ).toEqual({ ok: true, data: { ok: true } })
+    await page.getByTestId('model-menu-trigger').click()
+    await expect(page.getByTestId('model-menu-current')).toHaveText('Opus 5.5 · Medium')
+    const sessionId = await page.evaluate(async () => {
+      const latest = (await window.tenon.invoke('session.latest', { limit: 1 })) as {
+        ok: boolean
+        data: { sessionId: string }
+      }
+      if (!latest.ok) throw new Error('session.latest failed')
+      return latest.data.sessionId
+    })
+    return { ...launched, userData, local, target, sessionId }
+  } catch (error) {
+    local.release()
+    await app.close()
+    throw error
+  }
+}
+
+for (const action of ['medium', 'max', 'cancel', 'new-chat'] as const) {
+  test(`max-effort-notice 验收 6：菜单预判后切换、取消或另开会话 · ${action}`, async () => {
+    const { app, page, userData, local, target, sessionId } = await launchPublicEffort(
+      'effort-menu-preflight',
+      action === 'new-chat',
+    )
+    try {
+      const defaults = await defaultsOf(page)
+      const requests = await watchSelections(app)
+      const confirm = page.getByTestId('model-confirm')
+      const current = page.getByTestId('model-menu-current')
+      const dialog = effortNotice(page)
+      const selected = action === 'medium' ? 'medium' : 'max'
+      await pickEffort(page, 'max')
+      await expect(dialog).toBeVisible()
+      await expect(confirm).toBeHidden()
+      expect(await requests.calls()).toEqual([])
+      await dialog
+        .getByRole('button', { name: selected === 'medium' ? USE_MEDIUM : USE_MAX })
+        .click()
+      await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+      await expect(dialog).toBeHidden()
+      expect(await requests.calls()).toEqual([])
+      expect(named(tapeFacts(userData), 'session/model_choice_set')).toEqual([])
+      expect(local.requests).toHaveLength(1)
+      expect(target.requests).toHaveLength(0)
+      await expect(page.getByTestId('queued-bubble')).toHaveCount(0)
+
+      if (action === 'cancel') {
+        await page.keyboard.press('Escape')
+        await expect(page.getByTestId('model-menu')).toBeHidden()
+        await expect(current).toHaveText('Opus 5.5 · Medium')
+        expect(await requests.calls()).toEqual([])
+        expect(named(tapeFacts(userData), 'session/model_choice_set')).toEqual([])
+      } else if (action === 'new-chat') {
+        await page.getByTestId('model-confirm-new-chat').click()
+        const leave = page.getByTestId('leave-run')
+        await expect(leave).toBeVisible()
+        await leave.getByTestId('leave-stay').click()
+        await expect(leave).toBeHidden()
+        await expect(page.getByTestId('user-text')).toHaveText('keep this local')
+        await expect(page.getByTestId('composer-stop')).toBeVisible()
+        await pickEffort(page, 'max')
+        await dialog.getByRole('button', { name: USE_MAX }).click()
+        await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+        await page.getByTestId('model-confirm-new-chat').click()
+        await leave.getByTestId('leave-stop').click()
+        await expect(page.getByTestId('thread-empty')).toBeVisible()
+        await expect(page.getByTestId('user-text')).toHaveCount(0)
+        await expect(current).toHaveText('Opus 5.5 · Max')
+        const calls = await requests.calls()
+        expect(calls).toHaveLength(2)
+        for (const call of calls) {
+          expect(call.sessionId).not.toBe(sessionId)
+          expect(call).toEqual({
+            sessionId: expect.any(String),
+            providerId: 'anthropic',
+            modelId: 'claude-opus-5-5',
+            effort: 'max',
+            intent: 'row',
+          })
+        }
+        expect(named(tapeFacts(userData), 'session/model_choice_set')).toEqual([])
+      } else {
+        await page.getByTestId('model-confirm-switch').click()
+        await expect(page.getByTestId('model-menu')).toBeHidden()
+        await expect(current).toHaveText(`Opus 5.5 · ${selected === 'max' ? 'Max' : 'Medium'}`)
+        expect(await requests.calls()).toEqual([
+          {
+            sessionId,
+            providerId: 'anthropic',
+            modelId: 'claude-opus-5-5',
+            effort: selected,
+            intent: 'effort',
+            confirmedHost: ANTHROPIC_HOST,
+          },
+        ])
+        expect(
+          named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload),
+        ).toEqual([{ providerId: 'anthropic', modelId: 'claude-opus-5-5', effort: selected }])
+        expect(await defaultsOf(page)).toEqual(defaults)
+      }
+      expect(target.requests).toHaveLength(0)
+    } finally {
+      local.release()
+      await app.close()
+    }
+  })
+}
+
+test('max-effort-notice 验收 7：模拟主机变化后菜单重问', async () => {
+  const { app, page } = await launchEffort('effort-reconfirm-host')
+  try {
+    await expect(page.getByTestId('model-menu-current')).toHaveText('Opus 5.5 · Medium')
+    const requests = await watchSelections(app, [
+      { host: 'first.example.com' },
+      { host: 'second.example.com' },
+    ])
+    const confirm = page.getByTestId('model-confirm')
+    const switchHost = page.getByTestId('model-confirm-switch')
+    const dialog = effortNotice(page)
+    await pickEffort(page, 'max')
+    await expect(dialog).toBeVisible()
+    expect(await requests.calls()).toEqual([])
+    await dialog.getByRole('button', { name: USE_MAX }).click()
+    await expect(confirm).toContainText('Earlier messages will be sent to first.example.com')
+    await expect(dialog).toBeHidden()
+    const [first] = await requests.calls()
+    const choice = {
+      sessionId: expect.any(String),
+      providerId: 'anthropic',
+      modelId: 'claude-opus-5-5',
+      effort: 'max',
+      intent: 'effort',
+    }
+    expect(first).toEqual(choice)
+    await switchHost.click()
+    await expect(confirm).toContainText('Earlier messages will be sent to second.example.com')
+    await expect(dialog).toBeHidden()
+    expect(await requests.calls()).toEqual([
+      first,
+      { ...choice, sessionId: first!.sessionId, confirmedHost: 'first.example.com' },
+    ])
+    await switchHost.click()
+    await expect(confirm).toBeHidden()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('model-menu-current')).toHaveText('Opus 5.5 · Max')
+    expect(await requests.calls()).toEqual([
+      first,
+      { ...choice, sessionId: first!.sessionId, confirmedHost: 'first.example.com' },
+      { ...choice, sessionId: first!.sessionId, confirmedHost: 'second.example.com' },
+    ])
+  } finally {
+    await app.close()
+  }
+})
+
+/** Hold a single genuine facts reply as produced before the later real queued send. */
+async function pauseMenuFacts(app: ElectronApplication) {
+  const handle = await app.evaluateHandle(({ ipcMain }) => {
+    const routes = (ipcMain as unknown as Record<string, unknown>)['_invokeHandlers'] as Map<
+      string,
+      (event: unknown, payload: unknown) => unknown
+    >
+    const route = routes.get('session.facts')
+    if (route === undefined) throw new Error('no session.facts handler')
+    const gate = Promise.withResolvers<void>()
+    const asked = Promise.withResolvers<unknown>()
+    routes.set('session.facts', async (event, payload) => {
+      routes.set('session.facts', route)
+      const response = await route(event, payload)
+      asked.resolve(response)
+      await gate.promise
+      return response
+    })
+    return { response: asked.promise, release: gate.resolve }
+  })
+  return {
+    release: () => handle.evaluate(({ release }) => release()),
+    response: () => handle.evaluate(({ response }) => response),
+  }
+}
+
+async function sendIntoHold(page: Page, sessionId: string): Promise<void> {
+  // The real queue can update while the menu or notice owns input focus. Use the normal send route
+  // to model a send already in flight, so main still decides whether to hold and sends its own push.
+  expect(
+    await page.evaluate((payload) => window.tenon.invoke('chat.send', payload), {
+      sessionId,
+      text: HELD_TEXT,
+    }),
+  ).toEqual({ ok: true, data: { accepted: true, status: 'held' } })
+  await expect(page.getByTestId('queued-bubble')).toContainText(HELD_TEXT)
+}
+
+async function awaitRendererAfterReply(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await window.tenon.invoke('session.latest', { limit: 1 })
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
+  })
+}
+
+type HeldAction = 'cancel' | 'switch'
+
+async function finishHeld(page: Page, action: HeldAction): Promise<void> {
+  if (action === 'cancel') {
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('queued-bubble')).toContainText(HELD_TEXT)
+  } else {
+    await page.getByTestId('model-confirm-switch').click()
+    await expect(page.getByTestId('assistant-text').last()).toHaveText('public answer')
+    await expect(page.getByTestId('queued-bubble')).toHaveCount(0)
+  }
+  await expect(page.getByTestId('model-menu')).toBeHidden()
+}
+
+function confirmedPending(sessionId: string): SelectionRequest {
+  return {
+    sessionId,
+    providerId: 'anthropic',
+    modelId: 'claude-opus-5-5',
+    effort: null,
+    intent: 'confirm',
+    confirmedHost: ANTHROPIC_HOST,
+    capabilitySource: 'builtin',
+  }
+}
+
+async function reopenAfterHeld(page: Page): Promise<void> {
+  // The closed popup can remain mounted while it animates out.
+  const menu = page.getByTestId('model-menu')
+  const trigger = page.getByTestId('model-menu-trigger')
+  await expect(menu).toHaveCount(0)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  await trigger.click()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('model-confirm')).toHaveCount(0)
+  await expect(page.getByTestId('model-effort')).toBeVisible()
+  await clickEffortInOpenMenu(page, 'max')
+}
+
+for (const arrival of ['before-pick', 'before-answer'] as const) {
+  for (const action of ['cancel', 'switch'] as const) {
+    test(`max-effort-notice 验收 8：待发确认优先于预判及补问 · ${arrival} · ${action}`, async () => {
+      const { app, page, userData, target, sessionId } = await launchPublicEffort(
+        'effort-held-before-answer',
+      )
+      try {
+        const requests = await watchSelections(app)
+        const dialog = effortNotice(page)
+        if (arrival === 'before-answer') {
+          await pickEffort(page, 'max')
+          await expect(dialog).toBeVisible()
+        }
+        await sendIntoHold(page, sessionId)
+        await expect(page.getByTestId('model-confirm')).toContainText(ANTHROPIC_CONFIRM)
+        await expect(page.getByTestId('model-effort-max')).toHaveCount(0)
+        await expect(dialog).toBeHidden()
+        expect(await requests.calls()).toEqual([])
+        expect(named(tapeFacts(userData), 'session/model_choice_set')).toEqual([])
+        expect(target.requests).toHaveLength(0)
+
+        await finishHeld(page, action)
+        expect(await requests.calls()).toEqual(
+          action === 'cancel' ? [] : [confirmedPending(sessionId)],
+        )
+        expect(target.requests).toHaveLength(action === 'cancel' ? 0 : 1)
+        await expect(dialog).toBeHidden()
+        await reopenAfterHeld(page)
+        await expect(dialog).toBeVisible()
+        expect(await requests.calls()).toEqual(
+          action === 'cancel' ? [] : [confirmedPending(sessionId)],
+        )
+      } finally {
+        await app.close()
+      }
+    })
+  }
+}
+
+for (const stale of ['level', 'notice', 'confirmation'] as const) {
+  for (const action of ['cancel', 'switch'] as const) {
+    test(`复现：max-effort-notice 验收 8 待发刷新中不接受旧选择 · ${stale} · ${action}`, async () => {
+      const { app, page, userData, target, sessionId } =
+        await launchPublicEffort('effort-held-refresh')
+      try {
+        const requests = await watchSelections(app)
+        const dialog = effortNotice(page)
+        const confirm = page.getByTestId('model-confirm')
+        const max = page.getByTestId('model-effort-max')
+        const useMax = dialog.getByRole('button', { name: USE_MAX })
+        const switchHost = page.getByTestId('model-confirm-switch')
+        const staleAction = { level: max, notice: useMax, confirmation: switchHost }[stale]
+        if (stale === 'level') {
+          await page.getByTestId('model-effort').hover()
+        } else {
+          await clickEffortInOpenMenu(page, 'max')
+          if (stale === 'confirmation') {
+            await useMax.click()
+            await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+            await expect(dialog).toBeHidden()
+          }
+        }
+        await expect(staleAction).toBeVisible()
+        await expect(staleAction).toBeEnabled()
+
+        const release = await holdRoute(app, 'session.modelChoice')
+        try {
+          await sendIntoHold(page, sessionId)
+          await expect.poll(() => heldRouteArrived(app)).toBe(true)
+          await awaitRendererAfterReply(page)
+          // The old surface can be removed or disabled while the pending choice is being read.
+          if ((await staleAction.isVisible()) && (await staleAction.isEnabled())) {
+            await staleAction.click()
+          }
+          await awaitRendererAfterReply(page)
+          expect(await requests.calls()).toEqual([])
+          expect(named(tapeFacts(userData), 'session/model_choice_set')).toEqual([])
+          expect(target.requests).toHaveLength(0)
+          await expect(page.getByTestId('queued-bubble')).toContainText(HELD_TEXT)
+          await expect(dialog).toBeHidden()
+        } finally {
+          await release()
+        }
+
+        await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+        await expect(dialog).toBeHidden()
+        await finishHeld(page, action)
+        const expected = action === 'cancel' ? [] : [confirmedPending(sessionId)]
+        expect(await requests.calls()).toEqual(expected)
+        expect(target.requests).toHaveLength(action === 'cancel' ? 0 : 1)
+        expect(
+          named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload),
+        ).toEqual(
+          action === 'cancel'
+            ? []
+            : [{ providerId: 'anthropic', modelId: 'claude-opus-5-5', effort: null }],
+        )
+        await expect(dialog).toBeHidden()
+        await reopenAfterHeld(page)
+        await expect(dialog).toBeVisible()
+        expect(await requests.calls()).toEqual(expected)
+      } finally {
+        await app.close()
+      }
+    })
+  }
+}
+
+for (const source of ['preflight', 'main-refusal'] as const) {
+  for (const order of ['effort-first', 'pending-open', 'pending-finished'] as const) {
+    for (const action of ['cancel', 'switch'] as const) {
+      test(`max-effort-notice 验收 8：待发确认优先于预判及补问 · ${source} · ${order} · ${action}`, async () => {
+        const { app, page, userData, target, sessionId } =
+          await launchPublicEffort('effort-pending-priority')
+        try {
+          const dialog = effortNotice(page)
+          const confirm = page.getByTestId('model-confirm')
+          const requests = await watchSelections(
+            app,
+            source === 'main-refusal' ? [{ host: ANTHROPIC_HOST, pause: true }] : [],
+          )
+          await pickEffort(page, 'max')
+          await expect(dialog).toBeVisible()
+          const facts = source === 'preflight' ? await pauseMenuFacts(app) : undefined
+          if (source === 'main-refusal') {
+            // Show the genuine local history to main and redact it only from the renderer's
+            // one advisory read, so the choice reaches main's independent check.
+            await omitMenuHistoryOnce(app)
+          }
+          await dialog.getByRole('button', { name: USE_MAX }).click()
+          await expect(dialog).toBeHidden()
+          const attempt = {
+            sessionId,
+            providerId: 'anthropic',
+            modelId: 'claude-opus-5-5',
+            effort: 'max',
+            intent: 'effort',
+          }
+          const before = source === 'preflight' ? [] : [attempt]
+          if (facts === undefined) {
+            await expect.poll(requests.calls).toEqual(before)
+          } else {
+            expect(await facts.response()).toMatchObject({
+              ok: true,
+              data: { lastEndpoint: { reach: 'loopback' } },
+            })
+          }
+          const release = facts?.release ?? requests.release
+
+          if (order === 'effort-first') {
+            await release()
+            await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+          }
+          await sendIntoHold(page, sessionId)
+          await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+          if (order === 'pending-open') {
+            await release()
+            await awaitRendererAfterReply(page)
+            await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+          }
+          expect(named(tapeFacts(userData), 'session/model_choice_set')).toEqual([])
+          expect(target.requests).toHaveLength(0)
+          expect(await requests.calls()).toEqual(before)
+
+          await finishHeld(page, action)
+          if (order === 'pending-finished') {
+            await release()
+            await awaitRendererAfterReply(page)
+          }
+          const finalCalls = action === 'cancel' ? before : [...before, confirmedPending(sessionId)]
+          expect(await requests.calls()).toEqual(finalCalls)
+          expect(target.requests).toHaveLength(action === 'cancel' ? 0 : 1)
+          await expect(dialog).toBeHidden()
+          await expect(page.getByTestId('model-menu')).toBeHidden()
+          await reopenAfterHeld(page)
+          await expect(dialog).toBeVisible()
+          expect(await requests.calls()).toEqual(finalCalls)
+          expect(
+            named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload),
+          ).toEqual(
+            action === 'cancel'
+              ? []
+              : [{ providerId: 'anthropic', modelId: 'claude-opus-5-5', effort: null }],
+          )
+        } finally {
+          await app.close()
+        }
+      })
+    }
+  }
+}
+
+/** Simulate an advisory facts read that does not yet report an endpoint. */
+async function omitMenuHistoryOnce(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    const routes = (ipcMain as unknown as Record<string, unknown>)['_invokeHandlers'] as Map<
+      string,
+      (event: unknown, payload: unknown) => unknown
+    >
+    const route = routes.get('session.facts')
+    if (route === undefined) throw new Error('no session.facts handler')
+    routes.set('session.facts', async (event, payload) => {
+      routes.set('session.facts', route)
+      const response = (await route(event, payload)) as IpcResult<{ lastEndpoint?: unknown }>
+      if (!response.ok) return response
+      const { lastEndpoint: _endpoint, ...data } = response.data
+      return { ok: true, data }
+    })
+  })
+}

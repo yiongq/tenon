@@ -38,6 +38,7 @@ import { confirmHostFor, heldConfirmHost, rowHostInLine } from '@/lib/data-flow'
 import type { SwitchTarget } from '@/lib/send-block'
 import { useSessionSnapshot, useSessionStore } from '@/runtime/ChatProvider'
 import { useConversation } from '@/runtime/conversation'
+import { MaxEffortNotice } from './MaxEffortNotice'
 import { TypeModelDialog } from './TypeModelDialog'
 
 /**
@@ -81,6 +82,12 @@ interface ChildTarget {
 
 type View =
   | { readonly kind: 'list' }
+  | {
+      readonly kind: 'effort-notice'
+      readonly choice: Choice
+      readonly offerMedium: boolean
+      readonly heldSeq: number
+    }
   | {
       readonly kind: 'confirm'
       readonly host: string
@@ -160,7 +167,10 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   const { sessionId, startSession } = useConversation()
   // An old menu keeps its own view and queue after unmount. Invalidate its navigation
   // synchronously on removal, even if the same conversation is opened again.
-  const mountedSession = useRef<{ id: string } | null>(null)
+  const mountedSession = useRef<{
+    id: string
+    holdRefresh?: { heldSeq: number; pending: boolean }
+  } | null>(null)
   useLayoutEffect(() => {
     mountedSession.current = { id: sessionId }
     return () => {
@@ -190,6 +200,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   const current = snapshot.modelChoice
   const factsProfile = snapshot.facts?.profile ?? null
   const profile = factsProfile ?? 'chat'
+  const trigger = useRef<HTMLButtonElement>(null)
   const highlight = useRef<HTMLDivElement | null>(null)
   const [highlightChoice, setHighlightChoice] = useState<Choice | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -208,73 +219,104 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   // `held` again as a new object, and must not reopen a confirmation the user closed.
   const { heldSeq } = snapshot
   useEffect(() => {
-    const held = store.getSnapshot().held
-    if (held === null || heldSeq === 0) return
-    void store.refreshModel().then(async () => {
-      // After a child finishes, the next hold can already belong to the parent.
-      // Refresh the forwarded card before naming the task on a restored page.
-      const before = store.getSnapshot()
-      if (before.pendingRead === 'loading' || before.pending?.waitKind === 'approval')
-        await store.refreshPending()
-      const loaded = store.getSnapshot()
-      if (loaded.heldSeq !== heldSeq || loaded.held === null) return
-      const choice = loaded.modelChoice
-      if (choice === null) return
-      const pending = loaded.pending
-      let child: ChildTarget | undefined
-      if (
-        !loaded.heldForSend &&
-        pending?.waitKind === 'approval' &&
-        pending.card.sessionId !== sessionId
-      ) {
-        const agent = loaded.model.turns
-          .flatMap((turn) => turn.parts)
-          .find(
-            (part) =>
-              part.kind === 'tool' &&
-              part.name === 'Agent' &&
-              part.callKey === pending.anchorCallKey,
-          )
-        const description = agent?.kind === 'tool' ? agent.input['description'] : undefined
-        child = {
-          sessionId: pending.card.sessionId,
-          task:
-            typeof description === 'string' && description.trim() !== ''
-              ? description
-              : pending.card.sessionId,
+    const session = mountedSession.current
+    const live = store.getSnapshot()
+    const { held } = live
+    if (session?.id !== sessionId || held === null || heldSeq === 0 || live.heldSeq !== heldSeq)
+      return
+    const refresh = { heldSeq, pending: true }
+    session.holdRefresh = refresh
+    const isCurrentRefresh = (seq: number): boolean =>
+      seq === heldSeq && mountedSession.current === session && session.holdRefresh === refresh
+    if (displayed.current.kind === 'effort-notice' && displayed.current.heldSeq !== heldSeq)
+      setView(LIST)
+    setTyping(null)
+    void store
+      .refreshModel()
+      .then(async () => {
+        // After a child finishes, the next hold can already belong to the parent.
+        // Refresh the forwarded card before naming the task on a restored page.
+        const before = store.getSnapshot()
+        if (!isCurrentRefresh(before.heldSeq)) return
+        if (before.pendingRead === 'loading' || before.pending?.waitKind === 'approval')
+          await store.refreshPending()
+        const loaded = store.getSnapshot()
+        if (!isCurrentRefresh(loaded.heldSeq)) return
+        refresh.pending = false
+        const choice = loaded.modelChoice
+        if (loaded.held === null || choice === null) {
+          setView(LIST)
+          return
         }
-      }
-      const target = loaded.providers?.find((entry) => entry.id === choice.providerId)?.endpoint
-      setView({
-        kind: 'confirm',
-        host: heldConfirmHost(held.host, target),
-        choice,
-        intent: 'confirm',
-        ...(child === undefined ? {} : { child }),
+        const pending = loaded.pending
+        let child: ChildTarget | undefined
+        if (
+          !loaded.heldForSend &&
+          pending?.waitKind === 'approval' &&
+          pending.card.sessionId !== sessionId
+        ) {
+          const agent = loaded.model.turns
+            .flatMap((turn) => turn.parts)
+            .find(
+              (part) =>
+                part.kind === 'tool' &&
+                part.name === 'Agent' &&
+                part.callKey === pending.anchorCallKey,
+            )
+          const description = agent?.kind === 'tool' ? agent.input['description'] : undefined
+          child = {
+            sessionId: pending.card.sessionId,
+            task:
+              typeof description === 'string' && description.trim() !== ''
+                ? description
+                : pending.card.sessionId,
+          }
+        }
+        const target = loaded.providers?.find((entry) => entry.id === choice.providerId)?.endpoint
+        setView({
+          kind: 'confirm',
+          host: heldConfirmHost(held.host, target),
+          choice,
+          intent: 'confirm',
+          ...(child === undefined ? {} : { child }),
+        })
+        setOpen(true)
       })
-      setOpen(true)
-    })
+      .catch(() => {
+        if (!isCurrentRefresh(store.getSnapshot().heldSeq)) return
+        setView(LIST)
+        refresh.pending = false
+      })
   }, [heldSeq, sessionId, store])
 
-  // A click during refreshModel already sees the new heldSeq but still sees the old menu.
-  const stillCurrent = (): boolean =>
-    store.getSnapshot().heldSeq === heldSeq && displayed.current === view
+  const stillCurrent = (source: View = view): boolean => {
+    const session = mountedSession.current
+    const live = store.getSnapshot()
+    if (session?.id !== sessionId || live.heldSeq !== heldSeq || displayed.current !== source)
+      return false
+    // The store can expose a hold before the effect starts refreshing the old menu.
+    const refresh = session.holdRefresh
+    return refresh?.heldSeq === heldSeq ? !refresh.pending : live.held === null
+  }
 
   const choose = async (
+    source: View,
     choice: Choice,
     intent: SelectionIntent,
     confirmedHost?: string,
     child?: ChildTarget,
   ): Promise<boolean> => {
-    if (!stillCurrent()) return false
+    const session = mountedSession.current
+    if (!stillCurrent(source)) return false
     const written = await invokeRoute(window.tenon, sessionSelectModel, {
       sessionId: child?.sessionId ?? sessionId,
       ...choice,
       intent,
       confirmedHost,
     })
+    if (mountedSession.current !== session) return false
     // A newer hold owns the menu, including one raised while releasing a queued message.
-    if (!stillCurrent()) return false
+    if (!stillCurrent(source)) return false
     if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
       setView({
         kind: 'confirm',
@@ -343,17 +385,21 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   const commit = async (
     choice: Choice,
     intent: Exclude<SelectionIntent, 'confirm'> = 'row',
+    source: View = view,
   ): Promise<boolean> => {
+    const session = mountedSession.current
+    if (!stillCurrent(source)) return false
     const target = entryOf(choice.providerId)?.endpoint
     const { last, confirmed } = await sentAndConfirmed()
     // A late preflight must neither replace a held confirmation nor submit the old choice.
-    if (!stillCurrent()) return false
+    if (mountedSession.current !== session || !stillCurrent(source)) return false
     const host = confirmHostFor(last, target, hasHistory, confirmed)
     if (host !== null) {
       setView({ kind: 'confirm', host, choice, intent })
+      setOpen(true)
       return true
     }
-    return choose(choice, intent)
+    return choose(source, choice, intent)
   }
 
   const pick = (entry: ProviderEntryContract, row: { id: string }): Promise<boolean> =>
@@ -392,6 +438,41 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
 
   const row = rowOf(current)
   const effortShown = current?.effort ?? row?.defaultEffort
+  const notice = view.kind === 'effort-notice' && view.heldSeq === heldSeq ? view : null
+
+  const pickEffort = (choice: Choice): void => {
+    if (!stillCurrent()) return
+    const levels = row?.effortLevels
+    const highest = levels?.at(-1)
+    if (
+      highest !== undefined &&
+      choice.effort === highest &&
+      effortShown !== undefined &&
+      effortShown !== highest
+    ) {
+      setView({
+        kind: 'effort-notice',
+        choice,
+        offerMedium: row?.defaultEffort !== highest && levels?.includes('medium') === true,
+        heldSeq,
+      })
+      setOpen(false)
+      setHighlightChoice(null)
+      return
+    }
+    void commit(choice, 'effort')
+  }
+
+  const answerNotice = (answer: 'max' | 'medium' | 'dismiss'): void => {
+    if (notice === null || !stillCurrent()) return
+    setView(LIST)
+    if (answer === 'dismiss') return
+    void commit(
+      answer === 'max' ? notice.choice : { ...notice.choice, effort: 'medium' },
+      'effort',
+      displayed.current,
+    )
+  }
   // §实例被删或改坏: the session's instance, or its row, is no longer listed.
   const gone = current !== null && listed && customVendorGone(current.providerId, current, entries)
   const triggerText =
@@ -428,13 +509,14 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   // The box's shortcut follows the menu's exact confirmation and commit path.
   useImperativeHandle(ref, () => ({
     async switchTo({ entry, row: candidate }) {
+      if (!stillCurrent()) return
       const choice = { providerId: entry.id, modelId: candidate.id, effort: null }
       if (rowHostInLine(entry)) {
         setHighlightChoice(choice)
         setView(LIST)
         setOpen(true)
-      } else if (await commit(choice)) {
-        setOpen(true)
+      } else {
+        await commit(choice)
       }
     },
   }))
@@ -447,6 +529,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
           if (shown && highlightChoice !== null) highlight.current?.focus()
         }}
         onOpenChange={(next) => {
+          if (displayed.current.kind === 'effort-notice') return
           setOpen(next)
           if (next) void reload()
           else {
@@ -460,6 +543,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
             <Button
               variant="ghost"
               size="sm"
+              ref={trigger}
               data-testid="model-menu-trigger"
               aria-label={t('model.trigger.label')}
               className="h-auto min-h-(--t-h-control-compact) shrink-0 gap-1 px-2 py-0.5 font-sans text-ui-sm text-text-secondary"
@@ -477,11 +561,12 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
         <DropdownMenuContent
           align="end"
           side="top"
+          finalFocus={view.kind === 'effort-notice' ? false : undefined}
           className={
-            view.kind === 'list'
-              ? // Fit the longest purpose as one line (00 验收 12).
+            view.kind === 'confirm'
+              ? 'w-max min-w-72 max-w-(--available-width)'
+              : // Fit the longest purpose as one line (00 验收 12).
                 'model-menu-popup w-max min-w-[min(311px,var(--available-width))] max-w-(--available-width) overflow-x-auto'
-              : 'w-max min-w-72 max-w-(--available-width)'
           }
           data-testid="model-menu"
         >
@@ -495,7 +580,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
               <DropdownMenuItem
                 data-testid="model-confirm-switch"
                 closeOnClick={false}
-                onClick={() => void choose(view.choice, view.intent, view.host, view.child)}
+                onClick={() => void choose(view, view.choice, view.intent, view.host, view.child)}
               >
                 {t('model.confirm.switch')}
               </DropdownMenuItem>
@@ -507,7 +592,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                 {t('model.confirm.newChat')}
               </DropdownMenuItem>
             </DropdownMenuGroup>
-          ) : (
+          ) : view.kind === 'list' ? (
             <>
               {running ? (
                 // A group label must sit in a group (Base UI throws otherwise).
@@ -578,7 +663,9 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
               {row?.effortLevels !== undefined && current !== null ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuSub>
+                  {/* A quick reopen can interrupt the exit animation. Start the effort
+                      submenu fresh so hover works after selecting a level. */}
+                  <DropdownMenuSub key={open ? 'open' : 'closed'}>
                     <DropdownMenuSubTrigger className="model-menu-row" data-testid="model-effort">
                       {t('model.effort.menu')}
                       <span className="model-effort-current" data-testid="model-effort-current">
@@ -621,14 +708,11 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                           // Open until `commit` decides: it may turn the menu into the confirmation.
                           closeOnClick={false}
                           onClick={() =>
-                            void commit(
-                              {
-                                providerId: current.providerId,
-                                modelId: current.modelId,
-                                effort: level,
-                              },
-                              'effort',
-                            )
+                            pickEffort({
+                              providerId: current.providerId,
+                              modelId: current.modelId,
+                              effort: level,
+                            })
                           }
                         >
                           <span data-testid="model-effort-name">{levelName(level)}</span>
@@ -691,7 +775,9 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                       <DropdownMenuItem
                         key={`${entry.id}-type`}
                         data-testid={`model-type-${entry.id}`}
-                        onClick={() => setTyping(entry)}
+                        onClick={() => {
+                          if (stillCurrent()) setTyping(entry)
+                        }}
                       >
                         {t('model.typeModelFor', { provider: nameOf(entry) })}
                       </DropdownMenuItem>
@@ -703,9 +789,15 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                 {t('model.manage')}
               </DropdownMenuItem>
             </>
-          )}
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      <MaxEffortNotice
+        open={notice !== null}
+        offerMedium={notice?.offerMedium === true}
+        finalFocus={() => displayed.current.kind !== 'confirm' && trigger.current}
+        onAnswer={answerNotice}
+      />
       <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
       <TypeModelDialog
         key={typing?.id ?? 'closed'}
@@ -716,10 +808,7 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
           if (typing === null) return
           const entry = typing
           setTyping(null)
-          // The menu closed when the dialog opened: the confirmation needs it open again.
-          void pick(entry, { id: modelId }).then((asked) => {
-            if (asked) setOpen(true)
-          })
+          void pick(entry, { id: modelId })
         }}
       />
     </>

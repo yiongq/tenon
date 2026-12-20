@@ -82,7 +82,7 @@ const snapshot = {
   },
   heldSeq: 1,
   heldForSend: false,
-  held: { host },
+  held: { host } as { host: string } | null,
   modelChoice: { providerId: 'zhipu', modelId: 'new', effort: null },
   providers: [
     {
@@ -148,6 +148,8 @@ it.each(['提交前', '取消后', '成功', 'unknown-provider', 'needs-confirm'
   '复现：model-switch-confirm 验收 2 待发刷新期间的旧选择不能提交或关闭新确认页（%s）',
   async (step) => {
     vi.stubGlobal('window', { tenon: {} })
+    snapshot.held = null
+    snapshot.heldSeq = 0
     const refresh = Promise.withResolvers<void>()
     const facts = Promise.withResolvers<unknown>()
     const reply = Promise.withResolvers<unknown>()
@@ -165,6 +167,12 @@ it.each(['提交前', '取消后', '成功', 'unknown-provider', 'needs-confirm'
     const beforeWrite = step === '提交前' || step === '取消后'
     if (!beforeWrite) facts.resolve(local)
     await vi.waitFor(() => expect(state.invoke).toHaveBeenCalledTimes(beforeWrite ? 1 : 2))
+
+    snapshot.held = { host }
+    snapshot.heldSeq++
+    state.effects = []
+    render()
+    state.effects.at(-1)!()
     refresh.resolve()
     await refresh.promise
     const check = () => {
@@ -187,13 +195,35 @@ it.each(['提交前', '取消后', '成功', 'unknown-provider', 'needs-confirm'
               step === '成功' ? { ok: true } : { ok: false, code: step, host: 'old.example.com' },
           },
     )
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await facts.promise
+    await reply.promise
     expect(state.invoke).toHaveBeenCalledTimes(beforeWrite ? 1 : 2)
     if (step !== '取消后') check()
     expect(render().open).toBe(step !== '取消后')
     expect(state.refresh).toHaveBeenCalledTimes(2)
   },
 )
+
+it('max-effort-notice 验收 8：取消待发确认后同一序号的迟到补问不能重开', async () => {
+  vi.stubGlobal('window', { tenon: {} })
+  const reply = Promise.withResolvers<unknown>()
+  state.refresh.mockResolvedValue(undefined)
+  state.invoke.mockReturnValueOnce(reply.promise)
+  render()
+  state.effects.forEach((effect) => effect())
+  await Promise.resolve()
+  const confirmation = render()
+  const click = find(confirmation.children, 'model-confirm-switch')!['onClick'] as () => void
+  click()
+  expect(state.invoke).toHaveBeenCalledTimes(1)
+  confirmation.onOpenChange(false)
+
+  reply.resolve({ ok: true, data: { ok: false, code: 'needs-confirm', host: 'old.example.com' } })
+  await reply.promise
+  expect(render().open).toBe(false)
+  expect(find(render().children, 'model-confirm')).toBeUndefined()
+  expect(state.invoke).toHaveBeenCalledTimes(1)
+})
 
 it.each([
   '提交前',
