@@ -775,7 +775,9 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                       <DropdownMenuItem
                         key={`${entry.id}-type`}
                         data-testid={`model-type-${entry.id}`}
-                        onClick={() => setTyping(entry)}
+                        onClick={() => {
+                          if (stillCurrent()) setTyping(entry)
+                        }}
                       >
                         {t('model.typeModelFor', { provider: nameOf(entry) })}
                       </DropdownMenuItem>
