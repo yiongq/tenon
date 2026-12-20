@@ -63,8 +63,27 @@ async function drawn(page: Page): Promise<Drawn> {
   )
   const answered: string[][] = []
   for (const row of await page.getByTestId('tool-row').all()) {
+    const button = row.getByTestId('tool-row-line')
+    // Settle scrolling and focus before pressing the button: focusing a row near the viewport edge
+    // can move it between pointerdown and pointerup.
+    // oxlint-disable-next-line no-await-in-loop -- prepare each row before clicking it
+    await button.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    // oxlint-disable-next-line no-await-in-loop -- the row can move when it first takes focus
+    await button.focus()
     // oxlint-disable-next-line no-await-in-loop -- one row open at a time (§步骤组「一次只开一行」)
-    answered.push(await (await answeredLine(row)).allTextContents())
+    const line = await answeredLine(row)
+    // An open row shifts the rows below it until its details finish unfolding.
+    // oxlint-disable-next-line no-await-in-loop -- settle this row before clicking the next one
+    await row.evaluate(async (element) => {
+      const unfolding = element
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) => animation instanceof CSSAnimation && animation.animationName === 'unfold',
+        )
+      await Promise.allSettled(unfolding.map((animation) => animation.finished))
+    })
+    // oxlint-disable-next-line no-await-in-loop -- read the answer while this row is open
+    answered.push(await line.allTextContents())
   }
   const summaries = await page.getByTestId('turn-summary').allTextContents()
   return { groups, answered, summaries }

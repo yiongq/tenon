@@ -683,3 +683,121 @@ html[data-lang='zh'] {
   :is(.session-menu, [data-testid='sidebar'] button, [data-testid='topbar'] button) {
   transition: none;
 }
+
+.model-menu-popup {
+  border-radius: 14px;
+  font-family: var(--t-font-sans);
+  box-shadow: var(--t-shadow-md);
+  animation: none;
+  transition: opacity var(--t-dur-snap) var(--t-ease-snap);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+
+  &[data-ending-style] {
+    transition-duration: var(--t-dur-fast);
+  }
+}
+
+.model-menu-row {
+  min-height: var(--t-h-control-compact);
+  padding-inline: 10px;
+  border-radius: 8px;
+  color: var(--t-text-primary);
+  font-size: var(--t-size-ui);
+  line-height: var(--t-leading-ui);
+  white-space: nowrap;
+
+  &[data-highlighted],
+  &[aria-checked='true'],
+  &[data-popup-open] {
+    background-color: var(--t-alpha-2);
+  }
+
+  &:active {
+    background-color: var(--t-alpha-3);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--t-border-focus);
+    outline-offset: -2px;
+  }
+}
+
+.model-menu-model {
+  /* Keep the check after even a hand-typed ID as the menu scrolls horizontally. */
+  min-width: max-content;
+  align-items: start;
+  justify-content: space-between;
+  min-height: var(--t-h-control-lg);
+
+  .model-menu-check {
+    margin-top: 2px;
+  }
+}
+
+.model-menu-check {
+  color: var(--t-text-accent);
+}
+
+.model-effort-current {
+  margin-left: auto;
+  color: var(--t-text-muted);
+  font-size: var(--t-size-micro);
+  line-height: var(--t-leading-micro);
+
+  & + svg {
+    width: 12px;
+    height: 12px;
+    margin-left: 0;
+    color: inherit;
+  }
+}
+
+.model-effort-note {
+  /* The explanation wraps within the submenu without determining its intrinsic width. */
+  contain: inline-size;
+  padding: 8px 10px;
+  color: var(--t-text-muted);
+  font-size: var(--t-size-micro);
+  line-height: var(--t-leading-micro);
+}
+
+.model-effort-tag {
+  padding-inline: 6px;
+  border-radius: var(--t-radius-pill);
+  background-color: var(--t-alpha-2);
+  color: var(--t-text-secondary);
+  /* Design system t-tag */
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.model-effort-tag-warning {
+  background-color: var(--t-model-effort-warning-bg);
+  color: var(--t-text-warning);
+}
+
+@media (forced-colors: active) {
+  .model-menu-popup {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  .model-menu-row[aria-checked='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .model-menu-popup {
+    transition: none;
+  }
+}
+
+[data-reduce-motion] .model-menu-popup {
+  transition: none;
+}

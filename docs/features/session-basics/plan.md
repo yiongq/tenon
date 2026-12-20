@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：#164 时序修复已复审，M28 已在 CI 检出。验收 28 的原拼页定位过期，独立评审改用等效 M85，待最新 CI。
-需要你：无。
+当前：时序修复 #164 已合入。#165 回焦与归档修复通过第 3 轮独立复审，旧步骤重绘用例已定位到鼠标按下后的视口滚动。
+需要你：无新增决定。
 
 ## 分段
 
@@ -68,7 +68,7 @@
 
 ## 交接
 
-2026-12-16 · #164 的 `2ebe3184` 运行 49731063132 检出 51 项，M70 一项过期。M85 保留颠倒拼页顺序的验证，33 项基线通过，改坏时 8 项断言失败，恢复后 33 项通过。核对新 CI 及 52 项重放结果，联验 #167、#165 和窗口历史。
+2026-12-20 · owner 已批准继续。测试 `e0f9b337` 在隔离 Linux 连续 5 次完成逐行点击和重启对比。独立单点核对通过，待 #165 当前提交完整 CI。原有会话页验收记录不变。
 
 ## Open
 
@@ -95,7 +95,7 @@
 | 13 | 单元 | session-basics 验收 13: rename normalisation and which ids the routes accept | test | — | 任意 |
 | 14 | e2e | session-basics 验收 14: archiving acts at once, unpins, keeps messages and leaves the open session running | test:e2e | — | Linux |
 | 15 | e2e | session-basics 验收 15: unarchiving returns the row at its old activity position, unpinned | test:e2e | — | Linux |
-| 16 | e2e | session-basics 验收 16: an archived session can be opened and sent to and stays archived | test:e2e | — | Linux |
+| 16 | e2e | session-basics 验收 16: an archived session can be opened and sent to and stays archived（复现） | test:e2e | — | Linux |
 | 17 | 单元 | session-basics 验收 17: startup recovery skips archived sessions and holds the list and delete routes behind the gate | test | — | 任意 |
 | 18 | e2e | session-basics 验收 18: the delete confirmation shows its copy, defaults to cancel and can be dismissed<br>session-basics 验收 18: the delete button shows the work under way, the box can be closed meanwhile, and the session is gone for good | test:e2e | — | Linux |
 | 19 | e2e | session-basics 验收 19: deleting the open session stops its run once without chat.stop and opens a blank session | test:e2e | — | Linux |

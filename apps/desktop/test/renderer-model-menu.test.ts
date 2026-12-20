@@ -7,7 +7,10 @@ import { createI18n } from '../src/i18n/create-instance.js'
 // @ts-expect-error TS6142: rendered only; the test project builds without JSX
 import * as componentModule from '../src/renderer/src/components/composer/ModelMenu.tsx'
 
-const selection = vi.hoisted(() => ({ modelId: null as string | null }))
+const selection = vi.hoisted(() => ({
+  modelId: null as string | null,
+  effort: null as string | null,
+}))
 
 function group({ children }: { children?: ReactNode }) {
   return createElement('div', null, children)
@@ -74,7 +77,7 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
         : {
             providerId: 'anthropic',
             modelId: selection.modelId,
-            effort: null,
+            effort: selection.effort,
           },
     facts: { profile: 'chat' },
     heldSeq: 0,
@@ -85,7 +88,15 @@ vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
         configured: true,
         configKeys: [{ name: 'baseURL', default: 'https://api.anthropic.com' }],
         endpoint: { host: 'api.anthropic.com', reach: 'public' },
-        models: [{ id: 'test-model', mark: 'verified', listing: 'main' }],
+        models: [
+          {
+            id: 'test-model',
+            mark: 'verified',
+            listing: 'main',
+            effortLevels: ['low', 'high', 'max'],
+            defaultEffort: 'max',
+          },
+        ],
       },
     ],
   }),
@@ -137,6 +148,41 @@ it.each(['zh-CN', 'en'] as const)(
       expect(classes).toContain('min-w-0')
     } finally {
       selection.modelId = null
+    }
+  },
+)
+
+it.each([
+  ['zh-CN', '高', '最高', '默认', '用量最大', '强度越高想得越细，但回得更慢，额度也用得更快。'],
+  [
+    'en',
+    'High',
+    'Max',
+    'default',
+    'uses the most',
+    'Higher effort means more thorough thinking, slower responses, and faster quota use.',
+  ],
+] as const)(
+  'list-and-model-menu 验收 9、10: the chosen level and the two independent tags render in %s',
+  async (locale, current, max, defaultTag, highestTag, description) => {
+    selection.modelId = 'test-model'
+    selection.effort = 'high'
+    try {
+      const i18n = await createI18n(locale, (message) => {
+        throw new Error(message)
+      })
+      const { ModelMenu } = componentModule
+      const markup = renderToStaticMarkup(
+        createElement(I18nextProvider, { i18n }, createElement(ModelMenu)),
+      )
+      expect(markup).toContain(`data-testid="model-effort-current">${current}</span>`)
+      expect(markup).toContain(`data-testid="model-effort-note">${description}</p>`)
+      expect(markup).toContain(`data-testid="model-effort-name">${max}</span>`)
+      expect(markup).toContain(`data-testid="model-effort-default">${defaultTag}</span>`)
+      expect(markup).toContain(`data-testid="model-effort-highest">${highestTag}</span>`)
+    } finally {
+      selection.modelId = null
+      selection.effort = null
     }
   },
 )

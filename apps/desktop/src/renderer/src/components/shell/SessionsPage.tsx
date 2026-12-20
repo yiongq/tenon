@@ -1,6 +1,6 @@
 import { SESSION_TITLE_MAX } from '@tenon-app/contracts'
 import { ArrowLeftIcon, SearchIcon, XIcon } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,6 @@ import {
   toggleRow,
 } from '@/lib/session-select'
 import type { BatchAction, Selection } from '@/lib/session-select'
-import { cn } from '@/lib/utils'
 import { useCoarseNow } from '@/runtime/clock'
 import { focusAtRisk, rowElementOf, useSessionUi } from '@/runtime/session-ui'
 import { SessionsPageRow } from './SessionsPageRow'
@@ -32,9 +31,8 @@ const TABS: readonly PageTab[] = ['active', 'archived']
 
 /**
  * The all-sessions page (spec session-basics §全部会话页): it covers the message area, which stays
- * mounted under it with its task running. A heading row (back, title, search, 「选择」, 「新对话」), the
- * two tabs or, in select mode, the bar that replaces them, the search box when it is open, and the rows
- * of the tab that match the search. All of it is the window's own state: the search filters the rows the
+ * mounted under it with its task running. The second line switches between tabs and selection
+ * actions. The search field stays mounted across that switch and filters only the rows the
  * window has read, and asks main for nothing. What the page decides is in lib/session-page.ts.
  */
 export function SessionsPage(): JSX.Element {
@@ -52,6 +50,7 @@ export function SessionsPage(): JSX.Element {
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [selection, setSelection] = useState<Selection>(stopSelect)
+  const refocusAfterDelete = useRef(false)
 
   const { rows } = ui.list
   const view = useMemo(
@@ -94,6 +93,12 @@ export function SessionsPage(): JSX.Element {
   const landOnToggle = useCallback(() => {
     requestAnimationFrame(() => (selectToggle.current ?? root.current)?.focus())
   }, [])
+  useLayoutEffect(() => {
+    if (!refocusAfterDelete.current) return
+    refocusAfterDelete.current = false
+    // Wait for the selection update to mount its replacement toolbar before scheduling focus.
+    landOnToggle()
+  }, [selection, landOnToggle])
   const leaveSelect = (): void => {
     setSelection(stopSelect())
     landOnToggle()
@@ -148,8 +153,8 @@ export function SessionsPage(): JSX.Element {
                 boxOpen,
                 focusAtRisk: focusAtRisk(),
               })
+              if (step === 'toggle') refocusAfterDelete.current = true
               onAnswer(failed)
-              if (step === 'toggle') landOnToggle()
             },
             'page',
           ),
@@ -207,6 +212,22 @@ export function SessionsPage(): JSX.Element {
 
   // A page that is still being read may hold the first row: nothing is said to be empty before then.
   const notes = pageNotes(view.empty, ui.list)
+  const searchButton = (
+    <Button
+      ref={searchToggle}
+      variant="ghost"
+      size="icon-sm"
+      data-testid="sessions-search-toggle"
+      aria-label={t('session.page.search')}
+      aria-expanded={searching}
+      onClick={() => {
+        if (searching) searchBox.current?.focus()
+        else setSearching(true)
+      }}
+    >
+      <SearchIcon />
+    </Button>
+  )
 
   return (
     <section
@@ -216,100 +237,91 @@ export function SessionsPage(): JSX.Element {
       aria-labelledby={headingId}
       className="absolute inset-0 z-[var(--t-z-sticky)] flex flex-col bg-surface-0 outline-none"
     >
-      <div className="mx-auto flex min-h-0 w-full max-w-[720px] flex-1 flex-col px-6">
-        <header className="flex items-center gap-2 pt-6 pb-3">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            data-testid="sessions-back"
-            aria-label={t('session.page.back')}
-            onClick={closePage}
-          >
-            <ArrowLeftIcon />
-          </Button>
-          <h2
-            id={headingId}
-            data-testid="sessions-page-title"
-            className="min-w-0 flex-1 truncate font-sans text-h2 font-semibold text-text-primary"
-          >
-            {t('session.page.title')}
-          </h2>
-          <Button
-            ref={searchToggle}
-            variant="ghost"
-            size="icon-sm"
-            data-testid="sessions-search-toggle"
-            aria-label={t('session.page.search')}
-            aria-expanded={searching}
-            onClick={() => {
-              if (searching) searchBox.current?.focus()
-              else setSearching(true)
-            }}
-          >
-            <SearchIcon />
-          </Button>
-          {view.canSelect ? (
+      {/* Reserve matching scrollbar gutters so the title and rows stay aligned on classic scrollbars. */}
+      <div className="shrink-0 overflow-hidden [scrollbar-gutter:stable_both-edges]">
+        <div className="mx-auto w-full max-w-[864px] px-12">
+          <header className="-ml-9 flex items-center gap-2 pt-6 pb-3">
             <Button
-              ref={selectToggle}
-              variant="outline"
-              size="sm"
-              data-testid="sessions-select-toggle"
-              aria-pressed={selection.on}
-              onClick={() => (selection.on ? leaveSelect() : setSelection(startSelect()))}
-              className="font-sans text-ui"
+              variant="ghost"
+              size="icon-sm"
+              data-testid="sessions-back"
+              aria-label={t('session.page.back')}
+              onClick={closePage}
             >
-              {t('session.page.select')}
+              <ArrowLeftIcon />
             </Button>
-          ) : null}
-          <Button
-            size="sm"
-            data-testid="sessions-new-chat"
-            onClick={ui.newChat}
-            className="font-sans text-ui"
-          >
-            {t('sidebar.newChat')}
-          </Button>
-        </header>
+            <h2
+              id={headingId}
+              data-testid="sessions-page-title"
+              className="min-w-0 flex-1 truncate font-sans text-h2 font-semibold text-text-primary"
+            >
+              {t('session.page.title')}
+            </h2>
+          </header>
 
-        {selection.on ? (
-          <SessionsSelectBar
-            count={picks.ids.length}
-            check={headerCheck(picks, visibleIds)}
-            buttons={batchButtons(tab, picks)}
-            onToggleAll={() => setSelection(toggleHeader(picks, visibleIds))}
-            onBatch={batch}
-            onExit={leaveSelect}
-          />
-        ) : (
-          <div role="tablist" aria-labelledby={headingId} className="flex ctl-h items-center gap-1">
-            {TABS.map((name) => (
-              <Button
-                key={name}
-                variant="ghost"
-                size="sm"
-                role="tab"
-                data-testid="sessions-tab"
-                data-tab={name}
-                aria-selected={tab === name}
-                tabIndex={tab === name ? 0 : -1}
-                onClick={() => changeTab(name)}
-                onKeyDown={onTabKeys}
-                className={cn(
-                  'font-sans text-ui',
-                  tab === name
-                    ? 'bg-shell-row-selected text-text-primary'
-                    : 'text-text-secondary hover:text-text-primary',
-                )}
-              >
-                {name === 'active' ? t('session.page.tabActive') : t('session.page.tabArchived')}
-              </Button>
-            ))}
-          </div>
-        )}
+          {selection.on ? (
+            <SessionsSelectBar
+              search={searchButton}
+              count={picks.ids.length}
+              check={headerCheck(picks, visibleIds)}
+              buttons={batchButtons(tab, picks)}
+              onToggleAll={() => setSelection(toggleHeader(picks, visibleIds))}
+              onBatch={batch}
+              onExit={leaveSelect}
+            />
+          ) : (
+            <div
+              data-testid="sessions-toolbar"
+              className="flex flex-wrap items-center justify-between gap-x-3 border-b border-border-subtle"
+            >
+              <div role="tablist" aria-labelledby={headingId} className="flex items-center gap-3">
+                {TABS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    role="tab"
+                    data-testid="sessions-tab"
+                    data-tab={name}
+                    aria-selected={tab === name}
+                    tabIndex={tab === name ? 0 : -1}
+                    onClick={() => changeTab(name)}
+                    onKeyDown={onTabKeys}
+                    className="h-8 border-b-2 border-transparent px-0.5 font-sans text-ui font-medium whitespace-nowrap text-text-secondary transition-colors outline-none select-none hover:text-text-primary focus-visible:inset-ring-2 focus-visible:inset-ring-border-focus aria-selected:border-text-primary aria-selected:text-text-primary"
+                  >
+                    {name === 'active'
+                      ? t('session.page.tabActive')
+                      : t('session.page.tabArchived')}
+                  </button>
+                ))}
+              </div>
+              <div className="ml-auto flex items-center gap-2">
+                {searchButton}
+                {view.canSelect ? (
+                  <Button
+                    ref={selectToggle}
+                    variant="outline"
+                    size="sm"
+                    data-testid="sessions-select-toggle"
+                    onClick={() => setSelection(startSelect())}
+                    className="font-sans text-ui"
+                  >
+                    {t('session.page.select')}
+                  </Button>
+                ) : null}
+                <Button
+                  size="sm"
+                  data-testid="sessions-new-chat"
+                  onClick={ui.newChat}
+                  className="font-sans text-ui"
+                >
+                  {t('sidebar.newChat')}
+                </Button>
+              </div>
+            </div>
+          )}
 
-        {searching ? (
-          <div className="flex items-center gap-2 py-2">
-            <div className="relative min-w-0 flex-1">
+          {searching ? (
+            <div className="relative py-2">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-muted"
                 aria-hidden
@@ -323,22 +335,27 @@ export function SessionsPage(): JSX.Element {
                 maxLength={SESSION_TITLE_MAX}
                 autoComplete="off"
                 onChange={(event) => changeQuery(event.target.value)}
-                className="pl-8 font-sans"
+                className="rounded-[var(--t-radius-control,8px)] px-8 font-sans"
               />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                data-testid="sessions-search-clear"
+                aria-label={t('session.page.searchClear')}
+                className="absolute top-1/2 right-1 -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2"
+                onClick={closeSearch}
+              >
+                <XIcon />
+              </Button>
             </div>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              data-testid="sessions-search-clear"
-              aria-label={t('session.page.searchClear')}
-              onClick={closeSearch}
-            >
-              <XIcon />
-            </Button>
-          </div>
-        ) : null}
-
-        <div className="mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto">
+          ) : null}
+        </div>
+      </div>
+      <div
+        data-testid="sessions-list"
+        className="mt-1 min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]"
+      >
+        <div className="mx-auto flex min-h-full w-full max-w-[864px] flex-col px-12">
           {view.rows.map((row) => (
             <SessionsPageRow
               key={row.sessionId}
