@@ -888,14 +888,52 @@ test('复现：model-switch-confirm 验收 2 迟到的改档预判覆盖已打�
   }
 })
 
-test('复现：model-switch-confirm 验收 2 待发刷新中发起的选择迟到返回 needs-confirm，覆盖已显示的待发确认', async () => {
+test('复现：model-switch-confirm 验收 2 待发刷新中点击旧模型行不得提交', async () => {
+  const { app, page, server } = await launchHeld('model-held-old-row')
+  try {
+    await heldRound(page, server)
+    const trigger = page.getByTestId('model-menu-trigger')
+    const menu = page.getByTestId('model-menu')
+    const row = page.getByTestId('model-row-ollama-qwen3:8b')
+    await expect(menu).toHaveCount(0)
+    await trigger.click()
+    await expect(row).toContainText('This computer')
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+
+    const requests = await watchSelections(app)
+    const release = await holdRoute(app, 'session.modelChoice')
+    try {
+      await page.getByTestId('queued-send-now').click()
+      await expect.poll(() => heldRouteArrived(app)).toBe(true)
+      await awaitRendererAfterReply(page)
+      if (
+        (await trigger.getAttribute('aria-expanded')) === 'false' &&
+        (await trigger.isEnabled())
+      ) {
+        await trigger.click()
+      }
+      if ((await row.isVisible()) && (await row.isEnabled())) await row.click()
+      await awaitRendererAfterReply(page)
+      expect(await requests.calls()).toEqual([])
+      await expect(page.getByTestId('queued-bubble')).toContainText('and this?')
+      expect(server.requests).toHaveLength(1)
+      expect(zhipu?.requests).toHaveLength(0)
+      expect(anthropic?.requests).toHaveLength(0)
+    } finally {
+      await release()
+    }
+    await expect(page.getByTestId('model-confirm')).toContainText(HELD_FOR_ZHIPU)
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：model-switch-confirm 验收 2 真实 needs-confirm 迟到不得覆盖已显示的待发确认', async () => {
   const { app, page, server } = await launchHeld('model-late-confirm')
   try {
     await heldRound(page, server)
-    // The hold has advanced heldSeq, but its refreshed choice has not reached the menu yet.
-    const releaseModel = await holdRoute(app, 'session.modelChoice')
-    await page.getByTestId('queued-send-now').click()
-    await expect.poll(() => heldRouteArrived(app)).toBe(true)
+    await expect(page.getByTestId('model-menu')).toHaveCount(0)
     await page.getByTestId('model-menu-trigger').click()
     const row = page.getByTestId('model-row-ollama-qwen3:8b')
     await expect(row).toContainText('This computer')
@@ -933,14 +971,17 @@ test('复现：model-switch-confirm 验收 2 待发刷新中发起的选择迟�
     expect(await reply.evaluate((pending) => pending.response)).toMatchObject({
       data: { code: 'needs-confirm', host: 'api.anthropic.com' },
     })
+    // Start the real selection before the hold makes the old list unavailable.
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('model-menu')).toHaveCount(0)
+    const releaseModel = await holdRoute(app, 'session.modelChoice')
+    await page.getByTestId('queued-send-now').click()
+    await expect.poll(() => heldRouteArrived(app)).toBe(true)
     await releaseModel()
     const confirm = page.getByTestId('model-confirm')
     await expect(confirm).toContainText(HELD_FOR_ZHIPU)
     await reply.evaluate((pending) => pending.release())
-    await page.evaluate(async () => {
-      await window.tenon.invoke('session.latest', { limit: 1 })
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    })
+    await awaitRendererAfterReply(page)
     await expect(confirm).toContainText(HELD_FOR_ZHIPU)
     await page.getByTestId('model-confirm-switch').click()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('zhipu')
