@@ -168,3 +168,13 @@ owner 原话（Codex 对话）「两项都批准，继续定位修复 #165，批
 - `apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 ModelMenu 仅在刷新开始清空手填状态，刷新中仍可 setTyping。刷新后 TypeModelDialog 的 onUse 借当前确认页调用 pick、commit，stillCurrent 放过该选择。本机目标无需公网确认。`apps/desktop/src/main/model-routes.ts` 的 registerModelRoutes 允许 row 改默认，`packages/kernel/src/loop/mailbox.ts` 的 selectModelTurn 在根会话成功选择时可调用 releaseHeld。未见绕过公网主机复核。
 
 首轮验收 3、4 及动效建议沿用原处置。连续改档顺序的费用风险仍交 owner，不计本轮新增退化。
+
+## 复审修复与测试对照 · 2026-12-20
+
+- 测试作者在 `67e15113` 单独补复现。在隔离 Linux 扣住原选择刷新，旧档位仍弹提醒、旧确认仍提交最高档，各有取消和切换两例失败。旧提醒收起对照两例通过。产品作者在 `412eab60` 复用菜单会话实例，按本次待发序号标记刷新，旧视图、旧回复和已切走的实例不得提交或覆盖确认。刷新完成后沿用原取消和确认。没有新增读写或主机放行条件。
+- 测试改动：apps/desktop/e2e/model-menu.spec.ts · 验收 4 的 chooseMaxWithKeyboard · 改用窗口内容尺寸并等旧菜单卸载。英文暗色中 End 后列表滚动，静止指针触发「更多」悬停，在首个方向键之前抢走焦点。每次开始纯键盘操作前移开指针，保留所有按键及焦点断言。鼠标悬在菜单上的混合操作单独留待走查。
+- 测试改动：apps/desktop/e2e/model-menu.spec.ts · 验收 5 · 保留普通改档失败，增加回答用量提醒后提交失败，核对当前档、持久记录、默认值与没有自动重交。
+- 测试改动：apps/desktop/e2e/model-menu.spec.ts · model-switch-confirm 验收 2 的待发刷新中发起的选择迟到返回 needs-confirm · 原前置要求刷新期间旧行仍能提交，与批准的拦截要求冲突。拆为刷新期间点击旧行零提交，及刷新前发起选择、扣住真实拒绝回包直到待发确认显示。仍检查主机、去向、排队和最终答复。
+- 测试改动：apps/desktop/test/renderer-model-menu-race.test.ts · model-switch-confirm 验收 2 的待发刷新期间的旧选择 · 将旧请求提前至待发到达前，保留提交前、取消后及四类答复对照。另加同序号取消后旧补问不能重开。
+- 第二轮发现的手填入口用 `8583d07e` 单独复现。待发刷新期间手填框与确认并存，测试桩截获一次不该出现的模型行提交，未验证真实放行或外发。产品作者在 `c2f7f872` 只在手填入口复用 stillCurrent。相同窗口用例已通过，取消后能重新手填，既有队列保留。
+- 体量提醒涉及 ModelMenu 及模型菜单窗口套件。标记与会话生命周期、当前视图和原确认目标紧密相关，保留在原组件内便于逐条核对。窗口用例沿用同一组受控主机、菜单及队列夹具，避免复制夹具和变更测试收集范围。
