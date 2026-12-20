@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：第 6 步。#167 和 #175 已合入 dev，#174 同步后的独立单点核对通过，等待完整检查。
+当前：第 6 步完成。#174 已合入 dev。第 7 步与提问卡一起准备现场走查。
 需要你：走查时留意越界删除。既有请求缺工具名时标题仍为「修改这个文件？」，只看标题不能区分编辑与删除。按验收 2、3 保留原标题、完整路径和实际后果。若要改标题，另核动作来源和规格修订。现场走查与 implemented 另核。
 
 ## 步骤
@@ -15,14 +15,14 @@
 - [x] 3. 依赖 2。核对设计批准、owner 点名 ready 和执行授权。先在 `apps/desktop/e2e/composer-card.spec.ts` 复现长命令重判后警告留在视口外，再按验收 11 修正换卡滚动位置并核对防误点。改旧断言逐条记「测试改动」。下列组件路径相对 `apps/desktop/src/renderer/src/components/`。`composer/ComposerSlots.tsx` → `CardSlot`、`thread/ApprovalCard.tsx` → `ApprovalCard` 和 `ObjectLine` 做外壳、标题旁开合和事实分块，保留标题原文，对照重跑与沙箱不可用的真实授权，覆盖验收 1–6。
 - [x] 4. 依赖 3。在 `thread/ApprovalCard.tsx` → `ApprovalCard` 核对连接器参数默认完整可读，其他 `ui/clamped-pre.tsx` → `ClampedPre` 用途保持不变，`ui/button.tsx` → `buttonVariants` 核对现有按钮，保留 `apps/desktop/src/renderer/src/lib/approval-card.ts` → `keyAnswer`、`keyHints`、`defaultButton` 和 `lib/approval-keys.ts` → `scopeKey` 的行为，覆盖 7–11。
 - [x] 5. 依赖 3。`thread/StepGroup.tsx` → `GroupLine`、`thread/StepRow.tsx` → `ToolStepRow` 调等待签和前缀，`composer/ComposerBanner.tsx` → `DowngradeLine` 调降档条。更新 `apps/desktop/src/i18n/locales/{zh-CN,en}/common.json`，覆盖 12–14。
-- [ ] 6. 依赖 4、5。按仓库入口跑格式、lint、类型、相关单测、spec-check。桌面测试在 CI 跑，核对准确提交。只对改过的文件跑 StrykerJS 出报告。新上下文分别按规格、安全、突变评审，独立汇总，矩阵回填突变编号。历史重放交 CI，桌面和 macOS 专属突变只记手跑数。伪对象文件头写明复现的真实行为。
+- [x] 6. 依赖 4、5。按仓库入口跑格式、lint、类型、相关单测、spec-check。桌面测试在 CI 跑，核对准确提交。只对改过的文件跑 StrykerJS 出报告。新上下文分别按规格、安全、突变评审，独立汇总，矩阵回填突变编号。历史重放交 CI，桌面和 macOS 专属突变只记手跑数。伪对象文件头写明复现的真实行为。
 - [ ] 7. 对照验收逐条核对 1–15。走查并入最后的统一走查，先核对启动授权，用隔离假数据现场录制，逐项记录 owner 结论，不读取真实凭据。核对 README 和预算。
 - [ ] 8. 清理临时材料，保留走查记录，核对测试改动、未决事项去处、索引和检查结果。
 - [ ] 9. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-20 · 两次同步后核对 25 份产品与测试文件，审批卡相对基线的改动不变。核对 #174 的 `b35101be` 正式检查 50563031949 和 M1–M12 结果，再准备现场走查。
+2026-12-20 · 正式检查 50563031949 及 12 个登记突变全部通过，合入 `df5ec1e8`。按验收 1–15 用隔离假数据核对五组已批准样例、重判后的警告与焦点，现场启动与状态批准另核。
 
 ## Open
 
