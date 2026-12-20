@@ -3,6 +3,8 @@
     "name": "Tenon"
   },
   "sidebar": {
+    "historyBack": "后退",
+    "historyForward": "前进",
     "newChat": "新对话",
     "newChatShortcut": "{platform, select, darwin {⌘N} other {Ctrl+N}}",
     "projects": "项目",
@@ -337,6 +339,14 @@
     "more": "更多模型",
     "typeModel": "手填模型 ID…",
     "manage": "管理模型…",
+    "maxEffortNotice": {
+      "title": "多数任务用不着最高档",
+      "description": "最高档不一定答得更好，但会慢很多，额度也用得更快。",
+      "useMax": "用最高",
+      "useMedium": "用中",
+      "keep": "保持当前档",
+      "close": "关闭"
+    },
     "effort": {
       "menu": "思考强度",
       "note": "强度越高想得越细，但回得更慢，额度也用得更快。",

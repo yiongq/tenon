@@ -2396,3 +2396,87 @@ describe('claude-5-5-models persisted session choices', () => {
     },
   )
 })
+
+it('max-effort-notice 验收 7：真实主机复核拒绝缺失与错误主机', async () => {
+  const network = fakeNetwork([
+    { kind: 'sse', frames: OPENAI_TEXT },
+    { kind: 'sse', frames: ANTHROPIC_TEXT },
+  ])
+  const host = createMemoryHost({ network })
+  await host.fs.mkdirp(host.identity.profileDir as AbsolutePath)
+  const tape = createMemoryTapeStore({ identity: host.identity })
+  const loop = createTestLoopPorts({})
+  const env = { TENON_PROVIDER: 'ollama', TENON_MODEL: 'dev-local', ANTHROPIC_API_KEY: KEY }
+  const sessions = createSessionService({
+    host,
+    tape,
+    ids: createCounterIds(),
+    inspectors: [],
+    connector: createRunConnector({ host, providers: registry(), env }),
+    protectedFiles: [],
+  })
+  sessions.bindLoop(loop)
+  const first = await sessions.send({ sessionId: SESSION, origin: null, text: 'local history' })
+  if (first.status !== 'started') throw new Error('local Run did not start')
+  expect((await loop.runEnded({ runId: first.runId })).reason.code).toBe('completed')
+
+  const pinned = { id: 'anthropic', modelId: 'claude-opus-5-5' }
+  await writeConfig(host.fs, host.identity, {
+    provider: pinned,
+    defaultModelByProfile: { chat: pinned, cowork: pinned },
+  })
+  const config = await readConfig(host.fs, host.identity)
+  expect(
+    await sessions.send({ sessionId: SESSION, origin: null, text: 'held message' }),
+  ).toMatchObject({ status: 'held' })
+  const queued = loop.queued(SESSION)
+  expect(queued).toHaveLength(1)
+  const records = async () =>
+    (await tape.readRange({ sessionId: SESSION, limit: 1000 })).entries.filter(
+      (entry) => entry.name === 'session/model_choice_set',
+    )
+  const r = await routes({ host, sessions, env })
+  const choice = {
+    sessionId: SESSION,
+    providerId: 'anthropic',
+    modelId: 'claude-opus-5-5',
+    effort: 'max',
+    intent: 'effort',
+  }
+  const needsConfirm = {
+    ok: true,
+    data: { ok: false, code: 'needs-confirm', host: 'api.anthropic.com' },
+  }
+  const expectHeld = async () => {
+    expect(await records()).toEqual([])
+    expect(await r.call('session.modelChoice', { sessionId: SESSION })).toMatchObject({
+      ok: true,
+      data: { effort: null },
+    })
+    expect(loop.queued(SESSION)).toEqual(queued)
+    expect(network.callCount).toBe(1)
+    expect(endpointOf(network.requests[0]?.url)?.reach).toBe('loopback')
+    expect(await readConfig(host.fs, host.identity)).toEqual(config)
+  }
+
+  expect(await r.call('session.selectModel', choice)).toEqual(needsConfirm)
+  await expectHeld()
+  expect(
+    await r.call('session.selectModel', { ...choice, confirmedHost: 'other.example.com' }),
+  ).toEqual(needsConfirm)
+  await expectHeld()
+  expect(
+    await r.call('session.selectModel', { ...choice, confirmedHost: 'api.anthropic.com' }),
+  ).toEqual({ ok: true, data: { ok: true } })
+  expect((await loop.runEnded()).reason.code).toBe('completed')
+  expect(loop.queued(SESSION)).toEqual([])
+  expect((await records()).map((entry) => entry.payload)).toEqual([
+    { providerId: 'anthropic', modelId: 'claude-opus-5-5', effort: 'max' },
+  ])
+  expect(network.callCount).toBe(2)
+  expect(endpointOf(network.requests[1]?.url)?.host).toBe('api.anthropic.com')
+  expect(network.requests[1]?.bodyText).toContain('local history')
+  expect(network.requests[1]?.bodyText).toContain('held message')
+  expect(network.requests[1]?.body).toMatchObject({ output_config: { effort: 'max' } })
+  expect(await readConfig(host.fs, host.identity)).toEqual(config)
+})

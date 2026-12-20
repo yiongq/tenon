@@ -3,6 +3,8 @@
     "name": "Tenon"
   },
   "sidebar": {
+    "historyBack": "Back",
+    "historyForward": "Forward",
     "newChat": "New chat",
     "newChatShortcut": "{platform, select, darwin {⌘N} other {Ctrl+N}}",
     "projects": "Projects",
@@ -337,6 +339,14 @@
     "more": "More models",
     "typeModel": "Type a model ID…",
     "manage": "Manage models…",
+    "maxEffortNotice": {
+      "title": "Most tasks don’t need Max effort",
+      "description": "Max may not give you a better answer. It takes much longer and uses more of your quota.",
+      "useMax": "Use Max",
+      "useMedium": "Use Medium",
+      "keep": "Keep current effort",
+      "close": "Close"
+    },
     "effort": {
       "menu": "Thinking effort",
       "note": "Higher effort means more thorough thinking, slower responses, and faster quota use.",

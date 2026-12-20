@@ -19,7 +19,7 @@
 - [dialogs-turn-end](features/dialogs-turn-end/spec.md) · ready · 按原型整理改名框、删除确认框、会话显示出错页和设置窗口，让回复出错、被截断或用完步数时的下一步更容易找。 · 需要你：无新增决定。owner 已批准本份 ready 和实施，现场走查与 implemented 另行确认。
 - [error-logs](features/error-logs/spec.md) · implemented · 把 Tenon 今天只打到控制台的报错写进本地日志文件，写之前去掉机密；启动失败时告诉你日志在哪。 · 需要你：无。验收之后的补测试与走查报告的作答位在 PR #108（评审通过）。
 - [list-and-model-menu](features/list-and-model-menu/spec.md) · ready · 整理全部会话页和模型菜单，让多选时仍能看见筛选条件，换档前能看清当前档、默认档与用量代价。 · 需要你：一次性回焦标记与 #165 故障处理均已批准。
-- [max-effort-notice](features/max-effort-notice/spec.md) · ready · 主动把思考强度调到最高时，先说明速度和用量的代价，再让你选实际档位。 · 需要你：无新增决定。现场走查与 implemented 另核。
+- [max-effort-notice](features/max-effort-notice/spec.md) · ready · 主动把思考强度调到最高时，先说明速度和用量的代价，再让你选实际档位。 · 需要你：待发确认临时标记已经批准。另有既有用量风险，先选最高再选低时，模拟的迟到答复会覆盖后选档位。真实主机是否会这样返回尚未…
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
 - [model-switch-confirm](features/model-switch-confirm/spec.md) · ready · 即使在本机模型准备第一条请求时切到公网模型，也要在历史发出前确认目标主机。 · 需要你：现场走查另核授权，走查和状态批准分开记录。
 - [packaging](features/packaging/spec.md) · implemented · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：无必须做的。可选：草稿要不要点「发布」；仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D…
