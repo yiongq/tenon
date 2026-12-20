@@ -65,6 +65,40 @@ export function questionsOf(input: Readonly<Record<string, unknown>>): readonly 
   })
 }
 
+// History keeps its original display rules. Never submit a partial or ambiguous question set.
+export function canAsk(
+  input: Readonly<Record<string, unknown>>,
+  questions: readonly AskQuestion[],
+): boolean {
+  const raw = input['questions']
+  return (
+    Array.isArray(raw) &&
+    raw.length > 0 &&
+    raw.length <= 4 &&
+    raw.length === questions.length &&
+    new Set(questions.map((q) => q.question)).size === questions.length &&
+    questions.every(({ question, header, options }, index) => {
+      const item: unknown = raw[index]
+      return (
+        isRecord(item) &&
+        typeof item['multiSelect'] === 'boolean' &&
+        typeof item['header'] === 'string' &&
+        [...header].length <= 12 &&
+        question.length > 0 &&
+        options.length >= 2 &&
+        options.length <= 4 &&
+        Array.isArray(item['options']) &&
+        item['options'].length === options.length &&
+        item['options'].every(
+          (option: unknown) => isRecord(option) && typeof option['description'] === 'string',
+        ) &&
+        options.every((option) => option.label.length > 0) &&
+        new Set(options.map((option) => option.label)).size === options.length
+      )
+    })
+  )
+}
+
 /** One question's state in the widget: the options picked, the words in 「其他」, and a skip. */
 export interface AskDraft {
   readonly picked: readonly string[]
@@ -80,8 +114,7 @@ export const EMPTY_DRAFT: AskDraft = { picked: [], other: '', skipped: false }
  */
 export function withPick(question: AskQuestion, draft: AskDraft, label: string): AskDraft {
   if (!question.multiSelect) {
-    const picked = draft.picked.includes(label) ? [] : [label]
-    return { picked, other: picked.length === 0 ? draft.other : '', skipped: false }
+    return { picked: [label], other: '', skipped: false }
   }
   const picked = draft.picked.includes(label)
     ? draft.picked.filter((candidate) => candidate !== label)
@@ -114,19 +147,20 @@ export function answerOf(question: AskQuestion, draft: AskDraft): readonly strin
 }
 
 /**
- * `approval.respond`'s answers: every question by its own text, answered or null. The kernel joins
- * an array with ", " for the model and turns null into its no-preference mark (§答复与投递).
+ * A missing draft blocks sending. Only an explicit skip can produce a null value.
  */
 export function answersOf(
   questions: readonly AskQuestion[],
   drafts: readonly AskDraft[],
-): Record<string, readonly string[] | null> {
-  return Object.fromEntries(
-    questions.map((question, index) => [
-      question.question,
-      answerOf(question, drafts[index] ?? EMPTY_DRAFT),
-    ]),
-  )
+): Record<string, readonly string[] | null> | null {
+  const entries: Array<[string, readonly string[] | null]> = []
+  for (const [index, question] of questions.entries()) {
+    const draft = drafts[index] ?? EMPTY_DRAFT
+    const answer = answerOf(question, draft)
+    if (answer === null && !draft.skipped) return null
+    entries.push([question.question, answer])
+  }
+  return Object.fromEntries(entries)
 }
 
 /** One question's line on the summary card. */
@@ -161,6 +195,7 @@ export function summaryOf(
   outcome: Pick<ToolOutcomeViewContract, 'source' | 'question'> | null,
   answered: AskAnswers | null,
 ): AskSummary | null {
+  if (questions.length === 0) return null
   if (outcome?.source === 'unanswered') {
     return {
       rows: questions.map((question) => ({ question, answer: { kind: 'unanswered' } })),
@@ -175,7 +210,8 @@ export function summaryOf(
     outcome.source === null ||
     outcome.source === 'no-preference' ||
     outcome.source === 'typed-answer'
-  const record = outcome?.question ?? (answerSource ? answered : null)
+  if (!answerSource) return null
+  const record = outcome?.question ?? answered
   if (record === null) return null
   const preview = record.preview ?? null
   if (record.response !== undefined) {

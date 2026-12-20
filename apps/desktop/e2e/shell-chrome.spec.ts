@@ -608,7 +608,7 @@ test('shell-chrome 验收 7、13、14 · waiting line, running dot and queued bu
   }
 })
 
-test('shell-chrome 验收 7、8、13 · a question follows its root through the banner and back', async () => {
+test('shell-chrome 验收 7、8、13 · question-cards 验收 13 · a question follows its root through the banner and back', async () => {
   const fake = await startFakeAnthropic({
     replies: [
       callsReply({
@@ -639,10 +639,12 @@ test('shell-chrome 验收 7、8、13 · a question follows its root through the 
     const widget = page.getByTestId('ask-widget')
     await expect(widget).toBeVisible()
     const composer = (await page.getByTestId('composer').boundingBox())!
-    const slot = (await page.getByTestId('composer-slots').boundingBox())!
-    expect(slot.x).toBe(composer.x)
-    expect(slot.width).toBe(composer.width)
-    expect(slot.y + slot.height).toBeLessThanOrEqual(composer.y)
+    await expect(page.getByTestId('composer-slots')).toHaveCount(0)
+    await expect(page.getByTestId('tool-row').getByTestId('ask-widget')).toHaveCount(1)
+    const card = (await widget.boundingBox())!
+    expect(card.x).toBe(composer.x + 16)
+    expect(card.width).toBe(Math.min(508, composer.width - 32))
+    expect(card.y + card.height).toBeLessThanOrEqual(composer.y)
     const root = page.getByRole('link', { name: 'Pick a view' })
     await expect(root).toHaveAttribute('aria-current', 'page')
     await expect(root.getByTestId('session-row-waiting')).toHaveCount(1)

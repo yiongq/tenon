@@ -239,7 +239,7 @@ describe('stream-progress 验收 1: 分组边界', () => {
     expect(blank.groups().map(keys)).toEqual([['a', 'b']])
   })
 
-  it('is cut by a question, whose own call is in no group', () => {
+  it('question-cards 验收 2 · is cut by a question, whose own call is in no group', () => {
     const d = started().apply(
       call('a'),
       closes('a', OK),
@@ -288,7 +288,7 @@ describe('stream-progress 验收 1: 分组边界', () => {
     expect(groups[0]?.firstTurnId).toBe(d.model.turns[1]?.id)
   })
 
-  it('puts a batch’s later call in a group of its own after the question, waiting on its card', () => {
+  it('question-cards 验收 2 · puts a batch’s later call in a group of its own after the question, waiting on its card', () => {
     const d = started().apply(call('q', 'AskUserQuestion'), call('b', 'Bash'), done(PAUSED))
     expect(d.groups(question('q'), false)).toEqual([])
     // Before the question has been read back, nothing is drawn for the call behind it either.

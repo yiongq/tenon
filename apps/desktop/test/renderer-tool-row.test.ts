@@ -74,6 +74,8 @@ it('presentation-r1 验收 6: write without reversibility defaults to unknown wi
 // `ToolRow`'s own local state (the one path that still draws it).
 const context = vi.hoisted(() => ({
   answered: new Map<string, Answered>(),
+  question: null as { callKey: string; sessionId: string } | null,
+  readFailed: false,
   expanded: false,
   profile: 'cowork',
   // The root session's snapshot numbers by call; none unless a test sets them.
@@ -97,7 +99,13 @@ vi.mock('react', async (importOriginal) => {
 vi.mock('../src/renderer/src/runtime/ChatProvider', () => ({
   useSessionStore: () => ({ sessionId: 'session-1' }),
   useSessionSnapshot: () => ({
-    pending: null,
+    pending: context.question && {
+      ...context.question,
+      waitKind: 'question',
+      requestId: 'request-1',
+    },
+    pendingRead: context.readFailed ? 'failed' : 'ready',
+    model: { turns: [] },
     runSince: null,
     facts: { profile: context.profile },
     answered: context.answered,
@@ -1042,4 +1050,58 @@ it('a row counts as done only for a completed call that did not fail; failed, de
   expect(toolDone({ ...base, state: 'aborted' })).toBe(false)
   expect(toolDone({ ...base, state: 'uncertain' })).toBe(false)
   expect(toolDone({ ...base, effect: 'blocked', state: 'not-run' })).toBe(false)
+})
+
+it('question-cards 验收 1、10、12、15 · only the matching open question offers choices or a retry', async () => {
+  const input = {
+    questions: [
+      {
+        question: '<mark>Pick</mark>',
+        header: 'Colours',
+        multiSelect: false,
+        options: [
+          { label: 'blue', description: 'cool' },
+          { label: 'red', description: 'warm' },
+        ],
+      },
+    ],
+  }
+  const draw = () => renderRow(null, 'AskUserQuestion', input, zh)
+  try {
+    expect(await draw()).not.toContain('ask-widget')
+    context.question = { sessionId: 'session-2', callKey: 'call-1' }
+    expect(await draw()).not.toContain('ask-widget')
+    context.question = { sessionId: 'session-1', callKey: 'call-2' }
+    expect(await draw()).not.toContain('ask-widget')
+    context.question = { sessionId: 'session-1', callKey: 'call-1' }
+    expect(await renderRow(null, 'AskUserQuestion', {}, zh)).not.toContain('ask-widget')
+    const html = await draw()
+    expect(html).toContain('正在提问')
+    expect(html).toContain('&lt;mark&gt;Pick&lt;/mark&gt;')
+    expect(html).toContain('ask-widget')
+    expect(html).not.toContain('tool-row-line')
+    expect(html).toContain('全部发送')
+    expect(html).toContain('ask-details')
+    context.readFailed = true
+    const failed = await draw()
+    expect(failed).toContain('重试')
+    expect(failed).not.toContain('ask-widget')
+    expect(failed).not.toContain('ask-submit')
+    const done = await renderRow(null, 'AskUserQuestion', input, zh, false, {
+      effect: 'read',
+      state: 'completed',
+      source: 'typed-answer',
+      output: 'answer',
+      question: { answers: {}, response: '<b>blue</b>', preview: 'unsaved' },
+    })
+    expect(done).toContain('ask-summary')
+    expect(done).toContain(zh.t('preview.unsaved'))
+    expect(done).toContain('ask-details')
+    expect(done).not.toContain('tool-row-line')
+    expect(done).not.toContain('ask-retry')
+    expect(done.match(/&lt;b&gt;blue&lt;\/b&gt;/g)).toHaveLength(1)
+  } finally {
+    context.question = null
+    context.readFailed = false
+  }
 })

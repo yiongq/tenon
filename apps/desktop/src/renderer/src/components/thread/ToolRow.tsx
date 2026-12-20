@@ -16,7 +16,8 @@ import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoryOf } from '@/lib/approval-keys'
 import { cn } from '@/lib/utils'
-import { questionsOf, summaryOf } from '@/lib/ask'
+import { AskWidget } from '@/components/composer/AskWidget'
+import { canAsk, questionsOf, summaryOf } from '@/lib/ask'
 import { toolObject, toolSentence, toolSlotValue } from '@/lib/tool-sentence'
 import { unaskedReason } from '@/lib/decision-copy'
 import { tx } from '@/lib/tx'
@@ -42,13 +43,12 @@ export const BLOCK_CODES: ReadonlySet<string> = new Set([
  * a connector tool's generic one with its name. Expanded, its input and output as plain text — a
  * tool result is untrusted content, and JSON never shows by default. A call that did not complete
  * says why, by its closure code; a blocked one carries the `BlockedNotice`; the card waiting on it
- * hangs below it, with the batch's later calls queued under the card. An AskUserQuestion that waits
- * has the batch's later calls queued under its row — its widget is above the composer — and once it
- * has its result, the summary card (§阶段 2 做的组件 `AskSummaryCard`).
+ * hangs below it. A question replaces its line with the widget or summary, then the same details.
  */
 export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
   const { t } = useTranslation()
   const snapshot = useSessionSnapshot()
+  const store = useSessionStore()
   const { servers } = useMcp()
   const [open, setOpen] = useState(false)
   const callKey = props.toolCallId
@@ -74,20 +74,68 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
           subtask: false,
         }
       : null)
-  // The question this call asks waits on the widget above the composer, not on a card here.
-  const asking = snapshot.pending?.waitKind === 'question' && snapshot.pending.callKey === callKey
-  const summary =
-    props.toolName === 'AskUserQuestion'
-      ? summaryOf(questionsOf(input), outcome, snapshot.asked.get(callKey) ?? null)
-      : null
-  // At work: asked of the model's tool and not yet closed, and not waiting on a card or a question.
-  const running = outcome === null && pending === null && !asking && summary === null
+  const running = outcome === null && pending === null
   const blocked =
     outcome !== null &&
     (outcome.sandbox !== undefined || (outcome.source !== null && BLOCK_CODES.has(outcome.source)))
   // A later call of the batch while a card waits is not drawn at all, not even as a row saying it
   // runs (stream-progress §审批卡的位置与排队「后面的」).
   if (outcome === null && queuedBehindCard(snapshot, callKey)) return null
+  if (props.toolName === 'AskUserQuestion') {
+    const questions = questionsOf(input)
+    const summary = summaryOf(questions, outcome, snapshot.asked.get(callKey) ?? null)
+    const waiting = snapshot.pending
+    const asking =
+      outcome === null &&
+      summary === null &&
+      waiting?.waitKind === 'question' &&
+      waiting.sessionId === store.sessionId &&
+      waiting.callKey === callKey &&
+      canAsk(input, questions)
+    if (asking || summary !== null) {
+      return (
+        <div
+          data-testid="tool-row"
+          data-call-key={callKey}
+          className="mx-4 flex min-w-0 flex-col gap-2 font-sans text-ui-sm"
+        >
+          {asking ? (
+            <AskWidget
+              key={waiting.requestId}
+              questions={questions}
+              pendingRead={snapshot.pendingRead}
+              onRetry={() => store.refreshPending()}
+              onAnswer={(answers) => store.answerQuestion(answers)}
+            />
+          ) : (
+            <AskSummaryCard summary={summary!} />
+          )}
+          <button
+            type="button"
+            data-testid="ask-details"
+            aria-expanded={open}
+            onClick={() => setOpen((was) => !was)}
+            className="flex min-h-6 items-center gap-1 self-start rounded-sm text-text-secondary hover:text-text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t('ask.details')}
+            <ChevronRight aria-hidden className={cn('size-3.5', open && 'rotate-90')} />
+          </button>
+          {open ? (
+            <div className="unfold">
+              <ToolDetails
+                callKey={callKey}
+                toolName={props.toolName}
+                input={input}
+                outcome={outcome}
+                effect={effect}
+              />
+            </div>
+          ) : null}
+          {asking ? <QueuedRows callKey={callKey} /> : null}
+        </div>
+      )
+    }
+  }
   // A call a deny closed without a card of its own «did not run»; the one denied says so itself.
   const closureKey =
     outcome?.source === 'user-rejected' &&
@@ -186,8 +234,6 @@ export function ToolRow(props: ToolCallMessagePartProps): JSX.Element | null {
           host={snapshot.answeredHosts.get(callKey)}
         />
       )}
-      {summary === null ? null : <AskSummaryCard summary={summary} />}
-      {asking ? <QueuedRows callKey={callKey} /> : null}
     </div>
   )
 }
