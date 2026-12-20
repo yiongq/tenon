@@ -1740,6 +1740,8 @@ async function chooseMaxWithKeyboard(page: Page): Promise<void> {
   const trigger = page.getByTestId('model-menu-trigger')
   await expect(page.getByTestId('model-menu')).toHaveCount(0)
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  // Scrolling a row under the stationary pointer can move focus to that row.
+  await page.mouse.move(0, 0)
   await trigger.press('Enter')
   await expect(page.getByTestId('model-row-anthropic-claude-opus-5-5')).toBeFocused()
   await page.keyboard.press('End')
