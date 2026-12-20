@@ -97,13 +97,21 @@ const HAND_TYPED = (id: string): Row => ({ id, mark: 'unverified-text-only', lis
 /** Keep the description mounted even while the highlight tooltip is closed. */
 function ModelRowItem({
   description,
+  checked,
+  children,
   ...props
-}: ComponentProps<typeof DropdownMenuItem> & { readonly description: string }): JSX.Element {
+}: ComponentProps<typeof DropdownMenuItem> & {
+  readonly description: string
+  readonly checked: boolean
+}): JSX.Element {
   const descriptionId = useId()
   return (
     <>
       <DropdownMenuItem
         {...props}
+        className="model-menu-row model-menu-model"
+        role="menuitemradio"
+        aria-checked={checked}
         aria-describedby={descriptionId}
         render={(itemProps, state) => (
           <Tooltip
@@ -124,7 +132,15 @@ function ModelRowItem({
             </TooltipContent>
           </Tooltip>
         )}
-      />
+      >
+        {checked ? (
+          <CheckIcon
+            data-testid="model-selection-check"
+            className="model-menu-check order-last size-3.5"
+          />
+        ) : null}
+        {children}
+      </DropdownMenuItem>
       <span id={descriptionId} className="sr-only">
         {description}
       </span>
@@ -138,6 +154,7 @@ export interface ModelMenuHandle {
 
 export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element {
   const { t } = useTranslation()
+  const effortNoteId = useId()
   /** A catalogue key that arrives as DATA (a `nameKey`, a `purposeKey`), as the settings card does. */
   const fromData = (key: string): string => t(key as never)
   const { sessionId, startSession } = useConversation()
@@ -374,18 +391,6 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
   }
 
   const row = rowOf(current)
-  /**
-   * 「`defaultEffort` 标「默认」，最高档注明用量代价」 (§模型菜单与输入框「思考强度 ›」): two marks that
-   * apply independently — GLM-5.3's default is its highest level, and still carries the cost note.
-   */
-  const effortLabel = (level: string, highest: boolean): string => {
-    const name = levelName(level)
-    const isDefault = level === row?.defaultEffort
-    if (isDefault && highest) return t('model.effort.defaultHighest', { level: name })
-    if (isDefault) return t('model.effort.default', { level: name })
-    if (highest) return t('model.effort.highest', { level: name })
-    return name
-  }
   const effortShown = current?.effort ?? row?.defaultEffort
   // §实例被删或改坏: the session's instance, or its row, is no longer listed.
   const gone = current !== null && listed && customVendorGone(current.providerId, current, entries)
@@ -472,8 +477,12 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
         <DropdownMenuContent
           align="end"
           side="top"
-          // As wide as its rows, not its trigger: a purpose line never wraps (00 验收 12).
-          className="w-max min-w-72 max-w-(--available-width)"
+          className={
+            view.kind === 'list'
+              ? // Fit the longest purpose as one line (00 验收 12).
+                'model-menu-popup w-max min-w-[min(311px,var(--available-width))] max-w-(--available-width) overflow-x-auto'
+              : 'w-max min-w-72 max-w-(--available-width)'
+          }
           data-testid="model-menu"
         >
           {view.kind === 'confirm' ? (
@@ -532,16 +541,13 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                               : undefined
                           }
                           description={rowDescription(entry)}
+                          checked={checked}
                           key={candidate.id}
                           data-testid={`model-row-${entry.id}-${candidate.id}`}
                           disabled={blocked}
                           closeOnClick={false}
                           onClick={() => void pick(entry, candidate)}
-                          className="items-start"
                         >
-                          <span className="flex size-4 shrink-0 items-center justify-center pt-0.5">
-                            {checked ? <CheckIcon /> : null}
-                          </span>
                           <span className="flex min-w-0 flex-col">
                             <span className="text-ui text-text-primary">
                               {modelNameOf(candidate)}
@@ -573,10 +579,27 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuSub>
-                    <DropdownMenuSubTrigger data-testid="model-effort">
+                    <DropdownMenuSubTrigger className="model-menu-row" data-testid="model-effort">
                       {t('model.effort.menu')}
+                      <span className="model-effort-current" data-testid="model-effort-current">
+                        {effortShown === undefined ? null : levelName(effortShown)}
+                      </span>
                     </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent data-testid="model-effort-levels">
+                    <DropdownMenuSubContent
+                      side="left"
+                      // The trigger is inset 4px from the popup edge.
+                      sideOffset={10}
+                      className="model-menu-popup w-max min-w-[min(260px,var(--available-width))] max-w-(--available-width) overflow-x-auto"
+                      data-testid="model-effort-levels"
+                      aria-describedby={effortNoteId}
+                    >
+                      <p
+                        id={effortNoteId}
+                        className="model-effort-note"
+                        data-testid="model-effort-note"
+                      >
+                        {t('model.effort.note')}
+                      </p>
                       {running ? (
                         <DropdownMenuGroup>
                           <DropdownMenuLabel
@@ -592,6 +615,9 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                         <DropdownMenuItem
                           key={level}
                           data-testid={`model-effort-${level}`}
+                          className="model-menu-row justify-between"
+                          role="menuitemradio"
+                          aria-checked={effortShown === level}
                           // Open until `commit` decides: it may turn the menu into the confirmation.
                           closeOnClick={false}
                           onClick={() =>
@@ -605,10 +631,28 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                             )
                           }
                         >
-                          <span className="flex size-4 shrink-0 items-center justify-center">
-                            {effortShown === level ? <CheckIcon /> : null}
+                          <span data-testid="model-effort-name">{levelName(level)}</span>
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            {effortShown === level ? (
+                              <CheckIcon
+                                data-testid="model-effort-check"
+                                className="model-menu-check size-3.5"
+                              />
+                            ) : null}
+                            {row.defaultEffort === level ? (
+                              <span className="model-effort-tag" data-testid="model-effort-default">
+                                {t('model.effort.default')}
+                              </span>
+                            ) : null}
+                            {i === all.length - 1 ? (
+                              <span
+                                className="model-effort-tag model-effort-tag-warning"
+                                data-testid="model-effort-highest"
+                              >
+                                {t('model.effort.highest')}
+                              </span>
+                            ) : null}
                           </span>
-                          {effortLabel(level, i === all.length - 1)}
                         </DropdownMenuItem>
                       ))}
                     </DropdownMenuSubContent>
@@ -625,6 +669,9 @@ export function ModelMenu({ ref }: { ref?: Ref<ModelMenuHandle> }): JSX.Element 
                     {moreRows.map(({ entry, candidate }) => (
                       <ModelRowItem
                         description={rowDescription(entry)}
+                        checked={
+                          current?.providerId === entry.id && current.modelId === candidate.id
+                        }
                         key={`${entry.id}-${candidate.id}`}
                         data-testid={`model-row-${entry.id}-${candidate.id}`}
                         closeOnClick={false}

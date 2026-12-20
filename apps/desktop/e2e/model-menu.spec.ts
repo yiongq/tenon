@@ -2,8 +2,9 @@ import { deferred, startFakeAnthropic } from '../test/support/fake-anthropic.js'
 import type { FakeAnthropic } from '../test/support/fake-anthropic.js'
 import { startFakeOpenAI } from '../test/support/fake-openai.js'
 import type { FakeOpenAI } from '../test/support/fake-openai.js'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { Config, IpcResult } from '@tenon-app/contracts'
+import { contrastOf } from './helpers/contrast.js'
 import { launchTenon, makeUserDataDir, seedConfig } from './helpers/launch.js'
 import type { LaunchedApp } from './helpers/launch.js'
 import { COUNT_ROUTES, routeCalls } from './helpers/navigation.js'
@@ -87,7 +88,7 @@ test.afterEach(async () => {
   zhipu = undefined
 })
 
-test('presentation-r1 验收 9、claude-5-5-models 验收 9: no host in an official row; hover and keyboard highlight show 发往 <host>, the row’s description says the same; the confirmation still names the host and nothing is sent before it', async () => {
+test('presentation-r1 验收 9、claude-5-5-models 验收 9、list-and-model-menu 验收 12: no host in an official row; hover and keyboard highlight show 发往 <host>, the row’s description says the same; the confirmation still names the host and nothing is sent before it', async () => {
   anthropic = await startFakeAnthropic({ chunks: ['ok'], delayMs: 5 })
   ollama = await startFakeOpenAI({ chunks: ['local answer'], delayMs: 5 })
   const userData = makeUserDataDir('model-menu')
@@ -181,7 +182,7 @@ test('presentation-r1 验收 9、claude-5-5-models 验收 9: no host in an offic
   }
 })
 
-test('presentation-r1 验收 9: a refused provider’s header says its address can’t be used', async () => {
+test('presentation-r1 验收 9、list-and-model-menu 验收 12: a refused provider’s header says its address can’t be used', async () => {
   const userData = makeUserDataDir('model-menu-refused')
   seedConfig(userData, {
     locale: 'en',
@@ -478,7 +479,219 @@ async function launchHeld(tag: string): Promise<LaunchedApp & { server: FakeOpen
   return { ...launched, server }
 }
 
-test('claude-5-5-models 验收 16: the effort submenu preserves all three pinned defaults in a new session', async () => {
+const EFFORT_NOTE =
+  'Higher effort means more thorough thinking, slower responses, and faster quota use.'
+
+async function expectEffortMarks(max: Locator): Promise<void> {
+  await expect(max.getByTestId('model-effort-name')).toHaveText('Max')
+  await expect(max.getByTestId('model-effort-default')).toHaveText('default')
+  await expect(max.getByTestId('model-effort-highest')).toHaveText('uses the most')
+  await expect(max.locator('[data-testid^="model-effort-"]')).toHaveText([
+    'Max',
+    '',
+    'default',
+    'uses the most',
+  ])
+}
+
+async function expectWarningContrast(tag: Locator): Promise<void> {
+  const { ink, background, expected } = await tag.evaluate((element) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const context = canvas.getContext('2d')!
+    const styles = getComputedStyle(element)
+    const sample = (css: string) => {
+      context.clearRect(0, 0, 1, 1)
+      context.fillStyle = css.trim()
+      context.fillRect(0, 0, 1, 1)
+      return [...context.getImageData(0, 0, 1, 1).data]
+    }
+    const warning = sample(styles.getPropertyValue('--t-text-warning'))
+    const surface = sample(styles.getPropertyValue('--t-surface-0'))
+    return {
+      ink: sample(styles.color),
+      background: sample(styles.backgroundColor),
+      expected: {
+        ink: warning,
+        background: [
+          ...warning.slice(0, 3).map((value, i) => Math.round(value * 0.14 + surface[i]! * 0.86)),
+          255,
+        ],
+      },
+    }
+  })
+  expect({ ink, background }).toEqual(expected)
+  expect(
+    contrastOf(`rgb(${ink.slice(0, 3).join(',')})`, `rgb(${background.slice(0, 3).join(',')})`),
+  ).toBeGreaterThanOrEqual(4.5)
+}
+
+test('list-and-model-menu 验收 11、14: 复现 the check clears a long model ID in a narrow menu', async () => {
+  const userData = makeUserDataDir('model-long-check')
+  const modelId = 'longmodelidentifierwithoutspaces'.repeat(4)
+  seedConfig(userData, { locale: 'en', provider: { id: 'zhipu', modelId } })
+  const { app, page } = await launchTenon({ userData, env: { ZHIPU_API_KEY: 'e2e-zhipu-key' } })
+  try {
+    await page.setViewportSize({ width: 800, height: 520 })
+    await expect(page.getByTestId('model-menu-current')).toHaveText(modelId)
+    await page.getByTestId('model-menu-trigger').click()
+    const row = page.getByTestId(`model-row-zhipu-${modelId}`)
+    await expect(row).toBeChecked()
+    const label = row.getByText(modelId, { exact: true })
+    const check = row.getByTestId('model-selection-check')
+    await check.scrollIntoViewIfNeeded()
+    await expect(check).toBeInViewport({ ratio: 1 })
+    const textEnd = await label.evaluate((element) => {
+      const text = document.createRange()
+      text.selectNodeContents(element)
+      return text.getBoundingClientRect().right
+    })
+    expect((await check.boundingBox())!.x).toBeGreaterThan(textEnd)
+  } finally {
+    await app.close()
+  }
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`list-and-model-menu 验收 11: right-hand check and stable warning contrast in ${colorScheme}`, async () => {
+    const userData = makeUserDataDir(`model-colors-${colorScheme}`)
+    seedConfig(userData, { locale: 'en', provider: { id: 'zhipu', modelId: 'glm-5.3' } })
+    const { app, page } = await launchTenon({ userData, env: { ZHIPU_API_KEY: 'e2e-zhipu-key' } })
+    try {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      const trigger = page.getByTestId('model-menu-trigger')
+      const effort = page.getByTestId('model-effort')
+      const current = page.getByTestId('model-row-zhipu-glm-5.3')
+      const other = page.getByTestId('model-row-zhipu-glm-5.3-flash')
+      await trigger.click()
+      await expect(current).toBeChecked()
+      await expect(other).not.toBeChecked()
+      const currentLabel = await current
+        .locator(':scope > span:last-child > span:first-child')
+        .boundingBox()
+      const otherLabel = await other
+        .locator(':scope > span:last-child > span:first-child')
+        .boundingBox()
+      const modelCheck = await current.getByTestId('model-selection-check').boundingBox()
+      expect(currentLabel!.x).toBe(otherLabel!.x)
+      expect(modelCheck!.x).toBeGreaterThan(currentLabel!.x)
+      await expect(other.getByTestId('model-selection-check')).toHaveCount(0)
+
+      await effort.hover()
+      const max = page.getByTestId('model-effort-max')
+      const low = page.getByTestId('model-effort-low')
+      const warning = max.getByTestId('model-effort-highest')
+      await expectEffortMarks(max)
+      const [maxName, lowName, check, defaultTag, costTag] = await Promise.all([
+        max.getByTestId('model-effort-name').boundingBox(),
+        low.getByTestId('model-effort-name').boundingBox(),
+        max.getByTestId('model-effort-check').boundingBox(),
+        max.getByTestId('model-effort-default').boundingBox(),
+        warning.boundingBox(),
+      ])
+      expect(maxName!.x).toBe(lowName!.x)
+      expect(check!.x).toBeGreaterThan(maxName!.x + maxName!.width)
+      expect(defaultTag!.x).toBeGreaterThan(check!.x + check!.width)
+      expect(costTag!.x).toBeGreaterThan(defaultTag!.x + defaultTag!.width)
+      await expect(low.getByTestId('model-effort-check')).toHaveCount(0)
+      await expect(max).toBeChecked()
+      await expectWarningContrast(warning) // selected
+      await low.click()
+      await expect(page.getByTestId('model-menu-current')).toHaveText('GLM-5.3 · Low')
+      await trigger.click()
+      await effort.hover()
+      await expect(max).not.toBeChecked()
+      await expect(max).not.toHaveAttribute('data-highlighted', '')
+      await expectWarningContrast(warning) // ordinary
+      await max.hover()
+      await expect(max).toHaveAttribute('data-highlighted', '')
+      await expectWarningContrast(warning) // hover
+      await page.mouse.down()
+      try {
+        expect(await max.evaluate((row) => row.matches(':active'))).toBe(true)
+        await expectWarningContrast(warning) // pressed
+      } finally {
+        await page.mouse.up()
+      }
+    } finally {
+      await app.close()
+    }
+  })
+}
+
+test('list-and-model-menu 验收 9、13: keyboard entry, left preference, scrolling and staged Escape', async () => {
+  const userData = makeUserDataDir('effort-placement')
+  seedConfig(userData, { locale: 'zh-CN' })
+  const { app, page } = await launchTenon({ userData, env: { ANTHROPIC_API_KEY: 'e2e-key' } })
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1920, height: 900 })
+    const trigger = page.getByTestId('model-menu-trigger')
+    const menu = page.getByTestId('model-menu')
+    const effort = page.getByTestId('model-effort')
+    const levels = page.getByTestId('model-effort-levels')
+    const more = page.getByTestId('model-more')
+    const enterEffort = async (): Promise<void> => {
+      await trigger.press('Enter')
+      await expect(page.getByTestId('model-row-anthropic-claude-opus-5-5')).toBeFocused()
+      await page.keyboard.press('End')
+      await expect(page.getByTestId('model-manage')).toBeFocused()
+      await page.keyboard.press('ArrowUp')
+      await expect(more).toBeFocused()
+      await page.keyboard.press('ArrowUp')
+      await expect(effort).toBeFocused()
+      await page.keyboard.press('ArrowRight')
+      await expect(levels.getByTestId('model-effort-low')).toBeFocused()
+    }
+    await enterEffort()
+    await expect(effort.getByTestId('model-effort-current')).toHaveText('中')
+    await expect(levels.getByTestId('model-effort-note')).toHaveText(
+      '强度越高想得越细，但回得更慢，额度也用得更快。',
+    )
+    await expect(levels).toHaveAttribute('data-side', 'left')
+    const mainBox = (await menu.boundingBox())!
+    const levelsBox = (await levels.boundingBox())!
+    expect(mainBox.width).toBe(311)
+    expect(levelsBox.width).toBe(260)
+    expect(mainBox.x - levelsBox.x - levelsBox.width).toBeCloseTo(6)
+    await page.keyboard.press('Escape')
+    await expect(levels).toBeHidden()
+    await expect(effort).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(more).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByTestId('model-more-menu')).toHaveAttribute('data-side', 'right')
+    await page.keyboard.press('Escape')
+    await expect(more).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+
+    // A reduced CSS viewport also models the space available at high zoom.
+    await page.setViewportSize({ width: 500, height: 215 })
+    await enterEffort()
+    await expect(levels).not.toHaveAttribute('data-side', 'left')
+    await expect
+      .poll(() => levels.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(0)
+    await page.keyboard.press('End')
+    const last = levels.getByTestId('model-effort-max')
+    await expect(last).toBeFocused()
+    await expect(last).toBeInViewport({ ratio: 1 })
+    expect(await levels.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await page.keyboard.press('Escape')
+    await expect(levels).toBeHidden()
+    await expect(effort).toBeFocused()
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(trigger).toBeFocused()
+  } finally {
+    await app.close()
+  }
+})
+
+test('claude-5-5-models 验收 16: the effort submenu preserves all three pinned defaults in a new session · list-and-model-menu 验收 10', async () => {
   anthropic = await startFakeAnthropic({ chunks: ['unused'] })
   const userData = makeUserDataDir('model-effort-defaults')
   const pinned = { id: 'anthropic', modelId: 'claude-opus-5-5' }
@@ -487,7 +700,10 @@ test('claude-5-5-models 验收 16: the effort submenu preserves all three pinned
     provider: pinned,
     defaultModelByProfile: { chat: pinned, cowork: pinned },
   })
-  const { app, page } = await launchTenon({ userData, env: providerEnv(anthropic.baseURL) })
+  const { app, page } = await launchTenon({
+    userData,
+    env: { ...providerEnv(anthropic.baseURL), ZHIPU_API_KEY: 'e2e-zhipu-key' },
+  })
   try {
     await expect(page.getByTestId('model-menu-current')).toHaveText('Opus 5.5 · Medium')
     const before = await defaultsOf(page)
@@ -499,10 +715,64 @@ test('claude-5-5-models 验收 16: the effort submenu preserves all three pinned
     await expect(page.getByTestId('model-menu')).toBeVisible()
     await page.getByTestId('model-effort').hover()
     await expect(page.getByTestId('model-effort-levels')).toBeVisible()
-    await page.getByTestId('model-effort-high').click()
+    const levels = page.getByTestId('model-effort-levels')
+    await expect(levels.getByTestId('model-effort-name')).toHaveText([
+      'Low',
+      'Medium',
+      'High',
+      'Extra high',
+      'Max',
+    ])
+    const medium = levels.getByTestId('model-effort-medium')
+    const high = levels.getByTestId('model-effort-high')
+    await expect(medium).toBeChecked()
+    await expect(medium.getByTestId('model-effort-default')).toHaveText('default')
+    await expect(high).not.toBeChecked()
+    await expect(
+      levels.getByTestId('model-effort-max').getByTestId('model-effort-highest'),
+    ).toHaveText('uses the most')
+    await high.click()
     await expect(page.getByTestId('model-menu')).toBeHidden()
     await expect(page.getByTestId('model-menu-current')).toHaveText('Opus 5.5 · High')
     expect(await defaultsOf(page)).toEqual(before)
+    await page.getByTestId('model-menu-trigger').click()
+    await page.getByTestId('model-effort').hover()
+    await expect(high).toBeChecked()
+    await expect(medium).not.toBeChecked()
+    await expect(medium.getByTestId('model-effort-default')).toHaveText('default')
+    await expect(
+      levels.getByTestId('model-effort-max').getByTestId('model-effort-highest'),
+    ).toHaveText('uses the most')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('model-row-anthropic-claude-sonnet-5-5').click()
+    await expect(page.getByTestId('model-menu-current')).toHaveText('Sonnet 5.5 · High')
+    const sonnet = { id: 'anthropic', modelId: 'claude-sonnet-5-5', latestOf: 'sonnet' }
+    expect(await defaultsOf(page)).toEqual({
+      provider: sonnet,
+      defaultModelByProfile: { chat: sonnet, cowork: pinned },
+    })
+    await page.getByTestId('model-menu-trigger').click()
+    await page.getByTestId('model-effort').hover()
+    await expect(high).toBeChecked()
+    await expect(high.getByTestId('model-effort-default')).toHaveText('default')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('model-row-zhipu-glm-5.3').click()
+    await expect(page.getByTestId('model-menu-current')).toHaveText('GLM-5.3 · Max')
+    const glm = { id: 'zhipu', modelId: 'glm-5.3', latestOf: 'glm' }
+    const afterRowSelection = {
+      provider: glm,
+      defaultModelByProfile: { chat: glm, cowork: pinned },
+    }
+    expect(await defaultsOf(page)).toEqual(afterRowSelection)
+    await page.getByTestId('model-menu-trigger').click()
+    await page.getByTestId('model-effort').hover()
+    await expect(levels.getByTestId('model-effort-name')).toHaveText(['Low', 'High', 'Max'])
+    await expect(levels.getByTestId('model-effort-max')).toBeChecked()
+    await expectEffortMarks(levels.getByTestId('model-effort-max'))
+    await high.click()
+    await expect(page.getByTestId('model-menu')).toBeHidden()
+    await expect(page.getByTestId('model-menu-current')).toHaveText('GLM-5.3 · High')
+    expect(await defaultsOf(page)).toEqual(afterRowSelection)
   } finally {
     await app.close()
   }
@@ -800,7 +1070,7 @@ test('claude-5-5-models 验收 15: a session on this computer whose default move
     // A level of it. Its highest level is also its default, and says both (s19-spec-5).
     await trigger.click()
     await page.getByTestId('model-effort').hover()
-    await expect(page.getByTestId('model-effort-max')).toHaveText('Max (default) · uses the most')
+    await expectEffortMarks(page.getByTestId('model-effort-max'))
     await page.getByTestId('model-effort-high').click()
     await expect(confirm).toContainText(asked)
     await page.keyboard.press('Escape')
@@ -899,7 +1169,7 @@ test('in a task, the text-only rows are greyed and say why: Ollama’s and a typ
   }
 })
 
-test('while a reply streams, the thinking levels say a change starts with the next message and restarts the cache (旧 186)', async () => {
+test('list-and-model-menu 验收 9: while a reply streams, the thinking levels say a change starts with the next message and restarts the cache (旧 186)', async () => {
   const hold = deferred()
   anthropic = await startFakeAnthropic({
     replies: [
@@ -921,6 +1191,11 @@ test('while a reply streams, the thinking levels say a change starts with the ne
     await expect(page.getByTestId('assistant-text').last()).toHaveText('Still')
     await page.getByTestId('model-menu-trigger').click()
     await page.getByTestId('model-effort').hover()
+    await expect(page.getByTestId('model-effort-current')).toHaveText('Medium')
+    await expect(page.getByTestId('model-next-message')).toHaveText(
+      'Takes effect from the next message',
+    )
+    await expect(page.getByTestId('model-effort-note')).toHaveText(EFFORT_NOTE)
     await expect(page.getByTestId('model-next-message-cache')).toHaveText(
       'Takes effect from the next message · Changing it makes the cache start over',
     )

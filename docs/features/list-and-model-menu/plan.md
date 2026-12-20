@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 3、4 步回焦与归档修复已经复审。#165 已修正旧重绘用例的点击时机，单点核对通过，待完整 CI。
-需要你：已批准一次性回焦标记及继续处理 #165。
+当前：第 3–6 步已经复审。#165 补充步骤展开测试的单点核对，#172 已同步该修正。
+需要你：一次性回焦标记与 #165 故障处理均已批准。
 
 ## 步骤
 
@@ -12,14 +12,14 @@
 - [x] 3. 在 `apps/desktop/src/renderer/src/components/shell/SessionsPage.tsx` 的 SessionsPage 和 `SessionsPageRow.tsx` 的 SessionsPageRow 对齐页头与行，补验收 1、2、4。与 shell-chrome 按 `apps/desktop/src/renderer/src/App.tsx` 的 App 已有 pageOpen 联验第 3 条，不重复改外壳。
   - [x] 3.1 核对 `apps/desktop/e2e/helpers/sessions.ts` 的 currentKeys 与 `apps/desktop/e2e/session-basics-page.spec.ts` 的验收 20、24。页面打开时改用后台消息和返回后的会话核对未切换，同时检查侧栏唯一当前项，保留停止调用次数断言。改动旧期望时在 log.md 登记。
 - [x] 4. 同目录 `SessionsSelectBar.tsx` 的 SessionsSelectBar 配合 SessionsPage 的 closeSearch 和 SessionsPageRow，补多选、搜索和焦点测试，覆盖验收 5–8。
-- [ ] 5. 在 `apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 ModelMenu、ModelRowItem 调整说明、档位与勾选，局部使用 `ui/dropdown-menu.tsx` 的 DropdownMenuSubContent，补双语文案和验收 9–13。与最高档提醒分开改动点击流程。
-- [ ] 6. 对照验收逐条核对，补验收 14。保留 `apps/desktop/e2e/text-fit-02.spec.ts` 的单行断言。若调整同目录 `model-menu.spec.ts` 的英文最高档整串期望，分别断言档名、两个标签及顺序，在 log.md 登记测试改动。
+- [x] 5. 在 `apps/desktop/src/renderer/src/components/composer/ModelMenu.tsx` 的 ModelMenu、ModelRowItem 调整说明、档位与勾选，局部使用 `ui/dropdown-menu.tsx` 的 DropdownMenuSubContent，补双语文案和验收 9–13。与最高档提醒分开改动点击流程。
+- [x] 6. 对照验收逐条核对，补验收 14。保留 `apps/desktop/e2e/text-fit-02.spec.ts` 的单行断言。若调整同目录 `model-menu.spec.ts` 的英文最高档整串期望，分别断言档名、两个标签及顺序，在 log.md 登记测试改动。
 - [ ] 7. 清理，核对预算、门禁与评审，准备走查。走查并入最后的统一走查。按 1–14 分项现场核对，用假数据，保留纯搜索及多选搜索两组证据，执行前另核授权。
 - [ ] 8. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-20 · #165 测试 `e0f9b337` 已通过隔离 Linux 五次重绘与重启对比。待核对最新 CI，再以 dev 为目标接续 #172 模型菜单与 #173 窗口历史。
+2026-12-20 · #172 在 `c299268f` 通过 CI 49747736878。现同步 #165 的 `dd7ea275`，合并保留两条评审记录。待 #165 合入后核对 #172 面向 dev 的最新完整 CI，与最高档提醒一起准备统一走查。
 
 ## Open
 
