@@ -94,10 +94,13 @@ vi.mock('../src/renderer/src/lib/snapshots', async (original) => {
 function content({ children }: { children?: ReactNode }) {
   return createElement('div', null, children)
 }
+vi.mock('@base-ui/react/dialog', () => ({ Dialog: { Popup: content } }))
 vi.mock('../src/renderer/src/components/ui/dialog', () => ({
   Dialog: ({ children, open }: { children?: ReactNode; open: boolean }) =>
     open ? createElement('div', { role: 'dialog' }, children) : null,
   DialogContent: content,
+  DialogPortal: content,
+  DialogOverlay: () => null,
   DialogTitle: content,
   DialogDescription: content,
   DialogFooter: content,

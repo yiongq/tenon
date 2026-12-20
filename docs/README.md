@@ -26,7 +26,7 @@
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
 - [question-cards](features/question-cards/spec.md) · ready · 把提问卡放进消息流，答完在原处留下汇总。选完最后一题，等你点「全部发送」才交出整份选择。 · 需要你：无。owner 2026-12-16 已点名改 ready（见 spec 页头），设计系统待批 1–20 已批；执行授…
 - [reply-parts](features/reply-parts/spec.md) · ready · 照原型整理助手回复里的小结、正文、代码、链接、文件名和操作栏。不改原型。 · 需要你：请裁决超出三轮的评审是否接受，并确认是否同意第 10 步打开真实窗口走查并现场听音。
-- [restore-dialog](features/restore-dialog/spec.md) · ready · 把还原确认框改成按路径核对的清单，点确认前看清哪些会放回、哪些会删除、哪些不能还原。 · 需要你：无。设计与执行授权见 log.md「owner 决定 · 2026-12-16 · 改 ready」。
+- [restore-dialog](features/restore-dialog/spec.md) · ready · 把还原确认框改成按路径核对的清单，点确认前看清哪些会放回、哪些会删除、哪些不能还原。 · 需要你：暂无新增决定，现场走查待桌面 CI 通过后另核。
 - [row-click-focus](features/row-click-focus/spec.md) · implemented · 用鼠标点一行会话打开它之后，键盘焦点落在输入框，可以直接打字。 · 需要你：无。
 - [session-basics](features/session-basics/spec.md) · implemented · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：无新增决定。
 - [settings-pages](features/settings-pages/spec.md) · ready · 按原型重排两页设置，让人看清正在编辑哪家厂商、密钥是否已配置，以及每个权限选项会影响什么。 · 需要你：无新增设计或接口决定。原授权见 log.md「owner 决定 · 2026-12-16 · 改 ready」。
