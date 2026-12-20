@@ -2204,6 +2204,75 @@ for (const arrival of ['before-pick', 'before-answer'] as const) {
   }
 }
 
+for (const stale of ['level', 'notice', 'confirmation'] as const) {
+  for (const action of ['cancel', 'switch'] as const) {
+    test(`复现：max-effort-notice 验收 8 待发刷新中不接受旧选择 · ${stale} · ${action}`, async () => {
+      const { app, page, userData, target, sessionId } =
+        await launchPublicEffort('effort-held-refresh')
+      try {
+        const requests = await watchSelections(app)
+        const dialog = effortNotice(page)
+        const confirm = page.getByTestId('model-confirm')
+        const max = page.getByTestId('model-effort-max')
+        const useMax = dialog.getByRole('button', { name: USE_MAX })
+        const switchHost = page.getByTestId('model-confirm-switch')
+        const staleAction = { level: max, notice: useMax, confirmation: switchHost }[stale]
+        if (stale === 'level') {
+          await page.getByTestId('model-effort').hover()
+        } else {
+          await clickEffortInOpenMenu(page, 'max')
+          if (stale === 'confirmation') {
+            await useMax.click()
+            await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+            await expect(dialog).toBeHidden()
+          }
+        }
+        await expect(staleAction).toBeVisible()
+        await expect(staleAction).toBeEnabled()
+
+        const release = await holdRoute(app, 'session.modelChoice')
+        try {
+          await sendIntoHold(page, sessionId)
+          await expect.poll(() => heldRouteArrived(app)).toBe(true)
+          await awaitRendererAfterReply(page)
+          // The old surface can be removed or disabled while the pending choice is being read.
+          if ((await staleAction.isVisible()) && (await staleAction.isEnabled())) {
+            await staleAction.click()
+          }
+          await awaitRendererAfterReply(page)
+          expect(await requests.calls()).toEqual([])
+          expect(named(tapeFacts(userData), 'session/model_choice_set')).toEqual([])
+          expect(target.requests).toHaveLength(0)
+          await expect(page.getByTestId('queued-bubble')).toContainText(HELD_TEXT)
+          await expect(dialog).toBeHidden()
+        } finally {
+          await release()
+        }
+
+        await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+        await expect(dialog).toBeHidden()
+        await finishHeld(page, action)
+        const expected = action === 'cancel' ? [] : [confirmedPending(sessionId)]
+        expect(await requests.calls()).toEqual(expected)
+        expect(target.requests).toHaveLength(action === 'cancel' ? 0 : 1)
+        expect(
+          named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload),
+        ).toEqual(
+          action === 'cancel'
+            ? []
+            : [{ providerId: 'anthropic', modelId: 'claude-opus-5-5', effort: null }],
+        )
+        await expect(dialog).toBeHidden()
+        await reopenAfterHeld(page)
+        await expect(dialog).toBeVisible()
+        expect(await requests.calls()).toEqual(expected)
+      } finally {
+        await app.close()
+      }
+    })
+  }
+}
+
 for (const source of ['preflight', 'main-refusal'] as const) {
   for (const order of ['effort-first', 'pending-open', 'pending-finished'] as const) {
     for (const action of ['cancel', 'switch'] as const) {
