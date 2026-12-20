@@ -1697,6 +1697,8 @@ for (const mode of ['loading', 'empty', 'unavailable', 'no-effort'] as const) {
 
 async function chooseMaxWithKeyboard(page: Page): Promise<void> {
   const trigger = page.getByTestId('model-menu-trigger')
+  await expect(page.getByTestId('model-menu')).toHaveCount(0)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await trigger.press('Enter')
   await expect(page.getByTestId('model-row-anthropic-claude-opus-5-5')).toBeFocused()
   await page.keyboard.press('End')
@@ -1762,7 +1764,10 @@ for (const locale of ['en', 'zh-CN'] as const) {
         await expect(trigger).toBeFocused()
         expect(await requests.calls()).toEqual([])
 
-        await page.setViewportSize({ width: 800, height: 520 })
+        await app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0]!.setContentSize(800, 520),
+        )
+        await page.waitForFunction(() => innerWidth === 800 && innerHeight === 520)
         await chooseMaxWithKeyboard(page)
         await expect(medium).toBeFocused()
         await expect(description).toBeInViewport({ ratio: 1 })
@@ -1848,7 +1853,12 @@ test('max-effort-notice 验收 5：只改档、下一条生效与失败保留', 
     await expect(page.getByTestId('assistant-text')).toHaveText('first')
     await expect(current).toHaveText('Opus 5.5 · Medium')
     const defaults = await defaultsOf(page)
-    const requests = await watchSelections(app, [{}, { fail: true }])
+    const requests = await watchSelections(app, [
+      {},
+      { fail: true },
+      {},
+      { fail: true, pause: true },
+    ])
     await page.getByTestId('model-menu-trigger').click()
     await page.getByTestId('model-effort').hover()
     await expect(page.getByTestId('model-next-message')).toHaveText(
@@ -1886,6 +1896,32 @@ test('max-effort-notice 验收 5：只改档、下一条生效与失败保留', 
     expect(
       named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload['effort']),
     ).toEqual(['max'])
+
+    // An answer to the notice must obey the same failure rules as an ordinary level pick.
+    await pickEffort(page, 'high')
+    await expect(current).toHaveText('Opus 5.5 · High')
+    const before = await requests.calls()
+    expect(before.map((call) => call.effort)).toEqual(['max', 'high', 'high'])
+    await pickEffort(page, 'max')
+    const dialog = effortNotice(page)
+    await expect(dialog).toBeVisible()
+    expect(await requests.calls()).toEqual(before)
+    await dialog.getByRole('button', { name: USE_MAX }).click()
+    await expect(dialog).toBeHidden()
+    const expected = [...before, before[0]]
+    await expect.poll(requests.calls).toEqual(expected)
+    await expect(current).toHaveText('Opus 5.5 · High')
+    await requests.release()
+    await awaitRendererAfterReply(page)
+    await expect(current).toHaveText('Opus 5.5 · High')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('model-menu')).toBeHidden()
+    expect(await requests.calls()).toEqual(expected)
+    expect(await defaultsOf(page)).toEqual(defaults)
+    expect(anthropic.requests).toHaveLength(2)
+    expect(
+      named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload['effort']),
+    ).toEqual(['max', 'high'])
   } finally {
     wait.resolve()
     await app.close()
