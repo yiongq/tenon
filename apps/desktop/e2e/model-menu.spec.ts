@@ -929,6 +929,69 @@ test('复现：model-switch-confirm 验收 2 待发刷新中点击旧模型行�
   }
 })
 
+test('复现：max-effort-notice 验收 8 待发刷新中手填模型不能覆盖确认', async () => {
+  const { app, page, server } = await launchHeld('model-held-manual-entry')
+  try {
+    await heldRound(page, server)
+    const trigger = page.getByTestId('model-menu-trigger')
+    const menu = page.getByTestId('model-menu')
+    const more = page.getByTestId('model-more')
+    const manual = page.getByTestId('model-type-ollama')
+    const dialog = page.getByTestId('type-model')
+    const confirm = page.getByTestId('model-confirm')
+    const queue = page.getByTestId('queued-bubble')
+    // Intercept any stale manual choice before it reaches the host's real selection handler.
+    const requests = await watchSelections(app, [{ fail: true }])
+    await expect(menu).toHaveCount(0)
+    const release = await holdRoute(app, 'session.modelChoice')
+    try {
+      await page.getByTestId('queued-send-now').click()
+      await expect.poll(() => heldRouteArrived(app)).toBe(true)
+      await awaitRendererAfterReply(page)
+      await trigger.click()
+      await more.hover()
+      await expect(manual).toBeVisible()
+      if (await manual.isEnabled()) await manual.click()
+      await expect(queue).toContainText('and this?')
+      expect(await requests.calls()).toEqual([])
+    } finally {
+      await release()
+    }
+
+    await expect(confirm).toHaveCount(1)
+    await expect(confirm).toContainText(HELD_FOR_ZHIPU)
+    await awaitRendererAfterReply(page)
+    const staleDialog = await dialog.isVisible()
+    if (staleDialog) {
+      await page.getByTestId('type-model-input').fill('qwen3:8b')
+      await page.getByTestId('type-model-use').click()
+      await awaitRendererAfterReply(page)
+    }
+    expect(await requests.calls()).toEqual([])
+    expect(staleDialog).toBe(false)
+    await expect(confirm).toBeVisible()
+    await expect(queue).toContainText('and this?')
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(queue).toContainText('and this?')
+
+    await trigger.click()
+    await expect(confirm).toHaveCount(0)
+    await more.hover()
+    await manual.click()
+    await expect(dialog).toBeVisible()
+    await page.getByTestId('type-model-cancel').click()
+    await expect(dialog).toBeHidden()
+    await expect(queue).toContainText('and this?')
+    expect(await requests.calls()).toEqual([])
+    expect(server.requests).toHaveLength(1)
+    expect(zhipu?.requests).toHaveLength(0)
+    expect(anthropic?.requests).toHaveLength(0)
+  } finally {
+    await app.close()
+  }
+})
+
 test('复现：model-switch-confirm 验收 2 真实 needs-confirm 迟到不得覆盖已显示的待发确认', async () => {
   const { app, page, server } = await launchHeld('model-late-confirm')
   try {
