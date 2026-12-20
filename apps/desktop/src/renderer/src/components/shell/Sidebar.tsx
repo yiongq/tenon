@@ -114,6 +114,18 @@ export function Sidebar({
           </TooltipTrigger>
           <TooltipContent>{t('sidebar.collapse')}</TooltipContent>
         </Tooltip>
+        <div className="ml-auto flex">
+          <HistoryButton
+            direction="back"
+            disabled={!ui.canBack}
+            onClick={() => ui.moveInHistory(-1)}
+          />
+          <HistoryButton
+            direction="forward"
+            disabled={!ui.canForward}
+            onClick={() => ui.moveInHistory(1)}
+          />
+        </div>
       </div>
 
       <NavItem
@@ -241,5 +253,38 @@ export function Sidebar({
 
       <AccountMenu locale={locale} onLocaleChange={onLocaleChange} />
     </aside>
+  )
+}
+
+function HistoryButton({
+  direction,
+  disabled,
+  onClick,
+}: {
+  readonly direction: 'back' | 'forward'
+  readonly disabled: boolean
+  readonly onClick: () => void
+}): JSX.Element {
+  const { t } = useTranslation()
+  const label = t(direction === 'back' ? 'sidebar.historyBack' : 'sidebar.historyForward')
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="app-no-drag size-7 rounded-[8px] text-text-secondary hover:bg-alpha-2 hover:text-text-primary active:bg-alpha-3 active:text-text-primary active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-alpha-2 dark:active:bg-alpha-3 motion-reduce:transition-none disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-ring forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight]"
+            data-testid={direction === 'back' ? 'history-back' : 'history-forward'}
+            aria-label={label}
+            disabled={disabled}
+            onClick={onClick}
+          />
+        }
+      >
+        <ShellIcon name={direction === 'back' ? 'ChevronLeft' : 'ChevronRight'} />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }

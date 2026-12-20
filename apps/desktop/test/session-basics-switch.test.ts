@@ -16,6 +16,8 @@ const { useSessionUi } = await vi.importActual<{
     openPage(): void
     closePage(): void
     pageOpen: boolean
+    canBack: boolean
+    moveInHistory(direction: -1 | 1): void
   }
 }>('../src/renderer/src/runtime/session-ui.js')
 
@@ -193,4 +195,40 @@ it('session-basics 验收 8 · 停止答复后才读目标，读消息期间新�
   messages.resolve()
   await settle()
   expect(render().currentId).toBe(fresh)
+})
+
+it('window-history 验收 9 · late history read cannot take the window back after New Chat', async () => {
+  const prior = crypto.randomUUID()
+  const shown = crypto.randomUUID()
+  const late = Promise.withResolvers<void>()
+  let holdPrior = false
+  running = false
+  const invoke = vi.fn<TenonBridge['invoke']>(async (channel, input) => {
+    if (channel !== sessionMessages.channel) throw new Error(channel)
+    if (holdPrior && (input as { sessionId: string }).sessionId === prior) await late.promise
+    return { ok: true, data: [] }
+  })
+  vi.stubGlobal('window', { tenon: { startsNewChat: true, invoke } })
+  render().open(prior, 'pointer')
+  await settle()
+  render().open(shown, 'pointer')
+  await settle()
+  expect(render().currentId).toBe(shown)
+
+  holdPrior = true
+  render().moveInHistory(-1)
+  expect(invoke.mock.calls.at(-1)).toEqual([
+    sessionMessages.channel,
+    expect.objectContaining({ sessionId: prior }),
+  ])
+  render().newChat()
+  const newId = render().currentId
+  expect(newId).not.toBe(shown)
+  late.resolve()
+  await settle()
+  expect(render().currentId).toBe(newId)
+  expect(render().canBack).toBe(true)
+  render().moveInHistory(-1)
+  await settle()
+  expect(render().currentId).toBe(shown)
 })

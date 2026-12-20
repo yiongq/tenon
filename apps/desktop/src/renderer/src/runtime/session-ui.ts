@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { OpenedBy } from '../lib/composer-focus'
 import type { RowScope } from '../lib/session-boxes'
 import type { ListRow, MarkPatch } from '../lib/session-list'
+import type { HistoryDirection } from '../lib/window-history'
 import type { MenuAction } from '../lib/session-menu'
 import type { SessionListSnapshot } from './session-list'
 
@@ -54,6 +55,9 @@ export interface SessionUi {
   retry(): void
   /** The all-sessions page covers the message area (§全部会话页). */
   readonly pageOpen: boolean
+  readonly canBack: boolean
+  readonly canForward: boolean
+  moveInHistory(direction: HistoryDirection): void
   openPage(): void
   closePage(): void
   /** 「新对话」 of the page: through the leave question when a task is running. */
@@ -91,6 +95,9 @@ const NO_UI: SessionUi = {
   rename: () => {},
   retry: () => {},
   pageOpen: false,
+  canBack: false,
+  canForward: false,
+  moveInHistory: () => {},
   openPage: () => {},
   closePage: () => {},
   newChat: () => {},

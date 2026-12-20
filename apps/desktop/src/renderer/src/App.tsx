@@ -39,6 +39,16 @@ import type { MenuAction } from './lib/session-menu'
 import { pageCloseFocus, rowPress } from './lib/session-page'
 import { unreadAction } from './lib/unread'
 import type { UnreadEvent } from './lib/unread'
+import {
+  EMPTY_HISTORY,
+  arrive,
+  conversationPage,
+  establish,
+  historyTarget,
+  samePage,
+  visit,
+} from './lib/window-history'
+import type { ConversationPage, HistoryDirection } from './lib/window-history'
 import { ChatProvider } from './runtime/ChatProvider'
 import { NavigationContext } from './runtime/conversation'
 import { RESTORE_LIMIT } from './runtime/restore'
@@ -97,6 +107,13 @@ export function App(): JSX.Element {
   const [leaving, setLeaving] = useState<(() => void) | null>(null)
   /** The all-sessions page covers the message area (§全部会话页); the session under it carries on. */
   const [pageOpen, setPageOpen] = useState(false)
+  const [history, setHistory] = useState(() =>
+    window.tenon.startsNewChat ? visit(EMPTY_HISTORY, 'new') : EMPTY_HISTORY,
+  )
+  const historyNow = useRef(history)
+  useLayoutEffect(() => {
+    historyNow.current = history
+  }, [history])
   /** The page as the listeners below see it (they are set up once). */
   const pageUp = useRef(false)
   useLayoutEffect(() => {
@@ -137,7 +154,7 @@ export function App(): JSX.Element {
   /** A modal box is up (kept for the listener below, which is set up once). */
   const boxUp = useRef(false)
 
-  const show = useCallback((next: Conversation) => {
+  const show = useCallback((next: Conversation, destination: ConversationPage | number) => {
     // Another way in than the row that was pressed (a New Chat, the banner's 「回去」): no press to tell.
     if (arriving.current?.sessionId !== next.sessionId) arriving.current = null
     superseded.current = true
@@ -147,6 +164,9 @@ export function App(): JSX.Element {
     // leaves the page behind: the message area shows the session it moved to.
     setPageOpen(false)
     setConversation(next)
+    setHistory((before) =>
+      typeof destination === 'number' ? arrive(before, destination) : visit(before, destination),
+    )
   }, [])
 
   /**
@@ -163,10 +183,10 @@ export function App(): JSX.Element {
     } else move(id)
   }, [])
 
-  const startFresh = useCallback(() => leave(() => show(freshConversation())), [leave, show])
+  const startFresh = useCallback(() => leave(() => show(freshConversation(), 'new')), [leave, show])
   /** 「用新模型开新会话」: a session whose draft already holds the choice. */
   const startSession = useCallback(
-    (sessionId: string) => leave(() => show(freshConversation(sessionId))),
+    (sessionId: string) => leave(() => show(freshConversation(sessionId), 'new')),
     [leave, show],
   )
   /**
@@ -175,23 +195,28 @@ export function App(): JSX.Element {
    */
   const [reloads, setReloads] = useState(0)
   /**
-   * By id (the banner's 「回去」): its tail first, then the provider remounts on it. `again` is the
-   * session that is on screen, opened anew.
+   * Open by id: read the tail, then remount the provider. A history move can already have passed
+   * the leave question, including when it skips a session deleted while its tail was being read.
    */
   const openById = useCallback(
-    (sessionId: string, again: boolean) =>
-      leave((move) => {
+    (sessionId: string, apply: (next: Conversation) => void, move?: number) => {
+      const read = (id: number): void => {
         void invokeRoute(window.tenon, sessionMessages, { sessionId, limit: RESTORE_LIMIT }).then(
           (result) => {
-            if (move !== moves.current) return
-            if (again) setReloads((count) => count + 1)
-            show({ sessionId, rows: result.ok ? result.data : [], resumeOnOpen: true })
+            if (id === moves.current)
+              apply({ sessionId, rows: result.ok ? result.data : [], resumeOnOpen: true })
           },
         )
-      }),
-    [leave, show],
+      }
+      if (move === undefined) leave(read)
+      else read(move)
+    },
+    [leave],
   )
-  const switchTo = useCallback((sessionId: string) => openById(sessionId, false), [openById])
+  const switchTo = useCallback(
+    (sessionId: string) => openById(sessionId, (next) => show(next, { sessionId })),
+    [openById, show],
+  )
 
   const navigation = useMemo(() => ({ switchTo }), [switchTo])
   /**
@@ -200,7 +225,14 @@ export function App(): JSX.Element {
    * (§对 02 的增补, 02 §离开会话 第 4 条). The window is not loaded again: that would open on the
    * newest session, which is not always this one.
    */
-  const reloadMessageArea = useCallback(() => openById(current.current, true), [openById])
+  const reloadMessageArea = useCallback(
+    () =>
+      openById(current.current, (next) => {
+        setReloads((count) => count + 1)
+        show(next, historyNow.current.position)
+      }),
+    [openById, show],
+  )
 
   useEffect(() => {
     void invokeRoute(window.tenon, configGet, {}).then((result) => {
@@ -215,13 +247,21 @@ export function App(): JSX.Element {
       void invokeRoute(window.tenon, sessionLatest, { limit: RESTORE_LIMIT }).then((result) => {
         // Answered — whatever the answer: sending is possible from here (B15).
         setRestoring(false)
-        if (!result.ok || result.data === null) return
         if (superseded.current) return
+        const restored = result.ok ? result.data : null
+        if (restored === null) {
+          if (!pageUp.current) setHistory((before) => visit(before, 'new'))
+          return
+        }
         setConversation({
-          sessionId: result.data.sessionId,
-          rows: result.data.messages,
+          sessionId: restored.sessionId,
+          rows: restored.messages,
           resumeOnOpen: false,
         })
+        const covered = pageUp.current
+        const page = { sessionId: restored.sessionId }
+        // A startup restore fills the space under an already visible list without a visit.
+        setHistory((before) => (covered ? { ...before, covered: page } : visit(before, page)))
       })
     }
     // From the menu bar (Cmd+N): taken once, never over a box that is already up (it would stack a
@@ -295,6 +335,9 @@ export function App(): JSX.Element {
       const parsed = chatEventSchema.safeParse(payload)
       if (!parsed.success) return
       const event = parsed.data
+      if (event.type === 'user-message' && event.sessionId === current.current) {
+        setHistory((before) => establish(before, event.sessionId))
+      }
       if (event.type === 'user-message' || event.type === 'done' || event.type === 'error') {
         void list.refresh()
       }
@@ -326,12 +369,69 @@ export function App(): JSX.Element {
    * Back from the page to the session on screen (its row, 「返回」, Esc): nothing asked, the task goes
    * on. The user is looking at it again, so an unread mark on it (a Run ended behind the page) is read.
    */
-  const closePage = useCallback(() => {
-    // Returning to this session supersedes a pending switch without starting a new read.
-    moves.current += 1
-    setPageOpen(false)
-    applyUnread({ type: 'opened', sessionId: current.current })
-  }, [applyUnread])
+  const changePage = useCallback(
+    (open: boolean, position?: number) => {
+      if (pageUp.current === open) return
+      // Putting the list over the thread, or going back to it, supersedes a pending switch.
+      moves.current += 1
+      setPageOpen(open)
+      setHistory((before) => {
+        if (position !== undefined) return arrive(before, position)
+        if (open) return visit(before, 'all')
+        const uncovered = conversationPage(before)
+        return restoring && uncovered === 'new' ? before : visit(before, uncovered)
+      })
+      if (!open) applyUnread({ type: 'opened', sessionId: current.current })
+    },
+    [applyUnread, restoring],
+  )
+  const openPage = useCallback(() => changePage(true), [changePage])
+  const closePage = useCallback(() => changePage(false), [changePage])
+
+  const moveInHistory = useCallback(
+    (direction: HistoryDirection) => {
+      if (boxUp.current) return
+      const started = historyNow.current
+      const advance = (from: number, move?: number): void => {
+        const live = historyNow.current
+        if (live.entries !== started.entries || live.position !== started.position) return
+        const target = historyTarget(started, direction, list.wasDeleted, from)
+        if (target === null) return
+        const { page, position } = target
+        arriving.current = null
+        if (page === 'all') {
+          if (!pageUp.current) changePage(true, position)
+          else {
+            moves.current += 1
+            setHistory((before) => arrive(before, position))
+          }
+        } else if (samePage(conversationPage(live), page)) {
+          if (pageUp.current) changePage(false, position)
+          else {
+            moves.current += 1
+            setHistory((before) => arrive(before, position))
+          }
+        } else if (move === undefined) {
+          leave((id) => advance(from, id))
+        } else if (page === 'new') {
+          show(freshConversation(), position)
+        } else {
+          openById(
+            page.sessionId,
+            (next) => {
+              if (list.wasDeleted(next.sessionId)) advance(position, move)
+              else if (historyNow.current.entries === started.entries) show(next, position)
+            },
+            move,
+          )
+        }
+      }
+      advance(started.position)
+    },
+    [changePage, leave, list, openById, show],
+  )
+  const canBack = historyTarget(history, -1, list.wasDeleted) !== null
+  const canForward = historyTarget(history, 1, list.wasDeleted) !== null
   const openSession = useCallback(
     (sessionId: string, by: OpenedBy) => {
       const step = rowPress(sessionId, current.current, pageUp.current)
@@ -453,7 +553,6 @@ export function App(): JSX.Element {
       }),
     [],
   )
-  const openPage = useCallback(() => setPageOpen(true), [])
   const sessionUi = useMemo<SessionUi>(
     () => ({
       list: listState,
@@ -474,6 +573,9 @@ export function App(): JSX.Element {
         void list.retry()
       },
       pageOpen,
+      canBack,
+      canForward,
+      moveInHistory,
       openPage,
       closePage,
       newChat: startFresh,
@@ -492,6 +594,9 @@ export function App(): JSX.Element {
       act,
       list,
       pageOpen,
+      canBack,
+      canForward,
+      moveInHistory,
       openPage,
       closePage,
       startFresh,
@@ -515,7 +620,7 @@ export function App(): JSX.Element {
     setNotice(null)
     setDeleteFlow({ ...flow, working: true })
     void list.remove(flow.ids).then(({ deleted, failed }) => {
-      if (deleted.includes(current.current)) show(freshConversation())
+      if (deleted.includes(current.current)) show(freshConversation(), 'new')
       // The answer is taken against the box as it is now: a reducer cannot also set the notice.
       const open = boxStillOpen(deleteFlowNow.current, flow)
       const next = afterDelete(deleteFlowNow.current, flow, failed)

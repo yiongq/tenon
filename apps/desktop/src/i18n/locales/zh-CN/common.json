@@ -3,6 +3,8 @@
     "name": "Tenon"
   },
   "sidebar": {
+    "historyBack": "后退",
+    "historyForward": "前进",
     "newChat": "新对话",
     "newChatShortcut": "{platform, select, darwin {⌘N} other {Ctrl+N}}",
     "projects": "项目",
