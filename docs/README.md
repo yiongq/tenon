@@ -18,8 +18,8 @@
 - [custom-vendors](features/custom-vendors/spec.md) · implemented · 自定义厂商（M6） · 需要你：—
 - [dialogs-turn-end](features/dialogs-turn-end/spec.md) · ready · 按原型整理改名框、删除确认框、会话显示出错页和设置窗口，让回复出错、被截断或用完步数时的下一步更容易找。 · 需要你：无新增决定。owner 已批准本份 ready 和实施，现场走查与 implemented 另行确认。
 - [error-logs](features/error-logs/spec.md) · implemented · 把 Tenon 今天只打到控制台的报错写进本地日志文件，写之前去掉机密；启动失败时告诉你日志在哪。 · 需要你：无。验收之后的补测试与走查报告的作答位在 PR #108（评审通过）。
-- [list-and-model-menu](features/list-and-model-menu/spec.md) · ready · 整理全部会话页和模型菜单，让多选时仍能看见筛选条件，换档前能看清当前档、默认档与用量代价。 · 需要你：已批准一次性回焦标记。#165 步骤展开的继续处理待裁决。
-- [max-effort-notice](features/max-effort-notice/spec.md) · ready · 主动把思考强度调到最高时，先说明速度和用量的代价，再让你选实际档位。 · 需要你：按「接口」裁决验收 8。建议允许在现有渲染端菜单标记待发确认刷新中，期间阻止旧选择。代价是刷新完成前暂不能改档。不修可…
+- [list-and-model-menu](features/list-and-model-menu/spec.md) · ready · 整理全部会话页和模型菜单，让多选时仍能看见筛选条件，换档前能看清当前档、默认档与用量代价。 · 需要你：一次性回焦标记与 #165 故障处理均已批准。
+- [max-effort-notice](features/max-effort-notice/spec.md) · ready · 主动把思考强度调到最高时，先说明速度和用量的代价，再让你选实际档位。 · 需要你：待发确认临时标记已经批准。另有既有用量风险，先选最高再选低时，模拟的迟到答复会覆盖后选档位。真实主机是否会这样返回尚未…
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—
 - [model-switch-confirm](features/model-switch-confirm/spec.md) · ready · 即使在本机模型准备第一条请求时切到公网模型，也要在历史发出前确认目标主机。 · 需要你：现场走查另核授权，走查和状态批准分开记录。
 - [packaging](features/packaging/spec.md) · implemented · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：无必须做的。可选：草稿要不要点「发布」；仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D…
@@ -28,7 +28,7 @@
 - [reply-parts](features/reply-parts/spec.md) · ready · 照原型整理助手回复里的小结、正文、代码、链接、文件名和操作栏。不改原型。 · 需要你：请裁决超出三轮的评审是否接受，并确认是否同意第 10 步打开真实窗口走查并现场听音。
 - [restore-dialog](features/restore-dialog/spec.md) · ready · 把还原确认框改成按路径核对的清单，点确认前看清哪些会放回、哪些会删除、哪些不能还原。 · 需要你：暂无新增决定，现场走查另核。
 - [row-click-focus](features/row-click-focus/spec.md) · implemented · 用鼠标点一行会话打开它之后，键盘焦点落在输入框，可以直接打字。 · 需要你：无。
-- [session-basics](features/session-basics/spec.md) · implemented · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：是否继续定位并修复反复失败的步骤展开用例。
+- [session-basics](features/session-basics/spec.md) · implemented · 把会话管理做到位。侧栏分「置顶」「最近」两组，「查看全部」进全部会话页（进行中 / 已归档、搜标题、多选批量）；每个会话能改名、置顶、标未读、归档、真删除；长… · 需要你：无新增决定。
 - [settings-pages](features/settings-pages/spec.md) · ready · 按原型重排两页设置，让人看清正在编辑哪家厂商、密钥是否已配置，以及每个权限选项会影响什么。 · 需要你：无新增设计或接口决定。原授权见 log.md「owner 决定 · 2026-12-16 · 改 ready」。
 - [shell-chrome](features/shell-chrome/spec.md) · ready · 按原型调整侧栏、顶栏与会话菜单，对齐对话里的气泡和进度。 · 需要你：暂无新增决定。现场走查另核。
 - [stream-progress](features/stream-progress/spec.md) · implemented · 把一段回复里连着的工具调用和思考收成一个「步骤组」，跑的时候一行进度、做完一行小结、点开看每一步；待批的卡挪到输入框正上方，一次只出一张，答完就消失。 · 需要你：无。
