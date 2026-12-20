@@ -310,3 +310,7 @@ onClick={() => store.dismissDowngrade()}
 ```
 onClick={() => void store.dismissAutoNotice()}
 ```
+
+单点核对：84602d8d · 从 fb3e5bdf 同步 dev 89c59cc5，核对重新生成的 docs/README.md。相对该基线，审批卡 25 份产品与测试文件的增删内容与第二轮审过的 eba4d681 一致。提问卡计划沿用 dev 版本 · 通过
+
+单点核对：7711177d · 同步 dev c27786b3 后再次核对目录及审批卡差异。21 份文件与 eba4d681 逐字相同，另将已审改动逐处应用到该基线的中英文目录、tokens.css 和 text-fit-02.spec.ts，结果与合流后 4 份文件逐字相同。docs/README.md 相对 dev 仅更新审批卡和提问卡的走查提醒 · 通过
