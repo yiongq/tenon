@@ -888,14 +888,52 @@ test('复现：model-switch-confirm 验收 2 迟到的改档预判覆盖已打�
   }
 })
 
-test('复现：model-switch-confirm 验收 2 待发刷新中发起的选择迟到返回 needs-confirm，覆盖已显示的待发确认', async () => {
+test('复现：model-switch-confirm 验收 2 待发刷新中点击旧模型行不得提交', async () => {
+  const { app, page, server } = await launchHeld('model-held-old-row')
+  try {
+    await heldRound(page, server)
+    const trigger = page.getByTestId('model-menu-trigger')
+    const menu = page.getByTestId('model-menu')
+    const row = page.getByTestId('model-row-ollama-qwen3:8b')
+    await expect(menu).toHaveCount(0)
+    await trigger.click()
+    await expect(row).toContainText('This computer')
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+
+    const requests = await watchSelections(app)
+    const release = await holdRoute(app, 'session.modelChoice')
+    try {
+      await page.getByTestId('queued-send-now').click()
+      await expect.poll(() => heldRouteArrived(app)).toBe(true)
+      await awaitRendererAfterReply(page)
+      if (
+        (await trigger.getAttribute('aria-expanded')) === 'false' &&
+        (await trigger.isEnabled())
+      ) {
+        await trigger.click()
+      }
+      if ((await row.isVisible()) && (await row.isEnabled())) await row.click()
+      await awaitRendererAfterReply(page)
+      expect(await requests.calls()).toEqual([])
+      await expect(page.getByTestId('queued-bubble')).toContainText('and this?')
+      expect(server.requests).toHaveLength(1)
+      expect(zhipu?.requests).toHaveLength(0)
+      expect(anthropic?.requests).toHaveLength(0)
+    } finally {
+      await release()
+    }
+    await expect(page.getByTestId('model-confirm')).toContainText(HELD_FOR_ZHIPU)
+  } finally {
+    await app.close()
+  }
+})
+
+test('复现：model-switch-confirm 验收 2 真实 needs-confirm 迟到不得覆盖已显示的待发确认', async () => {
   const { app, page, server } = await launchHeld('model-late-confirm')
   try {
     await heldRound(page, server)
-    // The hold has advanced heldSeq, but its refreshed choice has not reached the menu yet.
-    const releaseModel = await holdRoute(app, 'session.modelChoice')
-    await page.getByTestId('queued-send-now').click()
-    await expect.poll(() => heldRouteArrived(app)).toBe(true)
+    await expect(page.getByTestId('model-menu')).toHaveCount(0)
     await page.getByTestId('model-menu-trigger').click()
     const row = page.getByTestId('model-row-ollama-qwen3:8b')
     await expect(row).toContainText('This computer')
@@ -933,14 +971,17 @@ test('复现：model-switch-confirm 验收 2 待发刷新中发起的选择迟�
     expect(await reply.evaluate((pending) => pending.response)).toMatchObject({
       data: { code: 'needs-confirm', host: 'api.anthropic.com' },
     })
+    // Start the real selection before the hold makes the old list unavailable.
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('model-menu')).toHaveCount(0)
+    const releaseModel = await holdRoute(app, 'session.modelChoice')
+    await page.getByTestId('queued-send-now').click()
+    await expect.poll(() => heldRouteArrived(app)).toBe(true)
     await releaseModel()
     const confirm = page.getByTestId('model-confirm')
     await expect(confirm).toContainText(HELD_FOR_ZHIPU)
     await reply.evaluate((pending) => pending.release())
-    await page.evaluate(async () => {
-      await window.tenon.invoke('session.latest', { limit: 1 })
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    })
+    await awaitRendererAfterReply(page)
     await expect(confirm).toContainText(HELD_FOR_ZHIPU)
     await page.getByTestId('model-confirm-switch').click()
     await expect(page.getByTestId('assistant-text').last()).toHaveText('zhipu')
@@ -1697,6 +1738,10 @@ for (const mode of ['loading', 'empty', 'unavailable', 'no-effort'] as const) {
 
 async function chooseMaxWithKeyboard(page: Page): Promise<void> {
   const trigger = page.getByTestId('model-menu-trigger')
+  await expect(page.getByTestId('model-menu')).toHaveCount(0)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  // Scrolling a row under the stationary pointer can move focus to that row.
+  await page.mouse.move(0, 0)
   await trigger.press('Enter')
   await expect(page.getByTestId('model-row-anthropic-claude-opus-5-5')).toBeFocused()
   await page.keyboard.press('End')
@@ -1762,7 +1807,10 @@ for (const locale of ['en', 'zh-CN'] as const) {
         await expect(trigger).toBeFocused()
         expect(await requests.calls()).toEqual([])
 
-        await page.setViewportSize({ width: 800, height: 520 })
+        await app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0]!.setContentSize(800, 520),
+        )
+        await page.waitForFunction(() => innerWidth === 800 && innerHeight === 520)
         await chooseMaxWithKeyboard(page)
         await expect(medium).toBeFocused()
         await expect(description).toBeInViewport({ ratio: 1 })
@@ -1848,7 +1896,12 @@ test('max-effort-notice 验收 5：只改档、下一条生效与失败保留', 
     await expect(page.getByTestId('assistant-text')).toHaveText('first')
     await expect(current).toHaveText('Opus 5.5 · Medium')
     const defaults = await defaultsOf(page)
-    const requests = await watchSelections(app, [{}, { fail: true }])
+    const requests = await watchSelections(app, [
+      {},
+      { fail: true },
+      {},
+      { fail: true, pause: true },
+    ])
     await page.getByTestId('model-menu-trigger').click()
     await page.getByTestId('model-effort').hover()
     await expect(page.getByTestId('model-next-message')).toHaveText(
@@ -1886,6 +1939,32 @@ test('max-effort-notice 验收 5：只改档、下一条生效与失败保留', 
     expect(
       named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload['effort']),
     ).toEqual(['max'])
+
+    // An answer to the notice must obey the same failure rules as an ordinary level pick.
+    await pickEffort(page, 'high')
+    await expect(current).toHaveText('Opus 5.5 · High')
+    const before = await requests.calls()
+    expect(before.map((call) => call.effort)).toEqual(['max', 'high', 'high'])
+    await pickEffort(page, 'max')
+    const dialog = effortNotice(page)
+    await expect(dialog).toBeVisible()
+    expect(await requests.calls()).toEqual(before)
+    await dialog.getByRole('button', { name: USE_MAX }).click()
+    await expect(dialog).toBeHidden()
+    const expected = [...before, before[0]]
+    await expect.poll(requests.calls).toEqual(expected)
+    await expect(current).toHaveText('Opus 5.5 · High')
+    await requests.release()
+    await awaitRendererAfterReply(page)
+    await expect(current).toHaveText('Opus 5.5 · High')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('model-menu')).toBeHidden()
+    expect(await requests.calls()).toEqual(expected)
+    expect(await defaultsOf(page)).toEqual(defaults)
+    expect(anthropic.requests).toHaveLength(2)
+    expect(
+      named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload['effort']),
+    ).toEqual(['max', 'high'])
   } finally {
     wait.resolve()
     await app.close()
@@ -2197,6 +2276,75 @@ for (const arrival of ['before-pick', 'before-answer'] as const) {
         expect(await requests.calls()).toEqual(
           action === 'cancel' ? [] : [confirmedPending(sessionId)],
         )
+      } finally {
+        await app.close()
+      }
+    })
+  }
+}
+
+for (const stale of ['level', 'notice', 'confirmation'] as const) {
+  for (const action of ['cancel', 'switch'] as const) {
+    test(`复现：max-effort-notice 验收 8 待发刷新中不接受旧选择 · ${stale} · ${action}`, async () => {
+      const { app, page, userData, target, sessionId } =
+        await launchPublicEffort('effort-held-refresh')
+      try {
+        const requests = await watchSelections(app)
+        const dialog = effortNotice(page)
+        const confirm = page.getByTestId('model-confirm')
+        const max = page.getByTestId('model-effort-max')
+        const useMax = dialog.getByRole('button', { name: USE_MAX })
+        const switchHost = page.getByTestId('model-confirm-switch')
+        const staleAction = { level: max, notice: useMax, confirmation: switchHost }[stale]
+        if (stale === 'level') {
+          await page.getByTestId('model-effort').hover()
+        } else {
+          await clickEffortInOpenMenu(page, 'max')
+          if (stale === 'confirmation') {
+            await useMax.click()
+            await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+            await expect(dialog).toBeHidden()
+          }
+        }
+        await expect(staleAction).toBeVisible()
+        await expect(staleAction).toBeEnabled()
+
+        const release = await holdRoute(app, 'session.modelChoice')
+        try {
+          await sendIntoHold(page, sessionId)
+          await expect.poll(() => heldRouteArrived(app)).toBe(true)
+          await awaitRendererAfterReply(page)
+          // The old surface can be removed or disabled while the pending choice is being read.
+          if ((await staleAction.isVisible()) && (await staleAction.isEnabled())) {
+            await staleAction.click()
+          }
+          await awaitRendererAfterReply(page)
+          expect(await requests.calls()).toEqual([])
+          expect(named(tapeFacts(userData), 'session/model_choice_set')).toEqual([])
+          expect(target.requests).toHaveLength(0)
+          await expect(page.getByTestId('queued-bubble')).toContainText(HELD_TEXT)
+          await expect(dialog).toBeHidden()
+        } finally {
+          await release()
+        }
+
+        await expect(confirm).toContainText(ANTHROPIC_CONFIRM)
+        await expect(dialog).toBeHidden()
+        await finishHeld(page, action)
+        const expected = action === 'cancel' ? [] : [confirmedPending(sessionId)]
+        expect(await requests.calls()).toEqual(expected)
+        expect(target.requests).toHaveLength(action === 'cancel' ? 0 : 1)
+        expect(
+          named(tapeFacts(userData), 'session/model_choice_set').map((fact) => fact.payload),
+        ).toEqual(
+          action === 'cancel'
+            ? []
+            : [{ providerId: 'anthropic', modelId: 'claude-opus-5-5', effort: null }],
+        )
+        await expect(dialog).toBeHidden()
+        await reopenAfterHeld(page)
+        await expect(dialog).toBeVisible()
+        expect(await requests.calls()).toEqual(expected)
       } finally {
         await app.close()
       }
