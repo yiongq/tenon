@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：第 6 步。第二轮复审及单点核对通过，归档发送修复 #165 已合入，#167 已转正式检查。
+当前：第 6 步完成。#167 已合入 dev，第 7 步准备与审批卡统一走查。
 
 需要你：无。owner 已点名 ready、批准设计系统清单 1–20 并授权开工。第 7 步仍并入统一现场走查。
 
@@ -16,14 +16,14 @@
 - [x] 3. 依赖 2。先为 dev 已有的丢草稿缺陷写失败回归测试，再改提问卡。按验收 10 在 `apps/desktop/test/session-store.test.ts` 和 `apps/desktop/e2e/ask.spec.ts` 覆盖提交失败、重查也失败、原请求恢复，先复现各页草稿丢失。核对 `apps/desktop/e2e/ask.spec.ts` 原来末题跳过即提交、逐题下一步及「无偏好」的断言，改期望逐项在 log.md 记「测试改动」。`apps/desktop/src/renderer/src/components/thread/ToolRow.tsx` → `ToolRow` 接提问，保留卡下 `ToolDetails` 开合入口，`components/composer/ComposerSlots.tsx` → `SlotContent`、`lib/composer-slots.ts` → `composerSlot` 撤去重复入口，`components/thread/ScrollToLatest.tsx` → `ScrollToLatest` 协调返回，覆盖验收 1–3、15。
 - [x] 4. 依赖 3。其余路径相对 `apps/desktop/src/renderer/src/`。`components/composer/AskWidget.tsx` → `AskWidget`、`lib/ask.ts` → `withPick`、`withOther`、`answerOf`、`answersOf` 核对翻页和草稿，`runtime/session-store.ts` → `SessionStore.answerQuestion`、`SessionStore.refreshPending` 核对提交和重查。修复连续失败后丢草稿的问题，补「重试」只查一次、零次提交的单测和桌面用例，验证同一请求恢复及已结束两条路径，覆盖 4–11。
 - [x] 5. 依赖 4。`components/thread/AskSummaryCard.tsx` → `AskSummaryCard`、`lib/ask.ts` → `summaryOf` 核对重画与长文本，更新 `apps/desktop/src/i18n/locales/{zh-CN,en}/common.json`，覆盖 11–13、15。
-- [ ] 6. 依赖 5。按仓库入口跑格式、lint、类型、相关单测和 spec-check。桌面用例交 CI，核对准确提交结果。新上下文独立评审，结论和复核进 log.md。
+- [x] 6. 依赖 5。按仓库入口跑格式、lint、类型、相关单测和 spec-check。桌面用例交 CI，核对准确提交结果。新上下文独立评审，结论和复核进 log.md。
 - [ ] 7. 对照验收逐条核对 1–15。走查并入最后的统一走查，先核对执行授权，再用假数据现场录制、逐项确认，确认 README 命令与预算。
 - [ ] 8. 清理临时材料，核对旧测试改动、待办去处、索引和检查结果，保留走查记录。
 - [ ] 9. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-20 · 提问卡位置断言已修复，见 `cc279445`。隔离桌面横幅往返通过。核对 #167 的 `603ab351` 面向 dev 的检查 50560267635 与归档发送结果，再与 #174 联验。
+2026-12-20 · `603ab351` 的完整检查 50560267635 全部通过，合入 `89c59cc5`。走查验收 1–15，含第 14 项人工检视，先另核真实窗口与录制授权。
 
 ## Open
 
