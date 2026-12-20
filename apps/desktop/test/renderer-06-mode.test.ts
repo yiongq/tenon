@@ -283,7 +283,7 @@ describe('06 验收 33: the auto notice shows once and links to the permissions 
   })
 })
 
-describe('06 验收 34: the downgrade line says consecutive or round, can close, without the banner', () => {
+describe('approval-card-look 验收 13 · 06 验收 34: the downgrade line says consecutive or round, can close, without the banner', () => {
   it.each([
     ['zh-CN', 'consecutive', 3, '连着被拦了 3 次，已停下并切回手动档'],
     ['zh-CN', 'round', 20, '这一轮被拦了 20 次，已停下并切回手动档'],
@@ -297,6 +297,7 @@ describe('06 验收 34: the downgrade line says consecutive or round, can close,
     const markup = renderToStaticMarkup(createElement(ComposerBanner))
     expect(markup).toContain(sentence)
     expect(markup).not.toContain('auto-banner')
+    expect(markup).toContain(locale === 'en' ? '>Got it</button>' : '>知道了</button>')
     let close: (() => void) | undefined
     walk(treeOf(DowngradeLine), (element) => {
       if (element.props['data-testid'] === 'downgrade-close')

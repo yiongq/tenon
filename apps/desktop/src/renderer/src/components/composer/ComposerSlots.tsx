@@ -30,7 +30,7 @@ function SlotContent(): JSX.Element | null {
  * The one card that waits (stream-progress §审批卡的位置与排队): here, not under its group, and nothing
  * for the calls of its batch still to come. It asks about its own call, or a subtask's (the one the
  * Agent call it hangs on is waiting for). At most half the window high: past that the card scrolls in
- * here with its button row kept at the bottom. The card is 02's, as it was; only this box is new.
+ * here with its button row kept at the bottom.
  * Answered, the focus goes to the message box (a new card never takes it).
  */
 function CardSlot(): JSX.Element | null {
@@ -52,13 +52,12 @@ function CardSlot(): JSX.Element | null {
   if (asked === null) return null
   return (
     <div
+      key={pending.card.requestId}
       data-testid="composer-card"
-      className="flex max-h-[50vh] min-h-0 flex-col overflow-y-auto rounded-md [&>fieldset>*:last-child]:sticky [&>fieldset>*:last-child]:bottom-0 [&>fieldset>*:last-child]:bg-surface-1"
+      className="approval-card-scroll mb-2 flex max-h-[50vh] min-h-0 flex-col overflow-x-hidden overflow-y-auto rounded-[14px] shadow-(--t-shadow-xs) [&>fieldset>*:last-child]:sticky [&>fieldset>*:last-child]:bottom-0 [&>fieldset>*:last-child]:bg-surface-1"
     >
-      {/* A new requestId is a new card (02 §最小审批卡「数据」): it mounts afresh, with no focus or
-          expanded change carried over from the card it replaced. */}
+      {/* A replacement request mounts its scroller at the top, so any new warning is in view. */}
       <ApprovalCard
-        key={pending.card.requestId}
         pending={pending}
         since={snapshot.pendingSince}
         toolName={asked.name}

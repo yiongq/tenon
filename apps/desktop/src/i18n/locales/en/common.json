@@ -206,7 +206,7 @@
     "downgrade": {
       "consecutive": "Blocked {count} times in a row. Stopped and switched back to manual.",
       "round": "Blocked {count} times this round. Stopped and switched back to manual.",
-      "close": "Close"
+      "close": "Got it"
     },
     "settings": {
       "defaultManual": "Asks before making changes.",
@@ -745,6 +745,15 @@
       "replaceAll": "Every occurrence is replaced."
     },
     "arguments": "Arguments",
+    "object": {
+      "path": "Path",
+      "cwd": "in",
+      "query": "Search terms",
+      "backend": "Search backend",
+      "url": "URL",
+      "connector": "Connector",
+      "tool": "Tool"
+    },
     "cwd": "in {cwd}",
     "answered": {
       "allowed": "Allowed ({scope})",

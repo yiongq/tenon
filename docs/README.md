@@ -11,7 +11,7 @@
 - [04](architecture/04-sandbox/spec.md) · implemented · 04 · 沙箱与出网（阶段 4a） · 需要你：—
 - [05](architecture/05-file-bridge/spec.md) · implemented · agent 改你的文件之前自动留底，一轮任务做完能一键还原；同时补上改文件时的几道保护。 · 需要你：无（2026-11-06 owner「4d 挪阶段 6」，06 单独算预算；下一份是 06 起草）。
 - [06](architecture/06-approval-modes/spec.md) · implemented · 加一个自动档：工作区里能还原的改动、关在沙箱里的命令不再问你；撤不回的、越出文件夹的、按规则拦下的照样问。 · 需要你：无。验收里看到的一处文案（命令行「没法替你撤回」与结算行「可还原」打架）记在总参考「以后再说」，owner 定验收后接…
-- [approval-card-look](features/approval-card-look/spec.md) · ready · 整理审批卡，让你在点允许之前看清具体动作、风险、范围和期限。同步调整等待小签、拒绝后的间距和自动档降档提示。 · 需要你：无新增决定。现场走查与 implemented 另核。
+- [approval-card-look](features/approval-card-look/spec.md) · ready · 整理审批卡，让你在点允许之前看清具体动作、风险、范围和期限。同步调整等待小签、拒绝后的间距和自动档降档提示。 · 需要你：走查时留意越界删除。既有请求缺工具名时标题仍为「修改这个文件？」，只看标题不能区分编辑与删除。按验收 2、3 保留原标…
 - [auto-tier-hardening](features/auto-tier-hardening/spec.md) · implemented · 在开「自动档」（06）之前，给 Tenon 自己的沙箱和权限检查补三道保护，堵住三个会让别人借你的身份执行代码、或把你的数据外带出去的缺口。 · 需要你：本轮无；lead 完成突变实跑核验后交 owner 验收，Status 只由 owner 决定。
 - [claude-5-5-models](features/claude-5-5-models/spec.md) · implemented · Claude 5.5 两行与模型目录跟随最新 · 需要你：无。
 - [command-undo-copy](features/command-undo-copy/spec.md) · implemented · 命令的审批卡和展开的工具行，按快照的实情说命令的改动能不能还原；能还原时不再写「没法替你撤回」。 · 需要你：无。log 里记了一条观察（还原之后展开行退回「没法替你撤回」那句），要不要排进以后由你提。
@@ -24,7 +24,7 @@
 - [model-switch-confirm](features/model-switch-confirm/spec.md) · ready · 即使在本机模型准备第一条请求时切到公网模型，也要在历史发出前确认目标主机。 · 需要你：现场走查另核授权，走查和状态批准分开记录。
 - [packaging](features/packaging/spec.md) · implemented · 打 tag 时让 CI 打出 Mac 和 Linux 安装包，照用户的方式装上、打开、确认能用，再建一个草稿发布，你看过再公开。 · 需要你：无必须做的。可选：草稿要不要点「发布」；仓库设置里把 fork 来的 PR 的工作流批准范围设成「所有外部贡献者」（D…
 - [presentation-r1](features/presentation-r1/spec.md) · implemented · 呈现修订第一轮（presentation-r1） · 需要你：—
-- [question-cards](features/question-cards/spec.md) · ready · 把提问卡放进消息流，答完在原处留下汇总。选完最后一题，等你点「全部发送」才交出整份选择。 · 需要你：无。owner 2026-12-16 已点名改 ready（见 spec 页头），设计系统待批 1–20 已批；执行授…
+- [question-cards](features/question-cards/spec.md) · ready · 把提问卡放进消息流，答完在原处留下汇总。选完最后一题，等你点「全部发送」才交出整份选择。 · 需要你：无。owner 已点名 ready、批准设计系统清单 1–20 并授权开工。第 7 步仍并入统一现场走查。
 - [reply-parts](features/reply-parts/spec.md) · ready · 照原型整理助手回复里的小结、正文、代码、链接、文件名和操作栏。不改原型。 · 需要你：请裁决超出三轮的评审是否接受，并确认是否同意第 10 步打开真实窗口走查并现场听音。
 - [restore-dialog](features/restore-dialog/spec.md) · ready · 把还原确认框改成按路径核对的清单，点确认前看清哪些会放回、哪些会删除、哪些不能还原。 · 需要你：暂无新增决定，现场走查待桌面 CI 通过后另核。
 - [row-click-focus](features/row-click-focus/spec.md) · implemented · 用鼠标点一行会话打开它之后，键盘焦点落在输入框，可以直接打字。 · 需要你：无。

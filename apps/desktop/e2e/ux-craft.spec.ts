@@ -150,7 +150,7 @@ test('a path breaks only after a slash: in a row’s opened input, on the card a
         return Number.isNaN(line) ? Number.parseFloat(style.fontSize) * 1.5 : line
       }
       const names = [...document.querySelectorAll('[data-slot="path-text"] > span')]
-      const objectLine = document.querySelector('[data-testid="approval-object"] code')!
+      const objectLine = document.querySelector('code[data-testid="approval-object"]')!
       return {
         names: names.length,
         // A name is atomic: taller than its line height means a name wrapped inside itself.
@@ -170,12 +170,12 @@ test('a path breaks only after a slash: in a row’s opened input, on the card a
 
     // 展开改动 / 收起改动: the label follows the state.
     const toggle = card.getByTestId('approval-change-toggle')
-    await expect(toggle).toHaveText('Show the change')
+    await expect(toggle).toHaveAccessibleName('Show the change')
     await toggle.click()
-    await expect(toggle).toHaveText('Hide the change')
+    await expect(toggle).toHaveAccessibleName('Hide the change')
     await expect(card.getByTestId('approval-change-text')).toBeVisible()
     await toggle.click()
-    await expect(toggle).toHaveText('Show the change')
+    await expect(toggle).toHaveAccessibleName('Show the change')
     await expect(card.getByTestId('approval-change-text')).toHaveCount(0)
 
     // The change is tool output's 12px, not the 14px it inherited when its size class was dropped.
@@ -617,7 +617,7 @@ test('the sidebar draws no inert rows, and 「还没有对话」 only while no c
   }
 })
 
-test('tool output that does not fit fades out and offers 「展开全部」 with the lines it takes on screen; a second click puts it back', async () => {
+test('approval-card-look 验收 14 · tool output that does not fit fades out and offers 「展开全部」 with the lines it takes on screen; a second click puts it back', async () => {
   const LINES = 150
   tree = makeFolderTree('ux-craft-clamp', {
     // Ends in a newline, which is not a line of its own.
@@ -660,6 +660,7 @@ test('tool output that does not fit fades out and offers 「展开全部」 with
       mask: await output.evaluate((el) => getComputedStyle(el).maskImage),
     })
     const collapsed = await shown()
+    expect(collapsed.height).toBeGreaterThanOrEqual(239.5)
     expect(collapsed.height).toBeLessThanOrEqual(240.5)
     expect(collapsed.mask).not.toBe('none')
 

@@ -206,7 +206,7 @@
     "downgrade": {
       "consecutive": "连着被拦了 {count} 次，已停下并切回手动档",
       "round": "这一轮被拦了 {count} 次，已停下并切回手动档",
-      "close": "关闭"
+      "close": "知道了"
     },
     "settings": {
       "defaultManual": "改动前先问你。",
@@ -745,6 +745,15 @@
       "replaceAll": "所有出现的地方都会替换。"
     },
     "arguments": "参数",
+    "object": {
+      "path": "路径",
+      "cwd": "位于",
+      "query": "搜索词",
+      "backend": "搜索后端",
+      "url": "网址",
+      "connector": "连接器",
+      "tool": "工具"
+    },
     "cwd": "位于 {cwd}",
     "answered": {
       "allowed": "已允许（{scope}）",
