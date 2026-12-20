@@ -136,3 +136,9 @@ if (!stillCurrent(source)) return false
 if (store.getSnapshot().heldSeq !== heldSeq) return false
     if (written.ok && !written.data.ok && written.data.code === 'needs-confirm') {
 ```
+
+## 待发刷新期间的决定 · 2026-12-20
+
+owner 原话（Codex 对话）「两项都批准，继续定位修复 #165，批准 max-effort-notice 增加临时状态，按之前的流程派任务、复审和合并，后台运行」。
+
+本份只在模型菜单标记待发确认刷新中，阻止旧选择，刷新后仍走原确认和取消。无新增请求、存储和放行规则。验收 4、5、8 的首轮意见继续处理，未批准现场验收或状态变更。
