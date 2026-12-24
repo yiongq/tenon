@@ -36,8 +36,19 @@ export function configPath(identity: HostIdentity): AbsolutePath {
   return joinPath(identity.profileDir as AbsolutePath, PROFILE_CONFIG_FILE)
 }
 
+/** `config.json` is there and could not be read. Names the reason, never the path: a route may pass it on. */
+export class ConfigUnreadableError extends Error {
+  constructor(cause: unknown) {
+    const code = (cause as NodeJS.ErrnoException | null)?.code
+    super(`config.json could not be read (${code ?? 'unknown'})`, { cause })
+    this.name = 'ConfigUnreadableError'
+  }
+}
+
 /**
- * Missing or unreadable config falls back to defaults; a corrupt file is not fatal.
+ * A read that nothing is saved from (startup, the send path, what a page shows): a missing or
+ * unreadable config falls back to defaults; a corrupt file is not fatal. Under the profile's lock,
+ * where what is read decides what is written, it is `readConfigHeld`.
  *
  * M6 §存储: `customVendors` is read entry by entry (`readCustomVendors`), and `providerConfig`'s
  * entries under an instance id are dropped (`withoutInstanceSettings`).
@@ -47,11 +58,38 @@ export async function readConfig(
   identity: HostIdentity,
   log: (line: string) => void = appLog.line('config', 'warn'),
 ): Promise<Config> {
+  try {
+    return await readConfigHeld(fs, identity, log)
+  } catch (error) {
+    if (!(error instanceof ConfigUnreadableError)) throw error
+    log(`[config] ${error.message}; the defaults are used for this read`)
+    return configSchema.parse({})
+  }
+}
+
+/**
+ * A read whose caller holds the profile's lock (`withConfigLock`) and saves, or refuses to save, by
+ * what it says. Throws `ConfigUnreadableError` when the file is there and cannot be read: taken as
+ * defaults, a passing failure would be written back over every setting the file still holds. A
+ * missing file, and one that does not parse, are defaults here too (custom-vendors §存储「已知局限」).
+ * A `stat` that fails, the profile folder itself out of reach, is thrown as it is by both reads.
+ */
+export async function readConfigHeld(
+  fs: HostFs,
+  identity: HostIdentity,
+  log: (line: string) => void = appLog.line('config', 'warn'),
+): Promise<Config> {
   const path = configPath(identity)
   if ((await fs.stat(path)) === null) return configSchema.parse({})
+  let text: string
+  try {
+    text = (await fs.readFile(path, { encoding: 'utf8' })) as string
+  } catch (error) {
+    throw new ConfigUnreadableError(error)
+  }
   let raw: unknown
   try {
-    raw = JSON.parse((await fs.readFile(path, { encoding: 'utf8' })) as string)
+    raw = JSON.parse(text)
   } catch {
     return configSchema.parse({})
   }
@@ -253,7 +291,10 @@ export function writeConfig(
   return withConfigLock(identity, () => writeConfigHeld(fs, identity, patch))
 }
 
-/** Writes a patch; the caller already holds the profile's lock (`withConfigLock`). */
+/**
+ * Writes a patch; the caller already holds the profile's lock (`withConfigLock`). Throws, with the file
+ * untouched, when what is there cannot be read.
+ */
 export async function writeConfigHeld(
   fs: HostFs,
   identity: HostIdentity,
@@ -261,7 +302,7 @@ export async function writeConfigHeld(
 ): Promise<Config> {
   // An explicit `undefined` in the patch means "leave it alone", not "reset to default".
   const changes = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
-  const previous = await readConfig(fs, identity)
+  const previous = await readConfigHeld(fs, identity)
   const merged = configSchema.parse({ ...previous, ...changes })
   // M6 不变量 3: what the file, the counts below and the watchers see, never only what a read sees.
   const next = { ...merged, providerConfig: withoutInstanceSettings(merged.providerConfig) }
@@ -289,8 +330,16 @@ export async function writeConfigHeld(
       moved.set(id, (moved.get(id) ?? 0) + 1)
     }
   }
-  for (const watcher of watchers.get(key) ?? []) watcher(next)
+  announceConfig(identity, next)
   return next
+}
+
+/**
+ * Tells every copy main keeps of the settings what `config.json` says, as a write does, with nothing
+ * written. The caller read it under the profile's lock and still holds it.
+ */
+export function announceConfig(identity: HostIdentity, config: Config): void {
+  for (const watcher of watchers.get(identity.profileDir) ?? []) watcher(config)
 }
 
 /** A host fs that can replace a file whole, the way `DesktopFs.replaceFile` does. */
@@ -356,7 +405,7 @@ function sameSettings(
   return left.length === Object.keys(right).length && left.every(([name, v]) => right[name] === v)
 }
 
-/** Hears every write, with what the file now holds; the returned function stops it. */
+/** Hears every write and `announceConfig`, with what the file now holds; the returned function stops it. */
 export function watchConfig(identity: HostIdentity, watcher: (config: Config) => void): () => void {
   const key = identity.profileDir
   const set = watchers.get(key) ?? new Set<(config: Config) => void>()

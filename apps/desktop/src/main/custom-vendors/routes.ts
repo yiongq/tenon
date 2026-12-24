@@ -271,6 +271,7 @@ export function registerCustomVendorRoutes(deps: CustomVendorRoutesDeps): void {
     run: ProbeRun,
   ): Promise<ProbeAnswer> {
     return withConfigLock(host.identity, async () => {
+      // Not `readConfigHeld`: a failed read finds no instance below, so the result is shown, not saved.
       const config = await readConfig(host.fs, host.identity, log)
       // First, and after the read, so a cancel or the quit that came while the file was read counts.
       if (run.signal.aborted) return stopped(run)

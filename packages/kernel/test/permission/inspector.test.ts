@@ -5,6 +5,7 @@
  * allows. What the loop writes for such a call — the decision fact, `blocked-repeatedly` after three —
  * is in test/loop/run.test.ts.
  */
+import { getEventListeners } from 'node:events'
 import { describe, expect, it } from 'vitest'
 import { EMPTY_POLICY, INSPECTOR_TIMEOUT_MS, createMemoryHost } from '../../src/index.js'
 import type { MemoryHost, PolicyState } from '../../src/index.js'
@@ -242,6 +243,58 @@ describe('runInspectors', () => {
       }),
     ).toEqual({ stopped: true })
     expect(late.calls).toEqual([])
+  })
+
+  it('复现: a judged call leaves no listener on the Run’s stop signal, whether its inspectors answered, failed or timed out', async () => {
+    // The signal lives as long as the Run, and a listener left on it keeps the call's whole session
+    // view: a Run of many steps held one copy per judged call.
+    const host = createMemoryHost()
+    const stop = new AbortController()
+    const judge = (inspectors: readonly InspectorRegistration[], input = INPUT) =>
+      runInspectors({
+        inspectors,
+        input,
+        setTimeout: (fn, ms) => host.clock.setTimeout(fn, ms),
+        signal: stop.signal,
+      })
+    const statuses: string[] = []
+    const left: number[] = []
+    const record = async (result: ReturnType<typeof runInspectors>): Promise<void> => {
+      statuses.push(...(await outcomesOf(result)).map((outcome) => outcome.status))
+      left.push(getEventListeners(stop.signal, 'abort').length)
+    }
+
+    await record(judge([createFakeInspector({ id: 'ok', ceiling: 'ask' }).registration]))
+    await record(
+      judge([
+        {
+          id: 'throws',
+          kind: 'local-rule',
+          ceiling: 'ask',
+          beforeCall: () => Promise.reject(new Error('broken')),
+        },
+      ]),
+    )
+    const slow = judge([
+      createFakeInspector({ id: 'slow', ceiling: 'ask', answer: 'never' }).registration,
+    ])
+    // While it runs, a stop still has to reach it.
+    expect(getEventListeners(stop.signal, 'abort').length).toBeGreaterThan(0)
+    host.advance(INSPECTOR_TIMEOUT_MS['local-rule'])
+    await record(slow)
+
+    expect(statuses).toEqual(['ok', 'error', 'timeout'])
+    expect(left).toEqual([0, 0, 0])
+
+    // Input that cannot be copied is no answer at all, and leaves nothing either.
+    const unreadable = {
+      ...INPUT,
+      get call(): InspectedCall {
+        throw new Error('unreadable')
+      },
+    }
+    await expect(judge([], unreadable)).rejects.toThrow('unreadable')
+    expect(getEventListeners(stop.signal, 'abort')).toEqual([])
   })
 })
 

@@ -93,15 +93,16 @@ export async function runInspectors(q: {
   readonly signal: AbortSignal
 }): Promise<InspectionResult> {
   if (q.signal.aborted) return { stopped: true }
+  const input = frozenCopy(q.input)
   const controllers = q.inspectors.map(() => new AbortController())
+  const stopped = Promise.withResolvers<'stopped'>()
+  // The one listener, taken off below: the signal lives as long as the Run, and what listens to it
+  // keeps this call's session view.
   const onStop = (): void => {
     for (const controller of controllers) controller.abort(q.signal.reason)
+    stopped.resolve('stopped')
   }
   q.signal.addEventListener('abort', onStop, { once: true })
-  const stopped = new Promise<'stopped'>((resolve) => {
-    q.signal.addEventListener('abort', () => resolve('stopped'), { once: true })
-  })
-  const input = frozenCopy(q.input)
   try {
     const running = Promise.all(
       q.inspectors.map((inspector, i) => {
@@ -109,7 +110,7 @@ export async function runInspectors(q: {
         return inspectOne(inspector, input, q.setTimeout, controller)
       }),
     )
-    const settled = await Promise.race([running, stopped])
+    const settled = await Promise.race([running, stopped.promise])
     if (settled === 'stopped') return { stopped: true }
     return { stopped: false, outcomes: settled }
   } finally {
