@@ -74,6 +74,8 @@
 - [既有] Anthropic 线路上，失败且内容为空的工具结果会写成没有 `content` 的 `is_error` 结果，公开项目报告接口会拒，会话可能同样卡住 · 证据：`anthropic-messages.ts` 的 `toolResult` 在 5f81c8db 上是同一行代码；接口会拒没有实测
 没有覆盖：完整检查、格式、lint 和类型检查，桌面端除上面那个文件以外的测试，Electron 和 e2e，验收 15 里的 `pnpm evals:gate`，验收 16 的真实接口验证，基线评测。突变视角的 142 处没有重跑，它的突变块也没有交到汇总评审手里，所以没有登记。`spec-check.py` 提示总览没有跟着改：新增接口都在 kernel 内部，这次不用改。
 
+单点核对：1eb6fd9f · 没有生产代码改动。`vendors.md` 三处说法与 evidence.md 的 E1–E3、`zhipu.ts` 的文件注释一致；`error-detail.test.ts` 和 `image.test.ts` 新增的用例让上次仍然绿的两处突变（只认 GIF89a、只认 D0）都变红；第 14 版基线评测 60 条，版本、哈希、沙箱状态、通过 56 条、没过的 4 条和 4.64 元都与本文「基线评测」一致，没有发现密钥，`pnpm evals:gate` 通过；log.md、plan.md 和入口页只改记录 · 通过
+
 ### 突变 M1 · fix-image-results 验收 1 · 门禁 test
 文件：packages/kernel/src/provider/wire/openai-chat.ts
 测试：packages/kernel/test/loop/image-results.test.ts
