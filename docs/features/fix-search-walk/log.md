@@ -94,6 +94,13 @@
 - 测试改动：`packages/kernel/test/permission/sensitive.test.ts` · 用到 `walkFiles` 的 4 处 · 遍历改成逐个交出，换了取结果的写法，断言没有改
 - 测试改动：`apps/desktop/test/volfs.test.ts` · refuses a walk rooted at an alias spelling · 同上，断言没有改
 - 测试改动：`packages/kernel/test/prompts/version.test.ts` · 写死 14 的两条用例 · 提示层升到 15，按版本门禁的要求登记新哈希
+- 规格视角的评审（审过 8d81a85c，结论不通过）：
+  - S1 两个条目都读不了状态时，报的可以是另一个 · 不改代码，待 owner 点名放宽规矩第 2 条
+  - S2 `path` 是链接的两种情形没有用例 · 加经过循环的用例，在 `subagent-run.test.ts`
+  - S3 Grep 遍历时查时间没有测试盯着 · 加用例
+  - 建议 J1–J5 照改。J6 是检查器认不出用例名，等 CI 的测试报告确认
+- 突变视角的评审（审过 8d81a85c，结论不通过）：120 处突变，21 处真缺口，生产代码没有发现错误。补成 `packages/kernel/test/tools/search-edges.test.ts` 的 15 组用例，加上 S3、J1 的用例，21 处逐一放回后都变红。
+  - 照建议把排队文件夹的查找简化成直接追加（fa7d9e00），结果不变
 
 ## 验收 14 · 2026-12-24 · 真实磁盘
 
