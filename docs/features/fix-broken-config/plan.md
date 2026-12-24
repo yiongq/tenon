@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 8 步。已合并（yiongq/tenon#179，c8b6954c），14 条验收都有通过的用例，开放问题已了结。
-需要你：现在没有。合并后回「fix-broken-config 改 implemented」。
+当前：已完成。已合并（yiongq/tenon#179，c8b6954c），owner 2026-12-24 批准合并后改 implemented。
+需要你：没有。
 
 ## 步骤
 
@@ -14,7 +14,7 @@
 - [x] 5. 依赖 4。写验收 10 的恢复用例。同步 `readConfigHeld`、`replaceFile` 的注释，核对 custom-vendors 和 00 的回链。
 - [x] 6. 跑项目检查。规格、安全、突变三个视角分别独立评审，再由新上下文汇总。
 - [x] 7. 准备走查：核对每条验收的证据。
-- [ ] 8. owner 验收 → 改 Status
+- [x] 8. owner 验收 → 改 Status
 
 ## 交接
 
