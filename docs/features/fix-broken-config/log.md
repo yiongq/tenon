@@ -99,6 +99,8 @@
 跑过什么：配置、自定义厂商、宿主和图片相关的 23 个测试文件 634 条全过；格式、lint（只跑 oxlint）和类型检查通过。
 没有覆盖：完整检查、Electron 和 e2e、Linux、旧代码上复现用例变红（留给 CI）、突变视角 82 处的逐处重跑。
 
+单点核对：714768ee · 只看 bea9aaa1..714768ee：除两份评审记录外只动了三份文档。总览把 2026-12-15 的两行并成一行，内容没有丢，回到 200 行；总参考「以后再说」补了那条「不修」，说法与评审记录一致；plan 勾了第 6 步，突变列与登记的 M1–M6 对得上 · 通过
+
 ### 突变 M1 · fix-broken-config 验收 3 · 门禁 test
 文件：apps/desktop/src/main/host/profile.ts
 测试：apps/desktop/test/config-kept.test.ts
