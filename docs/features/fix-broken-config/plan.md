@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：已完成。已合并（yiongq/tenon#179，c8b6954c），owner 2026-12-24 批准合并后改 implemented。
-需要你：没有。
+当前：第 7 步。代码已合并（yiongq/tenon#179，c8b6954c）。收尾评审指出缺走查，收尾分支不推送。
+需要你：定走查。在真实应用里走一遍，或点名这份规格免走查。
 
 ## 步骤
 
@@ -13,12 +13,12 @@
 - [x] 4. 依赖 3。改 `apps/desktop/src/main/host/profile.ts` 和 `fs.ts` 的 `replaceFile`，完成验收 1–9、11–14。`config-read-failure.test.ts` 里「a file that does not parse is read as the defaults and saved over」改成新行为，在 log.md 记「测试改动」。
 - [x] 5. 依赖 4。写验收 10 的恢复用例。同步 `readConfigHeld`、`replaceFile` 的注释，核对 custom-vendors 和 00 的回链。
 - [x] 6. 跑项目检查。规格、安全、突变三个视角分别独立评审，再由新上下文汇总。
-- [x] 7. 准备走查：核对每条验收的证据。
-- [x] 8. owner 验收 → 改 Status
+- [ ] 7. 准备走查：核对每条验收的证据。
+- [ ] 8. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-24 · 代码都在 dev（c8b6954c）。没有剩下的工作。
+2026-12-24 · 代码都在 dev（c8b6954c）。剩下走查和改状态，都在本地分支 `docs/close-broken-config`。
 
 ## Open
 
