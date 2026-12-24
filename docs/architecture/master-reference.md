@@ -1240,3 +1240,4 @@ Claude Desktop 的概念 → Tenon 的实现：
 - [max-effort-notice](../features/max-effort-notice/log.md) 实施复审跟进 · 桌面端维护者在统一走查核对默认非最高时重选最高、两套按钮正反循环、去向页焦点、常规动效及鼠标悬停和键盘混用。另以隔离主机核实连续改档时较早的最高档预判是否会覆盖较新的选择，真实顺序尚未证实，涉及用量，单独核对后再定处理范围。
 - 连接器声明 `image/jpg` 这类不在 PNG、JPEG、GIF、WebP 四种里的图片类型时，整块转成 JSON 文字发给模型，会占很多用量 · kernel 负责人 · 下次改连接器结果的读入时，或有用户的连接器这样声明时 · [fix-image-results](../features/fix-image-results/spec.md)
 - 留 `config.kept-*.json` 时，看过名字到改名之间的几毫秒里，别的程序恰好建了同名文件会被盖掉 · 桌面端负责人 · `replaceFile` 有了「只在没有同名时落名」的写法时 · [fix-broken-config](../features/fix-broken-config/log.md)
+- `config.json` 有内容没读出来时，在界面上告诉用户，并指给他副本在哪 · 桌面端负责人 · owner 想做时，先出设计稿再开规格 · [fix-broken-config](../features/fix-broken-config/spec.md)

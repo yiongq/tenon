@@ -1,7 +1,8 @@
 # 配置文件写坏后，保存前先留一份
 
-Status: ready
+Status: implemented
 Approved: ready · 2026-12-24 · 「fix-broken-config改ready」 · Claude Code 对话
+Approved: implemented · 2026-12-24 · 「合并后 fix-broken-config 改完成」 · Claude Code 对话
 Tier: heavy — 修的是用户设置丢了找不回来的问题，按「删了找不回的数据」升档
 Changes: custom-vendors §config.json 的 `customVendors`（T8）（修改：「已知局限（接受）」里手改到解析不了就丢全部实例的一条）；00 §本地持久化布局（增补：`config.kept-*.json`）
 Related: [custom-vendors](../custom-vendors/spec.md)（坏条目怎么读）；[03-mcp-host](../../architecture/03-mcp-host/spec.md)（连接器条目）；[04-sandbox](../../architecture/04-sandbox/spec.md)（域名条目）
@@ -135,6 +136,8 @@ replaceFile(path: AbsolutePath, data: Uint8Array | string, opts?: { mode?: numbe
 
 ## 开放问题
 
-- 要不要在界面上告诉用户设置没读出来。owner 看过方案后，这次先不加；要加时先出设计稿，另开规格。
+（无）
 
 ## 修订记录
+
+- 2026-12-24 · 开放问题 · 界面提示挪进总参考「以后再说」：这次不加，要加时先出设计稿、另开规格 · PR yiongq/tenon#179 合并后收尾
