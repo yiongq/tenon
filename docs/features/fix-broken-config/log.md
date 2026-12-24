@@ -80,3 +80,93 @@
   - 探测结果的保存补了先后断言；副本没留成时断言没有 `config-kept` 日志。
   - 看过名字到改名之间的几毫秒里，别的程序恰好建了同名文件会被盖掉：不修。名字由内容的 SHA-256 算出，Tenon 自己写的同名文件内容必然相同，别的程序没有理由用这个名字；为它给 `replaceFile` 加一种落名方式不值得。
 - `pnpm check` 在 1760cb68 上通过：7658 条通过，149 条跳过。之后的改动只有上面几条，合并前由 CI 全量再跑。
+
+## 评审 · 2026-12-24 · 审过 bea9aaa1
+结论：通过    评审：汇总评审由新派的子 agent 完成，模型是 Opus，没有参与实现和前面的评审。规格、安全、突变三个视角审的都是 1760cb68，汇总评审拿到的是它们的发现摘要和作者声称的处置，不是回复原文。汇总评审逐条对着代码和测试核实，并看了 1760cb68..bea9aaa1 这段增量。没有开自动合并。
+突变：突变视角出了 82 处，17 处是测试缺口，已在 38764597 补断言。汇总评审在 bea9aaa1 上另外出了 19 处，全部变红，每次跑 `config-kept.test.ts` 和 `custom-vendor-routes.test.ts` 共 115 条。其中 6 处登记在后面。
+发现：
+- [major] 超过约 512 MB 的文件，`readConfig` 从默认设置变成抛错，违反「`readConfig` 的结果不变」（规格视角；安全视角原级 minor，按底线取 major） · 证据：用 600 MB 的真实文件测，1760cb68 抛「Cannot create a string longer than 0x1fffffe8 characters」，dev 和 bea9aaa1 都读作默认设置；保存都被拒绝，bea9aaa1 上文件大小不变、没有副本。把解码挪回 `try` 外面，「规则 1: a file too long for one string」变红 · 已修 38764597
+- [major] `cameThrough` 里「类型不同就算没读出来」改反后没有用例发现，验收 3 会不成立（突变视角） · 证据：改反后「half a provider」和「one entry where a list goes」两条变红，即下面的 M1 · 已修 38764597
+- [建议] 其余 16 处测试缺口（突变视角） · 证据：汇总评审没有拿到逐处清单，按 38764597 新增的断言自己出突变，涉及 BOM、U+FFFD、文件名取哪 16 位、只比长度、`EPERM`、`cause`、只读一次、`config.json` 的权限、日志来源，都变红 · 已修 38764597
+- [建议] 看名字时出错没有用例（规格视角，原级 minor） · 证据：把这个错误当成名字没被占用，「a name that cannot be looked at」变红 · 已修 38764597
+- [建议] 探测结果的保存没有断言先后（规格视角，原级 minor） · 证据：不等副本写完就写 `config.json`，`custom-vendor-routes.test.ts` 的「验收 11」变红 · 已修 38764597
+- [建议] 副本没留成时没有断言没有日志（规格视角，原级 minor） · 证据：失败时也记一行 `config-kept`，「验收 5」两条变红 · 已修 38764597
+- [建议] 看过名字到改名之间，别的程序建了同名文件会被盖掉（安全视角，原级 minor） · 证据：在 `identity` 返回后立刻写入同名文件，保存成功，那个文件的内容被换成副本 · 不修：要多假设有别的程序恰好在这几毫秒里写这个由内容算出的名字，属于「不防什么」里能以用户身份写这个文件夹的程序。被盖的是那个程序的文件，用户的 `config.json` 仍有完整副本，所以不按「会丢数据」交 owner
+- [建议] 上一条「不修」没有记进总参考的「以后再说」，细则第 8 条要求记（汇总评审） · 证据：总参考的差异里只加了 `image/jpg` 一条 · 不修：只算建议，合并前补一行即可
+- [建议] 这个分支让总览超过行数上限（汇总评审） · 证据：dev 上 200 行，bea9aaa1 上 201 行，`spec-check.py` 报「警」 · 不修：只算建议，合并变更记录里的两行即可
+- [建议] `replaceFile` 的注释说只有写 `config.json` 和副本的代码用它，不对（汇总评审） · 证据：`packages/kernel/src/mcp/pool.ts` 的 `writeCache` 也调用它。dev 上的旧注释已有同样的错，这次改写时留了下来 · 不修：只算建议，不影响行为
+核对过：总览新增的一句和变更记录与代码一致。custom-vendors 和 00 的 `Changes` 与 `Changed by` 成对，入口页也列了。保存入口都经过 `writeConfigHeld`；没有代码把 `ConfigNotKeptError` 的 `cause` 写进日志或交给界面。差异和提交说明里没有发现私有路径、钥匙内容或未修复的安全问题。
+跑过什么：配置、自定义厂商、宿主和图片相关的 23 个测试文件 634 条全过；格式、lint（只跑 oxlint）和类型检查通过。
+没有覆盖：完整检查、Electron 和 e2e、Linux、旧代码上复现用例变红（留给 CI）、突变视角 82 处的逐处重跑。
+
+### 突变 M1 · fix-broken-config 验收 3 · 门禁 test
+文件：apps/desktop/src/main/host/profile.ts
+测试：apps/desktop/test/config-kept.test.ts
+原文：
+```
+if (typeof read !== 'object' || read === null || Array.isArray(read)) return false
+```
+改成：
+```
+if (typeof read !== 'object' || read === null || Array.isArray(read)) return true
+```
+
+### 突变 M2 · fix-broken-config 验收 1 · 门禁 test
+文件：apps/desktop/src/main/host/profile.ts
+测试：apps/desktop/test/config-kept.test.ts
+原文：
+```
+if (unread !== null) await keepConfig(fs, identity, unread)
+```
+改成：
+```
+if (unread !== null) void keepConfig(fs, identity, unread)
+```
+
+### 突变 M3 · fix-broken-config 验收 3 · 门禁 test
+文件：apps/desktop/src/main/host/profile.ts
+测试：apps/desktop/test/config-kept.test.ts
+原文：
+```
+unread: whole ? null : bytes }
+```
+改成：
+```
+unread: whole ? null : Buffer.from(text) }
+```
+
+### 突变 M4 · fix-broken-config 验收 5 · 门禁 test
+文件：apps/desktop/src/main/host/profile.ts
+测试：apps/desktop/test/config-kept.test.ts
+原文：
+```
+throw new ConfigNotKeptError(error)
+```
+改成：
+```
+return void error
+```
+
+### 突变 M5 · fix-broken-config 验收 14 · 门禁 test
+文件：apps/desktop/src/main/host/profile.ts
+测试：apps/desktop/test/config-kept.test.ts
+原文：
+```
+if (there === null) {
+```
+改成：
+```
+if (there === null || there.kind === 'file') {
+```
+
+### 突变 M6 · fix-broken-config 验收 13 · 门禁 test
+文件：apps/desktop/src/main/host/profile.ts
+测试：apps/desktop/test/config-kept.test.ts
+原文：
+```
+await replaceConfigFile(fs, path, bytes, 0o600)
+```
+改成：
+```
+await replaceConfigFile(fs, path, bytes)
+```
