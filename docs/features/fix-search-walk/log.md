@@ -286,6 +286,8 @@ key: name
 没有覆盖：完整的 `pnpm check`、Electron 和 e2e、Linux、Windows、真实磁盘上的 Delete。
 未完成：验收 12 的基线评测还在补跑第 15–20 题。合并前必须补完并通过 `pnpm evals:gate`，再用「单点核对」收口。
 
+单点核对：34f677f2 · 只看 9b7c98d4..34f677f2，没有生产代码改动。结果文件只在末尾追加，第 14 版的记录逐字未动。第 15 版 61 条，20 题每题至少 3 条，版本、哈希、沙箱状态、过 56 条、没过的 5 条和 4.59 元都与本文件一致，没有密钥；去掉的 6 条与中断时的原始结果对过，结束原因都是额度用完。4f286f54 到 367168e7 只改了文档，723b8e1f 只改 `joinPath`，哈希仍是 3bb56acd，不用重跑。`pnpm evals:gate` 在 34f677f2 上通过。总参考「以后再说」那一行和 plan 属实，没有私有路径 · 通过
+
 ### 突变 M9 · fix-search-walk 验收 1 · 门禁 test
 文件：packages/kernel/src/host/path.ts
 测试：packages/kernel/test/tools/search-edges.test.ts
