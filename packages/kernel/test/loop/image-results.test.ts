@@ -364,6 +364,26 @@ describe('an image in a connector’s result, on the Anthropic wire', () => {
     }
   })
 
+  it('复现: fix-image-results 验收 18: an answer of nothing but line breaks is not sent back', async () => {
+    // The Messages API refuses a message whose only text is whitespace, and every request with it.
+    const claude = adapter(OPUS, ['\n\n', 'Two.', 'Three.'])
+    const s = open(claude)
+    for (const message of ['Hello?', 'Still there?', 'And now?']) {
+      // oxlint-disable-next-line no-await-in-loop -- one Run after another
+      expect(await s.send(message)).toBe('completed')
+    }
+    const said = sentMessages(claude.net, 2).map(({ role, content }) => ({
+      role,
+      text: (content as readonly { text: string }[]).map((block) => block.text).join(''),
+    }))
+    expect(said.filter(({ role }) => role === 'assistant')).toEqual([
+      { role: 'assistant', text: 'Two.' },
+    ])
+    expect(said.filter(({ text: words }) => words.trim() === '')).toEqual([])
+    expect(JSON.stringify(said)).toContain('Hello?')
+    expect(claude.net.checkFailures).toEqual([])
+  })
+
   it('fix-image-results 验收 17: a result that says nothing and did not fail stays without content', async () => {
     const run = await shotThenMessage(OPUS, { content: [text('')] })
     const sent = { type: 'tool_result', tool_use_id: 'toolu_1', is_error: false }

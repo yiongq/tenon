@@ -38,6 +38,12 @@
 核查：多个独立报告一致，2026-12-24。没有在 Tenon 上调用真实接口验证。
 什么时候重核：Anthropic 更新工具结果的文档时。
 
+### E8 · Anthropic 不收只有空白字符的消息
+结论：一条用户或助手消息的文字全是空白字符时，接口返回 400，报错原文是「text content blocks must contain non-whitespace text」。空白字符旁边有别的文字或工具调用时照收。
+一手来源：公开项目的实测，https://github.com/lm15-dev/lm15-contract/issues/4 （Haiku 4.5、Opus 5.5 各测过，同样的消息在另外 12 组服务和模型上都收）；另见 https://github.com/agentscope-ai/agentscope/issues/5015 、https://github.com/pydantic/pydantic-ai/issues/11124 。
+核查：多个独立报告一致，2026-12-24。Tenon 会这样发已用复现测试确认，没有调用真实接口验证。思考内容加空白文字的消息收不收，没有查到，照旧发送。
+什么时候重核：Anthropic 更新消息格式的文档时。
+
 ### E6 · OpenAI 官方接口的工具消息也只收文字
 结论：Chat Completions 的工具消息只支持 `text`。用户消息接受 Base64 data URL。Tenon 目前没有直接接 OpenAI 的模型行，只作旁证。
 一手来源：https://developers.openai.com/api/reference/resources/chat 、https://developers.openai.com/api/docs/guides/images-vision
