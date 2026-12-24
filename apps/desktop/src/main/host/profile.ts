@@ -385,7 +385,8 @@ export async function writeConfigHeld(
   // M6 不变量 3: what the file, the counts below and the watchers see, never only what a read sees.
   const next = { ...merged, providerConfig: withoutInstanceSettings(merged.providerConfig) }
   if (unread !== null) await keepConfig(fs, identity, unread)
-  await replaceConfigFile(fs, configPath(identity), `${JSON.stringify(next, null, 2)}\n`)
+  // Its owner's alone, whatever mode it had: the values a connector is given are in it as typed.
+  await replaceConfigFile(fs, configPath(identity), `${JSON.stringify(next, null, 2)}\n`, 0o600)
   // Counted once the file holds it, and never before: a reader that saw the old generation before
   // its read and the same one after cannot have read a key a later save stored (`configGeneration`).
   const key = identity.profileDir
@@ -492,13 +493,12 @@ function replaceConfigFile(
   fs: HostFs,
   path: AbsolutePath,
   data: Uint8Array | string,
-  mode?: number,
+  mode: number,
 ): Promise<void> {
   const replacing = fs as Partial<ReplacingFs>
-  if (typeof replacing.replaceFile !== 'function') return fs.writeFile(path, data)
-  return mode === undefined
-    ? replacing.replaceFile(path, data)
-    : replacing.replaceFile(path, data, { mode })
+  return typeof replacing.replaceFile === 'function'
+    ? replacing.replaceFile(path, data, { mode })
+    : fs.writeFile(path, data)
 }
 
 /**

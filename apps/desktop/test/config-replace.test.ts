@@ -6,7 +6,7 @@
  * `node:fs/promises`, wrapped below, can make the next write in that directory run out of space
  * halfway or have its rename refused.
  */
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import type * as FsPromises from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -170,3 +170,28 @@ describe('config.json writes (M6 §写入规则)', () => {
     expect(await readdir(identity.profileDir)).toEqual(PROFILE_ENTRIES)
   })
 })
+
+/**
+ * The values given to a connector's process are in the file as they were typed, so like the log and
+ * the kept copies it is made for its owner alone. It used to be made with the system's default, which
+ * also opened up a file the user had closed.
+ */
+it.each([null, 0o600, 0o644, 0o666])(
+  '复现: a save leaves config.json to its owner alone, whatever mode it had (%s)',
+  async (mode) => {
+    const root = await mkdtemp(join(tmpdir(), 'tenon-config-mode-'))
+    const fs = new DesktopFs()
+    const identity = await openProfile(fs, absolutePath(root), 'local', 'personal')
+    if (mode !== null) {
+      await writeFile(configPath(identity), '{"locale":"en"}')
+      await chmod(configPath(identity), mode)
+    }
+    await writeConfig(fs, identity, { sidebarCollapsed: true })
+    expect((await stat(configPath(identity))).mode & 0o777).toBe(0o600)
+    expect(await readConfig(fs, identity)).toMatchObject({
+      locale: mode === null ? 'auto' : 'en',
+      sidebarCollapsed: true,
+    })
+    await rm(root, { recursive: true })
+  },
+)
