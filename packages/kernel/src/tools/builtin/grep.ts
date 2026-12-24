@@ -23,8 +23,8 @@
  *   three times, 2 990 instructions, settles and takes 0.17 s over a 1 MB line, but after `a` it
  *   does not, and takes tens of seconds a MB. The longest line taken holds the main process about
  *   0.35 s, 0.45 s under `-o`. A pattern that is one literal counts one a character (`workFactor`).
- * - The call's time, at `GREP_TIME_BUDGET_MS`, and the stop. The clock is read before each file, and
- *   between lines and between the finds of `-o` and multiline — each of which may scan the rest of
+ * - The call's time, at `GREP_TIME_BUDGET_MS`, and the stop. The clock is read before each entry the
+ *   walk looks at and before each file, and between lines and between the finds of `-o` and multiline — each of which may scan the rest of
  *   the text: `a.*z|a` under `-o` is quadratic in a line — once a slice of reckoned work has passed.
  *   Past the budget the call stops with what it found; every `GREP_SLICE_MS` the event loop gets a
  *   turn, and then the stop is checked, as between two reads (`GrepMeter`).
@@ -39,11 +39,18 @@ import type { WalkedFile } from './files.js'
 import {
   FILE_READ_MAX_BYTES,
   FILE_TEXTS,
+  SEARCH_TEXTS,
+  SEARCH_TIME_BUDGET_MS,
+  TimeUp,
+  UNWALKED_NOTE,
   WalkAborted,
   checkSignal,
+  cutShort,
   decodeText,
   failed,
   globMatcher,
+  nothingFound,
+  stoppable,
   succeeded,
   walkFiles,
   whenThrown,
@@ -58,12 +65,14 @@ const DESCRIPTION = [
   'output_mode is files_with_matches by default (the paths of matching files); content shows the matching lines, and count the number of matches per file.',
   '-n (line numbers, on by default), -o, -A, -B, -C and context apply to content mode only.',
   'head_limit caps the entries returned (default 250, 0 for no limit) and offset skips entries first.',
+  UNWALKED_NOTE,
 ].join(' ')
 
 /** Grep's result texts and its own errors (§提示层). */
 export const GREP_TEXTS = {
   notAbsolute: NOT_ABSOLUTE,
   ...FILE_TEXTS,
+  ...SEARCH_TEXTS,
   none: 'No matches found.',
   more: 'Showed entries {from} to {to} of {total}. Call Grep again with offset {next} to see more.',
   invalidPattern: 'The pattern is not a regular expression Grep can use: {message}',
@@ -77,7 +86,6 @@ export const GREP_TEXTS = {
     'Not searched, so nothing from them is shown: in each of these files the line named is too long to search with this pattern (in multiline mode, the whole file is). Narrow the pattern or the path to search them.',
   timeUp:
     'The search took longer than {seconds} seconds and was stopped. Narrow the pattern or the path.',
-  foundBefore: 'Found before it stopped:',
   invalidGlob: '{glob} is not a glob pattern Grep can read: {message}',
   unknownType: '{type} is not a file type Grep knows. Use glob to name the files instead.',
 } as const
@@ -115,7 +123,7 @@ export const GREP_LINE_WORK_MAX = 10_000_000
  * How long one call may search, the walk and the reads included (s18-safety-2): read between lines,
  * files and finds; past it the call stops with what it found. 暂定，没校准.
  */
-export const GREP_TIME_BUDGET_MS = 30_000
+export const GREP_TIME_BUDGET_MS = SEARCH_TIME_BUDGET_MS
 
 /** How long matching runs before the event loop gets a turn and the stop is checked. */
 const GREP_SLICE_MS = 50
@@ -255,13 +263,20 @@ export const grepExecutor: ToolExecutor = async (q) => {
     total: 0,
     skipped: [],
   }
+  const passedOver = new Set<string>()
   try {
-    const stat = await q.fs.stat(q.target)
+    const stat = await stoppable(q.fs.stat(q.target), q.signal)
     if (stat === null) return failed(fill(GREP_TEXTS.notFound, { path: q.target }))
-    const files: WalkedFile[] = stat.isDir
-      ? (await walkFiles(q.fs, q.target, q.scope, q.signal)).filter((file) => filter.test(file))
+    // Searched as they are walked, so that a walk past the call's time leaves what came before.
+    const files: AsyncIterable<WalkedFile> | readonly WalkedFile[] = stat.isDir
+      ? walkFiles(q.fs, q.target, q.scope, {
+          signal: q.signal,
+          tick: () => void meter.check(),
+          passedOver,
+        })
       : [{ path: q.target, relative: basename(q.target) }]
-    for (const file of files) {
+    for await (const file of files) {
+      if (stat.isDir && !filter.test(file)) continue
       // oxlint-disable-next-line no-await-in-loop -- the event loop's turn, between two files
       if (meter.check()) await meter.pause()
       // oxlint-disable-next-line no-await-in-loop -- one file at a time, the stop checked between
@@ -271,17 +286,15 @@ export const grepExecutor: ToolExecutor = async (q) => {
       // oxlint-disable-next-line no-await-in-loop -- one file at a time, the page filled in order
       await entriesOf(found, file.path, text, regex.value, options, meter)
     }
-    return succeeded(withSkipped(page(found, options), found))
+    const result =
+      found.total === 0 ? nothingFound(GREP_TEXTS.none, passedOver) : page(found, options)
+    return succeeded(withSkipped(result, found))
   } catch (error) {
-    if (error instanceof TimeUp) return failed(withSkipped(cutShort(error.message, found), found))
+    if (error instanceof TimeUp) {
+      return failed(withSkipped(cutShort(error.message, found.kept), found))
+    }
     return whenThrown(error, q.target)
   }
-}
-
-/** A call past its time budget: the reason, then the entries it had kept. */
-function cutShort(reason: string, found: GrepPage): string {
-  if (found.kept.length === 0) return reason
-  return `${reason}\n\n${GREP_TEXTS.foundBefore}\n${found.kept.join('\n')}`
 }
 
 /** A result, then the files skipped for a line too long (`TooLong`), when there are any. */
@@ -299,14 +312,6 @@ function withSkipped(result: string, found: GrepPage): string {
  */
 function workFactor(pattern: string, ignoreCase: boolean, regex: RE2JS): number {
   return !ignoreCase && !/[\\.+*?()|[\]{}^$]/.test(pattern) ? 1 : regex.programSize()
-}
-
-/** Thrown once a call passes its time budget (s18-safety-2); the executor answers with it. */
-class TimeUp extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'TimeUp'
-  }
 }
 
 /** Thrown at a line, or a multiline file, too long for the pattern; `entriesOf` skips the file. */
@@ -687,10 +692,9 @@ async function searchable(
   path: AbsolutePath,
 ): Promise<string | null> {
   try {
-    const stat = await q.fs.stat(path)
+    const stat = await stoppable(q.fs.stat(path), q.signal)
     if (stat === null || stat.isDir || stat.size > FILE_READ_MAX_BYTES) return null
-    checkSignal(q.signal)
-    return decodeText(await q.fs.readFile(path))
+    return decodeText(await stoppable(q.fs.readFile(path), q.signal))
   } catch (error) {
     if (error instanceof WalkAborted) throw error
     return null

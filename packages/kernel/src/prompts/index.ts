@@ -410,7 +410,7 @@ export function systemPrompt(profile: PromptProfile, locale: 'zh-CN' | 'en'): st
  * The prompt layer's version (§版本闸): an integer that only goes up, by one whenever any text of the
  * layer changes — together with `PROMPT_LAYER_HASH`, which test/prompts/version.test.ts recomputes.
  */
-export const PROMPT_LAYER_VERSION = 14
+export const PROMPT_LAYER_VERSION = 15
 
 /** `promptLayerHash()` (prompts/layer.ts) of this version. */
-export const PROMPT_LAYER_HASH = '5cf15d8c625a6efd60d101d3df82d09ae0444452937fb296db2a23fdbc3bcf1a'
+export const PROMPT_LAYER_HASH = '3bb56acd6f884b357bb6837ba1eeb0dca429d25f044f6b3f5331e6acf760db42'

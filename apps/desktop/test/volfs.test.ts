@@ -282,19 +282,18 @@ describe.runIf(
     // Grep and Glob walk from their target: from `/.nofollow<home>` each entry's realpath came back
     // in that spelling, which no protected path equals.
     const within = await scope()
+    const { signal } = new AbortController()
     for (const root of [`/.nofollow${home}`, `/.resolve/1${home}`, '/dev/fd']) {
       // oxlint-disable-next-line no-await-in-loop -- one root at a time, each asserted on its own
       await expect(
-        walkFiles(fs, absolutePath(root), within, new AbortController().signal),
+        walkFiles(fs, absolutePath(root), within, { signal }).next(),
       ).rejects.toBeInstanceOf(UnresolvableAliasError)
     }
-    const plain = await walkFiles(
-      fs,
-      absolutePath(home),
-      await scope(),
-      new AbortController().signal,
-    )
-    expect(plain.map((file) => file.relative)).toEqual(['proj/a.ts'])
+    const plain: string[] = []
+    for await (const { relative } of walkFiles(fs, absolutePath(home), within, { signal })) {
+      plain.push(relative)
+    }
+    expect(plain).toEqual(['proj/a.ts'])
   })
 
   it('blocks Read and Grep through the alias spellings without a card', async () => {

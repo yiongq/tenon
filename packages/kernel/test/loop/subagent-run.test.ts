@@ -23,6 +23,7 @@ import {
 import type { TestToolRegistry } from '../../src/testing/index.js'
 import { fakeChild } from './support.js'
 import type { FakeChild } from './support.js'
+import { recorded } from '../tools/search-support.js'
 const SESSION = '7c4e9a2e-6b3d-4a71-9f52-0c8de7a11b37'
 const MODEL: ModelInfo = {
   id: 'child-model',
@@ -2282,4 +2283,79 @@ it('02 不变量 29: retries the same child payload past its deadline before clo
       .filter((entry) => entry.name === 'execution/tool_outcome')
       .map((entry) => entry.payload['state']),
   ).toEqual(['completed'])
+})
+
+it('fix-search-walk 验收 13: a child’s searches pass over node_modules and .git as well', async () => {
+  const host = createMemoryHost()
+  for (const path of ['/work/src/a.ts', '/work/node_modules/x/b.ts', '/work/.git/c.ts']) {
+    // oxlint-disable-next-line no-await-in-loop -- the folder before the file in it
+    await host.fs.mkdirp(absolutePath(path.slice(0, path.lastIndexOf('/'))))
+    // oxlint-disable-next-line no-await-in-loop -- one file at a time
+    await host.fs.writeFile(absolutePath(path), 'needle')
+  }
+  const { fs, calls } = recorded(host.fs)
+  const h = harness(undefined, undefined, 'real', {
+    host: { ...host, fs } as MemoryHost,
+    tools: { Glob: 'real', Grep: 'real' },
+  })
+  await setup(h)
+  h.provider.script(call('Agent', { description: 'look', prompt: 'look for it' }))
+  h.provider.script(call('Glob', { pattern: '**/*' }, 'glob'))
+  h.provider.script(call('Grep', { pattern: 'needle' }, 'grep'))
+  h.provider.script(scriptedTurn({ deltas: ['found'], usage }))
+  h.provider.script(scriptedTurn({ deltas: ['done'], usage }))
+  await h.service.send({ sessionId: SESSION, origin: null, text: 'search' })
+  expect((await rootEnd(h.loop)).reason).toEqual({ code: 'completed' })
+  const parent = (await h.store.readRange({ sessionId: SESSION, limit: 1000 })).entries
+  const link = parent.find((entry) => entry.name === 'session/parent_link')!
+  const { sessionId } = link.payload['child'] as { sessionId: string }
+  const child = (await h.store.readRange({ sessionId, limit: 1000 })).entries
+  for (const id of ['glob', 'grep']) {
+    expect(factOf(child, 'tool/result', id)).toMatchObject({
+      isError: false,
+      content: [{ type: 'text', text: '/work/src/a.ts' }],
+    })
+  }
+  expect(calls.filter(({ path }) => /^\/work\/(?:node_modules|\.git)/.test(path))).toEqual([])
+})
+
+it('fix-search-walk 验收 4: a path that is a link is searched as where it leads', async () => {
+  const host = createMemoryHost()
+  const files = [
+    '/work/packages/b/b.ts',
+    '/work/packages/b/node_modules/z/e.ts',
+    '/work/node_modules/x/b.ts',
+  ]
+  for (const path of files) {
+    // oxlint-disable-next-line no-await-in-loop -- the folder before the file in it
+    await host.fs.mkdirp(absolutePath(path.slice(0, path.lastIndexOf('/'))))
+    // oxlint-disable-next-line no-await-in-loop -- one file at a time
+    await host.fs.writeFile(absolutePath(path), 'needle')
+  }
+  await host.fs.mkdirp(absolutePath('/work/packages/a/node_modules'))
+  // What pnpm makes of a package of the same repository: from inside, and yet the package's sources.
+  host.symlink(absolutePath('/work/packages/a/node_modules/b'), '/work/packages/b')
+  host.symlink(absolutePath('/work/l'), '/work/node_modules/x')
+  const h = harness(undefined, undefined, 'real', { host, tools: { Glob: 'real', Grep: 'real' } })
+  await setup(h)
+  const aPackage = '/work/packages/a/node_modules/b'
+  h.provider.script(call('Glob', { pattern: '**/*', path: aPackage }, 'glob-package'))
+  h.provider.script(call('Grep', { pattern: 'needle', path: aPackage }, 'grep-package'))
+  h.provider.script(call('Glob', { pattern: '**/*', path: '/work/l' }, 'glob-inside'))
+  h.provider.script(call('Grep', { pattern: 'needle', path: '/work/l' }, 'grep-inside'))
+  h.provider.script(scriptedTurn({ deltas: ['done'], usage }))
+  await h.service.send({ sessionId: SESSION, origin: null, text: 'search' })
+  expect((await rootEnd(h.loop)).reason).toEqual({ code: 'completed' })
+  const { entries } = await h.store.readRange({ sessionId: SESSION, limit: 1000 })
+  for (const [id, text] of [
+    ['glob-package', files[0]],
+    ['grep-package', files[0]],
+    ['glob-inside', files[2]],
+    ['grep-inside', files[2]],
+  ] as const) {
+    expect(factOf(entries, 'tool/result', id)).toMatchObject({
+      isError: false,
+      content: [{ type: 'text', text }],
+    })
+  }
 })

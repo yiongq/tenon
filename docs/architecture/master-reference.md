@@ -1140,6 +1140,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | [model-switch-confirm](../features/model-switch-confirm/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[claude-5-5-models](../features/claude-5-5-models/spec.md) |
 | [fix-image-results](../features/fix-image-results/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[custom-vendors](../features/custom-vendors/spec.md) |
 | [fix-broken-config](../features/fix-broken-config/spec.md) | [custom-vendors](../features/custom-vendors/spec.md) |
+| [fix-search-walk](../features/fix-search-walk/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[05-file-bridge](05-file-bridge/spec.md) |
 
 ## 以后再说
 
@@ -1152,6 +1153,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 订阅后核对末条消息时，末条为助手消息会让 `packages/kernel/src/session/service.ts` → `withCalls` 分页读取全部 Tape · 桌面端负责人 · 长会话恢复变慢时，或下次改会话读取接口时 · [reply-parts 评审](../features/reply-parts/log.md#评审--2026-12-15--审过-e07d3381)（2026-12-15，审过 `e07d3381`）
 - 赞、踩、反馈框和本机保存整体延期，重启时带上 M1–M4、m1 及 Codex 的选档判断（若保留空表覆盖旧说明、随会话永久删除，数据无法恢复，须升 heavy） · 桌面端负责人 · owner 决定重启反馈时，起草前先核对留存和删除范围 · [reply-parts 评审](../features/reply-parts/log.md#评审--2026-12-15--审过-a3cda22d)（2026-12-15，审过 `a3cda22d`，B1、M1–M4、m1）
 - file-actions（heavy）合做「在访达中显示」和「打开文件」，核对路径信任边界、用户意图、受保护位置、文件身份竞态与错误脱敏 · 桌面端负责人 · owner 启动文件操作规格时，接入任何系统文件动作前 · 2026-12-15 owner「拆成三份」及 [reply-parts 评审](../features/reply-parts/log.md) B2、B3、M3
+- 名字里带反斜杠的文件或文件夹，macOS 和 Linux 上仍有两处把反斜杠当成路径分隔：Grep 的 `glob` 不带 `/` 时比错文件名（`packages/kernel/src/tools/builtin/grep.ts` → `basename`）；凭据文件夹旁边名字像 `.ssh\z` 的文件夹也按凭据跳过，只会多拦（`packages/kernel/src/permission/workspace.ts` → `sensitiveName`） · kernel 负责人 · 下次改这两处时 · [fix-search-walk 评审](../features/fix-search-walk/log.md#评审--2026-12-24--审过-9b7c98d4)（2 条既有）
 - [auto-tier-hardening](../features/auto-tier-hardening/spec.md)：沙箱补拦 .git 转向文件（§对 04 的增补）；外带检查认连接器为来源与出口（§对 02 的增补）；core.hooksPath 与常见钩子工具进自动执行名单（§对 05 的增补）
 - [06-approval-modes](06-approval-modes/spec.md)：覆盖写类命令进「撤不回」模式表、`>` 重定向在自动档里照问（原「命令的『撤不回』模式表不认覆盖写类」一行，06 D2、D3）；Delete 的审批卡标题改成「删除这个文件？」（原「Delete 的审批卡标题」一行）
 - [05-file-bridge](05-file-bridge/spec.md)：文件工具认沙箱的凭据清单与会被自动执行的位置（原「文件工具不认沙箱的凭据清单」一行）；收起的工具行给完成但出错的调用加失败标记（原「执行失败的工具调用收起后和成功的长得一样」一行，05 D38）
