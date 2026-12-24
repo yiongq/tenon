@@ -3,7 +3,7 @@
 Status: ready
 Approved: ready · 2026-12-24 · 「fix-image-results 改 ready，D1–D4 按推荐，D2=A」 · Claude Code 对话
 Tier: heavy — 新增发给模型的固定文字（提示层），并改两条线路的编码结果。按「本项目补充」第 2 条升档
-Changes: 02 §提示层：范围、位置、版本与组装（增补）；02 §压缩时机与估算（增补）；02 §对 01-provider-and-tape 的修补（增补：`WIRE_MODEL_FIELDS` 加 `supportsVision`）；custom-vendors §不变量（修改：第 5 条的 `modelWireHash`）
+Changes: 02 §提示层：范围、位置、版本与组装（增补）；02 §压缩时机与估算（增补）；02 §对 01-provider-and-tape 的修补（增补：`WIRE_MODEL_FIELDS` 加 `supportsVision`、`contextLimit`）；custom-vendors §不变量（修改：第 5 条的 `modelWireHash`）
 Related: [03-mcp-host](../../architecture/03-mcp-host/spec.md)（连接器结果）；[custom-vendors](../custom-vendors/spec.md)（自定义行不支持图片）
 
 ## 给你看的一页
@@ -69,7 +69,7 @@ export function createImageGate(model: ModelInfo, limits: ImageLimits): {
     | { readonly send: false; readonly reason: ImageRefusal; readonly note: string }
 }
 
-// packages/kernel/src/provider/wire/shared.ts：WIRE_MODEL_FIELDS 加 'supportsVision'
+// packages/kernel/src/provider/wire/shared.ts：WIRE_MODEL_FIELDS 加 'supportsVision' 和 'contextLimit'
 // packages/kernel/src/loop/compaction.ts
 export const IMAGE_TOKENS_MAX = 4_784 // 暂定。Anthropic 高分辨率档的单张上限，智谱没有公布算法
 ```
@@ -121,7 +121,7 @@ export const IMAGE_TOKENS_MAX = 4_784 // 暂定。Anthropic 高分辨率档的�
 
 1. **提示层：范围、位置、版本与组装**。`MODEL_NOTES.image` 属第 ③ 类。「一律存写好之后的全文」对它不适用：同一张图发不发取决于这次请求的模型，会话中途可以换模型，所以在编码时填写，不进 Tape。编码器版本随文字一起加，旧记录的复核仍只覆盖同一版本的编码器。
 2. **压缩时机与估算**。「追加内容按字符粗估」增加图片的算法，见规则 8。
-3. **对 01-provider-and-tape 的修补**。编码器开始读 `supportsVision`，按「encode() 多读一个字段，必须同时加进清单」加进 `WIRE_MODEL_FIELDS`。
+3. **对 01-provider-and-tape 的修补**。编码器开始读 `supportsVision`，Anthropic 的张数上限还要读 `contextLimit`，按「encode() 多读一个字段，必须同时加进清单」把两个都加进 `WIRE_MODEL_FIELDS`。
 
 ## 对 custom-vendors 的修改
 
@@ -177,3 +177,5 @@ export const IMAGE_TOKENS_MAX = 4_784 // 暂定。Anthropic 高分辨率档的�
 - 连接器声明 `image/jpg` 这类不在四种里的类型时，现在整块转成 JSON 文字，会占很多用量。这是原有行为，本次不改，实现时记进「以后再说」。
 
 ## 修订记录
+
+- 2026-12-24 · Changes、接口、对 02 的增补 · `WIRE_MODEL_FIELDS` 除 `supportsVision` 外再加 `contextLimit`。Anthropic 的张数上限按窗口大小取，编码器因此会读它，02 要求读了就加进清单。属 D4 同一处改动，行为和验收不变 · 分支 fix/image-results

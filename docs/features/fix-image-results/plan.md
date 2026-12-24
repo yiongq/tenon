@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 3、4 步。识别和判断图片的模块已写好并有单测。探针 P1 没取到 key，还没有跑。
-需要你：定要不要再读一次钥匙串跑 P1。`openai-chat` 怎么放图要等它的结果。
+当前：第 3 步等 key，第 6、7 步已完成。Anthropic 线路和用量估算已改好，`openai-chat` 怎么放图要等探针 P1。
+需要你：提供智谱 key 跑 P1。钥匙串弹窗两次都被取消了。
 
 ## 步骤
 
@@ -12,8 +12,8 @@
 - [ ] 3. 依赖 2 和 D2。跑探针 P1，结果写进 evidence.md。返回 400 就停下，改规格再请 owner 确认。
 - [ ] 4. 依赖 3。先写验收 1–4、8 的失败用例，名字带「复现」。再写 `packages/kernel/src/provider/wire/image.ts` 和验收 6、7、9 的单测。
 - [ ] 5. 依赖 4。改 `openai-chat.ts` 的 `encodeMessages`，完成验收 1–5、9、10、12、13。`openai-chat.test.ts` 里「refuses an image anywhere a user message cannot carry it」的工具结果那一半改为新行为，在 log.md 记「测试改动」。
-- [ ] 6. 依赖 4。改 `anthropic-messages.ts` 的 `toolResult` 和 `resultBlocks`，完成验收 2、4、6–10。
-- [ ] 7. 依赖 4。改 `compaction.ts` 的 `estimateInput`，完成验收 11。
+- [x] 6. 依赖 4。改 `anthropic-messages.ts` 的 `toolResult` 和 `resultBlocks`，完成验收 2、4、6–10。
+- [x] 7. 依赖 4。改 `compaction.ts` 的 `estimateInput`，完成验收 11。
 - [ ] 8. 依赖 5、6。`WIRE_MODEL_FIELDS` 加字段，字段守护用例的样例加一张工具结果里的图片。三个版本各加一，`encoder-version.test.ts` 两条线路各开新样例表，含一张被拒的图片。同步 `definitions.test.ts`、`vendor-blocks.test.ts`、`version.test.ts` 里写死的版本号，逐条记「测试改动」（验收 14、15）。
 - [ ] 9. 经 D2 批准后跑基线评测，结果放进同一个 PR。
 - [ ] 10. 更新 `docs/reference/vendors.md` 的智谱、Anthropic 图片条目，核对 02 和 custom-vendors 的回链、入口页和总参考。

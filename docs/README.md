@@ -18,7 +18,7 @@
 - [custom-vendors](features/custom-vendors/spec.md) · implemented · 自定义厂商（M6） · 需要你：—
 - [dialogs-turn-end](features/dialogs-turn-end/spec.md) · ready · 按原型整理改名框、删除确认框、会话显示出错页和设置窗口，让回复出错、被截断或用完步数时的下一步更容易找。 · 需要你：无新增决定。owner 已批准本份 ready 和实施，现场走查与 implemented 另行确认。
 - [error-logs](features/error-logs/spec.md) · implemented · 把 Tenon 今天只打到控制台的报错写进本地日志文件，写之前去掉机密；启动失败时告诉你日志在哪。 · 需要你：无。验收之后的补测试与走查报告的作答位在 PR #108（评审通过）。
-- [fix-image-results](features/fix-image-results/spec.md) · ready · 连接器返回图片后，会话能照常继续。能看图的模型收到图，其余情况收到一句说明。图片占用的用量按张估，不再按文本长度估。 · 需要你：定要不要再读一次钥匙串跑 P1。`openai-chat` 怎么放图要等它的结果。
+- [fix-image-results](features/fix-image-results/spec.md) · ready · 连接器返回图片后，会话能照常继续。能看图的模型收到图，其余情况收到一句说明。图片占用的用量按张估，不再按文本长度估。 · 需要你：提供智谱 key 跑 P1。钥匙串弹窗两次都被取消了。
 - [list-and-model-menu](features/list-and-model-menu/spec.md) · ready · 整理全部会话页和模型菜单，让多选时仍能看见筛选条件，换档前能看清当前档、默认档与用量代价。 · 需要你：一次性回焦标记与 #165 故障处理均已批准。
 - [max-effort-notice](features/max-effort-notice/spec.md) · ready · 主动把思考强度调到最高时，先说明速度和用量的代价，再让你选实际档位。 · 需要你：待发确认临时标记已经批准。另有既有用量风险，先选最高再选低时，模拟的迟到答复会覆盖后选档位。真实主机是否会这样返回尚未…
 - [model-display-names](features/model-display-names/spec.md) · implemented · 模型显示名 · 需要你：—

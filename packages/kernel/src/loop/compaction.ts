@@ -1,5 +1,6 @@
 /** Context compaction policy, computed from persisted turns (spec 02 H10). */
 import type { ModelInfo, ProviderRequest } from '../provider/types.js'
+import { readImage } from '../provider/wire/image.js'
 import type { CompactionAnchorPayload, RunStartedPayload, TapeEntry } from '../tape/entry.js'
 import type { TapeAttemptCompletedPayload } from '../tape/projection.js'
 import { effectiveMessages } from '../tape/replay.js'
@@ -78,8 +79,45 @@ export function compactionCut(
     coversThroughEntryId: entries.findLast((e) => e.entryId < keep)?.entryId ?? 0,
   }
 }
-export function roughTokens(value: unknown): number {
-  return Math.ceil(JSON.stringify(value).length / COMPACT_CHARS_PER_TOKEN)
+/** 暂定. The most one image costs on Anthropic's high-resolution rows; Zhipu publishes no formula. */
+export const IMAGE_TOKENS_MAX = 4_784
+/** Both ways of the square of pixels Anthropic counts as one token. */
+const IMAGE_PATCH = 28
+
+/**
+ * By its characters, except the data of an image: that is counted by its size in pixels, for a model
+ * that reads images, and is nothing for one that does not or when no size can be read — a note goes
+ * in its place then (fix-image-results §规则 8).
+ */
+export function roughTokens(value: unknown, model?: ModelInfo): number {
+  let images = 0
+  const text = JSON.stringify(value, (_key, item: unknown) => {
+    if (!isImageBlock(item)) return item
+    if (model?.supportsVision === true) images += imageTokens(item.data)
+    return { ...item, data: '' }
+  })
+  return Math.ceil(text.length / COMPACT_CHARS_PER_TOKEN) + images
+}
+
+function isImageBlock(
+  value: unknown,
+): value is { type: 'image'; mediaType: unknown; data: string } {
+  if (typeof value !== 'object' || value === null) return false
+  const block = value as Record<string, unknown>
+  // An already emptied one is not visited again.
+  return (
+    block['type'] === 'image' &&
+    'mediaType' in block &&
+    typeof block['data'] === 'string' &&
+    block['data'] !== ''
+  )
+}
+
+function imageTokens(data: string): number {
+  const read = readImage(data)
+  if (read === null) return 0
+  const patches = Math.ceil(read.width / IMAGE_PATCH) * Math.ceil(read.height / IMAGE_PATCH)
+  return Math.min(IMAGE_TOKENS_MAX, patches)
 }
 export function estimateInput(
   entries: readonly TapeEntry[],
@@ -95,7 +133,10 @@ export function estimateInput(
       e.payload['usage'] != null,
   )
   if (latest === undefined)
-    return roughTokens({ system: request.system, tools: request.tools, messages: request.messages })
+    return roughTokens(
+      { system: request.system, tools: request.tools, messages: request.messages },
+      request.model,
+    )
   const fact = latest.payload as unknown as TapeAttemptCompletedPayload
   const usage = fact.usage!
   const input =
@@ -117,5 +158,5 @@ export function estimateInput(
     )
     .map((e) => e.payload['content'])
   added.push(...pendingContent)
-  return input + usage.outputTokens + (added.length === 0 ? 0 : roughTokens(added))
+  return input + usage.outputTokens + (added.length === 0 ? 0 : roughTokens(added, request.model))
 }

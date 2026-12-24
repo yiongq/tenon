@@ -164,6 +164,9 @@ export const WIRE_MODEL_FIELDS = Object.freeze([
   'requestParams',
   'supportsCacheControl',
   'thinkingSpec',
+  // Which images in tool results go out (wire/image.ts; fix-image-results).
+  'supportsVision',
+  'contextLimit',
 ] as const satisfies readonly (keyof ModelInfo)[])
 
 /**

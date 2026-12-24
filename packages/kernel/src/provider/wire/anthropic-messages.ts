@@ -50,6 +50,8 @@ import type {
   ToolSpec,
   Usage,
 } from '../types.js'
+import { ANTHROPIC_IMAGE_LIMITS, createImageGate } from './image.js'
+import type { ImageGate } from './image.js'
 import {
   assertBlockRole,
   assertHasMessages,
@@ -124,13 +126,15 @@ export const ALLOWED_HEADERS: HeaderAllowList = Object.freeze({
  * the top-level `cache_control` (01 修补 3); 3 puts the vendor fields of text and tool_use blocks
  * through rules 1 and 2 (01 修补 2; s6-spec-2, owner 2026-09-27), so fields another model produced,
  * or stored with no source, no longer go out. 4 adds offType for adaptive-gated rows when thinking
- * is off (claude-5-5-models §对 02 的修补). Add one with every change to what it encodes, and a
+ * is off (claude-5-5-models §对 02 的修补). 5 leaves out the images in tool results a request cannot
+ * carry, with a note in their place, and names the others by their data (fix-image-results); its
+ * notes are MODEL_NOTES.image, so a change to those is a new version too. Add one with every change to what it encodes, and a
  * row to test/provider/wire/encoder-version.test.ts. Exported for the attempt re-check (02 不变量
  * 33), which covers only the records this build's encoder wrote.
  */
 export const ANTHROPIC_MESSAGES_ENCODER: EncoderInfo = Object.freeze({
   wire: WIRE,
-  version: 4,
+  version: 5,
   sdk: `@anthropic-ai/sdk@${SDK_VERSION}`,
 })
 
@@ -414,6 +418,7 @@ function encodeMessages(
 ): AnthropicWireMessage[] {
   const target = thinkingTargetFor(req)
   const requested = new Set<string>()
+  const images = createImageGate(req.model, ANTHROPIC_IMAGE_LIMITS)
   const out: AnthropicWireMessage[] = []
   for (const [messageIndex, message] of req.messages.entries()) {
     const content: (AnthropicContentBlock | AnthropicRawBlock)[] = []
@@ -468,7 +473,7 @@ function encodeMessages(
         case 'tool-response':
           assertBlockRole('a tool result', message.role, 'user', WIRE)
           assertToolRequested(requested, block.id, WIRE)
-          content.push(toolResult(block))
+          content.push(toolResult(block, images))
           break
         case 'image':
           assertBlockRole('an image', message.role, 'user', WIRE)
@@ -526,19 +531,28 @@ function reasoningBlock(
 
 function toolResult(
   block: Extract<ContentBlock, { type: 'tool-response' }>,
+  images: ImageGate,
 ): AnthropicContentBlock {
-  const content = resultBlocks(block.content)
+  const content = resultBlocks(block, images)
   const result = { type: 'tool_result', tool_use_id: block.id, is_error: block.isError } as const
   return content.length === 0 ? result : { ...result, content }
 }
 
+/** An image this request cannot carry is a note where it was: one refused image refuses it all. */
 function resultBlocks(
-  blocks: readonly Extract<ContentBlock, { type: 'text' | 'image' }>[],
+  result: Extract<ContentBlock, { type: 'tool-response' }>,
+  images: ImageGate,
 ): AnthropicResultBlock[] {
   const out: AnthropicResultBlock[] = []
-  for (const block of blocks) {
-    if (block.type === 'image') out.push(imageBlock(block))
-    else if (block.text !== '') out.push({ type: 'text', text: block.text })
+  for (const block of result.content) {
+    if (block.type === 'image') {
+      const verdict = images.judge(block, { failedResult: result.isError })
+      out.push(
+        verdict.send
+          ? imageBlock({ ...block, mediaType: verdict.mediaType })
+          : { type: 'text', text: verdict.note },
+      )
+    } else if (block.text !== '') out.push({ type: 'text', text: block.text })
   }
   return out
 }

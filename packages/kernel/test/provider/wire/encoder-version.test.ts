@@ -4,7 +4,8 @@
  * paths an encoder change would touch — thinking, vendor fields and blocks, tool pairs, images, the
  * spec 02 keys — and a table of the `promptHash` every version of that encoder gives it. A second
  * request covers the vendor fields of text and tool_use blocks that go back to the same model.
- * claude-5-5-models adds a third request for thinking off with between_tools at version 4.
+ * claude-5-5-models adds a third request for thinking off with between_tools at version 4, and
+ * fix-image-results a fourth for images in tool results: some a request carries, some left out.
  *
  * When this fails, the encoding changed: raise the wire's `ENCODER.version` by one and APPEND a row.
  * Never edit a row — an attempt recorded under that version was hashed from those bytes, and a
@@ -18,7 +19,9 @@ import {
   modelWireHash,
 } from '../../../src/index.js'
 import type { EncodedRequest, ModelInfo, ProviderRequest } from '../../../src/index.js'
+import { MODEL_NOTES } from '../../../src/prompts/index.js'
 import { PNG_DATA, SIGNATURE, TOOL, assistant, user } from './fixtures.js'
+import { image } from './image-data.js'
 
 /**
  * promptHash of the golden request, by encoder version. anthropic-messages 1 is ee2781a (step 6); 2 is
@@ -37,6 +40,7 @@ const GOLDEN: Readonly<
     2: '59a5fbf449219c9c34a2f8f127bde26bda8a920cbcacc2ec6d275034b8008866',
     3: 'e246329eaa8a7dd5129311efc0fb49b765740cd34a35c6fe3c70f9fdfb8c2f33',
     4: 'e246329eaa8a7dd5129311efc0fb49b765740cd34a35c6fe3c70f9fdfb8c2f33',
+    5: 'e246329eaa8a7dd5129311efc0fb49b765740cd34a35c6fe3c70f9fdfb8c2f33',
   },
   'openai-chat': {
     1: 'bf2278ab5d0fcfa5d95d523b4756ac6dfa0dcb9e220e6f525a596799c3e9e21a',
@@ -45,13 +49,14 @@ const GOLDEN: Readonly<
 }
 
 /**
- * modelWireHash of the golden rows as they stood before M6 (M6 不变量 5): `WIRE_MODEL_FIELDS` gained
- * `maxTokensField`, and a row that leaves it out must hash as it did, or every attempt recorded
- * before M6 would read as made under another model table.
+ * modelWireHash of the golden rows without `maxTokensField` (M6 不变量 5): naming it is what moves the
+ * hash. The values are fix-image-results', which added `supportsVision` and `contextLimit` to
+ * `WIRE_MODEL_FIELDS` (its §对 custom-vendors 的修改); both encoders' versions went up with it, so an
+ * attempt recorded before is `not-covered` and never compared by this hash.
  */
 const GOLDEN_WIRE_HASH: Readonly<Record<'anthropic-messages' | 'openai-chat', string>> = {
-  'anthropic-messages': '7798ded8ec0a944109e43dcd633778c3327a0583ac2b1334a31fd46ebea15711',
-  'openai-chat': '5b0aff622cf665672c7d9153241690b8a4678b6e0a16df79ac9c081a8b1c78e5',
+  'anthropic-messages': '891107a5e3d109b5e15cc27122e46965f7124ffc642332e15b456a8b8f51877c',
+  'openai-chat': 'fff3d0dd9dc29e711f375c8105be0bb6ade8236427913304ba0dc705f71d7ce6',
 }
 
 /**
@@ -63,11 +68,22 @@ const GOLDEN_WIRE_HASH: Readonly<Record<'anthropic-messages' | 'openai-chat', st
 const GOLDEN_FIELDS: Readonly<Record<number, string>> = {
   3: '27ed911f5a28ddc03ecc8661edc48fbc0e6efc548da70ef8d059d9feb8a78ad2',
   4: '27ed911f5a28ddc03ecc8661edc48fbc0e6efc548da70ef8d059d9feb8a78ad2',
+  5: '27ed911f5a28ddc03ecc8661edc48fbc0e6efc548da70ef8d059d9feb8a78ad2',
 }
 
 /** claude-5-5-models 验收 4: the off-shape request begins at encoder version 4. */
 const GOLDEN_OFF: Readonly<Record<number, string>> = {
   4: 'f323de5eb43842e075f335eff60d663880eb19a3c1ac5627e6b42fb6eae5a446',
+  5: 'f323de5eb43842e075f335eff60d663880eb19a3c1ac5627e6b42fb6eae5a446',
+}
+
+/**
+ * fix-image-results 验收 15: the images request, from the version that began judging them. It holds
+ * a note for every reason one is left out, so a change to a note alone moves these bytes too, and
+ * with them the version: nothing of the notes is on the Tape to re-encode from.
+ */
+const GOLDEN_IMAGES: Readonly<Record<'anthropic-messages', Readonly<Record<number, string>>>> = {
+  'anthropic-messages': { 5: '007cb2a971783c475445f545b6239ab392496c3592060f995359d0a3c4bf6707' },
 }
 
 /** Fixed here rather than read from a definition: a model-table edit is not an encoder change. */
@@ -222,6 +238,41 @@ function fieldsGoldenRequest(model: ModelInfo): ProviderRequest {
   }
 }
 
+/** One tool result per image: carried ones first and last, one of each kind left out between them. */
+function imagesGoldenRequest(model: ModelInfo): ProviderRequest {
+  const small = image('image/png', 10, 10)
+  const results: readonly { readonly data: string; readonly isError?: boolean }[] = [
+    { data: small },
+    { data: 'bm90IGFuIGltYWdl' },
+    { data: image('image/gif', 10, 10) },
+    { data: image('image/png', 9000, 10) },
+    { data: small, isError: true },
+    ...Array.from({ length: 100 }, () => ({ data: small })),
+  ]
+  return {
+    model,
+    tools: [TOOL],
+    messages: [
+      user({ type: 'text', text: 'Look at these.' }),
+      ...results.flatMap(({ data, isError = false }, i) => {
+        const id = `call_golden_image_${String(i)}`
+        return [
+          assistant({ type: 'tool-request', id, name: 'read_file', input: { path: 'a.png' } }),
+          user({
+            type: 'tool-response',
+            id,
+            isError,
+            content: [
+              { type: 'text', text: 'An image.' },
+              { type: 'image', mediaType: 'image/png', data },
+            ],
+          }),
+        ]
+      }),
+    ],
+  }
+}
+
 function versionOf(encoded: EncodedRequest): number {
   const encoder = encoderOf(encoded)
   if (encoder === null) throw new Error('no encoder recorded')
@@ -231,7 +282,9 @@ function versionOf(encoded: EncodedRequest): number {
 function goldenTables(
   wire: 'anthropic-messages' | 'openai-chat',
 ): readonly Readonly<Record<number, string>>[] {
-  return wire === 'anthropic-messages' ? [GOLDEN[wire], GOLDEN_FIELDS, GOLDEN_OFF] : [GOLDEN[wire]]
+  return wire === 'anthropic-messages'
+    ? [GOLDEN[wire], GOLDEN_FIELDS, GOLDEN_OFF, GOLDEN_IMAGES[wire]]
+    : [GOLDEN[wire]]
 }
 
 function newestVersion(wire: 'anthropic-messages' | 'openai-chat'): number {
@@ -284,6 +337,20 @@ describe('encoder.version moves with the bytes (01 修补 7, invariant 33)', () 
     expect(encoded.body).toHaveProperty('thinking', { type: 'between_tools' })
     expect(encoded.body).not.toHaveProperty('tools')
     expect(encoded.promptHash).toBe(GOLDEN_OFF[versionOf(encoded)])
+  })
+
+  it('fix-image-results 验收 15: anthropic-messages: images in tool results have their own table from version 5', () => {
+    const encoded = encodeAnthropicMessages(imagesGoldenRequest(ANTHROPIC_ROW), 'anthropic')
+    expect(versionOf(encoded)).toBe(newestVersion('anthropic-messages'))
+    const body = JSON.stringify(encoded.body)
+    for (const reason of ['unreadable', 'failed-result', 'too-many'] as const) {
+      expect(body).toContain(MODEL_NOTES.image.notSent[reason])
+    }
+    expect(body).toContain('9000x10 pixels')
+    expect(
+      encoded.promptHash,
+      'What replaces an image changed. Raise ENCODER.version of both wires and PROMPT_LAYER_VERSION by one, and append rows; never edit one.',
+    ).toBe(GOLDEN_IMAGES['anthropic-messages'][versionOf(encoded)])
   })
 
   it('M6 不变量 5: a row without maxTokensField is still openai-chat 1’s bytes and modelWireHash', () => {
