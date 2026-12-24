@@ -216,3 +216,25 @@ it('fix-search-walk 规则 3: an approved credential folder outside the workspac
   const found = await search('Glob', host, host.fs, { scope, target: '/out/.ssh' })
   expect(textOf(found)).toBe('/out/.ssh/keys/k\n/out/.ssh/l/k')
 })
+
+it.each(NAMES)(
+  'fix-search-walk 规则 3: %s follows a link into a folder with a backslash in its name',
+  async (name) => {
+    const host = await hostWith(
+      { '/ws/a.ts': NEEDLE, '/ws2/d\\.git\\e/h.ts': NEEDLE },
+      { '/ws/l': '/ws2/d\\.git\\e' },
+    )
+    expect(textOf(await search(name, host, host.fs, { scope: scopeOf('/ws', '/ws2') }))).toBe(
+      '/ws/a.ts\n/ws/l/h.ts',
+    )
+  },
+)
+
+it.each(NAMES)(
+  'fix-search-walk 规则 2: %s that starts in a folder with a backslash in its name starts outside one',
+  async (name) => {
+    const at = '/ws/x\\node_modules\\y'
+    const host = await hostWith({ [`${at}/a.ts`]: NEEDLE, [`${at}/node_modules/p/b.ts`]: NEEDLE })
+    expect(textOf(await search(name, host, host.fs, { target: at }))).toBe(`${at}/a.ts`)
+  },
+)

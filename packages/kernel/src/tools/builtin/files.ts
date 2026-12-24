@@ -12,7 +12,7 @@
  * and the call records `aborted`.
  */
 import type { AbsolutePath, FileIdentity, HostFs } from '../../host/adapter.js'
-import { isWithin, joinPath } from '../../host/path.js'
+import { isWithin, joinPath, pathParts } from '../../host/path.js'
 import { placeOf, resolvePath, sensitiveName } from '../../permission/workspace.js'
 import type { PathScope } from '../../permission/workspace.js'
 import { fill } from '../../prompts/index.js'
@@ -324,7 +324,7 @@ export async function* walkFiles(
 
 /** The first segment of a path that is a name in `UNWALKED`. */
 function unwalkedIn(path: AbsolutePath): string | undefined {
-  return path.split(/[\\/]/).find((segment) => UNWALKED.includes(segment))
+  return pathParts(path).segments.find((segment) => UNWALKED.includes(segment))
 }
 
 /** A compiled glob: whether a `/`-separated relative path (or a file name) matches it. */
