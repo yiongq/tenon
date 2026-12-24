@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：第 6 步。代码和验收 1–14 的用例已写完，正在跑全量检查和独立评审。
+当前：第 6 步。三个视角的评审已处理，等汇总评审。
 需要你：现在没有。合并后回「fix-broken-config 改 implemented」。
 
 ## 步骤
@@ -18,7 +18,7 @@
 
 ## 交接
 
-2026-12-24 · 分支 `fix/broken-config`，从 `fix/empty-failed-result` 的 e392909c 开出。代码已完成，工作区干净。下一步：`pnpm check` 和三个视角的独立评审；#178 合并后同步 dev，再推送开草稿 PR，完整 CI 全过后合并（owner 已授权）。
+2026-12-24 · 分支 `fix/broken-config`，已同步 dev 的 36a64333，工作区干净。分支里另有 fix-image-results 改 implemented 的收尾提交，owner 当天点名批准。下一步：汇总评审通过后推送开草稿 PR，草稿检查通过后标 ready，完整 CI 全过后合并（owner 已授权）。
 
 ## Open
 

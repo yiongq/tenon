@@ -87,7 +87,7 @@
 
 ### 配置与密钥
 
-- 非机密配置在 `<userData>/profiles/local/personal/config.json`（本机只有一个 profile，用户 `local`、租户 `personal`）：界面语言、选中的 provider 及其非机密设置、每种会话形态的默认模型、自定义厂商、连接器、沙箱档位与网络白名单、上次的工作区文件夹。只有 main 读写（持锁写入）；renderer 经 `config.*`、`provider.*`、`mcp.*`、`sandbox.*` 等路由读写，两端过 zod。
+- 非机密配置在 `<userData>/profiles/local/personal/config.json`（本机只有一个 profile，用户 `local`、租户 `personal`）：界面语言、选中的 provider 及其非机密设置、每种会话形态的默认模型、自定义厂商、连接器、沙箱档位与网络白名单、上次的工作区文件夹。只有 main 读写（持锁写入）；renderer 经 `config.*`、`provider.*`、`mcp.*`、`sandbox.*` 等路由读写，两端过 zod。文件里有读不出来的内容时，下次写入前先原样留一份 `config.kept-<编号>.json` 在同一个文件夹，权限 0600；留不下来就不写。
 - 机密在 OS 钥匙串：服务名 `com.yiongspace.tenon`，账户名由 `keyFor` 生成、以 `<tenantId>:` 开头。只有 main 经 `HostAdapter.secrets` 读；provider 路由对每个键只回 `configured: boolean`，值从不回到 renderer。
 - 开发构建可读 `.env.local` 与几个环境变量作回落，e2e 可让开发构建把机密放在进程内存；打包后的应用两者都拒绝。
 - 会话数据在 `<profileDir>/sessions.db`（SQLite，WAL），文件里记着 tenantId，每次打开都核对；同一个库里另有会话元数据表 `session_meta`（改过的标题、置顶、归档、未读），不由 Tape 推出，删掉 `sessions.db` 它也一起没了。任务会话没选文件夹时，用专用文件夹 `<home>/Tenon/workspaces/<userId>/<tenantId>/<sessionId>/`。
@@ -198,3 +198,4 @@
 - 2026-12-06 · session-basics 实现时同步：模块表（列根会话与级联删除、会话元数据端口与 `session_meta` 表、`secure_delete` 与删后截断 WAL、五条会话路由与孤儿目录清扫、侧栏会话列表与全部会话页、上翻、两层错误边界）、数据流「会话列表与删除」、配置与密钥里的 `sessions.db`、信任边界「渲染进程」、术语「会话元数据」 · [session-basics](../features/session-basics/spec.md) plan 第 6 步
 - 2026-12-15 · 同步回复操作的会话快照、着色和整轮纯文本两个 worker、Shiki 依赖及随包图标许可 · [reply-parts](../features/reply-parts/spec.md) plan 第 9 步
 - 2026-12-15、2026-12-16 · 同步 RunConnector 的选择与装配复核、根会话内存确认和专用工作区的位置检查 · [model-switch-confirm](../features/model-switch-confirm/spec.md)（PR #157）
+- 2026-12-24 · 同步 `config.json` 覆盖前留副本 · [fix-broken-config](../features/fix-broken-config/spec.md)

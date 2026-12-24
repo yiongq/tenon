@@ -74,3 +74,9 @@
 - 判断没读全用一次对比，不在每个丢弃点记账。保存入口的代码没有改。
 - 测试改动：`apps/desktop/test/config-read-failure.test.ts` · a file that does not parse is read as the defaults and saved over · 这条固定的是被本规格改掉的行为，删除；「读作默认」由验收 1、9 接着守，「改一个读不到的连接器回 not-found」挪到 `config-kept.test.ts`
 - 测试改动：`apps/desktop/test/config-read-failure.test.ts` · 其余用例 · 断言没有改，样例和保存入口的表挪到 `config-support.ts`，给两份测试共用
+- 三个视角的评审看的是 1760cb68。规格、突变两位没给通过，安全通过。处理：
+  - 超过约 512 MB 的文件，`readConfig` 从默认设置变成抛错：解码挪回同一个 `try`，补了用例。
+  - 突变漏掉的 17 处真缺口都补了断言，逐处放回去核对过，都变红。
+  - 探测结果的保存补了先后断言；副本没留成时断言没有 `config-kept` 日志。
+  - 看过名字到改名之间的几毫秒里，别的程序恰好建了同名文件会被盖掉：不修。名字由内容的 SHA-256 算出，Tenon 自己写的同名文件内容必然相同，别的程序没有理由用这个名字；为它给 `replaceFile` 加一种落名方式不值得。
+- `pnpm check` 在 1760cb68 上通过：7658 条通过，149 条跳过。之后的改动只有上面几条，合并前由 CI 全量再跑。
