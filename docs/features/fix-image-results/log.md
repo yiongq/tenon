@@ -346,3 +346,10 @@ void at
 没有覆盖：完整检查、Electron 和 e2e、`pnpm evals:gate`、新的真实接口请求。owner 的原话没有另外的来源可核对。
 
 单点核对：714768ee · 只看 bea9aaa1..714768ee：没有动本规格的正文、页头和 plan，总参考「以后再说」里 `image/jpg` 一条原样保留 · 通过
+
+## 验收 · 2026-12-24
+
+- 没有走查。收尾评审事后指出 heavy 规格改 implemented 前应当现场走查，这份漏了。告诉 owner 后，owner 2026-12-24「fix-image-results 免走查」。
+- owner 批准改 implemented 之前已知道它没有在桌面窗口里走过。
+- 依据：验收 1–15、17、18 有自动测试，验收 16 用真实的 `glm-5.3-flash` 跑过，见上面「验收 16」一节。
+- 只免这一份，不改 heavy 默认现场走查的规则。
