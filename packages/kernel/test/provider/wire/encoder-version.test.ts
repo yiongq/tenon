@@ -102,9 +102,9 @@ const GOLDEN_IMAGES: Readonly<
   },
 }
 
-/** From anthropic-messages 6: a call whose failure came back with nothing in it, beside one that did not fail. */
+/** From anthropic-messages 6: a failure that came back with nothing in it, one that did not fail, and a blank answer. */
 const GOLDEN_SILENT: Readonly<Record<number, string>> = {
-  6: '71ae507589148f14b6fc184003f642f3b2373f9db3f129931f3886c8741ef89d',
+  6: '7ef46e8889fb5b9a3da6bbb4818bd1e959e5f514c1ca3edd8e97f6b9f88cacb7',
 }
 
 /** The images request on a row that reads none, which the table above never is. */
@@ -444,6 +444,8 @@ describe('encoder.version moves with the bytes (01 修补 7, invariant 33)', () 
         messages: [
           assistant(call('call_golden_failed'), call('call_golden_fine')),
           user(silent('call_golden_failed', true), silent('call_golden_fine', false)),
+          assistant({ type: 'text', text: '\n\n' }),
+          user({ type: 'text', text: 'Well?' }),
         ],
       },
       'anthropic',

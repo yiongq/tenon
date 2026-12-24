@@ -32,6 +32,8 @@ function bodyOf(req: ProviderRequest, providerId = 'anthropic'): Record<string, 
 /** Whole up to its size: one cut before that never leaves a tool result (fix-image-results). */
 const PNG = imageOf('image/png', 64, 64)
 
+const say = (...texts: readonly string[]) => texts.map((text) => ({ type: 'text', text }) as const)
+
 describe('encodeAnthropicMessages', () => {
   it('02 不变量 10: builds the documented body', () => {
     const body = bodyOf({
@@ -99,6 +101,46 @@ describe('encodeAnthropicMessages', () => {
         },
       ],
     })
+  })
+
+  it('fix-image-results 验收 18: leaves out a message of nothing but whitespace, and no other', () => {
+    const rolesOf = (...messages: Parameters<typeof bodyOf>[0]['messages']): unknown =>
+      (
+        bodyOf({ model: anthropicModel(), messages }) as {
+          messages: readonly { role: string; content: readonly { text?: string }[] }[]
+        }
+      ).messages.map(({ role, content }) => [role, content.map((block) => block.text)])
+    const [hello, more] = [user(...say('hello')), user(...say('more'))]
+    for (const blank of [say('\n\n'), say(' ', '\t'), say('\u00a0')]) {
+      const sent = rolesOf(hello, assistant(...blank), more)
+      expect(sent).toEqual([
+        ['user', ['hello']],
+        ['user', ['more']],
+      ])
+      expect(rolesOf(user(...blank), assistant(...say('hi')), more)).toEqual([
+        ['assistant', ['hi']],
+        ['user', ['more']],
+      ])
+    }
+    // Beside other content it is accepted, and the model wrote it.
+    expect(rolesOf(hello, assistant(...say('\n', 'hi')), more)).toEqual([
+      ['user', ['hello']],
+      ['assistant', ['\n', 'hi']],
+      ['user', ['more']],
+    ])
+    const call = { type: 'tool-request', id: 'c1', name: 'read_file', input: {} } as const
+    const result: ContentBlock = { type: 'tool-response', id: 'c1', isError: false, content: [] }
+    expect(rolesOf(hello, assistant(...say('\n'), call), user(result))).toMatchObject([
+      ['user', ['hello']],
+      ['assistant', ['\n', undefined]],
+      ['user', [undefined]],
+    ])
+    // The last message stays: the request has to end with the user.
+    expect(rolesOf(hello, assistant(...say('hi')), user(...say(' ')))).toMatchObject([
+      ['user', ['hello']],
+      ['assistant', ['hi']],
+      ['user', [' ']],
+    ])
   })
 
   it('carries the stream flag inside the hashed body', () => {

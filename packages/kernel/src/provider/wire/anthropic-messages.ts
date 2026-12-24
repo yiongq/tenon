@@ -130,7 +130,8 @@ export const ALLOWED_HEADERS: HeaderAllowList = Object.freeze({
  * is off (claude-5-5-models §对 02 的修补). 5 leaves out the images in tool results a request cannot
  * carry, with a note in their place, and names the others by their data (fix-image-results); its
  * notes are MODEL_NOTES.image, so a change to those is a new version too. 6 gives a failed result with
- * nothing in it MODEL_NOTES.connectorEmpty, and that one likewise. Add one with every change to what it encodes, and a
+ * nothing in it MODEL_NOTES.connectorEmpty, and that one likewise, and leaves out a message of nothing
+ * but whitespace. Add one with every change to what it encodes, and a
  * row to test/provider/wire/encoder-version.test.ts. Exported for the attempt re-check (02 不变量
  * 33), which covers only the records this build's encoder wrote.
  */
@@ -407,7 +408,9 @@ function encodeTools(tools: readonly ToolSpec[] | undefined): AnthropicToolDefin
  * assistant turn is a 400 here. Omitting one can leave two user turns adjacent, and that is
  * left as it is — the API combines consecutive same-role turns, whereas merging them in the
  * encoder would invent a turn boundary that no fact in the Tape records, and inserting a
- * placeholder would put words in the user's mouth.
+ * placeholder would put words in the user's mouth. One with nothing but whitespace is omitted the
+ * same way: a model that stops after two line breaks leaves such an answer, and it is a 400 too, in
+ * every later request. Whitespace beside anything else is accepted, and stays.
  *
  * Each block kind is checked against the role it is legal in: this API's user-turn content union
  * has no `tool_use` and no `thinking`, and its assistant-turn union has no `tool_result` and no
@@ -483,7 +486,9 @@ function encodeMessages(
           break
       }
     }
-    if (content.length > 0) out.push({ role: message.role, content })
+    // The last one goes out whatever it says: without it the request would end with the assistant.
+    const unsaid = isBlank(content) && messageIndex < req.messages.length - 1
+    if (content.length > 0 && !unsaid) out.push({ role: message.role, content })
   }
   return out
 }
@@ -529,6 +534,10 @@ function reasoningBlock(
         `model ${model.id}: ${WIRE} carries no reasoning echo field, so thinking cannot be echoed`,
       )
   }
+}
+
+function isBlank(content: readonly (AnthropicContentBlock | AnthropicRawBlock)[]): boolean {
+  return content.every((block) => block.type === 'text' && !/\S/.test(String(block.text)))
 }
 
 function toolResult(
