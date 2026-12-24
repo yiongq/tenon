@@ -33,6 +33,7 @@ Changed by: question-cards（§阶段 2 做的组件）；question-cards（§提
 Changed by: approval-card-look（§最小审批卡）
 Changed by: fix-image-results（§提示层：范围、位置、版本与组装）；fix-image-results（§压缩时机与估算）
 Changed by: fix-image-results（§对 01-provider-and-tape 的修补）
+Changed by: fix-search-walk（§内置工具与参数）；fix-search-walk（§提示层：范围、位置、版本与组装）
 
 ## 背景与问题
 

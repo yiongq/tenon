@@ -1140,6 +1140,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | [model-switch-confirm](../features/model-switch-confirm/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[claude-5-5-models](../features/claude-5-5-models/spec.md) |
 | [fix-image-results](../features/fix-image-results/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[custom-vendors](../features/custom-vendors/spec.md) |
 | [fix-broken-config](../features/fix-broken-config/spec.md) | [custom-vendors](../features/custom-vendors/spec.md) |
+| [fix-search-walk](../features/fix-search-walk/spec.md) | [02-agent-loop](02-agent-loop/spec.md) |
 
 ## 以后再说
 
