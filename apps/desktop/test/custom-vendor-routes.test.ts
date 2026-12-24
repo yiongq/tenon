@@ -1055,6 +1055,27 @@ describe('customVendor.probe (§探测)', () => {
     )
   })
 
+  it('a failed read of config.json when the result would be stored: it answers, saved: false, and the file is as it was', async () => {
+    const { exchange, gate } = gatedCall()
+    const h = await seeded([instance({ id: ID })], { script: [exchange, ANSWER] })
+    const running = probe(h)
+    await vi.waitFor(() => expect(h.network.callCount).toBe(1))
+    const before = await h.config()
+    const read = vi
+      .spyOn(h.host.fs, 'readFile')
+      .mockRejectedValueOnce(Object.assign(new Error('EMFILE: injected'), { code: 'EMFILE' }))
+    gate.release(CALL_FRAMES.length)
+    gate.end()
+    expect(await running).toMatchObject({
+      status: 'done',
+      saved: false,
+      snapshot: { outcome: 'passed' },
+    })
+    expect(read).toHaveBeenCalledOnce()
+    read.mockRestore()
+    expect(await h.config()).toEqual(before)
+  })
+
   it.each([
     ['stored', true],
     ['failed', false],

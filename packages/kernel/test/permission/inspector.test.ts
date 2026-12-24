@@ -250,10 +250,10 @@ describe('runInspectors', () => {
     // view: a Run of many steps held one copy per judged call.
     const host = createMemoryHost()
     const stop = new AbortController()
-    const judge = (inspectors: readonly InspectorRegistration[]) =>
+    const judge = (inspectors: readonly InspectorRegistration[], input = INPUT) =>
       runInspectors({
         inspectors,
-        input: INPUT,
+        input,
         setTimeout: (fn, ms) => host.clock.setTimeout(fn, ms),
         signal: stop.signal,
       })
@@ -285,6 +285,16 @@ describe('runInspectors', () => {
 
     expect(statuses).toEqual(['ok', 'error', 'timeout'])
     expect(left).toEqual([0, 0, 0])
+
+    // Input that cannot be copied is no answer at all, and leaves nothing either.
+    const unreadable = {
+      ...INPUT,
+      get call(): InspectedCall {
+        throw new Error('unreadable')
+      },
+    }
+    await expect(judge([], unreadable)).rejects.toThrow('unreadable')
+    expect(getEventListeners(stop.signal, 'abort')).toEqual([])
   })
 })
 

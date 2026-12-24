@@ -5,8 +5,8 @@
  * list they save, so a failure read as "no settings" would be persisted over every connector, custom
  * vendor, folder grant and sandbox rule. Each save below meets a failure at each of its reads in turn.
  *
- * What a file that cannot be PARSED costs is another matter, decided in custom-vendors §存储
- * (「已知局限（接受）」): profile.test.ts has it.
+ * A file that cannot be PARSED is another matter, decided in custom-vendors §存储 (「已知局限（接受）」):
+ * the last case here holds it to that.
  */
 import { randomUUID } from 'node:crypto'
 import {
@@ -17,6 +17,7 @@ import {
   sessionSelectModel,
   workspaceGrant,
   workspaceRevokeAccess,
+  workspaceUsePrefill,
 } from '@tenon-app/contracts'
 import type { Config, IpcMainLike, McpServer } from '@tenon-app/contracts'
 import {
@@ -92,6 +93,7 @@ const quiet = (): void => {}
 async function rig(seed: Config = SEED) {
   const host = createMemoryHost({ identity: { profileDir: `/profiles/${randomUUID()}` } })
   await host.fs.mkdirp(absolutePath(host.identity.profileDir))
+  await host.fs.mkdirp(absolutePath('/work/a'))
   await host.fs.mkdirp(absolutePath('/work/c'))
   await writeConfig(host.fs, host.identity, seed)
 
@@ -116,7 +118,17 @@ async function rig(seed: Config = SEED) {
   }
   const sessions = {
     selectModel: async () => ({ profile: 'chat' }),
-    setWorkspace: async () => ({ ok: true, folders: ['/work/c'], origin: 'picked' }),
+    // As the kernel answers (mailbox.ts setWorkspaceTurn): the list as it is now, whatever was added.
+    setWorkspace: async ({ change }: { change: { folders: string[] } }) => ({
+      ok: true,
+      folders: [...new Set(['/work/c', ...change.folders])],
+      origin: 'picked',
+    }),
+    sessionFacts: async () => ({
+      established: true,
+      profile: 'cowork',
+      workspace: { folders: ['/work/c'], origin: 'picked' },
+    }),
   } as unknown as SessionService
   const builtin = createProviderRegistry()
   registerBuiltinProviders(builtin)
@@ -129,7 +141,7 @@ async function rig(seed: Config = SEED) {
     ipcMain,
     sessions,
     host,
-    home: absolutePath('/home/u'),
+    home: absolutePath('/srv/u'),
     pickFolders: async () => null,
     grants,
     log: quiet,
@@ -361,6 +373,22 @@ it('复现: 「以后都允许」 keeps the folders already allowed when a read 
   }
 })
 
+it('复现: using the last folders keeps their list when a read of config.json fails', async () => {
+  const prefill = (r: Rig): Promise<unknown> => r.call(workspaceUsePrefill, { sessionId: SESSION })
+  const whole = await rig()
+  expect(said(await prefill(whole))).toBe('answered ok')
+  expect(await whole.saved()).toEqual({ ...SEED, lastWorkspaceFolders: ['/work/c', '/work/a'] })
+
+  const rounds = await eachReadFailing(prefill)
+  expect(rounds.map((round) => round.saved)).toEqual([SEED, SEED, SEED])
+  // The second read is of the folders allowed for good: with none known, the answer asks again.
+  expect(rounds.map((round) => round.outcome)).toEqual([
+    expect.stringMatching(SAID_WHY),
+    'answered ok',
+    expect.stringMatching(SAID_WHY),
+  ])
+})
+
 /** What `provider.configure` saves, and what is left when only the default model could not be. */
 const PROVIDER_SAVES = [
   {
@@ -429,4 +457,12 @@ it('a read that nothing is saved from still falls back to the defaults, with one
     'files',
   ])
   expect(log).toHaveBeenCalledOnce()
+})
+
+it('a file that does not parse is read as the defaults and saved over, as custom-vendors §存储 accepts', async () => {
+  const r = await rig()
+  await r.host.fs.writeFile(configPath(r.host.identity), '{"mcpServers": [,')
+  expect(said(await r.mcp.setEnabled('notes', false))).toBe('not-found')
+  await writeConfig(r.host.fs, r.host.identity, { locale: 'en' })
+  expect(await r.saved()).toEqual(configSchema.parse({ locale: 'en' }))
 })

@@ -13,7 +13,7 @@ import {
 } from '@tenon-app/kernel'
 import type { SessionService } from '@tenon-app/kernel'
 import { createCounterIds, createTestLoopPorts } from '@tenon-app/kernel/testing'
-import { readConfig, watchConfig, writeConfig } from '../src/main/host/profile.js'
+import { configPath, readConfig, watchConfig, writeConfig } from '../src/main/host/profile.js'
 import { reason } from '../src/main/host/sandbox-posture.js'
 import { registerSandboxRoutes } from '../src/main/sandbox-routes.js'
 import { refuseWhileShuttingDown } from '../src/main/shutdown.js'
@@ -268,6 +268,68 @@ describe('04 sandbox IPC routes', () => {
         allowedDomains: ['example.com', 'localhost:3000'],
         packageManagers: true,
       },
+    })
+  })
+
+  it('复现: a domain added on a page that never showed the saved ones is refused, and the page gets them', async () => {
+    // The file says one thing and main's copy another: what a failed read at startup leaves, the
+    // defaults in memory over a file that is whole. The page sends back the whole list it was shown.
+    const h = await harness()
+    await h.start()
+    const settings = {
+      profile: 'read-only',
+      allowedDomains: ['a.example', 'b.example'],
+      packageManagers: true,
+    }
+    await h.host.fs.writeFile(
+      configPath(h.host.identity),
+      JSON.stringify({ locale: 'zh-CN', sandbox: settings }),
+    )
+    expect(await h.call('sandbox.get')).toMatchObject({
+      data: { settings: { allowedDomains: [] } },
+    })
+    h.send.mockClear()
+
+    expect(await h.call('sandbox.setSettings', { allowedDomains: ['new.example'] })).toEqual({
+      ok: true,
+      data: { ok: false, code: 'write-failed' },
+    })
+    expect(await readConfig(h.host.fs, h.host.identity)).toMatchObject({
+      locale: 'zh-CN',
+      sandbox: settings,
+    })
+    // The settings in force are the file's from here on, and the page is told.
+    expect(h.send).toHaveBeenCalledOnce()
+    expect(h.send).toHaveBeenLastCalledWith(
+      'sandbox.changed',
+      expect.objectContaining({ settings }),
+    )
+    expect(
+      await h.call('sandbox.setSettings', {
+        allowedDomains: [...settings.allowedDomains, 'new.example'],
+      }),
+    ).toEqual({ ok: true, data: { ok: true } })
+    expect((await readConfig(h.host.fs, h.host.identity)).sandbox).toEqual({
+      ...settings,
+      allowedDomains: ['a.example', 'b.example', 'new.example'],
+    })
+  })
+
+  it('a patch without a list is saved over what the file says, whatever main’s copy was', async () => {
+    const h = await harness()
+    await h.start()
+    await h.host.fs.writeFile(
+      configPath(h.host.identity),
+      JSON.stringify({ sandbox: { profile: 'read-only', allowedDomains: ['a.example'] } }),
+    )
+    expect(await h.call('sandbox.setSettings', { packageManagers: true })).toEqual({
+      ok: true,
+      data: { ok: true },
+    })
+    expect((await readConfig(h.host.fs, h.host.identity)).sandbox).toEqual({
+      profile: 'read-only',
+      allowedDomains: ['a.example'],
+      packageManagers: true,
     })
   })
 
