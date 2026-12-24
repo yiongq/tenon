@@ -6,7 +6,14 @@ import {
   createMemoryTapeStore,
   compactionThreshold,
 } from '../../src/index.js'
-import type { EncodedRequest, ModelInfo, StreamEvent } from '../../src/index.js'
+import type {
+  EncodedRequest,
+  InternalMessage,
+  ModelInfo,
+  StreamEvent,
+  TapeEntry,
+} from '../../src/index.js'
+import { estimateInput } from '../../src/loop/compaction.js'
 import { encodeOpenAIChat } from '../../src/provider/wire/openai-chat.js'
 import { LOCALE_HINT, MODEL_NOTES, fill } from '../../src/prompts/index.js'
 import {
@@ -18,6 +25,7 @@ import {
   scriptedTurn,
   stopEvent,
 } from '../../src/testing/index.js'
+import { image } from '../provider/wire/image-data.js'
 
 // Deadline is an existing RunDriverContext contract. Inject it only in the selected test so a
 // root with historical turns can exercise the same driver's summary path as a time-limited child.
@@ -638,7 +646,7 @@ it('ends the thinking exception on a whole-turn continue without a new message',
 })
 
 it('estimates each wire cache accounting and excludes summaries and pre-anchor usage', async () => {
-  const { estimateInput, roughTokens } = await import('../../src/loop/compaction.js')
+  const { roughTokens } = await import('../../src/loop/compaction.js')
   const h = harness(MODEL, 100000)
   h.provider.script(reply())
   await send(h)
@@ -663,6 +671,50 @@ it('estimates each wire cache accounting and excludes summaries and pre-anchor u
   expect(estimateInput([openai, summary], request)).toBe(120)
   const anchor = { ...fact, entryId: fact.entryId + 2, name: 'compaction/anchor' }
   expect(estimateInput([openai, summary, anchor], request)).toBe(roughTokens({ messages: [] }))
+})
+
+const shot = (data: string) => [
+  { type: 'text', text: 'Here it is.' },
+  { type: 'image', mediaType: 'image/png', data },
+]
+
+it('复现: fix-image-results 验收 11: an image counts by its size in pixels, not by the length of its data', () => {
+  const seeing = { ...MODEL, supportsVision: true }
+  const png = image('image/png', 1920, 1080, 666_668)
+  // Before any request was counted: the whole request, estimated.
+  const whole = (model: ModelInfo, data: string): number =>
+    estimateInput([], {
+      model,
+      maxTokens: 4096,
+      messages: [
+        {
+          role: 'user',
+          content: [{ type: 'tool-response', id: 'c1', content: shot(data), isError: false }],
+        } as unknown as InternalMessage,
+      ],
+    })
+  // ⌈1920 / 28⌉ × ⌈1080 / 28⌉ = 69 × 39
+  expect(whole(seeing, png) - whole(seeing, '')).toBe(2691)
+  expect(whole(MODEL, png) - whole(MODEL, '')).toBe(0)
+  expect(whole(seeing, image('image/png', 64, 64)) - whole(seeing, '')).toBe(9)
+  // The most one image can cost, however large it is.
+  expect(whole(seeing, image('image/png', 6000, 6000)) - whole(seeing, '')).toBe(4784)
+  // Not an image at all: a note goes in its place, so its data counts for nothing.
+  expect(whole(seeing, 'A'.repeat(400_000)) - whole(seeing, '')).toBe(0)
+
+  // After a request of 100,000: what came since, on top of it, and still under the threshold.
+  const counted = {
+    entryId: 10,
+    name: 'provider/attempt_completed',
+    payload: { usage: { ...usage(100_000), outputTokens: 0 }, encoder: { wire: 'openai-chat' } },
+  } as unknown as TapeEntry
+  const result = (data: string) =>
+    ({ entryId: 11, name: 'tool/result', payload: { content: shot(data) } }) as unknown as TapeEntry
+  const since = (model: ModelInfo, data: string): number =>
+    estimateInput([counted, result(data)], { model, messages: [], maxTokens: 4096 })
+  expect(since(seeing, png) - since(seeing, '')).toBe(2691)
+  expect(since(MODEL, png) - since(MODEL, '')).toBe(0)
+  expect(since(seeing, png)).toBeLessThan(150_000)
 })
 
 it.each([
