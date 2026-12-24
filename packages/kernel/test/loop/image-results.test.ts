@@ -206,6 +206,19 @@ function toolResults(net: Net, index: number): unknown[] {
     .filter((block) => block['type'] === 'tool_result')
 }
 
+/** On either wire: each tool result's texts, joined by a newline. */
+function resultTexts(net: Net, index: number): string[] {
+  const onThisWire = sentMessages(net, index)
+    .filter((message) => message['role'] === 'tool')
+    .map((message) => message['content'] as string)
+  if (onThisWire.length > 0) return onThisWire
+  return toolResults(net, index).map((result) =>
+    (result as { content: readonly { text: string }[] }).content
+      .map((block) => block.text)
+      .join('\n'),
+  )
+}
+
 const imageUrl = (data: string, type = 'image/png') => ({
   type: 'image_url',
   image_url: { url: `data:${type};base64,${data}` },
@@ -369,10 +382,11 @@ describe('an image already in the history', () => {
       s.use(next)
       expect(await s.send('Go on.')).toBe('completed')
       expect(await s.send('And on.')).toBe('completed')
-      for (const request of next.net.requests) {
-        const body = JSON.stringify(request.body)
-        expect(body).toContain(NOTES['no-vision'])
-        expect(body).not.toContain(PNG)
+      expect(next.net.requests).toHaveLength(2)
+      for (const [index, request] of next.net.requests.entries()) {
+        // Right after the words the connector put before it, in the result it came in.
+        expect(resultTexts(next.net, index)).toEqual([`Here it is.\n${NOTES['no-vision']}`])
+        expect(JSON.stringify(request.body)).not.toContain(PNG)
       }
       expect(next.net.checkFailures).toEqual([])
     },
@@ -479,7 +493,13 @@ describe('an image already in the history', () => {
       const net = fakeNetwork({
         kind: 'json',
         status: 400,
-        body: { error: { code: '1210', message: 'messages[2].content is not valid' } },
+        // A vendor that quotes the request back, once as a data URL and once as the bare base64.
+        body: {
+          error: {
+            code: '1210',
+            message: `not valid: data:image/png;base64,${large} in {"data":"${large}"}`,
+          },
+        },
       })
       const provider = zhipuDefinition.create({
         network: net,
@@ -494,7 +514,10 @@ describe('an image already in the history', () => {
         Array.from({ length: requests }, () => true),
       )
       expect(said.length).toBeGreaterThan(0)
-      expect(JSON.stringify(said)).not.toContain(large.slice(0, 64))
+      expect(JSON.stringify(said)).not.toContain(large.slice(0, 16))
+      const facts = await s.store.readRange({ sessionId: SESSION, limit: 1000 })
+      const after = facts.entries.filter((entry) => entry.name !== 'tool/result')
+      expect(JSON.stringify(after)).not.toContain(large.slice(0, 16))
     },
   )
 

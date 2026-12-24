@@ -20,6 +20,7 @@ import {
 } from '../../../src/index.js'
 import type { EncodedRequest, ModelInfo, ProviderRequest } from '../../../src/index.js'
 import { MODEL_NOTES } from '../../../src/prompts/index.js'
+import { canonicalHash } from '../../../src/provider/wire/shared.js'
 import { PNG_DATA, SIGNATURE, TOOL, assistant, user } from './fixtures.js'
 import { image } from './image-data.js'
 
@@ -90,9 +91,20 @@ const GOLDEN_IMAGES: Readonly<
   'anthropic-messages': { 5: '007cb2a971783c475445f545b6239ab392496c3592060f995359d0a3c4bf6707' },
 }
 
-/** The images request on an openai-chat row that reads none: the one note the tables above lack. */
-const GOLDEN_BLIND: Readonly<Record<number, string>> = {
-  3: 'e809bec20f2e32afa76aebc5e2692ace4abc525bf78a037cb543f4b0b51032d2',
+/** The images request on a row that reads none, which the table above never is. */
+const GOLDEN_BLIND: typeof GOLDEN_IMAGES = {
+  'anthropic-messages': { 5: '0761fbc521c5b828263f47f0eee9d6826cbf54c34d1983d71b1d5820e04cc308' },
+  'openai-chat': { 3: 'e809bec20f2e32afa76aebc5e2692ace4abc525bf78a037cb543f4b0b51032d2' },
+}
+
+/**
+ * fix-image-results §规则 9: all of MODEL_NOTES.image, by the version of each encoder that writes
+ * them. The words are in no fact on the Tape, so an encoder's version has to say which they were:
+ * any change to any of them is a new version of both, one that never sends that very note included.
+ */
+const NOTES_HASH: typeof GOLDEN_IMAGES = {
+  'anthropic-messages': { 5: '55480208cdb7f0cd81bdb628eb38a44997b4439e686b11186a71e9b28631ba2a' },
+  'openai-chat': { 3: '55480208cdb7f0cd81bdb628eb38a44997b4439e686b11186a71e9b28631ba2a' },
 }
 
 /** Fixed here rather than read from a definition: a model-table edit is not an encoder change. */
@@ -288,12 +300,18 @@ function versionOf(encoded: EncodedRequest): number {
   return encoder.version
 }
 
+const imageTables = (wire: 'anthropic-messages' | 'openai-chat') => [
+  GOLDEN_IMAGES[wire],
+  GOLDEN_BLIND[wire],
+  NOTES_HASH[wire],
+]
+
 function goldenTables(
   wire: 'anthropic-messages' | 'openai-chat',
 ): readonly Readonly<Record<number, string>>[] {
   return wire === 'anthropic-messages'
-    ? [GOLDEN[wire], GOLDEN_FIELDS, GOLDEN_OFF, GOLDEN_IMAGES[wire]]
-    : [GOLDEN[wire], GOLDEN_IMAGES[wire]]
+    ? [GOLDEN[wire], GOLDEN_FIELDS, GOLDEN_OFF, ...imageTables(wire)]
+    : [GOLDEN[wire], ...imageTables(wire)]
 }
 
 function newestVersion(wire: 'anthropic-messages' | 'openai-chat'): number {
@@ -369,24 +387,32 @@ describe('encoder.version moves with the bytes (01 修补 7, invariant 33)', () 
     },
   )
 
-  it('fix-image-results 验收 15: a change to any one note moves the version’s bytes on a wire', () => {
-    // `no-vision` is on neither table's row, so it is held here; the rest are in the tables above.
-    const blind = encodeOpenAIChat(
-      imagesGoldenRequest({ ...OPENAI_ROW, supportsVision: false }),
-      'zhipu',
-    )
-    expect(blind.promptHash).toBe(GOLDEN_BLIND[versionOf(blind)])
-    const bodies = [
-      encodeAnthropicMessages(imagesGoldenRequest(ANTHROPIC_ROW), 'anthropic'),
-      encodeOpenAIChat(imagesGoldenRequest(OPENAI_ROW), 'zhipu'),
-      blind,
-    ].map((encoded) => JSON.stringify(encoded.body))
-    const { moved, label, notSent } = MODEL_NOTES.image
-    for (const note of [moved, label, ...Object.values(notSent)]) {
-      const [fixed = ''] = note.split('{').toSorted((a, b) => b.length - a.length)
-      const words = fixed.slice(fixed.indexOf('}') + 1)
-      expect(bodies.some((body) => body.includes(words))).toBe(true)
-    }
+  it.each([
+    ['anthropic-messages', encodeAnthropicMessages, ANTHROPIC_ROW],
+    ['openai-chat', encodeOpenAIChat, OPENAI_ROW],
+  ] as const)(
+    'fix-image-results 验收 15: %s: the version says which words stood in for an image',
+    (wire, encode, model) => {
+      const blind = encode(
+        imagesGoldenRequest({ ...model, supportsVision: false }),
+        model.providerId,
+      )
+      expect(JSON.stringify(blind.body)).toContain(MODEL_NOTES.image.notSent['no-vision'])
+      expect(versionOf(blind)).toBe(newestVersion(wire))
+      expect(blind.promptHash).toBe(GOLDEN_BLIND[wire][versionOf(blind)])
+      expect(
+        canonicalHash(MODEL_NOTES.image, 'the image notes'),
+        `MODEL_NOTES.image changed. Raise the ${wire} ENCODER.version by one and append a row to NOTES_HASH; never edit one.`,
+      ).toBe(NOTES_HASH[wire][versionOf(blind)])
+    },
+  )
+
+  it('fix-image-results 验收 14: the requests without an image in a tool result kept their bytes', () => {
+    // One text to a result: the versions that began judging images changed nothing else.
+    expect(GOLDEN['anthropic-messages'][5]).toBe(GOLDEN['anthropic-messages'][4])
+    expect(GOLDEN_FIELDS[5]).toBe(GOLDEN_FIELDS[4])
+    expect(GOLDEN_OFF[5]).toBe(GOLDEN_OFF[4])
+    expect(GOLDEN['openai-chat'][3]).toBe(GOLDEN['openai-chat'][2])
   })
 
   it('M6 不变量 5: a row without maxTokensField is still openai-chat 1’s bytes and modelWireHash', () => {

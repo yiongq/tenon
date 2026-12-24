@@ -100,7 +100,7 @@ export const IMAGE_TOKENS_MAX = 4_784 // 暂定。Anthropic 高分辨率档的�
 
 1. **单张判断**。按下面的顺序取第一个成立的原因，都不成立才往下走：
    - `supportsVision` 为假：`no-vision`。
-   - 读不出：`unreadable`。包括 base64 不是标准字母表、长度不是 4 的倍数、含换行；不是四种类型之一；宽或高小于 1；数据在读到宽和高之前就结束。能读到宽和高就算读得出。
+   - 读不出：`unreadable`。包括 base64 不是标准字母表、长度不是 4 的倍数、含换行；不是四种类型之一；宽或高小于 1；数据在读到宽和高之前就结束。能读到宽和高就算读得出。JPEG 的宽高之前若有超过 10 000 个分段标记和填充字节，不再往下找，算读不出。
    - 真实类型不在表里：`format`。
    - 长度或边长超过上限：`too-large`。恰好等于上限的可以。
    - `anthropic-messages` 上，所在工具结果的 `isError` 为真：`failed-result`。`openai-chat` 没有失败标记，不适用。
@@ -125,7 +125,7 @@ export const IMAGE_TOKENS_MAX = 4_784 // 暂定。Anthropic 高分辨率档的�
 
 ## 对 custom-vendors 的修改
 
-「不变量」第 5 条要求内置行的 `modelWireHash` 与 M6 之前相同。加字段后，所有行的 `modelWireHash` 都会变。请求字节和 `promptHash` 的要求不变，仍由验收 14 守。旧记录不受影响：编码器版本同时加一，复核时旧记录先得到 `not-covered`，不会比到这个哈希。
+「不变量」第 5 条（同一要求也写在「对 02 的修补」第 6 条）要求内置行的 `modelWireHash` 与 M6 之前相同。加字段后，所有行的 `modelWireHash` 都会变。请求字节和 `promptHash` 的要求不变，仍由验收 14 守。旧记录不受影响：编码器版本同时加一，复核时旧记录先得到 `not-covered`，不会比到这个哈希。
 
 实现位置：packages/kernel/src/provider/wire/openai-chat.ts → encodeMessages
 实现位置：packages/kernel/src/provider/wire/anthropic-messages.ts → resultBlocks
@@ -137,7 +137,7 @@ export const IMAGE_TOKENS_MAX = 4_784 // 暂定。Anthropic 高分辨率档的�
 - `supportsVision` 为假的行，请求里没有来自工具结果的图片。
 - 一张图发不发，只取决于它自己、模型和它前面的图。同一个模型下，历史里已发出的内容不因后来的图片改变（02 前缀纪律第 4 条、不变量 8）。
 - 图片只以内联 base64 进请求（02 不变量 10）。
-- 图片数据不进日志、错误信息和说明文字。连接器和厂商给的字符串不进说明文字。
+- 图片数据不进日志、错误信息和说明文字。厂商的报错回显了请求时，先去掉图片数据再记录。连接器和厂商给的字符串不进说明文字。
 - 没有图片、每个工具结果至多一段文字的会话，两条线路的请求字节与改动前相同。
 
 ## 防谁和怎么定级
@@ -178,4 +178,5 @@ export const IMAGE_TOKENS_MAX = 4_784 // 暂定。Anthropic 高分辨率档的�
 
 ## 修订记录
 
+- 2026-12-24 · 规则 1、一直要成立的规矩 · 评审后收紧：JPEG 找尺寸有步数上限，不让特制文件每次请求都被扫完；厂商报错回显图片时先去掉再记日志 · 分支 fix/image-results
 - 2026-12-24 · Changes、接口、对 02 的增补 · `WIRE_MODEL_FIELDS` 除 `supportsVision` 外再加 `contextLimit`。Anthropic 的张数上限按窗口大小取，编码器因此会读它，02 要求读了就加进清单。属 D4 同一处改动，行为和验收不变 · 分支 fix/image-results

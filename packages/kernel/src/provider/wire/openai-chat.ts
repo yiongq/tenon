@@ -190,7 +190,7 @@ export type OpenAIWireMessage =
   | { role: 'system'; content: string }
   | { role: 'user'; content: OpenAIContent }
   | OpenAIAssistantMessage
-  | { role: 'tool'; tool_call_id: string; content: OpenAIContent }
+  | { role: 'tool'; tool_call_id: string; content: string }
 
 export interface OpenAIToolDefinition {
   type: 'function'

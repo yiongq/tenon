@@ -189,14 +189,28 @@ function readGif(at: ByteAt): ReadImage | null {
   return sized('image/gif', littleEndian(at, 6, 2), littleEndian(at, 8, 2))
 }
 
+/**
+ * How many markers and bytes of padding a JPEG may have before its size: far past any real one (a
+ * colour profile is at most 255 segments), and what keeps a made-up one from being read to its end
+ * for every request.
+ */
+const JPEG_STEPS = 10_000
+
 /** The size is in the frame header, after segments whose number and length only they themselves say. */
 function readJpeg(at: ByteAt): ReadImage | null {
   if (!isAt(at, 0, [0xff, 0xd8])) return null
   let offset = 2
-  for (;;) {
+  for (let step = 0; step < JPEG_STEPS; step += 1) {
     if (at(offset) !== 0xff) return null
-    while (at(offset + 1) === 0xff) offset += 1
     const marker = at(offset + 1)
+    if (marker === 0xff) {
+      offset += 1
+      continue
+    }
+    if (isBareMarker(marker)) {
+      offset += 2
+      continue
+    }
     // The picture data or the end, and no frame header before it.
     if (Number.isNaN(marker) || marker === 0xda || marker === 0xd9) return null
     if (isFrameHeader(marker)) {
@@ -206,6 +220,12 @@ function readJpeg(at: ByteAt): ReadImage | null {
     if (Number.isNaN(length) || length < 2) return null
     offset += 2 + length
   }
+  return null
+}
+
+/** TEM and the restart markers: nothing follows them, not even a length. */
+function isBareMarker(marker: number): boolean {
+  return marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)
 }
 
 /** SOF0–SOF15, without the three markers in that range that are something else. */

@@ -98,6 +98,35 @@ describe('readImage', () => {
       readImage(Buffer.concat([start, Buffer.alloc(3000, 0xff)]).toString('base64')),
     ).toBeNull()
   })
+  it('steps over the JPEG markers that carry no length', () => {
+    // Read as having one, FF 01 would skip into the comment and take the size planted there.
+    const planted = [0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x0a, 0x00, 0x0a]
+    const [start, rest] = [header('image/jpeg', 9000, 40), 2]
+    const bytes = Buffer.concat([
+      start.subarray(0, rest),
+      Buffer.from([0xff, 0x01, 0xff, 0xd0, 0xff, 0xfe, 0x00, 2 + planted.length, ...planted]),
+      start.subarray(rest),
+    ])
+    const data = Buffer.concat([bytes, Buffer.alloc((3 - (bytes.length % 3)) % 3)])
+    expect(readImage(data.toString('base64'))).toMatchObject({ width: 9000, height: 40 })
+  })
+
+  it('gives up on a JPEG that hides its size behind endless padding or empty segments', () => {
+    const jpeg = header('image/jpeg', 10, 10)
+    const behind = (padding: Buffer) => {
+      const bytes = Buffer.concat([jpeg.subarray(0, 2), padding, jpeg.subarray(2)])
+      return readImage(
+        Buffer.concat([bytes, Buffer.alloc((3 - (bytes.length % 3)) % 3)]).toString('base64'),
+      )
+    }
+    const empty = Buffer.from([0xff, 0xe1, 0x00, 0x02])
+    const segments = (count: number) => Buffer.concat(Array.from({ length: count }, () => empty))
+    // As many segments as a colour profile can be split into, and then some.
+    expect(behind(segments(1000))).toMatchObject({ width: 10, height: 10 })
+    expect(behind(Buffer.alloc(1000, 0xff))).toMatchObject({ width: 10, height: 10 })
+    expect(behind(segments(20_000))).toBeNull()
+    expect(behind(Buffer.alloc(20_000, 0xff))).toBeNull()
+  })
 })
 
 describe('createImageGate', () => {
