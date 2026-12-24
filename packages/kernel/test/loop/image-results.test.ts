@@ -349,6 +349,27 @@ describe('an image in a connector’s result, on the Anthropic wire', () => {
     expect(run.results).toEqual([sent, sent])
   })
 
+  it('复现: a failed result that says nothing goes back saying so, now and in every later request', async () => {
+    // The Messages API refuses the whole request over a result marked is_error with no content.
+    for (const content of [[text('')], [text(''), text('')]]) {
+      // oxlint-disable-next-line no-await-in-loop -- one session after another
+      const run = await shotThenMessage(OPUS, { content, isError: true })
+      const sent = {
+        type: 'tool_result',
+        tool_use_id: 'toolu_1',
+        is_error: true,
+        content: [text(MODEL_NOTES.connectorEmpty)],
+      }
+      expect(run.results).toEqual([sent, sent])
+    }
+  })
+
+  it('a result that says nothing and did not fail stays without content', async () => {
+    const run = await shotThenMessage(OPUS, { content: [text('')] })
+    const sent = { type: 'tool_result', tool_use_id: 'toolu_1', is_error: false }
+    expect(run.results).toEqual([sent, sent])
+  })
+
   it('复现: fix-image-results 验收 6、7: an unreadable image is left out, a mislabelled one goes as what it is', async () => {
     const jpeg = image('image/jpeg', 64, 64)
     const run = await shotThenMessage(OPUS, {
