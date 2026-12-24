@@ -17,9 +17,24 @@ describe('errorDetail', () => {
     )
   })
 
-  it('leaves an id, a hash and a path as they are', () => {
-    const plain = `req_${'0123456789abcdef'.repeat(8)} https://example.test/${'a/b.c'.repeat(60)}`
-    expect(detailOf(plain)).toBe(`Error: ${plain}`)
+  it.each(['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const)(
+    'fix-image-results 验收 13: knows a %s by how it starts, with nothing before it to say so',
+    (format) => {
+      expect(detailOf(`"${image(format, 10, 10)}" is not valid`)).toBe(
+        'Error: "[image data]" is not valid',
+      )
+    },
+  )
+
+  it('leaves everything else as it is, however long: an id, a hash, a path, a run of letters', () => {
+    for (const plain of [
+      `req_${'0123456789abcdef'.repeat(16)}`,
+      `https://example.test/${'a/b.c'.repeat(60)}`,
+      'm'.repeat(400),
+      `sha512-${'Ab3/'.repeat(60)}==`,
+    ]) {
+      expect(detailOf(plain)).toBe(`Error: ${plain}`)
+    }
   })
 
   it('takes it out before the cap, so what comes after it is still said', () => {

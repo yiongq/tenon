@@ -238,8 +238,12 @@ export function looksLikeContextOverflow(message: string): boolean {
   return CONTEXT_OVERFLOW.test(message)
 }
 
-/** An image's data URL, or base64 with no prefix too long to be an id, a hash or a path. */
-const IMAGE_DATA = /data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]*|[A-Za-z0-9+/]{200,}={0,2}/gi
+/**
+ * An image's data URL, or its base64 alone, which begins as its file does: PNG, JPEG, GIF, WebP. Only
+ * images of those four go out (wire/image.ts), so there is no need to guess by length.
+ */
+const IMAGE_DATA =
+  /data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]*|(?:iVBORw0KGgo|\/9j\/|R0lGOD[dl]h|UklGR)[A-Za-z0-9+/=]*/g
 
 /** The ceiling on `detail`: a log line, not a transcript of the vendor's body. */
 const MAX_DETAIL_LENGTH = 500
