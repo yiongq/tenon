@@ -2,19 +2,19 @@
 
 ## 当前 / 需要你
 
-当前：第 3 步等 key，第 6、7 步已完成。Anthropic 线路和用量估算已改好，`openai-chat` 怎么放图要等探针 P1。
-需要你：提供智谱 key 跑 P1。钥匙串弹窗两次都被取消了。
+当前：第 11 步。两条线路、估算和三个版本都已改好，正在跑项目检查和独立评审。
+需要你：无。评审处理完再跑基线评测，读钥匙串前会先告诉你。
 
 ## 步骤
 
 - [x] 1. 核对厂商事实和现有条款，写草稿、决策卡、依据和验收矩阵。
 - [x] 2. 挑刺评审和可测性试译，处理发现。owner 定 D1–D4 并点名改 ready。
-- [ ] 3. 依赖 2 和 D2。跑探针 P1，结果写进 evidence.md。返回 400 就停下，改规格再请 owner 确认。
-- [ ] 4. 依赖 3。先写验收 1–4、8 的失败用例，名字带「复现」。再写 `packages/kernel/src/provider/wire/image.ts` 和验收 6、7、9 的单测。
-- [ ] 5. 依赖 4。改 `openai-chat.ts` 的 `encodeMessages`，完成验收 1–5、9、10、12、13。`openai-chat.test.ts` 里「refuses an image anywhere a user message cannot carry it」的工具结果那一半改为新行为，在 log.md 记「测试改动」。
+- [x] 3. 依赖 2 和 D2。跑探针 P1，结果写进 evidence.md。返回 400 就停下，改规格再请 owner 确认。
+- [x] 4. 依赖 3。先写验收 1–4、8 的失败用例，名字带「复现」。再写 `packages/kernel/src/provider/wire/image.ts` 和验收 6、7、9 的单测。
+- [x] 5. 依赖 4。改 `openai-chat.ts` 的 `encodeMessages`，完成验收 1–5、9、10、12、13。`openai-chat.test.ts` 里「refuses an image anywhere a user message cannot carry it」的工具结果那一半改为新行为，在 log.md 记「测试改动」。
 - [x] 6. 依赖 4。改 `anthropic-messages.ts` 的 `toolResult` 和 `resultBlocks`，完成验收 2、4、6–10。
 - [x] 7. 依赖 4。改 `compaction.ts` 的 `estimateInput`，完成验收 11。
-- [ ] 8. 依赖 5、6。`WIRE_MODEL_FIELDS` 加字段，字段守护用例的样例加一张工具结果里的图片。三个版本各加一，`encoder-version.test.ts` 两条线路各开新样例表，含一张被拒的图片。同步 `definitions.test.ts`、`vendor-blocks.test.ts`、`version.test.ts` 里写死的版本号，逐条记「测试改动」（验收 14、15）。
+- [x] 8. 依赖 5、6。`WIRE_MODEL_FIELDS` 加字段，字段守护用例的样例加一张工具结果里的图片。三个版本各加一，`encoder-version.test.ts` 两条线路各开新样例表，含一张被拒的图片。同步 `definitions.test.ts`、`vendor-blocks.test.ts`、`version.test.ts` 里写死的版本号，逐条记「测试改动」（验收 14、15）。
 - [ ] 9. 经 D2 批准后跑基线评测，结果放进同一个 PR。
 - [ ] 10. 更新 `docs/reference/vendors.md` 的智谱、Anthropic 图片条目，核对 02 和 custom-vendors 的回链、入口页和总参考。
 - [ ] 11. 跑项目检查。对改动的文件跑 StrykerJS，只出报告。对照规格、安全、突变三个视角分别独立评审，再由新上下文汇总。

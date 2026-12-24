@@ -37,11 +37,15 @@
 
 ## 实施 · 2026-12-24
 
-- 探针 P1 没有跑成：owner 已批准 D2，读钥匙串试了两次，第二次系统返回 128，即弹窗被取消。没有发出请求，花费 0。
-- 先做不依赖 P1 的部分：`packages/kernel/src/provider/wire/image.ts` 的识别和判断、`MODEL_NOTES.image`，提示层升到 14。`openai-chat` 还没有接上，等 P1。
+- 探针 P1 前两次没有读到钥匙串，没有发出请求。owner 说「用钥匙串」后第三次跑通，结果见 evidence.md。
+- 花费：2026-12-24 · 探针 P1，7 次请求 · 约 0.005 元 · 累计 0.005 / 10 元
+- 先做不依赖 P1 的部分：`packages/kernel/src/provider/wire/image.ts` 的识别和判断、`MODEL_NOTES.image`，提示层升到 14。`openai-chat` 当时还没有接上，等 P1。
 - `anthropic-messages` 已接上（编码器版本 5），用量估算已改，`WIRE_MODEL_FIELDS` 加了两个字段。相关 kernel 测试 2174 条通过。
 - 测试改动：`packages/kernel/test/prompts/version.test.ts` · 写死 13 的两条用例 · 提示层升到 14，按版本门禁的要求登记新哈希
 - 测试改动：`packages/kernel/test/provider/wire/anthropic-messages.test.ts` · 02 不变量 10: builds the documented body · 原样例是失败结果带残缺的 PNG，正是接口会拒收的形状，改为成功结果带完整文件头的 PNG
 - 测试改动：`packages/kernel/test/provider/vendor-blocks.test.ts` · leaves modelWireHash alone when only a field encode() never reads changes · `contextLimit` 现在会被编码器读，从「不影响」改到「影响」，补 `supportsVision`
 - 测试改动：`packages/kernel/test/provider/vendor-blocks.test.ts`、`definitions.test.ts` · 写死 Anthropic 编码器版本 4 的用例 · 版本升到 5
 - 测试改动：`packages/kernel/test/provider/wire/encoder-version.test.ts` · M6 不变量 5 的两个 `modelWireHash` 样例 · 按 D4 换成新值，请求字节的样例没有改，只追加了版本 5 的行
+- `openai-chat` 已接上（编码器版本 3）。带「复现」的用例换回旧编码器后全部变红
+- 测试改动：`packages/kernel/test/provider/wire/openai-chat.test.ts` · refuses an image anywhere a user message cannot carry it · 工具结果里的图片不再抛错，拆成只查助手消息的一条，另加工具结果写成一个字符串的用例
+- 测试改动：`packages/kernel/test/provider/definitions.test.ts` · 写死 `openai-chat` 编码器版本 2 的用例 · 版本升到 3

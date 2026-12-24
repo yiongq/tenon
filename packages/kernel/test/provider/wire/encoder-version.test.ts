@@ -45,6 +45,7 @@ const GOLDEN: Readonly<
   'openai-chat': {
     1: 'bf2278ab5d0fcfa5d95d523b4756ac6dfa0dcb9e220e6f525a596799c3e9e21a',
     2: 'bf62c43f6a9c9f044e9591bfd9cb43c739d0e7f6e348fb885876c0af8704703f',
+    3: 'bf62c43f6a9c9f044e9591bfd9cb43c739d0e7f6e348fb885876c0af8704703f',
   },
 }
 
@@ -82,8 +83,16 @@ const GOLDEN_OFF: Readonly<Record<number, string>> = {
  * a note for every reason one is left out, so a change to a note alone moves these bytes too, and
  * with them the version: nothing of the notes is on the Tape to re-encode from.
  */
-const GOLDEN_IMAGES: Readonly<Record<'anthropic-messages', Readonly<Record<number, string>>>> = {
+const GOLDEN_IMAGES: Readonly<
+  Record<'anthropic-messages' | 'openai-chat', Readonly<Record<number, string>>>
+> = {
+  'openai-chat': { 3: 'a3d6bdcd83df0174fdb6eba642e1791220df9e48d7c9e1062ab86bd3c74a98ff' },
   'anthropic-messages': { 5: '007cb2a971783c475445f545b6239ab392496c3592060f995359d0a3c4bf6707' },
+}
+
+/** The images request on an openai-chat row that reads none: the one note the tables above lack. */
+const GOLDEN_BLIND: Readonly<Record<number, string>> = {
+  3: 'e809bec20f2e32afa76aebc5e2692ace4abc525bf78a037cb543f4b0b51032d2',
 }
 
 /** Fixed here rather than read from a definition: a model-table edit is not an encoder change. */
@@ -284,7 +293,7 @@ function goldenTables(
 ): readonly Readonly<Record<number, string>>[] {
   return wire === 'anthropic-messages'
     ? [GOLDEN[wire], GOLDEN_FIELDS, GOLDEN_OFF, GOLDEN_IMAGES[wire]]
-    : [GOLDEN[wire]]
+    : [GOLDEN[wire], GOLDEN_IMAGES[wire]]
 }
 
 function newestVersion(wire: 'anthropic-messages' | 'openai-chat'): number {
@@ -339,18 +348,45 @@ describe('encoder.version moves with the bytes (01 修补 7, invariant 33)', () 
     expect(encoded.promptHash).toBe(GOLDEN_OFF[versionOf(encoded)])
   })
 
-  it('fix-image-results 验收 15: anthropic-messages: images in tool results have their own table from version 5', () => {
-    const encoded = encodeAnthropicMessages(imagesGoldenRequest(ANTHROPIC_ROW), 'anthropic')
-    expect(versionOf(encoded)).toBe(newestVersion('anthropic-messages'))
-    const body = JSON.stringify(encoded.body)
-    for (const reason of ['unreadable', 'failed-result', 'too-many'] as const) {
-      expect(body).toContain(MODEL_NOTES.image.notSent[reason])
+  it.each([
+    ['anthropic-messages', ANTHROPIC_ROW, ['unreadable', 'failed-result', 'too-many'], '9000x10'],
+    ['openai-chat', OPENAI_ROW, ['unreadable', 'too-many'], 'does not accept image/gif'],
+  ] as const)(
+    'fix-image-results 验收 15: %s: images in tool results have their own table',
+    (wire, model, reasons, slot) => {
+      const encoded =
+        wire === 'anthropic-messages'
+          ? encodeAnthropicMessages(imagesGoldenRequest(model), 'anthropic')
+          : encodeOpenAIChat(imagesGoldenRequest(model), 'zhipu')
+      expect(versionOf(encoded)).toBe(newestVersion(wire))
+      const body = JSON.stringify(encoded.body)
+      for (const reason of reasons) expect(body).toContain(MODEL_NOTES.image.notSent[reason])
+      expect(body).toContain(slot)
+      expect(
+        encoded.promptHash,
+        'What replaces an image changed. Raise ENCODER.version of both wires and PROMPT_LAYER_VERSION by one, and append rows; never edit one.',
+      ).toBe(GOLDEN_IMAGES[wire][versionOf(encoded)])
+    },
+  )
+
+  it('fix-image-results 验收 15: a change to any one note moves the version’s bytes on a wire', () => {
+    // `no-vision` is on neither table's row, so it is held here; the rest are in the tables above.
+    const blind = encodeOpenAIChat(
+      imagesGoldenRequest({ ...OPENAI_ROW, supportsVision: false }),
+      'zhipu',
+    )
+    expect(blind.promptHash).toBe(GOLDEN_BLIND[versionOf(blind)])
+    const bodies = [
+      encodeAnthropicMessages(imagesGoldenRequest(ANTHROPIC_ROW), 'anthropic'),
+      encodeOpenAIChat(imagesGoldenRequest(OPENAI_ROW), 'zhipu'),
+      blind,
+    ].map((encoded) => JSON.stringify(encoded.body))
+    const { moved, label, notSent } = MODEL_NOTES.image
+    for (const note of [moved, label, ...Object.values(notSent)]) {
+      const [fixed = ''] = note.split('{').toSorted((a, b) => b.length - a.length)
+      const words = fixed.slice(fixed.indexOf('}') + 1)
+      expect(bodies.some((body) => body.includes(words))).toBe(true)
     }
-    expect(body).toContain('9000x10 pixels')
-    expect(
-      encoded.promptHash,
-      'What replaces an image changed. Raise ENCODER.version of both wires and PROMPT_LAYER_VERSION by one, and append rows; never edit one.',
-    ).toBe(GOLDEN_IMAGES['anthropic-messages'][versionOf(encoded)])
   })
 
   it('M6 不变量 5: a row without maxTokensField is still openai-chat 1’s bytes and modelWireHash', () => {

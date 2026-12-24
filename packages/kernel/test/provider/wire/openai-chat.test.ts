@@ -320,21 +320,34 @@ describe('encodeOpenAIChat content rules', () => {
     ).toThrow(ProviderInvalidArgumentError)
   })
 
-  it('refuses an image anywhere a user message cannot carry it', () => {
+  it('refuses an image in an assistant message, which this wire cannot carry', () => {
     const image: ContentBlock = { type: 'image', mediaType: 'image/png', data: PNG_DATA }
-    // A tool message is text-only on this wire, and so is an assistant one.
-    expect(() =>
-      bodyOf({
-        model: openAIModel(),
-        messages: [
-          assistant({ type: 'tool-request', id: 'call_1', name: 'read_file', input: {} }),
-          user({ type: 'tool-response', id: 'call_1', content: [image], isError: false }),
-        ],
-      }),
-    ).toThrow(ProviderInvalidArgumentError)
     expect(() => bodyOf({ model: openAIModel(), messages: [assistant(image)] })).toThrow(
       ProviderInvalidArgumentError,
     )
+  })
+
+  it('fix-image-results 验收 12: writes a tool result as one string, whatever it is made of', () => {
+    const contentsOf = (...texts: readonly string[]): unknown => {
+      const { messages } = bodyOf({
+        model: openAIModel(),
+        messages: [
+          assistant({ type: 'tool-request', id: 'call_1', name: 'read_file', input: {} }),
+          user({
+            type: 'tool-response',
+            id: 'call_1',
+            isError: false,
+            content: texts.map((value) => ({ type: 'text' as const, text: value })),
+          }),
+        ],
+      }) as { messages: readonly { role: string; content: unknown }[] }
+      expect(messages.map((message) => message.role)).toEqual(['assistant', 'tool'])
+      return messages[1]?.content
+    }
+    expect(contentsOf('one', '', 'two', 'three')).toBe('one\ntwo\nthree')
+    expect(contentsOf('one')).toBe('one')
+    expect(contentsOf('', '')).toBe('')
+    expect(contentsOf()).toBe('')
   })
 
   it('refuses a tool call whose input is not an object (invariant 6)', () => {

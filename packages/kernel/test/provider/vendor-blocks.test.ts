@@ -684,10 +684,8 @@ function guardedHistory(model: ModelInfo, wire: 'anthropic-messages' | 'openai-c
         isError: false,
         content: [
           { type: 'text', text: 'x' },
-          // Judged by the row (fix-image-results). The other wire has yet to take one here.
-          ...(wire === 'anthropic-messages'
-            ? [{ type: 'image' as const, mediaType: 'image/png' as const, data: PNG }]
-            : []),
+          // Judged by the row (fix-image-results).
+          { type: 'image', mediaType: 'image/png', data: PNG },
         ],
       },
       { type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=' },
