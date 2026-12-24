@@ -28,3 +28,4 @@
 - 2026-12-24，agent 问「按 heavy、照这个做法起草规格，可以吗？」，做法是默认只跳过 `node_modules` 和 `.git`、`path` 指到里面时照常搜、告诉模型跳过了什么、30 秒上限从走目录算起并且 Glob 也有、不照 `.gitignore` 也不跳过 `dist` 等。owner 答「按 heavy 起草」 · Claude Code 对话
 - 2026-12-24「fix-search-walk 改 ready」 · Claude Code 对话
 - 2026-12-24，agent 问「同意花约 5 元（上限 10 元）跑这次基线评测吗？」，owner 答「同意跑评测」 · Claude Code 对话
+- 2026-12-24，agent 问「同意把 fix-search-walk 规矩第 2 条放宽成『有多个条目会抛错时，报的可以是另一个』吗？」，owner 答「同意放宽第 2 条」 · Claude Code 对话

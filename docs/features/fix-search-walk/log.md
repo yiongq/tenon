@@ -95,7 +95,7 @@
 - 测试改动：`apps/desktop/test/volfs.test.ts` · refuses a walk rooted at an alias spelling · 同上，断言没有改
 - 测试改动：`packages/kernel/test/prompts/version.test.ts` · 写死 14 的两条用例 · 提示层升到 15，按版本门禁的要求登记新哈希
 - 规格视角的评审（审过 8d81a85c，结论不通过）：
-  - S1 两个条目都读不了状态时，报的可以是另一个 · 不改代码，待 owner 点名放宽规矩第 2 条
+  - S1 两个条目都读不了状态时，报的可以是另一个 · 不改代码，owner 2026-12-24「同意放宽第 2 条」，已改规矩第 2 条
   - S2 `path` 是链接的两种情形没有用例 · 加经过循环的用例，在 `subagent-run.test.ts`
   - S3 Grep 遍历时查时间没有测试盯着 · 加用例
   - 建议 J1–J5 照改。J6 是检查器认不出用例名，等 CI 的测试报告确认
