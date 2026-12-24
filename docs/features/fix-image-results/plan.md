@@ -2,7 +2,7 @@
 
 ## 当前 / 需要你
 
-当前：第 12 步。基线评测 56/60，已登记。正在推送和开 PR，之后做验收 16 的真实接口验证。
+当前：第 12 步。图片修复在 PR yiongq/tenon#177，等完整 CI 全过后合并。空的失败结果和空白消息（验收 17、18）在分支 `fix/empty-failed-result`，已写完、实测过，还没推送。
 需要你：合入后走一遍验收 16，再回「fix-image-results 改 implemented」。
 
 ## 步骤
@@ -24,7 +24,7 @@
 
 ## 交接
 
-2026-12-24 · 分支 `fix/image-results`。实现、评审、基线评测都已完成，记录见 log.md。owner 已授权：推送并开草稿 PR，草稿检查通过后标 ready，全量 CI 全过后合并到 dev。合并后剩下验收 16、清理和 owner 验收。
+2026-12-24 · 分支 `fix/empty-failed-result`，从 `fix/image-results` 的 9e368955 开出，工作区干净。下一步：#177 合并后同步 `dev`，重跑 `pnpm check`，请新上下文评审 9e368955 之后的改动并写评审记录，再推送开草稿 PR，完整 CI 全过后合并（owner 已授权）。图片修复还剩验收 16 的真实接口验证和 owner 验收。
 
 ## Open
 

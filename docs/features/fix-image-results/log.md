@@ -229,3 +229,13 @@ this model does not read images.
 - 通过 56/60。第 13 版是 53/60，第 12 版是 58/60。没过的 4 次：02 题 1 次，被禁用的工具反复调用，是这个模型的已知弱点；03 题 2 次、11 题 1 次，答案都对，但模型要删自己建的临时文件，模拟用户拒绝，第 13 版也有同样情况。这次改的文字只在工具结果带图片时出现，评测题里没有图片，所以没有看到与改动有关的变化。
 - `pnpm evals:gate` 本地通过。
 - 花费：2026-12-24 · 基线评测 60 次 · 4.64 元 · 累计 4.65 / 10 元
+
+## 修订：空的失败结果和空白消息 · 2026-12-24 · 分支 fix/empty-failed-result
+
+- owner 2026-12-24「合并后接着修空的失败结果让会话卡住的问题」「一起修」。两处都先写「复现」用例（4da5b4b8、2aaae66a），再改。
+- 只动 `anthropic-messages.ts`，用已有的 `connectorEmpty` 文字，提示层没有改，不用重跑基线评测。
+- 测试改动：`packages/kernel/test/provider/vendor-blocks.test.ts`、`definitions.test.ts` · 写死 Anthropic 编码器版本 5 的用例 · 版本升到 6
+- 测试改动：`packages/kernel/test/provider/wire/encoder-version.test.ts` · 三张样例表 · 只追加版本 6 的行，另开 `GOLDEN_SILENT` 表，版本 5 的值没有改
+- 真实接口实测：owner 2026-12-24「做实测」。key 从钥匙串读进发请求的进程，输出和记录里没有值。共 16 个请求，结果在 evidence.md 的 E5、E7、E8。代码不用因此再改。
+- 花费：2026-12-24 · Anthropic 实测 16 个请求 · 按标价约 0.019 美元，合约 0.14 元（不计入上面智谱评测的 10 元上限）
+- `pnpm check` 在 51f02534 上：7596 条通过，1 条失败，是 `apps/desktop/test/evals-runner.test.ts` 的「stops a cancelled run the same way」。它固定在 100 毫秒后取消，机器忙时准备工作还没做完就会失败，单独冷启动也能重现；用例和评测脚本与 dev 相同。同步 dev 后要重跑全量检查。

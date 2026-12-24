@@ -27,9 +27,9 @@
 | 两行都收图片输入（vision） | 未实测 | 2026-10-23 | `models/overview`；`models/haiku-5-5/overview`；`models/sonnet-5-5/whats-new-sonnet-5-5` | claude-5-5-models F18 | 厂商发新一代时 |
 | 图片上限：JPEG、PNG、GIF、WebP；单张 base64 后 10 MB，宽高各 8000 像素；一次请求超过 20 张时对每张的宽高要求更严，页面没有写死门槛，建议不超过 3000 像素；20 万窗口的模型一次 100 张，其余 600 张；整个请求 128 MB | 未实测 | 2026-12-24 | `build-with-claude/vision`；`api/overview` | fix-image-results E3 | Vision 页更新，或增加模型行时 |
 | 图片用量：每 28×28 像素算 1，高分辨率档单张最多 4784，标准档最多 1568 | 未实测 | 2026-12-24 | `build-with-claude/vision` | fix-image-results E4 | 同上 |
-| `is_error` 为真的工具结果里不能有图片，否则整个请求返回 400 | 未在 Tenon 上实测；多个公开项目报告同一条报错，官方文档没有写 | 2026-12-24 | 见 fix-image-results 的 evidence.md E5 | fix-image-results E5 | 工具结果的文档更新时 |
-| `is_error` 为真的工具结果不能没有内容，否则整个请求返回 400 | 未在 Tenon 上实测；多个公开项目报告同一条报错，官方文档没有写 | 2026-12-24 | 见 fix-image-results 的 evidence.md E7 | fix-image-results E7 | 同上 |
-| 文字全是空白字符的用户消息返回 400；助手消息在 Haiku 4.5、Opus 5.5 上返回 400，在 Sonnet 5.5 上有报告说照收；旁边有别的内容时照收 | 未在 Tenon 上实测；来自两个公开项目的实测 | 2026-12-24 | 见 fix-image-results 的 evidence.md E8 | fix-image-results E8 | 消息格式的文档更新时 |
+| `is_error` 为真的工具结果里不能有图片，否则整个请求返回 400 | 已实测（2026-12-24，Sonnet 5.5，直接发请求，不经 Tenon）；官方文档没有写 | 2026-12-24 | 见 fix-image-results 的 evidence.md E5 | fix-image-results E5 | 工具结果的文档更新时 |
+| `is_error` 为真的工具结果不能没有内容，否则整个请求返回 400 | 已实测（2026-12-24，Sonnet 5.5，直接发请求，不经 Tenon）；官方文档没有写 | 2026-12-24 | 见 fix-image-results 的 evidence.md E7 | fix-image-results E7 | 同上 |
+| 一轮用户或助手的话只有空白字符时返回 400；旁边有别的内容时照收，相邻的同角色消息算同一轮 | 已实测（2026-12-24，直接发请求，不经 Tenon）：助手回答测了 Haiku 4.5、Haiku 5.5、Sonnet 5.5、Opus 5.5，用户消息只测了 Sonnet 5.5 | 2026-12-24 | 见 fix-image-results 的 evidence.md E8 | fix-image-results E8 | 消息格式的文档更新时 |
 | Sonnet 5.5 在工具调用之间写的较长说明以 progress-update 思考块返回，默认 display 下文本为空 | 未实测 | 2026-10-23 | `models/sonnet-5-5/migration-guide` | claude-5-5-models F19 | 改工具行的思考展示时 |
 | 两行的最小可缓存提示长度是 512 token（Sonnet 5 是 1 024） | 提示约 2 150 token 时，两行第一个请求写缓存 2 146、第二个请求读到 2 146（2026-11-28 live）；512 这个下限本身没测 | 2026-11-28 | `models/sonnet-5-5/whats-new-sonnet-5-5`；`models/haiku-5-5/overview` | claude-5-5-models F20 | 改缓存策略时 |
 | Haiku 4.5（`claude-haiku-4-5-20251001`）：弃用页状态 Active、Deprecated 一栏 N/A、退役「不早于 2026-10-15」（下限已过，仍无弃用公告）；退役前至少提前 60 天通知 | — | 2026-10-23 | `about-claude/model-deprecations` | claude-5-5-models F15、§Haiku 4.5；02-agent-loop | 每次动内置表时，或弃用页出现它的条目时 |
