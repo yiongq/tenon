@@ -122,14 +122,16 @@ async function readHeld(
   const path = configPath(identity)
   if ((await fs.stat(path)) === null) return { config: configSchema.parse({}), unread: null }
   let bytes: Buffer
+  let text: string
   try {
     bytes = Buffer.from((await fs.readFile(path)) as Uint8Array)
+    // A byte order mark stays in the text, which then does not parse, and a byte that is no UTF-8 is
+    // read as U+FFFD: what the desktop's own `readFile` makes of them. A file too long for one string
+    // fails here, as it would there.
+    text = bytes.toString('utf8')
   } catch (error) {
     throw new ConfigUnreadableError(error)
   }
-  // A byte order mark stays in the text, which then does not parse, and a byte that is no UTF-8 is
-  // read as U+FFFD: what the desktop's own `readFile` makes of them.
-  const text = bytes.toString('utf8')
   const raw = jsonOf(text)
   const config = configFrom(raw, log)
   // Nothing but whitespace, the mark included, is nothing to lose.
@@ -479,11 +481,12 @@ interface ReplacingFs extends HostFs {
 }
 
 /**
- * `config.json`'s every write (M6 §写入规则), and its kept copy's: a temporary file in the same directory, renamed over it,
- * so a read outside the lock sees the old file or the new one, and a write that fails partway leaves
- * the old one and its instances. The desktop host does that (`DesktopFs.replaceFile`); a host without
- * it — the memory host, which swaps a file's whole content in one step anyway — writes as it always
- * has. `HostFs.writeFile` itself is left alone: the agent's Write tool uses it too.
+ * `config.json`'s every write (M6 §写入规则), and its kept copy's: a temporary file in the same
+ * directory, renamed over it, so a read outside the lock sees the old file or the new one, and a
+ * write that fails partway leaves the old one and its instances. The desktop host does that
+ * (`DesktopFs.replaceFile`); a host without it — the memory host, which swaps a file's whole
+ * content in one step anyway — writes as it always has. `HostFs.writeFile` itself is left alone:
+ * the agent's Write tool uses it too.
  */
 function replaceConfigFile(
   fs: HostFs,

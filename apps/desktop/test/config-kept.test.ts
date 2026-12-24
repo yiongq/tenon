@@ -116,7 +116,8 @@ it('复现: fix-broken-config 验收 1: a file that does not parse is kept befor
   const d = await desk(BROKEN)
   await d.save()
   expect(await d.read()).toEqual({ ...DEFAULTS, locale: 'en' })
-  await onlyCopy(d, BROKEN)
+  const kept = keptConfigPath(d.identity, Buffer.from(BROKEN))
+  expect(d.beside(await onlyCopy(d, BROKEN))).toBe(kept)
   expect(d.before).toEqual([1])
 })
 
@@ -154,6 +155,9 @@ const NOT_READ: readonly (readonly [string, string | Uint8Array])[] = [
   ['a domain that is none', domains('example.com', 'http://x')],
   ['a domain in capitals', domains('Example.com')],
   ['a field of the wrong kind', json({ ...SEED, folderAccess: '/work/a' })],
+  ['half a provider', json({ ...SEED, provider: { id: 'zhipu' } })],
+  ['a list where one choice goes', json({ ...SEED, provider: ['zhipu'] })],
+  ['one entry where a list goes', json({ ...SEED, customVendors: vendor(VENDOR) })],
   ['a key this build does not know', json({ ...SEED, later: { on: true } })],
   [
     'a key of that name inside an entry',
@@ -185,6 +189,9 @@ it.each([
   ['no file', null],
   ['an empty file', ''],
   ['a line break', '\n'],
+  ['only a byte order mark', '\uFEFF\n'],
+  // What a byte that is no UTF-8 is read as, but typed: the file is whole.
+  ['a replacement character', json({ ...SEED, lastWorkspaceFolders: ['/work/\uFFFD'] })],
 ])(
   'fix-broken-config 验收 4: %s leaves no copy, however often it is saved',
   async (_what, content) => {
@@ -239,6 +246,8 @@ it.each([
     expect(answer).toMatchObject({ ok: false, error: { message } })
     const logged = String(await d.bytes('logs/main.jsonl'))
     expect(logged).toContain(message)
+    // No line for a copy that is not there: the last one is what a user goes by.
+    expect(logged).not.toContain('config-kept')
     for (const text of [JSON.stringify(answer), logged]) {
       for (const secret of [d.root, 'relay.example', '/work/a']) expect(text).not.toContain(secret)
     }
@@ -263,12 +272,17 @@ it('fix-broken-config 验收 6: a save that fails after the copy says what it al
     if (path === d.file) throw system('ENOSPC', path)
     return replace(path, ...rest)
   }
+  const line = vi.spyOn(appLog, 'line')
+  const own = () => line.mock.calls.filter(([source]) => source === 'config-kept')
   await expect(d.save()).rejects.toThrow(system('ENOSPC', d.file).message)
+  // Said as the copy is made, whatever becomes of the save, and again where it is found made.
+  expect(own()).toEqual([['config-kept', 'warn']])
   expect(String(await d.bytes('config.json'))).toBe(BROKEN)
   await onlyCopy(d, BROKEN)
   d.fs.replaceFile = replace
   await d.save()
   await onlyCopy(d, BROKEN)
+  expect(own()).toHaveLength(2)
   expect((await d.read()).locale).toBe('en')
 })
 
@@ -482,11 +496,14 @@ it.each([0o600, 0o644])(
     await d.save()
     const stats = await lstat(d.beside(await onlyCopy(d, BROKEN)))
     expect(stats.mode & 0o777).toBe(0o600)
+    // The file saved is made with the system's default, as before.
+    expect((await lstat(d.file)).mode & 0o777).toBe(0o666 & ~process.umask())
   },
 )
 
 const TAKEN: readonly (readonly [string, (path: string, d: Desk) => Promise<unknown>])[] = [
   ['a copy the user changed', (path) => writeFile(path, 'mended')],
+  ['a copy changed in place', (path) => writeFile(path, BROKEN.replace('zh-CN', 'xx-XX'))],
   [
     'a file that may not be read',
     async (path) => {
@@ -547,20 +564,81 @@ it.each(TAKEN)(
   },
 )
 
-it('fix-broken-config 验收 14: a copy that cannot be read just now is not made again', async () => {
+it.each(['EIO', 'EPERM'])(
+  'fix-broken-config 验收 14: a copy that cannot be read just now (%s) is not made again',
+  async (code) => {
+    const d = await desk(BROKEN)
+    await d.save()
+    const name = await onlyCopy(d, BROKEN)
+    await d.put(BROKEN)
+    const read = d.fs.readFile.bind(d.fs)
+    d.fs.readFile = async (path, opts) => {
+      if (path === d.beside(name)) throw system(code, path)
+      return read(path, opts)
+    }
+    const message = `config.json was not saved: what it holds could not be kept (${code})`
+    await expect(d.save()).rejects.toMatchObject({ name: 'ConfigNotKeptError', message })
+    await onlyCopy(d, BROKEN)
+    expect(String(await d.bytes('config.json'))).toBe(BROKEN)
+  },
+)
+
+it('fix-broken-config 验收 14: a name that cannot be looked at is neither taken nor passed over', async () => {
   const d = await desk(BROKEN)
-  await d.save()
-  const name = await onlyCopy(d, BROKEN)
-  await d.put(BROKEN)
-  const read = d.fs.readFile.bind(d.fs)
-  d.fs.readFile = async (path, opts) => {
-    if (path === d.beside(name)) throw system('EIO', path)
-    return read(path, opts)
+  const files = await readdir(d.identity.profileDir)
+  const look = d.fs.identity.bind(d.fs)
+  let looks = 0
+  d.fs.identity = async (path) => {
+    looks += 1
+    // No more than three times, so that a search that goes on ends.
+    if (looks > 3) return look(path)
+    throw system('EIO', path)
   }
   await expect(d.save()).rejects.toMatchObject({
     name: 'ConfigNotKeptError',
     message: 'config.json was not saved: what it holds could not be kept (EIO)',
+    cause: { code: 'EIO' },
   })
-  await onlyCopy(d, BROKEN)
+  expect(looks).toBe(1)
+  expect(await readdir(d.identity.profileDir)).toEqual(files)
   expect(String(await d.bytes('config.json'))).toBe(BROKEN)
+})
+
+it('fix-broken-config 规则 1: a file too long for one string is one that cannot be read, as before', async () => {
+  const d = await desk(BROKEN)
+  const read = d.fs.readFile.bind(d.fs)
+  d.fs.readFile = async (path, opts) => {
+    const bytes = await read(path, opts)
+    // What decoding more than about 512 MB does, without the 512 MB.
+    vi.spyOn(Buffer.prototype, 'toString').mockImplementationOnce(() => {
+      throw system('ERR_STRING_TOO_LONG', path)
+    })
+    return bytes
+  }
+  const log = vi.fn<(line: string) => void>()
+  expect(await readConfig(d.fs, d.identity, log)).toEqual(DEFAULTS)
+  expect(log).toHaveBeenCalledExactlyOnceWith(
+    '[config] config.json could not be read (ERR_STRING_TOO_LONG); the defaults are used for this read',
+  )
+  await expect(d.save()).rejects.toMatchObject({ name: 'ConfigUnreadableError' })
+  expect(await d.kept()).toEqual([])
+  expect(d.before).toEqual([])
+})
+
+it('fix-broken-config 规则 1: what is kept is what was read, in one read of the file', async () => {
+  const d = await desk(BROKEN)
+  const read = vi.spyOn(d.fs, 'readFile')
+  await d.save()
+  expect(read.mock.calls.filter(([path]) => path === d.file)).toHaveLength(1)
+  await onlyCopy(d, BROKEN)
+})
+
+it('fix-broken-config 规则 4: a copy is named by the start of its SHA-256, and numbered from the second', () => {
+  const at = { userId: 'u', tenantId: 't', profileDir: '/p' }
+  const names = [undefined, 1, 2].map((nth) => keptConfigPath(at, Buffer.from('abc'), nth))
+  expect(names).toEqual([
+    '/p/config.kept-ba7816bf8f01cfea.json',
+    '/p/config.kept-ba7816bf8f01cfea.json',
+    '/p/config.kept-ba7816bf8f01cfea-2.json',
+  ])
 })

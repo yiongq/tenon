@@ -1065,7 +1065,12 @@ describe('customVendor.probe (§探测)', () => {
     const h = await seeded([instance({ id: ID }), nameless], { script: [CALL, ANSWER] })
     const { fs, identity } = h.host
     const before = Buffer.from((await fs.readFile(configPath(identity))) as Uint8Array)
+    const write = vi.spyOn(fs, 'writeFile')
     expect(await probe(h)).toMatchObject({ status: 'done', saved: true })
+    expect(write.mock.calls.map(([path]) => path)).toEqual([
+      keptConfigPath(identity, before),
+      configPath(identity),
+    ])
     expect((await h.config()).customVendors.map(({ id }) => id)).toEqual([ID])
     const kept = (await fs.readFile(keptConfigPath(identity, before))) as Uint8Array
     expect(before.equals(kept)).toBe(true)

@@ -140,8 +140,8 @@ export class DesktopFs implements HostFs {
    * §写入规则): a reader sees the old content or the new and never a cut one, and a write that fails
    * before the rename — out of space (ENOSPC), past the size limit (EFBIG), any throw — leaves the old
    * file as it was. The temporary file is created exclusively, so nothing put there under its name is
-   * written through, is flushed before the rename, and is removed on any failure. Only `config.json`'s
-   * writer uses this (host/profile.ts); `writeFile`, which the agent's Write tool reaches, is unchanged.
+   * written through, is flushed before the rename, and is removed on any failure. Only the
+   * writer of `config.json` and of its kept copies uses this (host/profile.ts); `writeFile`, which the agent's Write tool reaches, is unchanged.
    * `mode` is what the file is created with, less the umask; without it, the system's default.
    */
   async replaceFile(
