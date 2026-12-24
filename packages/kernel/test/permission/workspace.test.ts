@@ -293,3 +293,21 @@ describe('a path the host finds but cannot name (owner 2026-09-27, s11-safety-2)
     expect((await locatePath(fs, p('/.vol/1/99'), scope)).place).toBe('outside')
   })
 })
+
+it('locates what a call deletes in the folder it names, a backslash at its end or not', async () => {
+  const host = createMemoryHost()
+  for (const path of ['/ws/foo/x.txt', '/ws/foo\\/x.txt']) {
+    // oxlint-disable-next-line no-await-in-loop -- the folder before the file in it
+    await host.fs.mkdirp(absolutePath(path.slice(0, path.lastIndexOf('/'))))
+    // oxlint-disable-next-line no-await-in-loop -- one file at a time
+    await host.fs.writeFile(absolutePath(path), 'text')
+  }
+  const scope: PathScope = {
+    roots: [absolutePath('/ws')],
+    profileDir: absolutePath('/profile'),
+    ownSpillDir: absolutePath('/profile/tool-output/s'),
+    protectedFiles: [],
+  }
+  const found = await locatePath(host.fs, absolutePath('/ws/foo\\/x.txt'), scope, 'Delete')
+  expect(found).toEqual({ real: '/ws/foo\\/x.txt', place: 'workspace' })
+})

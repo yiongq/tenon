@@ -29,4 +29,11 @@ describe('joinPath', () => {
     expect(joinPath(absolutePath('/root'), '', 'x', '')).toBe('/root/x')
     expect(joinPath(absolutePath('/root/'))).toBe('/root')
   })
+
+  it('keeps a backslash that ends a POSIX name, and drops one that ends a Windows folder', () => {
+    expect(joinPath(absolutePath('/root/a\\'), 'b')).toBe('/root/a\\/b')
+    expect(joinPath(absolutePath('/root/a\\/'), 'b')).toBe('/root/a\\/b')
+    expect(joinPath(absolutePath('C:\\a\\'), 'b')).toBe('C:\\a/b')
+    expect(joinPath(absolutePath('\\\\server\\share\\'), 'b')).toBe('\\\\server\\share/b')
+  })
 })

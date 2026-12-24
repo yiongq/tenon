@@ -22,7 +22,9 @@ export function absolutePath(path: string): AbsolutePath {
  */
 export function joinPath(base: AbsolutePath, ...segments: string[]): AbsolutePath {
   const parts = segments.filter((s) => s.length > 0)
-  const trimmed = base.length > 1 ? base.replace(/[\\/]+$/, '') : base
+  // On POSIX a backslash is part of a name, and only `/` separates.
+  const trailing = base.startsWith('/') ? /\/+$/ : /[\\/]+$/
+  const trimmed = base.length > 1 ? base.replace(trailing, '') : base
   if (parts.length === 0) return trimmed as AbsolutePath
   const sep = trimmed.endsWith('/') ? '' : '/'
   return `${trimmed}${sep}${parts.join('/')}` as AbsolutePath

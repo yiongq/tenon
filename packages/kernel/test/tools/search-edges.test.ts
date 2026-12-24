@@ -238,3 +238,22 @@ it.each(NAMES)(
     expect(textOf(await search(name, host, host.fs, { target: at }))).toBe(`${at}/a.ts`)
   },
 )
+
+it.each(NAMES)(
+  'fix-search-walk 规则 1: %s finds the files of a folder whose name ends in a backslash as its own',
+  async (name) => {
+    const host = await hostWith({
+      '/ws/a.ts': NEEDLE,
+      '/ws/node_modules/x/b.ts': NEEDLE,
+      '/ws/node_modules\\/x/own.ts': NEEDLE,
+      '/ws/.git/c.ts': NEEDLE,
+      '/ws/.git\\/own.ts': NEEDLE,
+    })
+    const { fs, calls } = recorded(host.fs)
+    expect(textOf(await search(name, host, fs))).toBe(
+      '/ws/.git\\/own.ts\n/ws/a.ts\n/ws/node_modules\\/x/own.ts',
+    )
+    const inside = calls.filter(({ path }) => /^\/ws\/(node_modules|\.git)(\/|$)/.test(path))
+    expect(inside).toEqual([])
+  },
+)
