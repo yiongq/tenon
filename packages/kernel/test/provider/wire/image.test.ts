@@ -167,6 +167,14 @@ describe('readImage', () => {
     expect(readImage(data.toString('base64'))).toMatchObject({ width: 9000, height: 40 })
   })
 
+  it.each([0x01, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7])(
+    'reads no length after the JPEG marker %i',
+    (marker) => {
+      const bare = Buffer.from([0xff, marker])
+      expect(readImage(jpegOf(bare, frame(0xc0)))).toMatchObject({ width: 300, height: 200 })
+    },
+  )
+
   it('gives up on a JPEG that hides its size behind endless padding or empty segments', () => {
     const jpeg = header('image/jpeg', 10, 10)
     const behind = (padding: Buffer) => {

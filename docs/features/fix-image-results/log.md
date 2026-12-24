@@ -49,3 +49,173 @@
 - `openai-chat` 已接上（编码器版本 3）。带「复现」的用例换回旧编码器后全部变红
 - 测试改动：`packages/kernel/test/provider/wire/openai-chat.test.ts` · refuses an image anywhere a user message cannot carry it · 工具结果里的图片不再抛错，拆成只查助手消息的一条，另加工具结果写成一个字符串的用例
 - 测试改动：`packages/kernel/test/provider/definitions.test.ts` · 写死 `openai-chat` 编码器版本 2 的用例 · 版本升到 3
+
+## 评审 · 2026-12-24 · 审过 86ac26ec
+结论：通过    评审：汇总评审由新派的子 agent 完成，模型是 Opus，没有参与实现和前面的评审。规格、安全、突变三个视角审的都是 92278757，汇总评审拿到的是它们的发现摘要和作者声称的处置，不是回复原文。汇总评审逐条对着代码和测试核实了处置，并看了 92278757..86ac26ec 这段增量。没有开自动合并。
+突变：突变视角出了 142 处，33 处是测试缺口，没有发现生产代码错误。汇总评审另外抽查 38 处，35 处变红，3 处仍然绿：一处改的是 86ac26ec 已删掉的长度规则，不再适用；另外两处见下面的建议。「仍然绿」只跑了相关的 kernel 测试（86ac26ec 上 440 条），没有跑全量。盯住各条验收的 12 处登记在后面。
+发现：
+- [major] 改了说明文字后漏升某个版本，测试不一定失败；照规则三个都升，测试反而会红（规格视角，验收 15） · 证据：汇总评审改了一句说明并模拟升版本。三个都升并补上新行后，`encoder-version.test.ts` 全绿，只剩别处写死版本号的用例要照惯例更新。漏升任何一个都会红。Anthropic 的版本和样例行都忘掉时，只有新加的 `NOTES_HASH` 会红 · 已修 d60fb4c0
+- [major] 厂商的 400 回显图片时，图片数据进了日志和会话记录（规格、安全两个视角都定 minor；它违反验收 13 和「图片数据不进日志」，按评审规则至少是 major） · 证据：`errors.ts` 的 `errorDetail` 去掉这一步后，「验收 13」的用例变红 · 已修 86ac26ec
+- [major] 第一版修法在 6eff25e4 上让 `stream()` 抛错。厂商回显约 560 万字符以上、不带 data URL 前缀的 base64 时，按长度匹配的正则报 `Maximum call stack size exceeded`，违反 01 不变量 3（汇总评审新发现） · 证据：Anthropic 适配器收到回显 800 万字符图片的 400 和 529 时都会 reject，92278757 上不会；整轮里 529 只发出 1 次请求，回显 400 万字符时是 3 次。换成按文件头匹配后，同样的 400 和 529 都正常变成 `error` 事件，四种格式到 1 亿字符都不报错，最慢 67 毫秒 · 已修 86ac26ec
+- [major] 按长度匹配还会误删普通诊断文字（完整检查发现） · 证据：`error-logs-session.test.ts` 的「error-logs 验收 3」用几百个 m 作填充，在 6eff25e4 上失败；汇总评审在 86ac26ec 上重跑这个文件，3 条全过 · 已修 86ac26ec
+- [建议] 估算把工具参数里形似图片的对象清零（规格视角，原级 minor） · 证据：`compaction.ts` 的 `weighed` 只看消息内容和工具结果内容，内容是字符串、null 或缺字段时原样返回；把工具参数也清零的突变变红 · 已修 d60fb4c0
+- [建议] 特制 JPEG 让每次请求都把整张图扫一遍，没有长度的标记也读错（安全视角，前一条原级 minor） · 证据：`image.ts` 的 `JPEG_STEPS` 调小、调大，以及去掉无长度标记的处理，都变红 · 已修 d60fb4c0
+- [建议] 验收 14 没有点名用例，验收 2 没有断言说明的位置（规格视角，原级 minor） · 证据：`encoder-version.test.ts` 和 `image-results.test.ts` 已有对应断言 · 已修 d60fb4c0
+- [建议] 验收 4 的子任务用例分不出是按谁的模型判断（规格视角，原级 minor） · 证据：02 写明子会话的 Run 不解析模型，一律沿用发起它的父 Run；`mailbox.ts` 的 `dispatchChild` 用的也是父 Run 的模型 · 不修：不成立，两边的模型不会不同，没有可区分的情形
+- [建议] 突变视角的 33 处测试缺口 · 证据：`image.test.ts`、`image-history.test.ts`、`compaction.test.ts` 补了断言，汇总评审抽查的相关突变变红，没有逐个重跑这 33 处 · 已修 94e73543
+- [建议] 工具消息的类型收成 string、custom-vendors 第 6 条补一句、plan 的交接改写（规格视角） · 证据：三处都在差异里，第 6 条的说明写在本规格里，没有动 implemented 的正文 · 已修 d60fb4c0
+- [建议] GIF 的逻辑屏幕与帧尺寸可以不一致，base64 末尾多余位可以不为 0（安全视角） · 无证据 · 不修：只算建议
+- [建议] 厂商只回显图片中间一段、把 `/` 转义成 `\/`，或给 base64 折行时，剩下的片段仍会进日志，最多 500 字符 · 证据：在 86ac26ec 上直接调用 `errorDetail` 可复现。这要多假设厂商不照原样回显，所以只定建议 · 不修：只算建议，值得写进规格的已知限制
+- [建议] PNG 第 9 个字节不小于 0x40 时，`readImage` 仍认得、会发出，但开头是 `iVBORw0KGgp` 之类，去不掉 · 证据：把该字节改成 0x40 和 0xff 都能复现。真实 PNG 这里总是 0；前缀去掉最后的 `o` 就能覆盖 · 不修：只算建议
+- [建议] 路径里恰好有 `/9j/` 时，从那里起的一段会被当成 JPEG 删掉 · 证据：`/data/9j/cache/file.json` 变成 `/data[image data].json` · 不修：只算建议，很少见，错误码和其余文字都还在
+- [建议] 两处抽查突变仍然绿：日志规则只认 GIF89a，以及无长度的 JPEG 标记只认 D0 而不认 D1–D7 · 证据：相关测试 440 条（前一处）和 436 条（后一处）全过，都是同类里少测了一个值 · 不修：只算建议
+- [建议] `vendors.md` 有三处比 evidence.md 说得更满：GLM-4.6 只收文字，E2 没有写，依据其实在 `zhipu.ts` 的文件注释里；智谱「图片只能放在用户消息」没有写明取自接口定义、文档没有明文禁止；Anthropic 超过 20 张时的 3000 像素写成了上限，官方页写的是建议值，真正的上限由报错给出 · 证据：对照 evidence.md 的 E1–E3 和 Anthropic 的 Vision 页 · 不修：只算建议，改措辞即可
+既有问题：
+- [既有] Anthropic 线路上，失败且内容为空的工具结果会写成没有 `content` 的 `is_error` 结果，公开项目报告接口会拒，会话可能同样卡住 · 证据：`anthropic-messages.ts` 的 `toolResult` 在 5f81c8db 上是同一行代码；接口会拒没有实测
+没有覆盖：完整检查、格式、lint 和类型检查，桌面端除上面那个文件以外的测试，Electron 和 e2e，验收 15 里的 `pnpm evals:gate`，验收 16 的真实接口验证，基线评测。突变视角的 142 处没有重跑，它的突变块也没有交到汇总评审手里，所以没有登记。`spec-check.py` 提示总览没有跟着改：新增接口都在 kernel 内部，这次不用改。
+
+### 突变 M1 · fix-image-results 验收 1 · 门禁 test
+文件：packages/kernel/src/provider/wire/openai-chat.ts
+测试：packages/kernel/test/loop/image-results.test.ts
+原文：
+```
+if (images.length > 0) {
+    lines.push
+```
+改成：
+```
+if (images.length > 1) {
+    lines.push
+```
+
+### 突变 M2 · fix-image-results 验收 2 · 门禁 test
+文件：packages/kernel/src/provider/wire/image.ts
+测试：packages/kernel/test/loop/image-results.test.ts
+原文：
+```
+if (!model.supportsVision) return refuse('no-vision')
+```
+改成：
+```
+if (false) return refuse('no-vision')
+```
+
+### 突变 M3 · fix-image-results 验收 5 · 门禁 test
+文件：packages/kernel/src/provider/wire/openai-chat.ts
+测试：packages/kernel/test/loop/image-results.test.ts
+原文：
+```
+n: String(toolMessages.length)
+```
+改成：
+```
+n: String(toolMessages.length - 1)
+```
+
+### 突变 M4 · fix-image-results 验收 6 · 门禁 test
+文件：packages/kernel/src/provider/wire/image.ts
+测试：packages/kernel/test/provider/wire/image.test.ts
+原文：
+```
+JPEG_STEPS = 10_000
+```
+改成：
+```
+JPEG_STEPS = 1_000_000
+```
+
+### 突变 M5 · fix-image-results 验收 7 · 门禁 test
+文件：packages/kernel/src/provider/wire/openai-chat.ts
+测试：packages/kernel/test/provider/wire/image-history.test.ts
+原文：
+```
+images.push(imagePart({ ...block, mediaType: verdict.mediaType }))
+```
+改成：
+```
+images.push(imagePart(block))
+```
+
+### 突变 M6 · fix-image-results 验收 8 · 门禁 test
+文件：packages/kernel/src/provider/wire/anthropic-messages.ts
+测试：packages/kernel/test/loop/image-results.test.ts
+原文：
+```
+failedResult: result.isError
+```
+改成：
+```
+failedResult: false
+```
+
+### 突变 M7 · fix-image-results 验收 9 · 门禁 test
+文件：packages/kernel/src/provider/wire/image.ts
+测试：packages/kernel/test/provider/wire/image.test.ts
+原文：
+```
+totalChars += chars
+```
+改成：
+```
+totalChars = chars
+```
+
+### 突变 M8 · fix-image-results 验收 10 · 门禁 test
+文件：packages/kernel/src/provider/wire/image.ts
+测试：packages/kernel/test/provider/wire/image-history.test.ts
+原文：
+```
+count >= limits.maxCount(model)
+```
+改成：
+```
+count > limits.maxCount(model)
+```
+
+### 突变 M9 · fix-image-results 验收 11 · 门禁 test
+文件：packages/kernel/src/loop/compaction.ts
+测试：packages/kernel/test/loop/compaction.test.ts
+原文：
+```
+images += imageTokens
+```
+改成：
+```
+images = imageTokens
+```
+
+### 突变 M10 · fix-image-results 验收 12 · 门禁 test
+文件：packages/kernel/src/provider/wire/openai-chat.ts
+测试：packages/kernel/test/loop/image-results.test.ts
+原文：
+```
+lines.filter((line) => line !== '').join('\n')
+```
+改成：
+```
+lines.filter((line) => line !== '').join(' ')
+```
+
+### 突变 M11 · fix-image-results 验收 13 · 门禁 test
+文件：packages/kernel/src/provider/errors.ts
+测试：packages/kernel/test/provider/error-detail.test.ts
+原文：
+```
+iVBORw0KGgo|
+```
+改成：
+```
+
+```
+
+### 突变 M12 · fix-image-results 验收 15 · 门禁 test
+文件：packages/kernel/src/prompts/index.ts
+测试：packages/kernel/test/provider/wire/encoder-version.test.ts
+原文：
+```
+this model cannot read images.
+```
+改成：
+```
+this model does not read images.
+```

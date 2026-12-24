@@ -1,7 +1,7 @@
 /** What an error says in the log (provider/errors.ts): never the image a vendor quoted back. */
 import { describe, expect, it } from 'vitest'
 import { errorDetail } from '../../src/provider/errors.js'
-import { image } from './wire/image-data.js'
+import { base64Of, header, image } from './wire/image-data.js'
 
 const detailOf = (message: string): string => errorDetail([new Error(message)], (text) => text)
 
@@ -25,6 +25,12 @@ describe('errorDetail', () => {
       )
     },
   )
+
+  it('knows the older of the two GIF signatures as well', () => {
+    const old = header('image/gif', 10, 10)
+    old.write('GIF87a', 0, 'latin1')
+    expect(detailOf(`${base64Of(old)} is not valid`)).toBe('Error: [image data] is not valid')
+  })
 
   it('leaves everything else as it is, however long: an id, a hash, a path, a run of letters', () => {
     for (const plain of [
