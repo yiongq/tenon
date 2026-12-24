@@ -32,8 +32,8 @@
 
 | 验收号 | 层 | 测试用例名 | 门禁命令 | 突变 | 平台 |
 |---|---|---|---|---|---|
-| 1 | 集成 | 复现：fix-search-walk 验收 1 | test | — | macOS、Linux |
-| 2 | 集成 | 复现：fix-search-walk 验收 2 | test | — | macOS、Linux |
+| 1 | 集成 | 复现：fix-search-walk 验收 1 | test | M9 | macOS、Linux |
+| 2 | 集成 | 复现：fix-search-walk 验收 2 | test | M9 | macOS、Linux |
 | 3 | 集成 | fix-search-walk 验收 3 | test | M1 | macOS、Linux |
 | 4 | 集成 | fix-search-walk 验收 4 | test | M2 | macOS、Linux |
 | 5 | 集成 | fix-search-walk 验收 5 | test | M3 | macOS、Linux |
