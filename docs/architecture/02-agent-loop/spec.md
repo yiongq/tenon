@@ -31,6 +31,8 @@ Changed by: shell-chrome（§离开会话）；shell-chrome（§阶段 2 做的�
 Changed by: window-history（§离开会话）；window-history（§界面范围）；window-history（§启动恢复与发送防护）
 Changed by: question-cards（§阶段 2 做的组件）；question-cards（§提问工具 AskUserQuestion）
 Changed by: approval-card-look（§最小审批卡）
+Changed by: fix-image-results（§提示层：范围、位置、版本与组装）；fix-image-results（§压缩时机与估算）
+Changed by: fix-image-results（§对 01-provider-and-tape 的修补）
 
 ## 背景与问题
 

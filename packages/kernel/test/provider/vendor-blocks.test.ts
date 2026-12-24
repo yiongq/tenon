@@ -49,6 +49,7 @@ import type { FakeNetwork } from '../../src/testing/index.js'
 import { LOOK, instantHost, lookSource } from '../loop/support.js'
 import * as fixture from './fixtures/anthropic-sse.js'
 import { TOOL, anthropicModel, assistant, openAIModel, requestOf, user } from './wire/fixtures.js'
+import { image } from './wire/image-data.js'
 
 const TAPE_IDENTITY = {
   userId: 'vendor-blocks-user',
@@ -535,7 +536,7 @@ describe('the attempt says which encoder and which model fields (旧 112, 旧 42
     const attempt = await s.send('hi')
     expect(attempt.payload['encoder']).toEqual({
       wire: 'anthropic-messages',
-      version: 4,
+      version: 5,
       sdk: expect.stringMatching(/^@anthropic-ai\/sdk@\d+\.\d+\.\d+$/),
     })
     // canonicalHash(pick(model, WIRE_MODEL_FIELDS)), computed here from the definition.
@@ -560,13 +561,16 @@ describe('the attempt says which encoder and which model fields (旧 112, 旧 42
         ...base,
         nameKey: 'model.name.any',
         purposeKey: 'model.purpose.any',
-        contextLimit: 1,
+        listing: 'more',
       }),
     ).toBe(modelWireHash(base))
     // A field encode() does read is "the model table changed" (旧 42): the hash moves with it.
     expect(modelWireHash({ ...base, maxOutputTokens: base.maxOutputTokens - 1 })).not.toBe(
       modelWireHash(base),
     )
+    // Both decide which images in tool results go out (fix-image-results).
+    expect(modelWireHash({ ...base, contextLimit: 1 })).not.toBe(modelWireHash(base))
+    expect(modelWireHash({ ...base, supportsVision: false })).not.toBe(modelWireHash(base))
     const { thinkingSpec: _dropped, ...withoutSpec } = base
     expect(modelWireHash(withoutSpec)).not.toBe(modelWireHash(base))
   })
@@ -631,6 +635,8 @@ describe('the attempt says which encoder and which model fields (旧 112, 旧 42
   })
 })
 
+const PNG = image('image/png', 64, 64)
+
 /**
  * A same-model history for `model` that reaches every guard rule a row can reach: a signed and a
  * redacted reasoning block, a vendor block of each replay kind the wire decodes, a tool pair, an
@@ -672,7 +678,16 @@ function guardedHistory(model: ModelInfo, wire: 'anthropic-messages' | 'openai-c
       { type: 'tool-request', id: 't1', name: TOOL.name, input: { path: 'a' } },
     ),
     user(
-      { type: 'tool-response', id: 't1', isError: false, content: [{ type: 'text', text: 'x' }] },
+      {
+        type: 'tool-response',
+        id: 't1',
+        isError: false,
+        content: [
+          { type: 'text', text: 'x' },
+          // Judged by the row (fix-image-results).
+          { type: 'image', mediaType: 'image/png', data: PNG },
+        ],
+      },
       { type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=' },
     ),
     assistant({ type: 'text', text: 'b' }),

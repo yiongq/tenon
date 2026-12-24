@@ -23,10 +23,14 @@ import {
   thinkingBlock,
   user,
 } from './fixtures.js'
+import { image as imageOf } from './image-data.js'
 
 function bodyOf(req: ProviderRequest, providerId = 'anthropic'): Record<string, unknown> {
   return encodeAnthropicMessages(req, providerId).body as Record<string, unknown>
 }
+
+/** Whole up to its size: one cut before that never leaves a tool result (fix-image-results). */
+const PNG = imageOf('image/png', 64, 64)
 
 describe('encodeAnthropicMessages', () => {
   it('02 不变量 10: builds the documented body', () => {
@@ -50,9 +54,9 @@ describe('encodeAnthropicMessages', () => {
           id: 'toolu_1',
           content: [
             { type: 'text', text: 'ok' },
-            { type: 'image', mediaType: 'image/png', data: PNG_DATA },
+            { type: 'image', mediaType: 'image/png', data: PNG },
           ],
-          isError: true,
+          isError: false,
         }),
       ],
     })
@@ -82,12 +86,12 @@ describe('encodeAnthropicMessages', () => {
             {
               type: 'tool_result',
               tool_use_id: 'toolu_1',
-              is_error: true,
+              is_error: false,
               content: [
                 { type: 'text', text: 'ok' },
                 {
                   type: 'image',
-                  source: { type: 'base64', media_type: 'image/png', data: PNG_DATA },
+                  source: { type: 'base64', media_type: 'image/png', data: PNG },
                 },
               ],
             },

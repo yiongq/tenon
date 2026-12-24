@@ -1138,6 +1138,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | [list-and-model-menu](../features/list-and-model-menu/spec.md) | [shell-chrome](../features/shell-chrome/spec.md) |
 | [max-effort-notice](../features/max-effort-notice/spec.md) | [list-and-model-menu](../features/list-and-model-menu/spec.md) |
 | [model-switch-confirm](../features/model-switch-confirm/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[claude-5-5-models](../features/claude-5-5-models/spec.md) |
+| [fix-image-results](../features/fix-image-results/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[custom-vendors](../features/custom-vendors/spec.md) |
 
 ## 以后再说
 

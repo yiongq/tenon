@@ -238,6 +238,13 @@ export function looksLikeContextOverflow(message: string): boolean {
   return CONTEXT_OVERFLOW.test(message)
 }
 
+/**
+ * An image's data URL, or its base64 alone, which begins as its file does: PNG, JPEG, GIF, WebP. Only
+ * images of those four go out (wire/image.ts), so there is no need to guess by length.
+ */
+const IMAGE_DATA =
+  /data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]*|(?:iVBORw0KGgo|\/9j\/|R0lGOD[dl]h|UklGR)[A-Za-z0-9+/=]*/g
+
 /** The ceiling on `detail`: a log line, not a transcript of the vendor's body. */
 const MAX_DETAIL_LENGTH = 500
 
@@ -246,10 +253,11 @@ const MAX_DETAIL_LENGTH = 500
  *
  * Redacted BEFORE the cap, never after: a credential that straddles the 500-character boundary
  * would otherwise survive as the prefix the cap left behind, and a prefix of a key is still a key
- * in a log. A gateway that echoes the request into a long error message is the realistic case.
+ * in a log. A gateway that echoes the request into a long error message is the realistic case, and
+ * the image data in what it echoes goes too (fix-image-results §一直要成立的规矩).
  */
 export function errorDetail(chain: readonly unknown[], redact: (text: string) => string): string {
-  const text = redact(chain.map(describeLink).join(' <- '))
+  const text = redact(chain.map(describeLink).join(' <- ')).replaceAll(IMAGE_DATA, '[image data]')
   return text.length <= MAX_DETAIL_LENGTH ? text : `${text.slice(0, MAX_DETAIL_LENGTH)}…`
 }
 

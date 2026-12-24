@@ -1,5 +1,6 @@
 /** Context compaction policy, computed from persisted turns (spec 02 H10). */
-import type { ModelInfo, ProviderRequest } from '../provider/types.js'
+import type { ContentBlock, ModelInfo, ProviderRequest } from '../provider/types.js'
+import { readImage } from '../provider/wire/image.js'
 import type { CompactionAnchorPayload, RunStartedPayload, TapeEntry } from '../tape/entry.js'
 import type { TapeAttemptCompletedPayload } from '../tape/projection.js'
 import { effectiveMessages } from '../tape/replay.js'
@@ -78,8 +79,44 @@ export function compactionCut(
     coversThroughEntryId: entries.findLast((e) => e.entryId < keep)?.entryId ?? 0,
   }
 }
+/** 暂定. The most one image costs on Anthropic's high-resolution rows; Zhipu publishes no formula. */
+export const IMAGE_TOKENS_MAX = 4_784
+/** Both ways of the square of pixels Anthropic counts as one token. */
+const IMAGE_PATCH = 28
+
 export function roughTokens(value: unknown): number {
   return Math.ceil(JSON.stringify(value).length / COMPACT_CHARS_PER_TOKEN)
+}
+
+/**
+ * Message contents by their characters, except the data of an image, there or in a tool result: that
+ * is counted by its size in pixels for a model that reads images, and is nothing for one that does
+ * not or when no size can be read, as a note goes in its place (fix-image-results §规则 8). What only
+ * looks like an image, in a call's arguments say, is sent as it is and counted as it is.
+ */
+function weighed(
+  contents: readonly unknown[],
+  model: ModelInfo,
+): { readonly contents: readonly unknown[]; readonly images: number } {
+  let images = 0
+  const without = (content: unknown): unknown => {
+    if (!Array.isArray(content)) return content
+    return content.map((item: unknown) => {
+      const block = item as Partial<Extract<ContentBlock, { type: 'image' | 'tool-response' }>>
+      if (block?.type === 'tool-response') return { ...block, content: without(block.content) }
+      if (block?.type !== 'image' || typeof block.data !== 'string') return item
+      if (model.supportsVision) images += imageTokens(block.data)
+      return { ...block, data: '' }
+    })
+  }
+  return { contents: contents.map(without), images }
+}
+
+function imageTokens(data: string): number {
+  const read = readImage(data)
+  if (read === null) return 0
+  const patches = Math.ceil(read.width / IMAGE_PATCH) * Math.ceil(read.height / IMAGE_PATCH)
+  return Math.min(IMAGE_TOKENS_MAX, patches)
 }
 export function estimateInput(
   entries: readonly TapeEntry[],
@@ -94,8 +131,14 @@ export function estimateInput(
       e.payload['compaction'] === undefined &&
       e.payload['usage'] != null,
   )
-  if (latest === undefined)
-    return roughTokens({ system: request.system, tools: request.tools, messages: request.messages })
+  if (latest === undefined) {
+    const { contents, images } = weighed(
+      request.messages.map((message) => message.content),
+      request.model,
+    )
+    const messages = request.messages.map((message, i) => ({ ...message, content: contents[i] }))
+    return roughTokens({ system: request.system, tools: request.tools, messages }) + images
+  }
   const fact = latest.payload as unknown as TapeAttemptCompletedPayload
   const usage = fact.usage!
   const input =
@@ -117,5 +160,7 @@ export function estimateInput(
     )
     .map((e) => e.payload['content'])
   added.push(...pendingContent)
-  return input + usage.outputTokens + (added.length === 0 ? 0 : roughTokens(added))
+  if (added.length === 0) return input + usage.outputTokens
+  const { contents, images } = weighed(added, request.model)
+  return input + usage.outputTokens + roughTokens(contents) + images
 }

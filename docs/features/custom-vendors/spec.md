@@ -3,6 +3,7 @@
 Status: implemented
 Clauses replaced by: [presentation-r1](../presentation-r1/spec.md)（2026-10-22：§对 02 的修补 第 1 条 probed 的文案、§目标 第 2 条与验收 19 的标记、§探测「结果与原因码」表的通过一行、验收 25 的新消息一半）
 Amended by: [presentation-r1](../presentation-r1/spec.md)（2026-10-22：三键都空时，新建带 key 的实例与保存实例 key 另写新会话默认，见该 spec「点名」(e)）
+Changed by: fix-image-results（§不变量）
 Kind: features
 Owner: 裁决由 owner 拍板（2026-10-01 第一轮，2026-10-02 第二到四轮；13 题都选推荐项，T1–T13 照写，裁决卡、选择记录与厂商调研原文在仓库外 `../<private-notebook>/2026-10-02-m6-custom-vendors/`）；起草在 Claude Code（2026-10-02）
 Amends: [01-provider-and-tape](../../architecture/01-provider-and-tape/spec.md) §Provider 层、§desktop 接线；[02-agent-loop](../../architecture/02-agent-loop/spec.md) §对 01-provider-and-tape 的修补（第 2、6、7 小节立的成员）、§主进程与 kernel 的循环接口、§02 的 Tape 事实、§会话形态、工作区与模型选择（表外模型与不发工具）、§内置工具与工具来源（工具来源、命名与权限键）、§工具目录与冻结、§上下文管理、§搜索与抓取、§界面范围。只增不改，全文见 §对 01 的修补、§对 02 的修补；不属纯粹只增的在 §点名

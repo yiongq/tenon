@@ -2,7 +2,7 @@
 
 我们依赖的外部厂商能力，一张现行的表（docs/spec-driven-dev.md「厂商现状」）。每行写能力、实测结果、核实日期、一手来源、依赖它的 spec、什么时候重核。厂商文档变了或实测出新结果，就改这一行和核实日期，并在文末「## 修订」记一行。「X 不支持 Y」这类说没有的话，也要实际查过才写；查不实的标「未核实」。
 
-现在只收 Anthropic（ADR-004 A12：随 claude-5-5-models 第 1 步先核实 Anthropic，其余厂商随以后的核实补上）。
+现在收 Anthropic 和智谱的图片部分（ADR-004 A12：随 claude-5-5-models 第 1 步先核实 Anthropic，其余厂商随以后的核实补上）。
 
 ## Anthropic
 
@@ -25,12 +25,27 @@
 | 思考块绑账号（别的账号发来的块被丢弃、请求照常成功）；前缀校验：块之前的内容变了块就失效（2026-08-31 起建的账号默认强制） | 未实测 | 2026-10-23 | `build-with-claude/preserved-thinking` | claude-5-5-models F9；02-agent-loop | 改思考块的回放规则时 |
 | 工具调用的输入流式返回，不分型号（`input_json_delta` 片段；标准流式按完整键值吐，可能有停顿）；细粒度工具流式在 Claude API 上所有模型都支持，要在工具上设 `eager_input_streaming: true` | 未实测 | 2026-10-23 | `build-with-claude/streaming` §Input JSON delta；`agents-and-tools/tool-use/fine-grained-tool-streaming` | claude-5-5-models F21 | 要开细粒度工具流式时 |
 | 两行都收图片输入（vision） | 未实测 | 2026-10-23 | `models/overview`；`models/haiku-5-5/overview`；`models/sonnet-5-5/whats-new-sonnet-5-5` | claude-5-5-models F18 | 厂商发新一代时 |
+| 图片上限：JPEG、PNG、GIF、WebP；单张 base64 后 10 MB，宽高各 8000 像素；一次请求超过 20 张时对每张的宽高要求更严，页面没有写死门槛，建议不超过 3000 像素；20 万窗口的模型一次 100 张，其余 600 张；整个请求 128 MB | 未实测 | 2026-12-24 | `build-with-claude/vision`；`api/overview` | fix-image-results E3 | Vision 页更新，或增加模型行时 |
+| 图片用量：每 28×28 像素算 1，高分辨率档单张最多 4784，标准档最多 1568 | 未实测 | 2026-12-24 | `build-with-claude/vision` | fix-image-results E4 | 同上 |
+| `is_error` 为真的工具结果里不能有图片，否则整个请求返回 400 | 未在 Tenon 上实测；多个公开项目报告同一条报错，官方文档没有写 | 2026-12-24 | 见 fix-image-results 的 evidence.md E5 | fix-image-results E5 | 工具结果的文档更新时 |
 | Sonnet 5.5 在工具调用之间写的较长说明以 progress-update 思考块返回，默认 display 下文本为空 | 未实测 | 2026-10-23 | `models/sonnet-5-5/migration-guide` | claude-5-5-models F19 | 改工具行的思考展示时 |
 | 两行的最小可缓存提示长度是 512 token（Sonnet 5 是 1 024） | 提示约 2 150 token 时，两行第一个请求写缓存 2 146、第二个请求读到 2 146（2026-11-28 live）；512 这个下限本身没测 | 2026-11-28 | `models/sonnet-5-5/whats-new-sonnet-5-5`；`models/haiku-5-5/overview` | claude-5-5-models F20 | 改缓存策略时 |
 | Haiku 4.5（`claude-haiku-4-5-20251001`）：弃用页状态 Active、Deprecated 一栏 N/A、退役「不早于 2026-10-15」（下限已过，仍无弃用公告）；退役前至少提前 60 天通知 | — | 2026-10-23 | `about-claude/model-deprecations` | claude-5-5-models F15、§Haiku 4.5；02-agent-loop | 每次动内置表时，或弃用页出现它的条目时 |
 | Sonnet 5、Haiku 4.5、Opus 5 都在 Legacy 名单里：不再更新、以后可能弃用，不等于弃用 | — | 2026-10-23 | `models/overview`；`about-claude/model-deprecations` | claude-5-5-models F16 | 同上 |
 
+## 智谱
+
+一手来源都在 `https://docs.bigmodel.cn/` 下。只收 fix-image-results 用到的图片事实，其余随以后的核实补。
+
+| 能力 | 实测结果 | 核实日期 | 一手来源 | 依赖它的 spec | 重核 |
+|---|---|---|---|---|---|
+| 工具消息的 `content` 是字符串，图片放在用户消息的 `image_url` 里。取自接口定义，文档没有明文禁止工具消息带图 | 2026-12-24 live：`glm-5.3-flash` 收「字符串工具消息、带图用户消息、文字用户消息」，两轮都返回 200 并答对颜色 | 2026-12-24 | `api-reference/模型-api/对话补全` | fix-image-results E1、P1 | 对话补全接口更新时 |
+| GLM-5.3-Flash、FlashX 收图片；GLM-5.3 只收文字。GLM-4.6 只收文字，依据是 2026-09-26 读的模型页，记在 `packages/kernel/src/provider/definitions/zhipu.ts` 的文件注释 | 2026-09-26 live：Flash、FlashX 认出 base64 图片的颜色，GLM-5.3 对同样的请求返回 400；GLM-4.6 没测 | 2026-12-24 | `cn/guide/models/vlm/glm-5.3-flash.md`；`cn/guide/models/text/glm-5.3.md` | fix-image-results E2 | 增加模型行时 |
+| 图片上限：jpg、png、jpeg；每张 5M 以下；像素不超过 6000*6000；GLM-5.3-Flash 系列 50 张。整个请求的大小上限没有公布 | 上限本身没测 | 2026-12-24 | 对话补全页 | fix-image-results E2 | 视觉模型页更新时 |
+| 图片用量没有公布算法 | 2026-12-24 live：1920×1080 约 2693，64×64 约 18 | 2026-12-24 | 无 | fix-image-results P1 | 公布算法时 |
+
 ## 修订
 
 - 2026-10-23 · 新建，先收 Anthropic：claude-5-5-models 的 F1–F21 逐条对一手页面重核，19 条不变（其中 5 条只改了措辞），F6、F14 因 API 版本 2026-10-21 变了 · claude-5-5-models plan 第 1 步，ADR-004 A12，b1b1577
 - 2026-11-28 · Sonnet 5.5、Haiku 5.5 七行的实测结果与核实日期 · claude-5-5-models plan 第 12 步官方 key live 冒烟 · PR #97
+- 2026-12-24 · 加 Anthropic 图片三行，新建「智谱」一节，只收图片 · fix-image-results

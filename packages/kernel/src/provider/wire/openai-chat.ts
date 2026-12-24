@@ -18,6 +18,7 @@
 import OpenAI, { APIConnectionError, APIConnectionTimeoutError, APIError } from 'openai'
 import { VERSION as SDK_VERSION } from 'openai/version'
 import type { HostClock, HostNetwork } from '../../host/adapter.js'
+import { MODEL_NOTES, fill } from '../../prompts/index.js'
 import { BaseProvider, withTerminalEvent } from '../base.js'
 import {
   ProviderConfigMissingError,
@@ -51,6 +52,8 @@ import type {
   ToolSpec,
   Usage,
 } from '../types.js'
+import { OPENAI_IMAGE_LIMITS, createImageGate } from './image.js'
+import type { ImageGate } from './image.js'
 import {
   assertBlockRole,
   assertHasMessages,
@@ -119,13 +122,16 @@ export const ALLOWED_HEADERS: HeaderAllowList = Object.freeze({
  * Recording a decision for the vendor fields of text and tool-request blocks (s6-spec-2, owner
  * 2026-09-27) changed no byte — this wire never sent them — so the version stayed at 1. Version 2
  * writes the output limit under the row's `maxTokensField` (M6 §对 01 的修补 3, T10); a row without
- * the key is still version 1's bytes (M6 不变量 5).
+ * the key is still version 1's bytes (M6 不变量 5). Version 3 writes a tool result as one string, and
+ * moves the images in it to the user message after, or puts a note in place of one the request cannot
+ * carry (fix-image-results); the notes are MODEL_NOTES.image, so a change to those is a new version
+ * too.
  * Exported for the attempt re-check (02 不变量 33), which covers only the records this build's
  * encoder wrote.
  */
 export const OPENAI_CHAT_ENCODER: EncoderInfo = Object.freeze({
   wire: WIRE,
-  version: 2,
+  version: 3,
   sdk: `openai@${SDK_VERSION}`,
 })
 
@@ -184,7 +190,7 @@ export type OpenAIWireMessage =
   | { role: 'system'; content: string }
   | { role: 'user'; content: OpenAIContent }
   | OpenAIAssistantMessage
-  | { role: 'tool'; tool_call_id: string; content: OpenAIContent }
+  | { role: 'tool'; tool_call_id: string; content: string }
 
 export interface OpenAIToolDefinition {
   type: 'function'
@@ -282,17 +288,20 @@ function encodeTools(tools: readonly ToolSpec[] | undefined): OpenAIToolDefiniti
  * not with whatever else the user said in the same turn. That hoist is only sound because a tool
  * result is confined to a user turn and a tool call to an assistant one — the two halves are
  * therefore always in different messages, and the result can never be hoisted ahead of the
- * `tool_calls` it answers.
+ * `tool_calls` it answers. The images those results brought come right after them, ahead of the
+ * user's own words, in the user message this wire makes them travel in.
  */
 function encodeMessages(req: ProviderRequest, decisions: ThinkingDecision[]): OpenAIWireMessage[] {
   const target = thinkingTargetFor(req)
   const requested = new Set<string>()
+  const images = createImageGate(req.model, OPENAI_IMAGE_LIMITS)
   const out: OpenAIWireMessage[] = []
   if (hasSystemPrompt(req.system)) out.push({ role: 'system', content: req.system })
   for (const [messageIndex, message] of req.messages.entries()) {
     const parts: OpenAIContentPart[] = []
     const toolCalls: OpenAIToolCall[] = []
     const toolMessages: OpenAIWireMessage[] = []
+    const toolImages: OpenAIContentPart[] = []
     let echo: { field: 'reasoning_content' | 'reasoning'; text: string } | null = null
     for (const block of message.content) {
       switch (block.type) {
@@ -351,13 +360,19 @@ function encodeMessages(req: ProviderRequest, decisions: ThinkingDecision[]): Op
           // this is where the two halves are kept in different turns.
           assertBlockRole('a tool result', message.role, 'user', WIRE)
           assertToolRequested(requested, block.id, WIRE)
-          toolMessages.push({
-            role: 'tool',
-            tool_call_id: block.id,
+          {
+            const result = toolResult(block.content, images)
             // `isError` has no field on this wire and is not encoded: the kernel never writes
             // a sentence (00-foundation §国际化), so there is nothing to mark it with here.
-            content: contentOf(resultParts(block.content)) ?? '',
-          })
+            toolMessages.push({ role: 'tool', tool_call_id: block.id, content: result.text })
+            if (result.images.length > 0) {
+              const slots = { count: String(result.images.length), n: String(toolMessages.length) }
+              toolImages.push(
+                { type: 'text', text: fill(MODEL_NOTES.image.label, slots) },
+                ...result.images,
+              )
+            }
+          }
           break
         case 'image':
           // Only a `user` message can carry an image on this wire: assistant and tool content
@@ -381,7 +396,7 @@ function encodeMessages(req: ProviderRequest, decisions: ThinkingDecision[]): Op
       }
     }
     out.push(...toolMessages)
-    const turn = wireMessage(message.role, parts, toolCalls, echo)
+    const turn = wireMessage(message.role, [...toolImages, ...parts], toolCalls, echo)
     if (turn !== null) out.push(turn)
   }
   return out
@@ -475,20 +490,31 @@ function reasoning(
   }
 }
 
-function resultParts(
+/**
+ * A tool message is one string on this wire: Zhipu takes nothing else, and nobody takes an image in
+ * one (fix-image-results evidence.md E1, E6). So the images go to the user message right after, and
+ * one this request cannot carry is a note where it was: thrown on here, it would stop every later
+ * request of the session too.
+ */
+function toolResult(
   blocks: readonly Extract<ContentBlock, { type: 'text' | 'image' }>[],
-): OpenAIContentPart[] {
-  const out: OpenAIContentPart[] = []
+  gate: ImageGate,
+): { readonly text: string; readonly images: readonly OpenAIContentPart[] } {
+  const lines: string[] = []
+  const images: OpenAIContentPart[] = []
   for (const block of blocks) {
-    if (block.type === 'image') {
-      // A tool message is text-only on this wire — see the image case in encodeMessages().
-      throw new ProviderInvalidArgumentError(
-        `${WIRE}: a tool result cannot carry an image; this wire has no place to put one`,
-      )
+    if (block.type === 'text') lines.push(block.text)
+    else {
+      // A failed result is no different here: nothing on this wire marks it as one.
+      const verdict = gate.judge(block, { failedResult: false })
+      if (verdict.send) images.push(imagePart({ ...block, mediaType: verdict.mediaType }))
+      else lines.push(verdict.note)
     }
-    if (block.text !== '') out.push({ type: 'text', text: block.text })
   }
-  return out
+  if (images.length > 0) {
+    lines.push(fill(MODEL_NOTES.image.moved, { count: String(images.length) }))
+  }
+  return { text: lines.filter((line) => line !== '').join('\n'), images }
 }
 
 function imagePart(block: ImageContentBlock): OpenAIContentPart {
