@@ -40,7 +40,7 @@
 ## 被改过的节
 
 - 00 §HostAdapter ← 04 ← 05 ← 01 ← 02
-- 00 §本地持久化布局 ← 05 ← session-basics
+- 00 §本地持久化布局 ← 05 ← session-basics ← fix-broken-config
 - 00 §国际化 ← reply-parts
 - 00 §UI 最小集 ← shell-chrome
 - 01 §所有权与依赖方向 ← 02

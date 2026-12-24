@@ -10,8 +10,8 @@
 - [x] 1. 核对现有代码和条款，跑探针 P1，写草稿、决策卡和依据。
 - [ ] 2. 挑刺评审和可测性试译，处理发现。owner 定 D1 并点名改 ready。
 - [ ] 3. 依赖 2。先写验收 1、2 的失败用例，名字带「复现」。
-- [ ] 4. 依赖 3。改 `apps/desktop/src/main/host/profile.ts`，完成验收 1–9、11、12。`config-read-failure.test.ts` 里「a file that does not parse is read as the defaults and saved over」改成新行为，在 log.md 记「测试改动」。
-- [ ] 5. 依赖 4。写验收 10 的恢复用例。同步 `readConfigHeld` 的注释和 custom-vendors 的回链。
+- [ ] 4. 依赖 3。改 `apps/desktop/src/main/host/profile.ts` 和 `fs.ts` 的 `replaceFile`，完成验收 1–9、11–14。`config-read-failure.test.ts` 里「a file that does not parse is read as the defaults and saved over」改成新行为，在 log.md 记「测试改动」。
+- [ ] 5. 依赖 4。写验收 10 的恢复用例。同步 `readConfigHeld`、`replaceFile` 的注释，核对 custom-vendors 和 00 的回链。
 - [ ] 6. 跑项目检查。规格、安全、突变三个视角分别独立评审，再由新上下文汇总。
 - [ ] 7. 准备走查：核对每条验收的证据。
 - [ ] 8. owner 验收 → 改 Status
@@ -42,3 +42,5 @@
 | 10 | 集成 | fix-broken-config 验收 10 | test | — |
 | 11 | 集成 | fix-broken-config 验收 11 | test | — |
 | 12 | 单元 | fix-broken-config 验收 12 | test | — |
+| 13 | 集成 | fix-broken-config 验收 13 | test | — |
+| 14 | 集成 | fix-broken-config 验收 14 | test | — |

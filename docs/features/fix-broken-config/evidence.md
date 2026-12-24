@@ -35,8 +35,8 @@
 核查：核实，2026-12-24。
 什么时候重核：这两个函数改动时。
 
-### E2 · 没有代码会清理自定义厂商留在钥匙串里的 key
-结论：custom-vendors §config.json 的 `customVendors`（T8）写明，条目丢失后钥匙串里会留下孤儿 key，`HostSecrets` 不能列举。只有删除这个厂商时才按名字删。所以按副本恢复后 key 还在。
-一手来源：custom-vendors 规格的那一节；`apps/desktop/src/main/custom-vendors/store.ts` 的 `deleteCustomVendor`。
+### E2 · 条目从 `config.json` 里丢失，不会带走钥匙串里的 key
+结论：custom-vendors §config.json 的 `customVendors`（T8）写明，条目丢失后钥匙串里会留下孤儿 key，`HostSecrets` 不能列举，所以没有代码会清理它们。会删或改写 key 的只有用户对这个厂商或连接器的操作：自定义厂商是删除它、给它保存空白的 key，新建失败时会回删刚写的；它的 id 不会重复使用。连接器是修改、删除和重新登录；连接器的 id 可以重名，丢失后重建同名的会改写原来的机密，再删掉就没有了。
+一手来源：custom-vendors 规格的那一节；`apps/desktop/src/main/custom-vendors/store.ts` 的 `deleteCustomVendor`、`saveCustomVendorKeyHeld`、`createCustomVendor`；`apps/desktop/src/main/mcp/store.ts` 的 `save`、`delete`、`recordIssuer`。挑刺评审实测了重建同名连接器的两种结果。
 核查：核实，2026-12-24。
 什么时候重核：加上清理孤儿 key 的功能时。
