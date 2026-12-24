@@ -63,18 +63,20 @@ const LAYER_HISTORY: Readonly<Record<number, string>> = {
   13: 'f490205c9b2775394092ad78fc239e8eb3c663583bf89aff0c077ab1f4f2d56c',
   // fix-image-results: what replaces an image a request cannot carry, and what goes before one it can.
   14: '5cf15d8c625a6efd60d101d3df82d09ae0444452937fb296db2a23fdbc3bcf1a',
+  // fix-search-walk: what Glob and Grep do not search, said in their specs and when they find nothing.
+  15: '3bb56acd6f884b357bb6837ba1eeb0dca429d25f044f6b3f5331e6acf760db42',
 }
 
 describe('the version gate', () => {
-  it('04 验收 24 (version): PROMPT_LAYER_VERSION is 14 and the hash matches', () => {
-    expect(PROMPT_LAYER_VERSION).toBe(14)
+  it('04 验收 24 (version): PROMPT_LAYER_VERSION is 15 and the hash matches', () => {
+    expect(PROMPT_LAYER_VERSION).toBe(15)
     expect(promptLayerHash()).toBe(PROMPT_LAYER_HASH)
   })
 
-  it('06 验收 28、fix-image-results 验收 15: the prompt layer is version 14 and its hash gate passes', () => {
-    expect(PROMPT_LAYER_VERSION).toBe(14)
+  it('06 验收 28、fix-search-walk 验收 12: the prompt layer is version 15 and its hash gate passes', () => {
+    expect(PROMPT_LAYER_VERSION).toBe(15)
     expect(promptLayerHash()).toBe(PROMPT_LAYER_HASH)
-    expect(LAYER_HISTORY[14]).toBe(PROMPT_LAYER_HASH)
+    expect(LAYER_HISTORY[15]).toBe(PROMPT_LAYER_HASH)
   })
 
   it('holds the hash of the layer this build has', () => {

@@ -2,8 +2,9 @@
  * What Read, Glob and Grep share (spec 02 §内置工具与参数「Read」「Glob、Grep」): reading a text file,
  * walking a folder, and matching a glob — all in process, through `HostFs` only.
  *
- * The walk sorts by path in code units and follows no link that leads outside the workspace (暂定;
+ * The walk goes by path in code units and follows no link that leads outside the workspace (暂定;
  * the engine and the regex dialect are weighed by the evals in plan step 22, and those two floors stay).
+ * It passes over `node_modules` and `.git` unless it starts inside one (fix-search-walk).
  * It skips every file and subtree its scope places `protected` — the rest of the profile directory,
  * other sessions' spill directories, the shell files — without asking or failing; the session's own
  * spill directory is walked (§内置工具的默认档位「Glob、Grep 的遍历」; D11, E4).
@@ -138,84 +139,193 @@ export interface WalkedFile {
 }
 
 /**
- * Every file under `root`, depth first, sorted by path in code units. A link is followed only when
- * its real path is inside one of the scope's roots; a dangling link, a link leading outside and a link
- * back to a folder above it (a loop) are skipped. An entry whose real path the scope places
- * `protected` is skipped, a folder with everything under it — unless the session's own spill
+ * Names a search does not go into, unless it starts inside one (fix-search-walk 规则 1–3). The packages
+ * a project depends on and git's own files are many times the project, and rarely what is looked for.
+ */
+export const UNWALKED: readonly string[] = ['node_modules', '.git']
+
+/**
+ * How long one search may take, the walk and the reads included: past it Glob and Grep stop with
+ * what they found. 暂定，没校准.
+ */
+export const SEARCH_TIME_BUDGET_MS = 30_000
+
+/** What both searches say after their results (§提示层). */
+export const SEARCH_TEXTS = {
+  foundBefore: 'Found before it stopped:',
+  passedOver: 'Not searched: {names}. To search there, set path to such a folder.',
+} as const
+
+/** Said of `UNWALKED` in both tools' descriptions. */
+export const UNWALKED_NOTE =
+  'Anything named node_modules or .git is not searched unless path is such a folder or inside one.'
+
+/** Thrown once a search passes its time; the executor answers with it. */
+export class TimeUp extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'TimeUp'
+  }
+}
+
+/** A search past its time: the reason, then what it had found. */
+export function cutShort(reason: string, found: readonly string[]): string {
+  if (found.length === 0) return reason
+  return `${reason}\n\n${SEARCH_TEXTS.foundBefore}\n${found.join('\n')}`
+}
+
+/** `none`, and the names passed over when there are any, so that not searched is not read as not there. */
+export function nothingFound(none: string, passedOver: ReadonlySet<string>): string {
+  const names = UNWALKED.filter((name) => passedOver.has(name))
+  if (names.length === 0) return none
+  return `${none}\n\n${fill(SEARCH_TEXTS.passedOver, { names: names.join(', ') })}`
+}
+
+/** A `HostFs` call, then the stop signal, before anything is made of its answer or its failure. */
+export async function stoppable<T>(call: Promise<T>, signal: AbortSignal): Promise<T> {
+  try {
+    return await call
+  } finally {
+    checkSignal(signal)
+  }
+}
+
+export interface WalkOptions {
+  readonly signal: AbortSignal
+  /** Runs before each entry is looked at, and may throw to end the walk. */
+  readonly tick?: () => void
+  /** Collects the names passed over, each once. */
+  readonly passedOver?: Set<string>
+}
+
+/** A folder the walk has looked at and not gone into yet. */
+interface Waiting {
+  readonly path: AbsolutePath
+  readonly real: AbsolutePath
+  readonly relative: string
+  /** Its name with the `/` every path in it goes on with: where it stands among its siblings. */
+  readonly key: string
+}
+
+/**
+ * Every file under `root`, one at a time, in the order of their whole paths in code units. A link is
+ * followed only when its real path is inside one of the scope's roots; a dangling link, a link leading
+ * outside and a link back to a folder above it (a loop) are skipped. An entry whose real path the scope
+ * places `protected` is skipped, a folder with everything under it — unless the session's own spill
  * directory lies inside it, when only the way down to that directory survives. A folder below the
  * root that cannot be listed is skipped; the root itself throws.
+ *
+ * An entry named in `UNWALKED` is passed over by its name alone, with no call made on it, and so is a
+ * link whose real path goes through such a name — neither when the root itself is inside one: a
+ * package's own files lie in nested folders of that name.
+ *
+ * A file is given as soon as it is seen, so a search stopped halfway has what came before. For the
+ * order to be the whole paths', a folder waits until the names after it are past `name/`: `a-b.ts`
+ * comes before `a/b.ts`.
  */
-export async function walkFiles(
+export async function* walkFiles(
   fs: HostFs,
   root: AbsolutePath,
   scope: PathScope,
-  signal: AbortSignal,
-): Promise<WalkedFile[]> {
+  options: WalkOptions,
+): AsyncGenerator<WalkedFile, void> {
+  const { signal, tick, passedOver } = options
   const { roots } = scope
-  const approvedRoot = (await fs.realpath(root)) ?? root
-  checkSignal(signal)
+  const approvedRoot = (await stoppable(fs.realpath(root), signal)) ?? root
+  const everywhere = unwalkedIn(approvedRoot) !== undefined
   const credentialRoot = sensitiveName(root, approvedRoot, scope, false) === 'credential'
-  const files: WalkedFile[] = []
-  const walk = async (
+
+  /** The entry `name` of `dir`: a folder, a file, or null when it is skipped. */
+  const look = async (
+    dir: AbsolutePath,
+    real: AbsolutePath,
+    prefix: string,
+    name: string,
+  ): Promise<(Waiting & { readonly isDir: boolean }) | null> => {
+    const path = joinPath(dir, name)
+    let resolved: AbsolutePath | null
+    try {
+      resolved = await stoppable(fs.realpath(path), signal)
+    } catch (error) {
+      if (error instanceof WalkAborted) throw error
+      return null // a dangling link or a loop
+    }
+    if (resolved === null) return null
+    const approved = credentialRoot && isWithin(resolved, approvedRoot)
+    if (sensitiveName(path, resolved, scope, false) === 'credential' && !approved) return null
+    if (resolved !== joinPath(real, name)) {
+      const target = resolved
+      if (!roots.some((folder) => isWithin(target, folder)) && !approved) return null
+      const unwalked = everywhere ? undefined : unwalkedIn(resolved)
+      if (unwalked !== undefined) {
+        passedOver?.add(unwalked)
+        return null
+      }
+    }
+    const stat = await stoppable(fs.stat(path), signal)
+    if (stat === null) return null
+    // The protected list, skipped quietly (§内置工具的默认档位): the profile directory is walked
+    // only on the way to this session's own spill directory.
+    if (
+      placeOf(resolved, scope) === 'protected' &&
+      !(stat.isDir && isWithin(scope.ownSpillDir, resolved))
+    )
+      return null
+    const relative = prefix === '' ? name : `${prefix}/${name}`
+    return { path, real: resolved, relative, key: `${name}/`, isDir: stat.isDir }
+  }
+
+  async function* walk(
     dir: AbsolutePath,
     real: AbsolutePath,
     prefix: string,
     above: ReadonlySet<string>,
-  ): Promise<void> => {
+  ): AsyncGenerator<WalkedFile, void> {
     if (above.has(real)) return
     const inside = new Set([...above, real])
     let names: string[]
     try {
-      names = (await fs.readdir(dir)).toSorted()
+      names = (await stoppable(fs.readdir(dir), signal)).toSorted()
     } catch (error) {
       // A folder under the root that cannot be listed is skipped, as ripgrep skips it.
-      if (prefix === '') throw error
+      if (prefix === '' || error instanceof WalkAborted) throw error
       return
     }
-    checkSignal(signal)
+    // By key, the next to go into last.
+    const waiting: Waiting[] = []
+    const next = (before?: string): Waiting | undefined => {
+      const last = waiting.at(-1)
+      return last === undefined || (before !== undefined && last.key > before)
+        ? undefined
+        : waiting.pop()
+    }
     for (const name of names) {
-      const path = joinPath(dir, name)
-      const relative = prefix === '' ? name : `${prefix}/${name}`
-      let resolved: AbsolutePath | null
-      try {
-        // oxlint-disable-next-line no-await-in-loop -- one entry at a time, the stop checked between
-        resolved = await fs.realpath(path)
-      } catch {
-        continue // a dangling link or a loop
+      for (let folder = next(name); folder !== undefined; folder = next(name)) {
+        yield* walk(folder.path, folder.real, folder.relative, inside)
       }
-      checkSignal(signal)
-      if (resolved === null) continue
-      if (
-        sensitiveName(path, resolved, scope, false) === 'credential' &&
-        !(credentialRoot && isWithin(resolved, approvedRoot))
-      )
+      if (!everywhere && UNWALKED.includes(name)) {
+        passedOver?.add(name)
         continue
-      const linked = resolved !== joinPath(real, name)
-      if (
-        linked &&
-        !roots.some((folder) => isWithin(resolved, folder)) &&
-        !(credentialRoot && isWithin(resolved, approvedRoot))
-      )
-        continue
+      }
+      tick?.()
       // oxlint-disable-next-line no-await-in-loop -- one entry at a time, the stop checked between
-      const stat = await fs.stat(path)
-      checkSignal(signal)
-      if (stat === null) continue
-      // The protected list, skipped quietly (§内置工具的默认档位): the profile directory is walked
-      // only on the way to this session's own spill directory.
-      if (
-        placeOf(resolved, scope) === 'protected' &&
-        !(stat.isDir && isWithin(scope.ownSpillDir, resolved))
-      )
-        continue
-      if (stat.isDir) {
-        // oxlint-disable-next-line no-await-in-loop -- depth first, in sorted order
-        await walk(path, resolved, relative, inside)
-      } else files.push({ path, relative })
+      const entry = await look(dir, real, prefix, name)
+      if (entry === null) continue
+      if (entry.isDir) {
+        const at = waiting.findIndex(({ key }) => key < entry.key)
+        waiting.splice(at === -1 ? waiting.length : at, 0, entry)
+      } else yield { path: entry.path, relative: entry.relative }
+    }
+    for (let folder = next(); folder !== undefined; folder = next()) {
+      yield* walk(folder.path, folder.real, folder.relative, inside)
     }
   }
-  await walk(root, approvedRoot, '', new Set())
-  return files.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  yield* walk(root, approvedRoot, '', new Set())
+}
+
+/** The first segment of a path that is a name in `UNWALKED`. */
+function unwalkedIn(path: AbsolutePath): string | undefined {
+  return path.split(/[\\/]/).find((segment) => UNWALKED.includes(segment))
 }
 
 /** A compiled glob: whether a `/`-separated relative path (or a file name) matches it. */

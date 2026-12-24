@@ -6,6 +6,7 @@ import { absolutePath, createMemoryHost } from '../../src/index.js'
 import type { AbsolutePath, HostClock, HostFs, MemoryHost } from '../../src/index.js'
 import type { PathScope } from '../../src/permission/workspace.js'
 import type { ExecuteQuery, ToolExecution } from '../../src/tools/executor.js'
+import { walkFiles } from '../../src/tools/builtin/files.js'
 import { globExecutor } from '../../src/tools/builtin/glob.js'
 import { grepExecutor } from '../../src/tools/builtin/grep.js'
 import { BUILTIN_TOOLS } from '../../src/tools/builtin/index.js'
@@ -49,10 +50,14 @@ export interface Call {
   readonly path: string
 }
 
-/** `fs`, each call written down as it is made; `settled` runs as one answers or fails. */
+/**
+ * `fs`, each call written down as it is made: `settled` runs as one answers or fails, and those
+ * `fails` picks fail.
+ */
 export function recorded(
   fs: HostFs,
   settled: (call: Call, index: number) => void = () => undefined,
+  fails: (call: Call) => boolean = () => false,
 ): { readonly fs: HostFs; readonly calls: Call[] } {
   const calls: Call[] = []
   const proxy = new Proxy(fs, {
@@ -63,6 +68,7 @@ export function recorded(
         const call = { method: String(key), path }
         const index = calls.push(call) - 1
         try {
+          if (fails(call)) throw new Error(`EIO: ${call.method} ${call.path}`)
           return await (value as (...args: unknown[]) => Promise<unknown>).call(
             target,
             path,
@@ -130,4 +136,16 @@ export function heldClock(host: MemoryHost): {
       now = 30_001
     },
   }
+}
+
+/** Every file a walk gives, by its path under the root. */
+export async function relativesOf(
+  fs: HostFs,
+  root: AbsolutePath,
+  scope: PathScope,
+): Promise<string[]> {
+  const relatives: string[] = []
+  const { signal } = new AbortController()
+  for await (const { relative } of walkFiles(fs, root, scope, { signal })) relatives.push(relative)
+  return relatives
 }

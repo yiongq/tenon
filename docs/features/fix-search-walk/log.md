@@ -87,3 +87,18 @@
 - 规矩第 2 条 · 和规则 6 的先后 · 改 spec：写成例外
 - 规矩第 2 条 · Grep 先报哪个错 · 改 spec：读文件出错照旧跳过，会报的只有遍历中的错，新旧报的是同一个
 - 规矩最后一条 · 和谁比、怎么比 · 改 spec：与旧写法同树比，按方法逐项比，验收 9 断言
+
+## 实施 · 2026-12-24 · 分支 fix/search-skips
+
+- owner 2026-12-24「fix-search-walk 改 ready」。先提交验收 1、2、8 的复现用例（e2cf93a4），再改 `files.ts`、`glob.ts`、`grep.ts`。
+- 测试改动：`packages/kernel/test/permission/sensitive.test.ts` · 用到 `walkFiles` 的 4 处 · 遍历改成逐个交出，换了取结果的写法，断言没有改
+- 测试改动：`apps/desktop/test/volfs.test.ts` · refuses a walk rooted at an alias spelling · 同上，断言没有改
+- 测试改动：`packages/kernel/test/prompts/version.test.ts` · 写死 14 的两条用例 · 提示层升到 15，按版本门禁的要求登记新哈希
+
+## 验收 14 · 2026-12-24 · 真实磁盘
+
+- 在一份装过依赖的 Tenon 工作区根目录，真实的执行器和 `DesktopFs`，Apple 芯片的 Mac。这一份里除了依赖和 `.git` 约有 2.7 万个文件，多数是依赖缓存。
+- Glob `**/*.ts`：2.2、1.4、1.6 秒，回 1 000 条和 `over`。改动前 24.6 秒。
+- Grep `createLoop`：6.4、7.5、6.5 秒，正常返回。改动前用满 30 秒，回错误。
+- Glob `**/*.nothing`，走完整棵树：1.4、1.5、1.6 秒，附 `passedOver`。
+- 最慢 7.5 秒，不到 15 秒。结论：通过。

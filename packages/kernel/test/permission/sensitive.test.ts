@@ -5,7 +5,7 @@ import { decide } from '../../src/permission/decide.js'
 import { answerScope } from '../../src/permission/grants.js'
 import { callReasonOf } from '../../src/permission/reversibility.js'
 import { locatePath, sensitiveName } from '../../src/permission/workspace.js'
-import { walkFiles } from '../../src/tools/builtin/files.js'
+import { relativesOf } from '../tools/search-support.js'
 import type { PathScope } from '../../src/permission/workspace.js'
 
 const p = absolutePath
@@ -97,17 +97,9 @@ describe('05 sensitive permission boundaries', () => {
         return typeof value === 'function' ? value.bind(target) : value
       },
     })
-    expect(
-      (await walkFiles(fs, p('/home'), scope, new AbortController().signal)).map(
-        (file) => file.relative,
-      ),
-    ).toEqual(['.envrc', 'ordinary'])
+    expect(await relativesOf(fs, p('/home'), scope)).toEqual(['.envrc', 'ordinary'])
     expect(visited).not.toContain('/home/.ssh')
-    expect(
-      (await walkFiles(fs, p('/home/.ssh'), scope, new AbortController().signal)).map(
-        (file) => file.relative,
-      ),
-    ).toEqual(['id_test'])
+    expect(await relativesOf(fs, p('/home/.ssh'), scope)).toEqual(['id_test'])
     expect(visited).toContain('/home/.ssh')
   })
 })
@@ -353,13 +345,8 @@ it('05 验收 26: an explicitly approved credential root is searched, but traver
   await host.fs.mkdirp(p('/home/.ssh'))
   await host.fs.writeFile(p('/home/.ssh/key'), 'needle')
   await host.fs.writeFile(p('/home/ordinary'), 'ordinary')
-  const signal = new AbortController().signal
-  expect(
-    (await walkFiles(host.fs, p('/home/.ssh'), scope, signal)).map((file) => file.relative),
-  ).toEqual(['key'])
-  expect(
-    (await walkFiles(host.fs, p('/home'), scope, signal)).map((file) => file.relative),
-  ).toEqual(['ordinary'])
+  expect(await relativesOf(host.fs, p('/home/.ssh'), scope)).toEqual(['key'])
+  expect(await relativesOf(host.fs, p('/home'), scope)).toEqual(['ordinary'])
 })
 
 it('05 验收 25、26、27: answerScope accepts a decision without a confirmation card', () => {
