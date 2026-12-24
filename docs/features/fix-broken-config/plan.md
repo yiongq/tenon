@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 2 步。草稿已写，等挑刺评审和可测性试译。
-需要你：处理完评审后，读 spec 的「给你看的一页」，定 D1，回「fix-broken-config 改 ready，D1 按推荐」。
+当前：第 2 步。挑刺评审复核通过，可测性试译的 31 处已处置，等 owner 批准。
+需要你：读 spec 的「给你看的一页」，定 D1，回「fix-broken-config 改 ready，D1 按推荐」。
 
 ## 步骤
 
@@ -18,7 +18,7 @@
 
 ## 交接
 
-2026-12-24 · 分支 `fix/broken-config`，从 `fix/empty-failed-result` 的 e392909c 开出，只有文档。下一步：第 2 步。代码没有动，owner 批准 ready 前不动。
+2026-12-24 · 分支 `fix/broken-config`，从 `fix/empty-failed-result` 的 e392909c 开出，只有文档。下一步：owner 定 D1 并点名改 ready，然后第 3 步。#178 合并后先同步 dev。代码没有动，owner 批准 ready 前不动。
 
 ## Open
 
