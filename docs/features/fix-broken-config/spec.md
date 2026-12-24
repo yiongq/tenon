@@ -135,6 +135,8 @@ replaceFile(path: AbsolutePath, data: Uint8Array | string, opts?: { mode?: numbe
 
 ## 开放问题
 
-- 要不要在界面上告诉用户设置没读出来。owner 看过方案后，这次先不加；要加时先出设计稿，另开规格。
+（无）
 
 ## 修订记录
+
+- 2026-12-24 · 开放问题 · 界面提示挪进总参考「以后再说」：这次不加，要加时先出设计稿、另开规格 · PR yiongq/tenon#179 合并后收尾
