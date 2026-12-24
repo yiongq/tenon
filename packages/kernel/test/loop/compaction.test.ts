@@ -673,6 +673,7 @@ it('estimates each wire cache accounting and excludes summaries and pre-anchor u
   expect(estimateInput([openai, summary, anchor], request)).toBe(roughTokens({ messages: [] }))
 })
 
+const sealed = (data: string) => ({ type: 'redacted-thinking', data })
 const shot = (data: string) => [
   { type: 'text', text: 'Here it is.' },
   { type: 'image', mediaType: 'image/png', data },
@@ -713,6 +714,19 @@ it('复现: fix-image-results 验收 11: an image counts by its size in pixels, 
   }
   const [ten, single] = [image('image/png', 280, 280), image('image/png', 28, 28)]
   expect(pair(ten, single) - pair('', '')).toBe(101)
+
+  // Other data is not an image's, and what is around an image still counts as text.
+  const alone = (block: Record<string, unknown> | null): number => {
+    const messages = [{ role: 'assistant', content: block === null ? [] : [block] }]
+    return estimateInput([], {
+      model: seeing,
+      maxTokens: 4096,
+      messages: messages as unknown as InternalMessage[],
+    })
+  }
+  expect(alone(sealed('A'.repeat(40_000))) - alone(sealed(''))).toBe(10_000)
+  const emptied = alone({ type: 'image', mediaType: 'image/png', data: '' })
+  expect(emptied - alone(null)).toBeGreaterThan(10)
 
   // What only looks like one, in a call's arguments or a tool's schema, goes out as it is.
   const lookalike = { type: 'image', mediaType: 'image/png', data: 'A'.repeat(40_000) }
