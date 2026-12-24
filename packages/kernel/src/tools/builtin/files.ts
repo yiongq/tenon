@@ -311,10 +311,9 @@ export async function* walkFiles(
       // oxlint-disable-next-line no-await-in-loop -- one entry at a time, the stop checked between
       const entry = await look(dir, real, prefix, name)
       if (entry === null) continue
-      if (entry.isDir) {
-        const at = waiting.findIndex(({ key }) => key < entry.key)
-        waiting.splice(at === -1 ? waiting.length : at, 0, entry)
-      } else yield { path: entry.path, relative: entry.relative }
+      // Those still waiting are all past this name, and so past its key.
+      if (entry.isDir) waiting.push(entry)
+      else yield { path: entry.path, relative: entry.relative }
     }
     for (let folder = next(); folder !== undefined; folder = next()) {
       yield* walk(folder.path, folder.real, folder.relative, inside)
