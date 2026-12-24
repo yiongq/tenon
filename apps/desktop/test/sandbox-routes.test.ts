@@ -315,6 +315,36 @@ describe('04 sandbox IPC routes', () => {
     })
   })
 
+  it('复现: a list from a page that never showed the saved domains is refused though another save corrects main’s copy first', async () => {
+    const h = await harness()
+    await h.start()
+    const sandbox = {
+      profile: 'read-only',
+      allowedDomains: ['a.example', 'b.example'],
+      packageManagers: false,
+    }
+    await h.host.fs.writeFile(configPath(h.host.identity), JSON.stringify({ sandbox }))
+    // The save ahead of it in the lock tells main what the file says, but not the list on its way.
+    const [, answer] = await Promise.all([
+      writeConfig(h.host.fs, h.host.identity, { locale: 'en' }),
+      h.call('sandbox.setSettings', { allowedDomains: ['new.example'] }),
+    ])
+    expect(answer).toEqual({ ok: true, data: { ok: false, code: 'write-failed' } })
+    expect(await readConfig(h.host.fs, h.host.identity)).toMatchObject({ locale: 'en', sandbox })
+  })
+
+  it('复现: a refused list writes nothing, not even over a file that no longer parses', async () => {
+    const h = await harness()
+    await h.start()
+    await h.call('sandbox.setSettings', { allowedDomains: ['a.example'] })
+    const broken = '{"sandbox": {"allowedDomains": ["a.example"],}}'
+    await h.host.fs.writeFile(configPath(h.host.identity), broken)
+    expect(
+      await h.call('sandbox.setSettings', { allowedDomains: ['a.example', 'b.example'] }),
+    ).toEqual({ ok: true, data: { ok: false, code: 'write-failed' } })
+    expect(await h.host.fs.readFile(configPath(h.host.identity), { encoding: 'utf8' })).toBe(broken)
+  })
+
   it('a patch without a list is saved over what the file says, whatever main’s copy was', async () => {
     const h = await harness()
     await h.start()
