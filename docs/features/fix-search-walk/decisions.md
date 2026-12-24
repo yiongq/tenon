@@ -29,3 +29,4 @@
 - 2026-12-24「fix-search-walk 改 ready」 · Claude Code 对话
 - 2026-12-24，agent 问「同意花约 5 元（上限 10 元）跑这次基线评测吗？」，owner 答「同意跑评测」 · Claude Code 对话
 - 2026-12-24，agent 问「同意把 fix-search-walk 规矩第 2 条放宽成『有多个条目会抛错时，报的可以是另一个』吗？」，owner 答「同意放宽第 2 条」 · Claude Code 对话
+- 2026-12-24，agent 问「同意把路径拼接函数 `joinPath` 的这处修复加进 `fix-search-walk`，并在规格里写明『名字以反斜杠结尾的文件夹，里面的文件现在搜得到』吗？」，owner 答「同意加进去」 · Claude Code 对话

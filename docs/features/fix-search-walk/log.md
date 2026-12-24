@@ -3,7 +3,7 @@
 ## 挑刺评审 · 2026-12-24 · 审过 6f845a21
 
 结论：不通过    评审：一个没参与起草的子 agent（Opus 5.6），读 spec、decisions、evidence、plan、相关代码、02 与 05 的条款；写了两版新遍历，与现在的 `walkFiles` 对比
-小程序：在本机 `/private/tmp/claude-501/s/116291505828/scratchpad/rv-search-probe/`，因为这一轮只许改 log.md，没有放进 `research/`。`rvwalk.ts` 放进 `packages/kernel/src/tools/builtin/`，`*.test.ts` 放进 `packages/kernel/test/tools/`，然后跑 `pnpm exec vitest run --maxWorkers=2 --project kernel --disableConsoleIntercept=true packages/kernel/test/tools/rv3.test.ts`（其余同理）
+小程序：在评审的临时副本里，因为这一轮只许改 log.md，没有放进 `research/`。`rvwalk.ts` 放进 `packages/kernel/src/tools/builtin/`，`*.test.ts` 放进 `packages/kernel/test/tools/`，然后跑 `pnpm exec vitest run --maxWorkers=2 --project kernel --disableConsoleIntercept=true packages/kernel/test/tools/rv3.test.ts`（其余同理）
 突变：无（审 spec）
 发现：
 - [major] C1 默认不搜 `.git` 改掉了 05 的条款，spec 却写「遍历另外跳过凭据，本次不变」，`Changes` 也没列 05 · 证据：05 §硬链接、保护名单与选文件夹 把任意深度的 `.git/**` 列为会被自动执行的位置，并规定 Glob、Grep 对这些位置「照常搜（点名 (g)，D46）」；`/ws/.git/hooks/pre-commit` 现在搜得到，按新规则搜不到 · 已修 bc72ad35
@@ -121,3 +121,136 @@
 - 6 条因余额不足失败的记录不是模型的结果，已从结果文件去掉：第 15 题 2 条、第 16 题 3 条、第 17 题 1 条。门禁只数条数，留着会被当成测过。其余 43 条原样保留。
 - 43 条里过了 38 条。没过的 5 条，记录里的原因都不是搜索：第 2 题 1 条是连着 3 次被策略拦住，第 14 版也有 1 条；第 8、11、13 题共 4 条，答案检查都通过，因为多做一步被评测宿主拒绝而记 fail（第 8 题写错路径，第 11、13 题删自己写的脚本）。
 - 充值后只补第 15–20 题，各 3 次。按第 14 版的花费估计约 3.8 元，两次合计仍不超过 10 元。
+
+## 评审 · 2026-12-24 · 审过 367168e7
+结论：不通过    评审：汇总评审由新派的子 agent 完成，模型是 Opus 5.6，没有参与实现和前面的评审。规格、安全、突变三个视角审的都是 8d81a85c，汇总评审拿到的是它们的发现摘要和作者声称的处置，不是回复原文。汇总评审逐条对着代码和测试核实，看了全部差异，重点是 8d81a85c..367168e7 这段增量。没有开自动合并。
+突变：突变视角出了 120 处，21 处是测试缺口，已补用例。汇总评审在 367168e7 上另外出了 28 处：27 处变红；剩下 1 处（循环检查从写的起点算，不从真实起点算）只跑了 4 个测试文件，都是绿的，因为执行器拿到的起点已经是真实路径，行为不变，按等价处理。其中 8 处登记在后面。
+发现：
+- [blocker] 文件夹名以反斜杠结尾时，默认搜索仍会走进 `node_modules` 或 `.git`，也不说明（汇总评审）。它是安全视角那条反斜杠发现没修全的一种，违反规则 1 和规矩第 1 条；依据定级表「走进该跳过的文件夹」那一行，「边界」一行写明文件名可以是任意名字 · 证据：工作区里有 `a.ts`、`node_modules/x/b.ts` 和 `node_modules\/x/own.ts`，两个工具都回 `a.ts` 和 `node_modules/x/b.ts`，调用记录里有对 `/ws/node_modules/x` 的 `realpath`、`stat`、`readdir`；内存宿主和真实磁盘上的 `DesktopFs` 都一样；换成 `.git\` 也一样（只在内存宿主上试过）。原因是 `packages/kernel/src/host/path.ts` 的 `joinPath` 去掉了 POSIX 路径末尾的反斜杠，`node_modules\` 里的条目被拼成 `node_modules` 里的，真实路径又与拼出来的相同，不算链接，规则 3 也拦不住。试过让 `joinPath` 对以 `/` 开头的路径只去掉末尾的 `/`：上面的搜索变对，kernel 原有的 2 978 条测试全过 · 已修 723b8e1f，owner 2026-12-24「同意加进去」
+- [major] 两个条目取状态都抛错时，报的可能是另一个，违反规矩第 2 条（规格视角；安全视角报了同一条） · 证据：规则 4 先看完名字再走进文件夹，先碰到的抛错不同。规矩第 2 条已写明这个例外，修订记录和 decisions.md 有 owner 原话「同意放宽第 2 条」 · 已修 367168e7
+- [major] 验收 4 里 `path` 是链接的两种情形没有用例（规格视角） · 证据：`subagent-run.test.ts` 的「验收 4」经过循环测了两种链接、两个工具；去掉按名字跳过，或让每次都算从里面开始，它都变红 · 已修 ba1730ea
+- [major] Grep 不传 `tick` 时没有测试发现（规格视角、突变视角） · 证据：去掉 `tick` 后，「规则 5」有 2 条变红 · 已修 ba1730ea
+- [major] 从 `node_modules` 里面开始搜时跳过指向里面的链接，没有测试发现；规则 9 的三种抛错没有断言结果（突变视角） · 证据：起点在里面也查链接，「规则 2」2 条变红；起点列不出来不报、子文件夹列不出来就报、取状态抛错被吞掉，三处各有「规则 9」2 条变红 · 已修 5d43034c
+- [建议] 其余约十五处较小的缺口（突变视角） · 证据：汇总评审没有拿到逐处清单，按 `search-edges.test.ts` 自己出突变，涉及正好 30 秒、空文件夹之后的计时、单个文件不受 `glob` 和 `type` 影响、条目中途消失、凭据先于规则 3、已批准的外部凭据文件夹里的链接，都变红；其余几条只读了断言 · 已修 5d43034c
+- [blocker] `unwalkedIn` 把反斜杠当成路径分隔，文件夹名中间带反斜杠时误认成 `node_modules` 或 `.git`（安全视角） · 证据：改回按两种斜杠切，`search-edges.test.ts` 有 4 条变红，即下面的 M3。末尾是反斜杠的另见第一条 · 已修 b142d722
+- [建议] 时钟用墙上时间，向前跳会提前超时；单次磁盘调用卡住时停不下来（安全视角） · 证据：`grepMeter` 和 `stoppable` 的代码；改动前的 Grep 也是这样 · 不修：只算建议，和以前一样
+- [建议] 叫这两个名字的外部链接也记进 `passedOver`（安全视角） · 证据：规则 1 已补一句，与 `walkFiles` 一致 · 已修 4f286f54
+- [建议] 挑刺评审那条记录写了本机临时文件夹的完整路径，公开仓库里没有用（汇总评审） · 证据：本文件「小程序：在本机」一行。路径里没有用户名，`public-paths` 也没有报 · 已改成「评审的临时副本」
+- [建议] 入口页过期，这份 spec 的「需要你」还写着同意 D1 的花费（汇总评审） · 证据：`docs/README.md` 与 plan 的「需要你」不一致，`spec-check.py` 报「警」 · 已重新生成
+既有问题：
+- [既有] 名字以反斜杠结尾的文件夹，里面的文件搜不到，也不说明 · 证据：b906d74e 的 `walkFiles` 在 `/ws/foo\/c.ts` 上同样漏掉；原因也是 `joinPath`，这次没有改它。修第一条时改 `joinPath` 会连这条一起修好，搜索结果会比改动前多，要在规矩第 2 条里写明
+核对过：
+- fa7d9e00 把排队文件夹的查找改成直接追加，成立。看到名字 N 时，键不大于 N 的文件夹都已出队，还在等的键「M/」都大于 N，而 M 排在 N 前面，所以 M 小于 N、N 小于「M/」。M 若不是 N 的开头，两者在 M 的长度以内就分出大小，「M/」也会小于 N，矛盾；所以 N 是 M 后面接一段，而且接的第一个字符小于「/」（名字里没有「/」）。于是「N/」也小于「M/」，追加在末尾仍是从大到小。另用 399 个名字按这个顺序跑过，没有反例。
+- 规则 1–10 都有对应的代码，除第一条发现外没有找到不符。验收 1–13、15、16 都有用例，读过断言，期望值没有用被测代码算；验收 9 的旧遍历与 dev 上的 `walkFiles` 逐字相同。检查器报验收 10 没有用例点名，实际有 4 条，用例名由参数拼出。
+- 02 的三节和 05 的一节都有回链，02 里写到 Grep 时间预算的两处都在增补里改读。总览没有写搜索的范围，不用改。
+- 改弱测试的标记：三个旧测试文件只换了取结果的写法和版本号，断言没有放宽，理由属实。
+- 差异和提交说明里没有密钥，也没有未修复的安全问题。经末尾带反斜杠的文件夹走不进凭据和受保护的位置。评测记录里的系统临时路径，dev 上的同一个文件已有同样的写法。
+跑过什么：kernel 全部 130 个测试文件 2 978 条（在试改 `joinPath` 的副本上）；没改过的代码上，工具、权限、提示层、子任务等 29 个文件 569 条全过；格式、lint 和类型检查通过。`pnpm evals:gate` 有 1 条不过，那时第 15 版只有 43 条记录。
+没有覆盖：完整的 `pnpm check`、Electron 和 e2e、Linux、「复现」用例在旧代码上变红（留给 CI）、验收 14 没有重新测、突变视角 120 处的逐处重跑。
+未完成：验收 12 的基线评测还差第 15–20 题。这一项不影响上面的结论，但合并前必须补完并通过 `pnpm evals:gate`，再用「单点核对」收口。
+
+### 突变 M1 · fix-search-walk 验收 3 · 门禁 test
+文件：packages/kernel/src/tools/builtin/files.ts
+测试：packages/kernel/test/tools/search-walk.test.ts
+原文：
+```
+if (!everywhere && UNWALKED.includes(name)) {
+```
+改成：
+```
+if (!everywhere && UNWALKED.some((unwalked) => name.includes(unwalked))) {
+```
+
+### 突变 M2 · fix-search-walk 验收 4 · 门禁 test
+文件：packages/kernel/src/tools/builtin/files.ts
+测试：packages/kernel/test/tools/search-walk.test.ts
+原文：
+```
+const everywhere = unwalkedIn(approvedRoot) !== undefined
+```
+改成：
+```
+const everywhere = false
+```
+
+### 突变 M3 · fix-search-walk 验收 5 · 门禁 test
+文件：packages/kernel/src/tools/builtin/files.ts
+测试：packages/kernel/test/tools/search-edges.test.ts
+原文：
+```
+return pathParts(path).segments.find(
+```
+改成：
+```
+return pathParts(path.replaceAll('\\', '/') as AbsolutePath).segments.find(
+```
+
+### 突变 M4 · fix-search-walk 验收 6 · 门禁 test
+文件：packages/kernel/src/tools/builtin/grep.ts
+测试：packages/kernel/test/tools/search-walk.test.ts
+原文：
+```
+found.total === 0 ? nothingFound
+```
+改成：
+```
+found.kept.length === 0 ? nothingFound
+```
+
+### 突变 M5 · fix-search-walk 验收 7 · 门禁 test
+文件：packages/kernel/src/tools/builtin/glob.ts
+测试：packages/kernel/test/tools/search-walk.test.ts
+原文：
+```
+      tick,
+      passedOver,
+```
+改成：
+```
+      tick: () => void tick,
+      passedOver,
+```
+
+### 突变 M6 · fix-search-walk 验收 8 · 门禁 test
+文件：packages/kernel/src/tools/builtin/grep.ts
+测试：packages/kernel/test/tools/search-walk.test.ts
+原文：
+```
+    for await (const file of files) {
+```
+改成：
+```
+    const walked: WalkedFile[] = []
+    for await (const file of files) walked.push(file)
+    for (const file of walked) {
+```
+
+### 突变 M7 · fix-search-walk 验收 9 · 门禁 test
+文件：packages/kernel/src/tools/builtin/files.ts
+测试：packages/kernel/test/tools/search-walk.test.ts
+原文：
+```
+key: `${name}/`
+```
+改成：
+```
+key: name
+```
+
+### 突变 M8 · fix-search-walk 验收 10 · 门禁 test
+文件：packages/kernel/src/tools/builtin/files.ts
+测试：packages/kernel/test/tools/search-walk.test.ts
+原文：
+```
+  try {
+    return await call
+  } finally {
+    checkSignal(signal)
+  }
+```
+改成：
+```
+  const answer = await call
+  checkSignal(signal)
+  return answer
+```

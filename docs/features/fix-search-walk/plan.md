@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 7、8 步。三个视角的评审已处理完，全量检查通过，还差汇总评审。基线评测跑了 43 条有效记录，因智谱余额不足中断。
-需要你：给智谱账户充值。
+当前：第 7、8 步。汇总评审的发现已改，等复审。基线评测已充值，正在补跑第 15–20 题。
+需要你：（无）
 
 ## 步骤
 
@@ -20,7 +20,7 @@
 
 ## 交接
 
-2026-12-24 · 分支 `fix/search-skips`，已同步 dev 的 1380b216。代码已完成，工作区干净，`pnpm check` 通过。下一步：充值后补跑第 15–20 题（`TENON_EVAL_TASKS`，各 3 次，两次合计不超过 10 元），过 `pnpm evals:gate`；请新上下文做汇总评审；再推送开草稿 PR，完整 CI 全过后合并（owner 已授权）。
+2026-12-24 · 分支 `fix/search-skips`，已同步 dev 的 1380b216。代码已完成。下一步：补跑第 15–20 题（`TENON_EVAL_TASKS`，各 3 次，两次合计不超过 10 元），过 `pnpm evals:gate`；汇总评审复审通过后重跑 `pnpm check`；再推送开草稿 PR，完整 CI 全过后合并（owner 已授权）。
 
 ## Open
 
@@ -34,17 +34,17 @@
 |---|---|---|---|---|---|
 | 1 | 集成 | 复现：fix-search-walk 验收 1 | test | — | macOS、Linux |
 | 2 | 集成 | 复现：fix-search-walk 验收 2 | test | — | macOS、Linux |
-| 3 | 集成 | fix-search-walk 验收 3 | test | — | macOS、Linux |
-| 4 | 集成 | fix-search-walk 验收 4 | test | — | macOS、Linux |
-| 5 | 集成 | fix-search-walk 验收 5 | test | — | macOS、Linux |
-| 6 | 集成 | fix-search-walk 验收 6 | test | — | macOS、Linux |
-| 7 | 集成 | fix-search-walk 验收 7 | test | — | macOS、Linux |
-| 8 | 集成 | 复现：fix-search-walk 验收 8 | test | — | macOS、Linux |
-| 9 | 集成 | fix-search-walk 验收 9 | test | — | macOS、Linux |
-| 10 | 集成 | fix-search-walk 验收 10 | test | — | macOS、Linux |
+| 3 | 集成 | fix-search-walk 验收 3 | test | M1 | macOS、Linux |
+| 4 | 集成 | fix-search-walk 验收 4 | test | M2 | macOS、Linux |
+| 5 | 集成 | fix-search-walk 验收 5 | test | M3 | macOS、Linux |
+| 6 | 集成 | fix-search-walk 验收 6 | test | M4 | macOS、Linux |
+| 7 | 集成 | fix-search-walk 验收 7 | test | M5 | macOS、Linux |
+| 8 | 集成 | 复现：fix-search-walk 验收 8 | test | M6 | macOS、Linux |
+| 9 | 集成 | fix-search-walk 验收 9 | test | M7 | macOS、Linux |
+| 10 | 集成 | fix-search-walk 验收 10 | test | M8 | macOS、Linux |
 | 11 | 集成 | fix-search-walk 验收 11 | test | — | macOS、Linux |
 | 12 | 单元、门禁 | fix-search-walk 验收 12 | test、evals:gate | — | macOS、Linux |
 | 13 | 集成 | fix-search-walk 验收 13 | test | — | macOS、Linux |
 | 14 | live | 手跑，记录进 log.md | — | — | macOS |
-| 15 | 集成 | fix-search-walk 验收 15 | test | — | macOS、Linux |
-| 16 | 集成 | fix-search-walk 验收 16 | test | — | macOS、Linux |
+| 15 | 集成 | fix-search-walk 验收 15 | test | M2 | macOS、Linux |
+| 16 | 集成 | fix-search-walk 验收 16 | test | M6 | macOS、Linux |
