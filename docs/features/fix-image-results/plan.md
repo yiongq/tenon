@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 9 步。汇总评审已通过（审过 `86ac26ec`），该提交上 `pnpm check` 通过 7581 条。正在跑基线评测。
-需要你：评测前在钥匙串弹窗里允许读取智谱 key。
+当前：第 12 步。基线评测 56/60，已登记。正在推送和开 PR，之后做验收 16 的真实接口验证。
+需要你：合入后走一遍验收 16，再回「fix-image-results 改 implemented」。
 
 ## 步骤
 
@@ -15,7 +15,7 @@
 - [x] 6. 依赖 4。改 `anthropic-messages.ts` 的 `toolResult` 和 `resultBlocks`，完成验收 2、4、6–10。
 - [x] 7. 依赖 4。改 `compaction.ts` 的 `estimateInput`，完成验收 11。
 - [x] 8. 依赖 5、6。`WIRE_MODEL_FIELDS` 加字段，字段守护用例的样例加一张工具结果里的图片。三个版本各加一，`encoder-version.test.ts` 两条线路各开新样例表，含一张被拒的图片。同步 `definitions.test.ts`、`vendor-blocks.test.ts`、`version.test.ts` 里写死的版本号，逐条记「测试改动」（验收 14、15）。
-- [ ] 9. 经 D2 批准后跑基线评测，结果放进同一个 PR。
+- [x] 9. 经 D2 批准后跑基线评测，结果放进同一个 PR。
 - [x] 10. 更新 `docs/reference/vendors.md` 的智谱、Anthropic 图片条目，核对 02 和 custom-vendors 的回链、入口页和总参考。
 - [x] 11. 跑项目检查。对改动的文件跑 StrykerJS，只出报告。对照规格、安全、突变三个视角分别独立评审，再由新上下文汇总。
 - [ ] 12. 对照验收逐条核对，跑验收 16 的真实接口验证。
@@ -24,7 +24,7 @@
 
 ## 交接
 
-2026-12-24 · 分支 `fix/image-results`，已合入 dev 的 `5f81c8db`。实现和评审都已完成，记录见 log.md。剩下：基线评测（约 5 元，上限 10 元）、推送并开草稿 PR、验收 16。
+2026-12-24 · 分支 `fix/image-results`。实现、评审、基线评测都已完成，记录见 log.md。owner 已授权：推送并开草稿 PR，草稿检查通过后标 ready，全量 CI 全过后合并到 dev。合并后剩下验收 16、清理和 owner 验收。
 
 ## Open
 
