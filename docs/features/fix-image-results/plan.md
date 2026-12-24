@@ -2,8 +2,8 @@
 
 ## 当前 / 需要你
 
-当前：第 12 步。基线评测 56/60，已登记。正在推送和开 PR，之后做验收 16 的真实接口验证。
-需要你：合入后走一遍验收 16，再回「fix-image-results 改 implemented」。
+当前：第 13 步。图片修复已合并（yiongq/tenon#177，0b517e13），验收 16 已通过。空的失败结果和空白消息（验收 17、18）在分支 `fix/empty-failed-result`，等评审复核和全量检查后推送。
+需要你：这条分支合并后，回「fix-image-results 改 implemented」。
 
 ## 步骤
 
@@ -18,13 +18,13 @@
 - [x] 9. 经 D2 批准后跑基线评测，结果放进同一个 PR。
 - [x] 10. 更新 `docs/reference/vendors.md` 的智谱、Anthropic 图片条目，核对 02 和 custom-vendors 的回链、入口页和总参考。
 - [x] 11. 跑项目检查。对改动的文件跑 StrykerJS，只出报告。对照规格、安全、突变三个视角分别独立评审，再由新上下文汇总。
-- [ ] 12. 对照验收逐条核对，跑验收 16 的真实接口验证。
+- [x] 12. 对照验收逐条核对，跑验收 16 的真实接口验证。
 - [ ] 13. 清理临时材料，核对预算、回链和检查结果。
 - [ ] 14. owner 验收 → 改 Status
 
 ## 交接
 
-2026-12-24 · 分支 `fix/image-results`。实现、评审、基线评测都已完成，记录见 log.md。owner 已授权：推送并开草稿 PR，草稿检查通过后标 ready，全量 CI 全过后合并到 dev。合并后剩下验收 16、清理和 owner 验收。
+2026-12-24 · 分支 `fix/empty-failed-result`，已同步 dev 的 0b517e13。下一步：评审复核 16e74782 之后的改动，`pnpm check` 通过后推送开草稿 PR，草稿检查通过后标 ready，完整 CI 全过后合并（owner 已授权）。之后只剩第 13、14 步。
 
 ## Open
 
@@ -52,3 +52,5 @@
 | 14 | 单元 | fix-image-results 验收 14 | test | — | macOS、Linux |
 | 15 | 单元、门禁 | fix-image-results 验收 15 | test、evals:gate | — | macOS、Linux |
 | 16 | live | 手跑，记录进 log.md | — | — | macOS |
+| 17 | 集成 | 复现：fix-image-results 验收 17 | test | — | macOS、Linux |
+| 18 | 集成 | 复现：fix-image-results 验收 18 | test | — | macOS、Linux |

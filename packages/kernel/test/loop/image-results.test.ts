@@ -349,6 +349,51 @@ describe('an image in a connector’s result, on the Anthropic wire', () => {
     expect(run.results).toEqual([sent, sent])
   })
 
+  it('复现: fix-image-results 验收 17: a failed result that says nothing goes back saying so, now and in every later request', async () => {
+    // The Messages API refuses the whole request over a result marked is_error with no content.
+    for (const content of [[text('')], [text(''), text('')]]) {
+      // oxlint-disable-next-line no-await-in-loop -- one session after another
+      const run = await shotThenMessage(OPUS, { content, isError: true })
+      const sent = {
+        type: 'tool_result',
+        tool_use_id: 'toolu_1',
+        is_error: true,
+        content: [text(MODEL_NOTES.connectorEmpty)],
+      }
+      expect(run.results).toEqual([sent, sent])
+    }
+  })
+
+  it('复现: fix-image-results 验收 18: an answer of nothing but line breaks is not sent back', async () => {
+    // The Messages API refuses a message whose only text is whitespace, and every request with it.
+    const claude = adapter(OPUS, ['\n\n', 'Two.', 'Three.'])
+    const s = open(claude)
+    for (const message of ['Hello?', 'Still there?', 'And now?']) {
+      // oxlint-disable-next-line no-await-in-loop -- one Run after another
+      expect(await s.send(message)).toBe('completed')
+    }
+    const said = sentMessages(claude.net, 2).map(({ role, content }) => ({
+      role,
+      text: (content as readonly { text: string }[]).map((block) => block.text).join(''),
+    }))
+    expect(said.filter(({ role }) => role === 'assistant')).toEqual([
+      { role: 'assistant', text: 'Two.' },
+    ])
+    expect(said.filter(({ text: words }) => words.trim() === '')).toEqual([])
+    for (const words of ['Hello?', 'Still there?', 'And now?']) {
+      expect(said.some(({ role, text: line }) => role === 'user' && line.includes(words))).toBe(
+        true,
+      )
+    }
+    expect(claude.net.checkFailures).toEqual([])
+  })
+
+  it('fix-image-results 验收 17: a result that says nothing and did not fail stays without content', async () => {
+    const run = await shotThenMessage(OPUS, { content: [text('')] })
+    const sent = { type: 'tool_result', tool_use_id: 'toolu_1', is_error: false }
+    expect(run.results).toEqual([sent, sent])
+  })
+
   it('复现: fix-image-results 验收 6、7: an unreadable image is left out, a mislabelled one goes as what it is', async () => {
     const jpeg = image('image/jpeg', 64, 64)
     const run = await shotThenMessage(OPUS, {

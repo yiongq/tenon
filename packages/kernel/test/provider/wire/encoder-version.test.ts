@@ -18,7 +18,12 @@ import {
   encoderOf,
   modelWireHash,
 } from '../../../src/index.js'
-import type { EncodedRequest, ModelInfo, ProviderRequest } from '../../../src/index.js'
+import type {
+  ContentBlock,
+  EncodedRequest,
+  ModelInfo,
+  ProviderRequest,
+} from '../../../src/index.js'
 import { MODEL_NOTES } from '../../../src/prompts/index.js'
 import { canonicalHash } from '../../../src/provider/wire/shared.js'
 import { PNG_DATA, SIGNATURE, TOOL, assistant, user } from './fixtures.js'
@@ -42,6 +47,7 @@ const GOLDEN: Readonly<
     3: 'e246329eaa8a7dd5129311efc0fb49b765740cd34a35c6fe3c70f9fdfb8c2f33',
     4: 'e246329eaa8a7dd5129311efc0fb49b765740cd34a35c6fe3c70f9fdfb8c2f33',
     5: 'e246329eaa8a7dd5129311efc0fb49b765740cd34a35c6fe3c70f9fdfb8c2f33',
+    6: 'e246329eaa8a7dd5129311efc0fb49b765740cd34a35c6fe3c70f9fdfb8c2f33',
   },
   'openai-chat': {
     1: 'bf2278ab5d0fcfa5d95d523b4756ac6dfa0dcb9e220e6f525a596799c3e9e21a',
@@ -71,12 +77,14 @@ const GOLDEN_FIELDS: Readonly<Record<number, string>> = {
   3: '27ed911f5a28ddc03ecc8661edc48fbc0e6efc548da70ef8d059d9feb8a78ad2',
   4: '27ed911f5a28ddc03ecc8661edc48fbc0e6efc548da70ef8d059d9feb8a78ad2',
   5: '27ed911f5a28ddc03ecc8661edc48fbc0e6efc548da70ef8d059d9feb8a78ad2',
+  6: '27ed911f5a28ddc03ecc8661edc48fbc0e6efc548da70ef8d059d9feb8a78ad2',
 }
 
 /** claude-5-5-models 验收 4: the off-shape request begins at encoder version 4. */
 const GOLDEN_OFF: Readonly<Record<number, string>> = {
   4: 'f323de5eb43842e075f335eff60d663880eb19a3c1ac5627e6b42fb6eae5a446',
   5: 'f323de5eb43842e075f335eff60d663880eb19a3c1ac5627e6b42fb6eae5a446',
+  6: 'f323de5eb43842e075f335eff60d663880eb19a3c1ac5627e6b42fb6eae5a446',
 }
 
 /**
@@ -88,12 +96,23 @@ const GOLDEN_IMAGES: Readonly<
   Record<'anthropic-messages' | 'openai-chat', Readonly<Record<number, string>>>
 > = {
   'openai-chat': { 3: 'a3d6bdcd83df0174fdb6eba642e1791220df9e48d7c9e1062ab86bd3c74a98ff' },
-  'anthropic-messages': { 5: '007cb2a971783c475445f545b6239ab392496c3592060f995359d0a3c4bf6707' },
+  'anthropic-messages': {
+    5: '007cb2a971783c475445f545b6239ab392496c3592060f995359d0a3c4bf6707',
+    6: '007cb2a971783c475445f545b6239ab392496c3592060f995359d0a3c4bf6707',
+  },
+}
+
+/** From anthropic-messages 6: a failure that came back with nothing in it, one that did not fail, and a blank answer. */
+const GOLDEN_SILENT: Readonly<Record<number, string>> = {
+  6: '7ef46e8889fb5b9a3da6bbb4818bd1e959e5f514c1ca3edd8e97f6b9f88cacb7',
 }
 
 /** The images request on a row that reads none, which the table above never is. */
 const GOLDEN_BLIND: typeof GOLDEN_IMAGES = {
-  'anthropic-messages': { 5: '0761fbc521c5b828263f47f0eee9d6826cbf54c34d1983d71b1d5820e04cc308' },
+  'anthropic-messages': {
+    5: '0761fbc521c5b828263f47f0eee9d6826cbf54c34d1983d71b1d5820e04cc308',
+    6: '0761fbc521c5b828263f47f0eee9d6826cbf54c34d1983d71b1d5820e04cc308',
+  },
   'openai-chat': { 3: 'e809bec20f2e32afa76aebc5e2692ace4abc525bf78a037cb543f4b0b51032d2' },
 }
 
@@ -103,7 +122,10 @@ const GOLDEN_BLIND: typeof GOLDEN_IMAGES = {
  * any change to any of them is a new version of both, one that never sends that very note included.
  */
 const NOTES_HASH: typeof GOLDEN_IMAGES = {
-  'anthropic-messages': { 5: '55480208cdb7f0cd81bdb628eb38a44997b4439e686b11186a71e9b28631ba2a' },
+  'anthropic-messages': {
+    5: '55480208cdb7f0cd81bdb628eb38a44997b4439e686b11186a71e9b28631ba2a',
+    6: '55480208cdb7f0cd81bdb628eb38a44997b4439e686b11186a71e9b28631ba2a',
+  },
   'openai-chat': { 3: '55480208cdb7f0cd81bdb628eb38a44997b4439e686b11186a71e9b28631ba2a' },
 }
 
@@ -294,6 +316,14 @@ function imagesGoldenRequest(model: ModelInfo): ProviderRequest {
   }
 }
 
+const silent = (id: string, isError: boolean): ContentBlock => ({
+  type: 'tool-response',
+  id,
+  isError,
+  content: [{ type: 'text', text: '' }],
+})
+const call = (id: string) => ({ type: 'tool-request', id, name: 'read_file', input: {} }) as const
+
 function versionOf(encoded: EncodedRequest): number {
   const encoder = encoderOf(encoded)
   if (encoder === null) throw new Error('no encoder recorded')
@@ -310,7 +340,7 @@ function goldenTables(
   wire: 'anthropic-messages' | 'openai-chat',
 ): readonly Readonly<Record<number, string>>[] {
   return wire === 'anthropic-messages'
-    ? [GOLDEN[wire], GOLDEN_FIELDS, GOLDEN_OFF, ...imageTables(wire)]
+    ? [GOLDEN[wire], GOLDEN_FIELDS, GOLDEN_OFF, GOLDEN_SILENT, ...imageTables(wire)]
     : [GOLDEN[wire], ...imageTables(wire)]
 }
 
@@ -406,6 +436,24 @@ describe('encoder.version moves with the bytes (01 修补 7, invariant 33)', () 
       ).toBe(NOTES_HASH[wire][versionOf(blind)])
     },
   )
+
+  it('anthropic-messages: a failure with nothing in it has its own table from version 6', () => {
+    const encoded = encodeAnthropicMessages(
+      {
+        model: ANTHROPIC_ROW,
+        messages: [
+          assistant(call('call_golden_failed'), call('call_golden_fine')),
+          user(silent('call_golden_failed', true), silent('call_golden_fine', false)),
+          assistant({ type: 'text', text: '\n\n' }),
+          user({ type: 'text', text: 'Well?' }),
+        ],
+      },
+      'anthropic',
+    )
+    expect(JSON.stringify(encoded.body)).toContain(MODEL_NOTES.connectorEmpty)
+    expect(versionOf(encoded)).toBe(newestVersion('anthropic-messages'))
+    expect(encoded.promptHash).toBe(GOLDEN_SILENT[versionOf(encoded)])
+  })
 
   it('fix-image-results 验收 14: the requests without an image in a tool result kept their bytes', () => {
     // One text to a result: the versions that began judging images changed nothing else.

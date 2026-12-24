@@ -16,6 +16,7 @@ import Anthropic, {
 } from '@anthropic-ai/sdk'
 import { VERSION as SDK_VERSION } from '@anthropic-ai/sdk/version'
 import type { HostClock, HostNetwork } from '../../host/adapter.js'
+import { MODEL_NOTES } from '../../prompts/index.js'
 import { BaseProvider, withTerminalEvent } from '../base.js'
 import {
   ProviderConfigMissingError,
@@ -128,13 +129,15 @@ export const ALLOWED_HEADERS: HeaderAllowList = Object.freeze({
  * or stored with no source, no longer go out. 4 adds offType for adaptive-gated rows when thinking
  * is off (claude-5-5-models §对 02 的修补). 5 leaves out the images in tool results a request cannot
  * carry, with a note in their place, and names the others by their data (fix-image-results); its
- * notes are MODEL_NOTES.image, so a change to those is a new version too. Add one with every change to what it encodes, and a
+ * notes are MODEL_NOTES.image, so a change to those is a new version too. 6 gives a failed result with
+ * nothing in it MODEL_NOTES.connectorEmpty, so a change to that is a new version as well, and leaves
+ * out a message of nothing but whitespace. Add one with every change to what it encodes, and a
  * row to test/provider/wire/encoder-version.test.ts. Exported for the attempt re-check (02 不变量
  * 33), which covers only the records this build's encoder wrote.
  */
 export const ANTHROPIC_MESSAGES_ENCODER: EncoderInfo = Object.freeze({
   wire: WIRE,
-  version: 5,
+  version: 6,
   sdk: `@anthropic-ai/sdk@${SDK_VERSION}`,
 })
 
@@ -405,7 +408,9 @@ function encodeTools(tools: readonly ToolSpec[] | undefined): AnthropicToolDefin
  * assistant turn is a 400 here. Omitting one can leave two user turns adjacent, and that is
  * left as it is — the API combines consecutive same-role turns, whereas merging them in the
  * encoder would invent a turn boundary that no fact in the Tape records, and inserting a
- * placeholder would put words in the user's mouth.
+ * placeholder would put words in the user's mouth. One with nothing but whitespace is omitted the
+ * same way: a model that stops after two line breaks leaves such an answer, and it is a 400 too, in
+ * every later request. Whitespace beside anything else is accepted, and stays.
  *
  * Each block kind is checked against the role it is legal in: this API's user-turn content union
  * has no `tool_use` and no `thinking`, and its assistant-turn union has no `tool_result` and no
@@ -422,6 +427,8 @@ function encodeMessages(
   const out: AnthropicWireMessage[] = []
   for (const [messageIndex, message] of req.messages.entries()) {
     const content: (AnthropicContentBlock | AnthropicRawBlock)[] = []
+    // Where the decisions about this message's text blocks are, to take back if it is left out.
+    const aboutText: number[] = []
     for (const block of message.content) {
       switch (block.type) {
         case 'text':
@@ -429,7 +436,9 @@ function encodeMessages(
           // that the content model has no place for go back with it when the guard keeps them:
           // the same provider and model that sent them (spec 02, 01 修补 2; s6-spec-2).
           if (block.text !== '') {
+            const at = decisions.length
             const fields = guardVendorFields(block, target, decisions)
+            if (decisions.length > at) aboutText.push(at)
             content.push(withVendorFields({ type: 'text', text: block.text }, fields))
           }
           break
@@ -481,7 +490,15 @@ function encodeMessages(
           break
       }
     }
-    if (content.length > 0) out.push({ role: message.role, content })
+    if (content.length === 0) continue
+    // Left out of this request as it will be of the next one, so that no history sent changes (02
+    // 不变量 8). Only where the request would end with the assistant without it does it go out.
+    const endsWithUser = messageIndex < req.messages.length - 1 || out.at(-1)?.role === 'user'
+    if (isBlank(content) && endsWithUser) {
+      for (const at of aboutText.toReversed()) decisions.splice(at, 1)
+      continue
+    }
+    out.push({ role: message.role, content })
   }
   return out
 }
@@ -529,13 +546,22 @@ function reasoningBlock(
   }
 }
 
+function isBlank(content: readonly (AnthropicContentBlock | AnthropicRawBlock)[]): boolean {
+  return content.every((block) => block.type === 'text' && !/\S/.test(String(block.text)))
+}
+
 function toolResult(
   block: Extract<ContentBlock, { type: 'tool-response' }>,
   images: ImageGate,
 ): AnthropicContentBlock {
   const content = resultBlocks(block, images)
   const result = { type: 'tool_result', tool_use_id: block.id, is_error: block.isError } as const
-  return content.length === 0 ? result : { ...result, content }
+  if (content.length > 0) return { ...result, content }
+  // A failed result with no content is refused, and the whole request with it, now and every time the
+  // history goes out again. A connector's failure of one empty text ends up here.
+  return block.isError
+    ? { ...result, content: [{ type: 'text', text: MODEL_NOTES.connectorEmpty }] }
+    : result
 }
 
 /** An image this request cannot carry is a note where it was: one refused image refuses it all. */

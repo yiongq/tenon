@@ -32,6 +32,8 @@ function bodyOf(req: ProviderRequest, providerId = 'anthropic'): Record<string, 
 /** Whole up to its size: one cut before that never leaves a tool result (fix-image-results). */
 const PNG = imageOf('image/png', 64, 64)
 
+const say = (...texts: readonly string[]) => texts.map((text) => ({ type: 'text', text }) as const)
+
 describe('encodeAnthropicMessages', () => {
   it('02 不变量 10: builds the documented body', () => {
     const body = bodyOf({
@@ -99,6 +101,116 @@ describe('encodeAnthropicMessages', () => {
         },
       ],
     })
+  })
+
+  it('fix-image-results 验收 18: leaves out a message of nothing but whitespace, and no other', () => {
+    const rolesOf = (...messages: Parameters<typeof bodyOf>[0]['messages']): unknown =>
+      (
+        bodyOf({ model: anthropicModel(), messages }) as {
+          messages: readonly { role: string; content: readonly { text?: string }[] }[]
+        }
+      ).messages.map(({ role, content }) => [role, content.map((block) => block.text)])
+    const [hello, more] = [user(...say('hello')), user(...say('more'))]
+    for (const blank of [say('\n\n'), say(' ', '\t'), say('\u00a0')]) {
+      const sent = rolesOf(hello, assistant(...blank), more)
+      expect(sent).toEqual([
+        ['user', ['hello']],
+        ['user', ['more']],
+      ])
+      expect(rolesOf(user(...blank), assistant(...say('hi')), more)).toEqual([
+        ['assistant', ['hi']],
+        ['user', ['more']],
+      ])
+    }
+    // Beside other content it is accepted, and the model wrote it.
+    expect(rolesOf(hello, assistant(...say('\n', 'hi')), more)).toEqual([
+      ['user', ['hello']],
+      ['assistant', ['\n', 'hi']],
+      ['user', ['more']],
+    ])
+    const call = { type: 'tool-request', id: 'c1', name: 'read_file', input: {} } as const
+    const result: ContentBlock = { type: 'tool-response', id: 'c1', isError: false, content: [] }
+    expect(rolesOf(hello, assistant(...say('\n'), call), user(result))).toMatchObject([
+      ['user', ['hello']],
+      ['assistant', ['\n', undefined]],
+      ['user', [undefined]],
+    ])
+    // Whitespace at either end of an answer, or in a block of its own after it, is no blank message.
+    for (const words of ['\n\nhi', 'hi\n', 'hi there']) {
+      expect(rolesOf(hello, assistant(...say(words)), more)).toEqual([
+        ['user', ['hello']],
+        ['assistant', [words]],
+        ['user', ['more']],
+      ])
+    }
+    expect(rolesOf(hello, assistant(...say('hi', '\n')), more)).toEqual([
+      ['user', ['hello']],
+      ['assistant', ['hi', '\n']],
+      ['user', ['more']],
+    ])
+    expect(rolesOf(hello, user(...say('')))).toEqual([['user', ['hello']]])
+    // The last one too, after other words or a result of the user's turn: sent now and left out of the
+    // next request, it would change a history already sent (02 不变量 8).
+    expect(rolesOf(hello, user(...say(' ')))).toEqual([['user', ['hello']]])
+    expect(rolesOf(hello, assistant(call), user(result), user(...say(' ')))).toMatchObject([
+      ['user', ['hello']],
+      ['assistant', [undefined]],
+      ['user', [undefined]],
+    ])
+    // One with nothing left in it is never sent empty.
+    expect(rolesOf(hello, assistant(...say('hi')), user(...say('')))).toEqual([
+      ['user', ['hello']],
+      ['assistant', ['hi']],
+    ])
+    // It stays only where the request would end with the assistant without it, or hold nothing.
+    expect(rolesOf(user(...say(' ')))).toEqual([['user', [' ']]])
+    expect(rolesOf(hello, assistant(...say('hi')), user(...say(' ')))).toMatchObject([
+      ['user', ['hello']],
+      ['assistant', ['hi']],
+      ['user', [' ']],
+    ])
+  })
+
+  it('fix-image-results 验收 18: sends whitespace after the thinking of the same model', () => {
+    const model = anthropicModel()
+    const thought = thinkingBlock({ provider: model.providerId, providerModel: model.id })
+    const { messages } = bodyOf({
+      model,
+      messages: [user(...say('hello')), assistant(thought, ...say('\n\n')), user(...say('more'))],
+    }) as { messages: readonly { content: readonly unknown[] }[] }
+    expect(messages).toHaveLength(3)
+    expect(messages[1]?.content).toMatchObject([
+      { type: 'thinking' },
+      { type: 'text', text: '\n\n' },
+    ])
+  })
+
+  it('fix-image-results 验收 18: decides nothing about the fields of a message it leaves out', () => {
+    const model = anthropicModel()
+    const source = { provider: model.providerId, providerModel: model.id }
+    const blank = {
+      type: 'text',
+      text: '\n',
+      vendorFields: { a: 1 },
+      vendorSource: source,
+    } as const
+    const sent = (...texts: Parameters<typeof assistant>) =>
+      encodeAnthropicMessages(
+        { model, messages: [user(...say('hello')), assistant(...texts), user(...say('more'))] },
+        'anthropic',
+      ).thinkingDecisions
+    expect(sent(blank)).toEqual([])
+    expect(sent(blank, ...say('hi'))).toEqual([{ action: 'replay', reason: 'same-model' }])
+    // What was decided about a thinking block that is dropped is still said.
+    const thought = thinkingBlock({ provider: 'other', providerModel: 'other-1' })
+    expect(sent(thought, blank)).toHaveLength(1)
+    expect(sent(thought, blank)[0]).toMatchObject({ action: 'drop' })
+    // However many blank blocks there are, with fields or without, and whatever comes after them.
+    expect(sent(blank, blank)).toEqual([])
+    for (const first of [blank, ...say('\n')]) {
+      expect(sent(first, thought)).toHaveLength(1)
+      expect(sent(first, thought)[0]).toMatchObject({ action: 'drop' })
+    }
   })
 
   it('carries the stream flag inside the hashed body', () => {

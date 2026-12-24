@@ -85,7 +85,10 @@ export interface ModelNotes {
    * server gone (§工具来源、命名与权限键): `{message}` is the error's own text. The call did run.
    */
   readonly connectorFailed: string
-  /** A connector result with no content block at all. */
+  /**
+   * A connector result with no content block at all. Also what the Anthropic encoder puts in a failed
+   * result with nothing in it, so a change here is a new version of that encoder too.
+   */
   readonly connectorEmpty: string
   /**
    * Images in a tool result (fix-image-results), filled while encoding and never stored: whether one
