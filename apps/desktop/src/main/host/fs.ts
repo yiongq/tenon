@@ -142,13 +142,19 @@ export class DesktopFs implements HostFs {
    * file as it was. The temporary file is created exclusively, so nothing put there under its name is
    * written through, is flushed before the rename, and is removed on any failure. Only `config.json`'s
    * writer uses this (host/profile.ts); `writeFile`, which the agent's Write tool reaches, is unchanged.
+   * `mode` is what the file is created with, less the umask; without it, the system's default.
    */
-  async replaceFile(path: AbsolutePath, data: Uint8Array | string): Promise<void> {
+  async replaceFile(
+    path: AbsolutePath,
+    data: Uint8Array | string,
+    opts?: { readonly mode?: number },
+  ): Promise<void> {
     return workspaceLeases.write(path, async () => {
       absolutePath(path)
       const temp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`)
       try {
-        const handle = await open(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL)
+        const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL
+        const handle = await open(temp, flags, opts?.mode)
         try {
           await handle.writeFile(data)
           await handle.sync()

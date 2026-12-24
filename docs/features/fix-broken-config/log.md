@@ -67,3 +67,10 @@
 - 规矩第 1 条 · 空文件算不算 · 改 spec：按规则 1、2 判
 - 规矩第 2 条 · 「自己」指哪个版本，覆盖哪些值 · 改 spec：这个版本；验收 11 的每个入口存完再存一次
 - 规矩第 3、4 条 · 「只在核对时读」和沙箱那一半怎么测 · 前者不改：靠评审看代码，验收 14 已覆盖不改写；后者改 spec：由现有的禁读测试守着
+
+## 实施 · 2026-12-24 · 分支 fix/broken-config
+
+- owner 2026-12-24「fix-broken-config改ready」。先提交验收 1、2 的复现用例（f07a6451），再改 `profile.ts` 和 `fs.ts`。
+- 判断没读全用一次对比，不在每个丢弃点记账。保存入口的代码没有改。
+- 测试改动：`apps/desktop/test/config-read-failure.test.ts` · a file that does not parse is read as the defaults and saved over · 这条固定的是被本规格改掉的行为，删除；「读作默认」由验收 1、9 接着守，「改一个读不到的连接器回 not-found」挪到 `config-kept.test.ts`
+- 测试改动：`apps/desktop/test/config-read-failure.test.ts` · 其余用例 · 断言没有改，样例和保存入口的表挪到 `config-support.ts`，给两份测试共用

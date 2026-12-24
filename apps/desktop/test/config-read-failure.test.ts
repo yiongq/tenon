@@ -5,14 +5,13 @@
  * list they save, so a failure read as "no settings" would be persisted over every connector, custom
  * vendor, folder grant and sandbox rule. Each save below meets a failure at each of its reads in turn.
  *
- * A file that cannot be PARSED is another matter, decided in custom-vendors §存储 (「已知局限（接受）」):
- * the last case here holds it to that.
+ * A file that cannot be PARSED is another matter: config-kept.test.ts.
  */
 import { configSchema, providerConfigure, workspaceUsePrefill } from '@tenon-app/contracts'
 import type { Config } from '@tenon-app/contracts'
 import { expect, it, vi } from 'vitest'
 import { saveCustomVendorKey } from '../src/main/custom-vendors/store.js'
-import { configPath, readConfig, writeConfig } from '../src/main/host/profile.js'
+import { readConfig } from '../src/main/host/profile.js'
 import {
   allowAlways,
   RELAY,
@@ -181,12 +180,4 @@ it('a read that nothing is saved from still falls back to the defaults, with one
     'files',
   ])
   expect(log).toHaveBeenCalledOnce()
-})
-
-it('a file that does not parse is read as the defaults and saved over, as custom-vendors §存储 accepts', async () => {
-  const r = await rig()
-  await r.host.fs.writeFile(configPath(r.host.identity), '{"mcpServers": [,')
-  expect(said(await r.mcp.setEnabled('notes', false))).toBe('not-found')
-  await writeConfig(r.host.fs, r.host.identity, { locale: 'en' })
-  expect(await r.saved()).toEqual(configSchema.parse({ locale: 'en' }))
 })

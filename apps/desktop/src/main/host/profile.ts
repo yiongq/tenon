@@ -1,3 +1,6 @@
+import { isUtf8 } from 'node:buffer'
+import { createHash } from 'node:crypto'
+import { basename } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { appLog } from '../log/app-log.js'
 import type { AbsolutePath, HostFs, HostIdentity } from '@tenon-app/kernel'
@@ -36,12 +39,33 @@ export function configPath(identity: HostIdentity): AbsolutePath {
   return joinPath(identity.profileDir as AbsolutePath, PROFILE_CONFIG_FILE)
 }
 
+/**
+ * Where a file about to be saved over is kept (fix-broken-config §接口): named by the first 16 hex
+ * digits of its SHA-256, so that the same content is one copy however often it is kept. `nth` counts
+ * from 1, which adds nothing to the name; 2 adds `-2`.
+ */
+export function keptConfigPath(identity: HostIdentity, bytes: Uint8Array, nth = 1): AbsolutePath {
+  const digest = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
+  const name = `config.kept-${digest}${nth === 1 ? '' : `-${nth}`}.json`
+  return joinPath(identity.profileDir as AbsolutePath, name)
+}
+
+const codeOf = (cause: unknown): string | undefined => (cause as NodeJS.ErrnoException | null)?.code
+
 /** `config.json` is there and could not be read. Names the reason, never the path: a route may pass it on. */
 export class ConfigUnreadableError extends Error {
   constructor(cause: unknown) {
-    const code = (cause as NodeJS.ErrnoException | null)?.code
-    super(`config.json could not be read (${code ?? 'unknown'})`, { cause })
+    super(`config.json could not be read (${codeOf(cause) ?? 'unknown'})`, { cause })
     this.name = 'ConfigUnreadableError'
+  }
+}
+
+/** What `config.json` holds could not be kept, so nothing was saved. Like the above, names no path. */
+export class ConfigNotKeptError extends Error {
+  constructor(cause: unknown) {
+    const code = codeOf(cause) ?? 'unknown'
+    super(`config.json was not saved: what it holds could not be kept (${code})`, { cause })
+    this.name = 'ConfigNotKeptError'
   }
 }
 
@@ -71,28 +95,79 @@ export async function readConfig(
  * A read whose caller holds the profile's lock (`withConfigLock`) and saves, or refuses to save, by
  * what it says. Throws `ConfigUnreadableError` when the file is there and cannot be read: taken as
  * defaults, a passing failure would be written back over every setting the file still holds. A
- * missing file, and one that does not parse, are defaults here too (custom-vendors §存储「已知局限」).
- * A `stat` that fails, the profile folder itself out of reach, is thrown as it is by both reads.
+ * missing file, and one that does not parse, are defaults here too; `writeConfigHeld` keeps the latter
+ * before it writes. A `stat` that fails, the profile folder itself out of reach, is thrown as it is by
+ * both reads.
  */
 export async function readConfigHeld(
   fs: HostFs,
   identity: HostIdentity,
-  log: (line: string) => void = appLog.line('config', 'warn'),
+  log?: (line: string) => void,
 ): Promise<Config> {
+  return (await readHeld(fs, identity, log)).config
+}
+
+/** What one read of the file under the lock says, and whether a save would lose something it holds. */
+interface HeldConfig {
+  readonly config: Config
+  /** The file's bytes, when not everything in them came through the read; null otherwise. */
+  readonly unread: Uint8Array | null
+}
+
+async function readHeld(
+  fs: HostFs,
+  identity: HostIdentity,
+  log: (line: string) => void = appLog.line('config', 'warn'),
+): Promise<HeldConfig> {
   const path = configPath(identity)
-  if ((await fs.stat(path)) === null) return configSchema.parse({})
-  let text: string
+  if ((await fs.stat(path)) === null) return { config: configSchema.parse({}), unread: null }
+  let bytes: Buffer
   try {
-    text = (await fs.readFile(path, { encoding: 'utf8' })) as string
+    bytes = Buffer.from((await fs.readFile(path)) as Uint8Array)
   } catch (error) {
     throw new ConfigUnreadableError(error)
   }
-  let raw: unknown
+  // A byte order mark stays in the text, which then does not parse, and a byte that is no UTF-8 is
+  // read as U+FFFD: what the desktop's own `readFile` makes of them.
+  const text = bytes.toString('utf8')
+  const raw = jsonOf(text)
+  const config = configFrom(raw, log)
+  // Nothing but whitespace, the mark included, is nothing to lose.
+  const whole = text.trim() === '' || (isUtf8(bytes) && cameThrough(raw, config))
+  return { config, unread: whole ? null : bytes }
+}
+
+/** Undefined, which no JSON says, for a text that does not parse. */
+function jsonOf(text: string): unknown {
   try {
-    raw = JSON.parse(text)
+    return JSON.parse(text)
   } catch {
-    return configSchema.parse({})
+    return undefined
   }
+}
+
+/**
+ * Whether everything `raw` says is in `read` as it was said. What `read` has besides, the defaults, is
+ * no loss. One comparison of the two ends, not a note at each place that drops something: a field
+ * added later, and one a newer build wrote, are covered as they are.
+ */
+function cameThrough(raw: unknown, read: unknown): boolean {
+  if (Array.isArray(raw)) {
+    return (
+      Array.isArray(read) &&
+      raw.length === read.length &&
+      raw.every((value, index) => cameThrough(value, read[index]))
+    )
+  }
+  if (typeof raw !== 'object' || raw === null) return raw === read
+  if (typeof read !== 'object' || read === null || Array.isArray(read)) return false
+  const has = read as Record<string, unknown>
+  return Object.entries(raw).every(
+    ([name, value]) => Object.hasOwn(has, name) && cameThrough(value, has[name]),
+  )
+}
+
+function configFrom(raw: unknown, log: (line: string) => void): Config {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return configSchema.parse({})
   const { customVendors, mcpServers, sandbox, ...rest } = raw as Record<string, unknown>
   const parsed = configSchema.safeParse(rest)
@@ -293,7 +368,8 @@ export function writeConfig(
 
 /**
  * Writes a patch; the caller already holds the profile's lock (`withConfigLock`). Throws, with the file
- * untouched, when what is there cannot be read.
+ * untouched, when what is there cannot be read, or holds something that did not come through the read
+ * and cannot be kept beside it first (fix-broken-config).
  */
 export async function writeConfigHeld(
   fs: HostFs,
@@ -302,10 +378,11 @@ export async function writeConfigHeld(
 ): Promise<Config> {
   // An explicit `undefined` in the patch means "leave it alone", not "reset to default".
   const changes = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
-  const previous = await readConfigHeld(fs, identity)
+  const { config: previous, unread } = await readHeld(fs, identity)
   const merged = configSchema.parse({ ...previous, ...changes })
   // M6 不变量 3: what the file, the counts below and the watchers see, never only what a read sees.
   const next = { ...merged, providerConfig: withoutInstanceSettings(merged.providerConfig) }
+  if (unread !== null) await keepConfig(fs, identity, unread)
   await replaceConfigFile(fs, configPath(identity), `${JSON.stringify(next, null, 2)}\n`)
   // Counted once the file holds it, and never before: a reader that saw the old generation before
   // its read and the same one after cannot have read a key a later save stored (`configGeneration`).
@@ -342,23 +419,83 @@ export function announceConfig(identity: HostIdentity, config: Config): void {
   for (const watcher of watchers.get(identity.profileDir) ?? []) watcher(config)
 }
 
+/**
+ * Keeps `bytes`, the file about to be saved over, beside it. A name that something else has — a copy
+ * the user has since changed, a folder, a link wherever it goes — is left alone for the next one.
+ */
+async function keepConfig(fs: HostFs, identity: HostIdentity, bytes: Uint8Array): Promise<void> {
+  let kept: AbsolutePath
+  try {
+    kept = await keptAt(fs, identity, bytes)
+  } catch (error) {
+    throw new ConfigNotKeptError(error)
+  }
+  // A source of its own: the entries a read drops are logged under `config`, and a source has only so
+  // many lines a minute.
+  appLog.line(
+    'config-kept',
+    'warn',
+  )(
+    `[config] config.json holds something that could not be read; kept as ${basename(kept)} before saving over it`,
+  )
+}
+
+async function keptAt(
+  fs: HostFs,
+  identity: HostIdentity,
+  bytes: Uint8Array,
+): Promise<AbsolutePath> {
+  for (let nth = 1; ; nth += 1) {
+    const path = keptConfigPath(identity, bytes, nth)
+    // oxlint-disable-next-line no-await-in-loop -- the next name only when this one is taken
+    const there = await fs.identity(path)
+    if (there === null) {
+      // oxlint-disable-next-line no-await-in-loop -- the last step of the loop
+      await replaceConfigFile(fs, path, bytes, 0o600)
+      return path
+    }
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    if (there.kind === 'file' && (await says(fs, path, bytes))) return path
+  }
+}
+
+/** Whether the file at `path` is `bytes`. One this account may not read is not: it is someone's own. */
+async function says(fs: HostFs, path: AbsolutePath, bytes: Uint8Array): Promise<boolean> {
+  try {
+    return Buffer.compare((await fs.readFile(path)) as Uint8Array, bytes) === 0
+  } catch (error) {
+    if (codeOf(error) === 'EACCES') return false
+    throw error
+  }
+}
+
 /** A host fs that can replace a file whole, the way `DesktopFs.replaceFile` does. */
 interface ReplacingFs extends HostFs {
-  replaceFile(path: AbsolutePath, data: Uint8Array | string): Promise<void>
+  replaceFile(
+    path: AbsolutePath,
+    data: Uint8Array | string,
+    opts?: { readonly mode?: number },
+  ): Promise<void>
 }
 
 /**
- * `config.json`'s every write (M6 §写入规则): a temporary file in the same directory, renamed over it,
+ * `config.json`'s every write (M6 §写入规则), and its kept copy's: a temporary file in the same directory, renamed over it,
  * so a read outside the lock sees the old file or the new one, and a write that fails partway leaves
  * the old one and its instances. The desktop host does that (`DesktopFs.replaceFile`); a host without
  * it — the memory host, which swaps a file's whole content in one step anyway — writes as it always
  * has. `HostFs.writeFile` itself is left alone: the agent's Write tool uses it too.
  */
-function replaceConfigFile(fs: HostFs, path: AbsolutePath, text: string): Promise<void> {
+function replaceConfigFile(
+  fs: HostFs,
+  path: AbsolutePath,
+  data: Uint8Array | string,
+  mode?: number,
+): Promise<void> {
   const replacing = fs as Partial<ReplacingFs>
-  return typeof replacing.replaceFile === 'function'
-    ? replacing.replaceFile(path, text)
-    : fs.writeFile(path, text)
+  if (typeof replacing.replaceFile !== 'function') return fs.writeFile(path, data)
+  return mode === undefined
+    ? replacing.replaceFile(path, data)
+    : replacing.replaceFile(path, data, { mode })
 }
 
 /**
