@@ -52,3 +52,4 @@
 | 14 | 单元 | fix-image-results 验收 14 | test | — | macOS、Linux |
 | 15 | 单元、门禁 | fix-image-results 验收 15 | test、evals:gate | — | macOS、Linux |
 | 16 | live | 手跑，记录进 log.md | — | — | macOS |
+| 17 | 集成 | 复现：fix-image-results 验收 17 | test | — | macOS、Linux |

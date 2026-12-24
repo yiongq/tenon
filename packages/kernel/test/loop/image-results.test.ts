@@ -349,7 +349,7 @@ describe('an image in a connector’s result, on the Anthropic wire', () => {
     expect(run.results).toEqual([sent, sent])
   })
 
-  it('复现: a failed result that says nothing goes back saying so, now and in every later request', async () => {
+  it('复现: fix-image-results 验收 17: a failed result that says nothing goes back saying so, now and in every later request', async () => {
     // The Messages API refuses the whole request over a result marked is_error with no content.
     for (const content of [[text('')], [text(''), text('')]]) {
       // oxlint-disable-next-line no-await-in-loop -- one session after another
@@ -364,7 +364,7 @@ describe('an image in a connector’s result, on the Anthropic wire', () => {
     }
   })
 
-  it('a result that says nothing and did not fail stays without content', async () => {
+  it('fix-image-results 验收 17: a result that says nothing and did not fail stays without content', async () => {
     const run = await shotThenMessage(OPUS, { content: [text('')] })
     const sent = { type: 'tool_result', tool_use_id: 'toolu_1', is_error: false }
     expect(run.results).toEqual([sent, sent])

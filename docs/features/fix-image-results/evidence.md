@@ -32,6 +32,12 @@
 核查：多个独立报告一致，2026-12-24。没有在 Tenon 上调用真实接口验证。
 什么时候重核：Anthropic 更新工具结果的文档时。
 
+### E7 · Anthropic 不收失败而没有内容的工具结果
+结论：`tool_result` 的 `is_error` 为真而没有内容时，接口返回 400，报错原文是「content cannot be empty if `is_error` is true」。官方文档没有写这条限制。
+一手来源：公开的用户报告，https://github.com/get-bb/bb/issues/7271 、https://github.com/devkade/pivot/issues/638 、https://github.com/aakshintala/fiber/issues/3841 、https://github.com/magimetal/magi-code/issues/136 。
+核查：多个独立报告一致，2026-12-24。没有在 Tenon 上调用真实接口验证。
+什么时候重核：Anthropic 更新工具结果的文档时。
+
 ### E6 · OpenAI 官方接口的工具消息也只收文字
 结论：Chat Completions 的工具消息只支持 `text`。用户消息接受 Base64 data URL。Tenon 目前没有直接接 OpenAI 的模型行，只作旁证。
 一手来源：https://developers.openai.com/api/reference/resources/chat 、https://developers.openai.com/api/docs/guides/images-vision

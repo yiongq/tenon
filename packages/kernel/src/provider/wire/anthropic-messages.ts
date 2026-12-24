@@ -16,6 +16,7 @@ import Anthropic, {
 } from '@anthropic-ai/sdk'
 import { VERSION as SDK_VERSION } from '@anthropic-ai/sdk/version'
 import type { HostClock, HostNetwork } from '../../host/adapter.js'
+import { MODEL_NOTES } from '../../prompts/index.js'
 import { BaseProvider, withTerminalEvent } from '../base.js'
 import {
   ProviderConfigMissingError,
@@ -128,13 +129,14 @@ export const ALLOWED_HEADERS: HeaderAllowList = Object.freeze({
  * or stored with no source, no longer go out. 4 adds offType for adaptive-gated rows when thinking
  * is off (claude-5-5-models §对 02 的修补). 5 leaves out the images in tool results a request cannot
  * carry, with a note in their place, and names the others by their data (fix-image-results); its
- * notes are MODEL_NOTES.image, so a change to those is a new version too. Add one with every change to what it encodes, and a
+ * notes are MODEL_NOTES.image, so a change to those is a new version too. 6 gives a failed result with
+ * nothing in it MODEL_NOTES.connectorEmpty, and that one likewise. Add one with every change to what it encodes, and a
  * row to test/provider/wire/encoder-version.test.ts. Exported for the attempt re-check (02 不变量
  * 33), which covers only the records this build's encoder wrote.
  */
 export const ANTHROPIC_MESSAGES_ENCODER: EncoderInfo = Object.freeze({
   wire: WIRE,
-  version: 5,
+  version: 6,
   sdk: `@anthropic-ai/sdk@${SDK_VERSION}`,
 })
 
@@ -535,7 +537,12 @@ function toolResult(
 ): AnthropicContentBlock {
   const content = resultBlocks(block, images)
   const result = { type: 'tool_result', tool_use_id: block.id, is_error: block.isError } as const
-  return content.length === 0 ? result : { ...result, content }
+  if (content.length > 0) return { ...result, content }
+  // A failed result with no content is refused, and the whole request with it, now and every time the
+  // history goes out again. A connector's failure of one empty text ends up here.
+  return block.isError
+    ? { ...result, content: [{ type: 'text', text: MODEL_NOTES.connectorEmpty }] }
+    : result
 }
 
 /** An image this request cannot carry is a note where it was: one refused image refuses it all. */
