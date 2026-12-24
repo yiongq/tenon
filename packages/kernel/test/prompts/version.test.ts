@@ -61,18 +61,20 @@ const LAYER_HISTORY: Readonly<Record<number, string>> = {
   12: 'a37b8c0d7be352c28ea5c2b3d4e7f1fadd36a6dea85c42c0524b40eadeb91589',
   // Spec 06: inspector releases, auto-command environment and cumulative round denial notes.
   13: 'f490205c9b2775394092ad78fc239e8eb3c663583bf89aff0c077ab1f4f2d56c',
+  // fix-image-results: what replaces an image a request cannot carry, and what goes before one it can.
+  14: '5cf15d8c625a6efd60d101d3df82d09ae0444452937fb296db2a23fdbc3bcf1a',
 }
 
 describe('the version gate', () => {
-  it('04 验收 24 (version): PROMPT_LAYER_VERSION is 13 and the hash matches', () => {
-    expect(PROMPT_LAYER_VERSION).toBe(13)
+  it('04 验收 24 (version): PROMPT_LAYER_VERSION is 14 and the hash matches', () => {
+    expect(PROMPT_LAYER_VERSION).toBe(14)
     expect(promptLayerHash()).toBe(PROMPT_LAYER_HASH)
   })
 
-  it('06 验收 28: the prompt layer is version 13 and its hash gate passes', () => {
-    expect(PROMPT_LAYER_VERSION).toBe(13)
+  it('06 验收 28、fix-image-results 验收 15: the prompt layer is version 14 and its hash gate passes', () => {
+    expect(PROMPT_LAYER_VERSION).toBe(14)
     expect(promptLayerHash()).toBe(PROMPT_LAYER_HASH)
-    expect(LAYER_HISTORY[13]).toBe(PROMPT_LAYER_HASH)
+    expect(LAYER_HISTORY[14]).toBe(PROMPT_LAYER_HASH)
   })
 
   it('holds the hash of the layer this build has', () => {

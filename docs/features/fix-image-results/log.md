@@ -34,3 +34,9 @@
 - 验收 15 · 漏改一个版本时怎样 · 改了，漏任何一个都失败。同时写明现在的版本号
 - 验收 16 · 先后和判定没写清 · 改了，分两轮，按顺序对应
 - 规矩「不能让 `encode()` 抛错」 · 范围没写 · 改了，`data` 和 `mediaType` 为任意字符串时也成立
+
+## 实施 · 2026-12-24
+
+- 探针 P1 没有跑成：owner 已批准 D2，读钥匙串的命令拿到空值，没有发出请求，花费 0。等 owner 决定要不要再试。
+- 先做不依赖 P1 的部分：`packages/kernel/src/provider/wire/image.ts` 的识别和判断、`MODEL_NOTES.image`，提示层升到 14。两条线路还没有接上。
+- 测试改动：`packages/kernel/test/prompts/version.test.ts` · 写死 13 的两条用例 · 提示层升到 14，按版本门禁的要求登记新哈希
