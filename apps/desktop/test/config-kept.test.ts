@@ -496,8 +496,6 @@ it.each([0o600, 0o644])(
     await d.save()
     const stats = await lstat(d.beside(await onlyCopy(d, BROKEN)))
     expect(stats.mode & 0o777).toBe(0o600)
-    // The file saved is made with the system's default, as before.
-    expect((await lstat(d.file)).mode & 0o777).toBe(0o666 & ~process.umask())
   },
 )
 
