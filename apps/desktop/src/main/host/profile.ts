@@ -330,8 +330,16 @@ export async function writeConfigHeld(
       moved.set(id, (moved.get(id) ?? 0) + 1)
     }
   }
-  for (const watcher of watchers.get(key) ?? []) watcher(next)
+  announceConfig(identity, next)
   return next
+}
+
+/**
+ * Tells every copy main keeps of the settings what `config.json` says, as a write does, with nothing
+ * written. The caller read it under the profile's lock and still holds it.
+ */
+export function announceConfig(identity: HostIdentity, config: Config): void {
+  for (const watcher of watchers.get(identity.profileDir) ?? []) watcher(config)
 }
 
 /** A host fs that can replace a file whole, the way `DesktopFs.replaceFile` does. */
@@ -397,7 +405,7 @@ function sameSettings(
   return left.length === Object.keys(right).length && left.every(([name, v]) => right[name] === v)
 }
 
-/** Hears every write, with what the file now holds; the returned function stops it. */
+/** Hears every write and `announceConfig`, with what the file now holds; the returned function stops it. */
 export function watchConfig(identity: HostIdentity, watcher: (config: Config) => void): () => void {
   const key = identity.profileDir
   const set = watchers.get(key) ?? new Set<(config: Config) => void>()
