@@ -1,6 +1,7 @@
 # 连接器返回图片后会话不能继续
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-24 · 「fix-image-results 改 ready，D1–D4 按推荐，D2=A」 · Claude Code 对话
 Tier: heavy — 新增发给模型的固定文字（提示层），并改两条线路的编码结果。按「本项目补充」第 2 条升档
 Changes: 02 §提示层：范围、位置、版本与组装（增补）；02 §压缩时机与估算（增补）；02 §对 01-provider-and-tape 的修补（增补：`WIRE_MODEL_FIELDS` 加 `supportsVision`）；custom-vendors §不变量（修改：第 5 条的 `modelWireHash`）
 Related: [03-mcp-host](../../architecture/03-mcp-host/spec.md)（连接器结果）；[custom-vendors](../custom-vendors/spec.md)（自定义行不支持图片）
@@ -26,7 +27,7 @@ Related: [03-mcp-host](../../architecture/03-mcp-host/spec.md)（连接器结果
 - Anthropic 上，前 20 张里有边长超过 3000 像素的图时，第 21 张起都不发。
 - 头部完整、后半截损坏的图片查不出来，厂商仍可能拒绝整个请求。智谱没有公布整个请求的大小上限，超出时同样会报错。
 
-要你定的：D1 智谱能看图的模型是否真的发图；D2 是否同意评测和真实接口验证的花费；D3 Anthropic 是否一起修；D4 是否同意改 custom-vendors 已定的一条内部哈希约定。都有推荐项，见 [decisions.md](./decisions.md)。
+要你定的：D1–D4 都已按推荐定（2026-12-24），见 [decisions.md](./decisions.md)。
 
 怎么算做完：智谱会话收到图片后还能连续对话（验收 1）；不支持图片的模型和旧会话也能继续（验收 2、3）；单张超限、失败结果带图和图片太多都不再卡住会话（验收 6、8、9）；用量估算不再被图片撑大（验收 11）。
 

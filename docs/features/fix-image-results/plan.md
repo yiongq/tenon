@@ -2,13 +2,13 @@
 
 ## 当前 / 需要你
 
-当前：第 2 步。挑刺评审和可测性试译的发现都已处理，等 owner 批准。
-需要你：读「给你看的一页」，定 D1–D4（D2 涉及花钱，单独写一句），再回「fix-image-results 改 ready」。
+当前：第 3 步。规格已批准，正在跑探针 P1。
+需要你：无。读钥匙串前会先告诉你。
 
 ## 步骤
 
 - [x] 1. 核对厂商事实和现有条款，写草稿、决策卡、依据和验收矩阵。
-- [ ] 2. 挑刺评审和可测性试译，处理发现。owner 定 D1–D4 并点名改 ready。
+- [x] 2. 挑刺评审和可测性试译，处理发现。owner 定 D1–D4 并点名改 ready。
 - [ ] 3. 依赖 2 和 D2。跑探针 P1，结果写进 evidence.md。返回 400 就停下，改规格再请 owner 确认。
 - [ ] 4. 依赖 3。先写验收 1–4、8 的失败用例，名字带「复现」。再写 `packages/kernel/src/provider/wire/image.ts` 和验收 6、7、9 的单测。
 - [ ] 5. 依赖 4。改 `openai-chat.ts` 的 `encodeMessages`，完成验收 1–5、9、10、12、13。`openai-chat.test.ts` 里「refuses an image anywhere a user message cannot carry it」的工具结果那一半改为新行为，在 log.md 记「测试改动」。
