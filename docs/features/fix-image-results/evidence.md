@@ -38,10 +38,13 @@
 核查：多个独立报告一致，2026-12-24。没有在 Tenon 上调用真实接口验证。
 什么时候重核：Anthropic 更新工具结果的文档时。
 
-### E8 · Anthropic 不收只有空白字符的消息
-结论：一条用户或助手消息的文字全是空白字符时，接口返回 400，报错原文是「text content blocks must contain non-whitespace text」。空白字符旁边有别的文字或工具调用时照收。
-一手来源：公开项目的实测，https://github.com/lm15-dev/lm15-contract/issues/4 （Haiku 4.5、Opus 5.5 各测过，同样的消息在另外 12 组服务和模型上都收）；另见 https://github.com/agentscope-ai/agentscope/issues/5015 、https://github.com/pydantic/pydantic-ai/issues/11124 。
-核查：多个独立报告一致，2026-12-24。Tenon 会这样发已用复现测试确认，没有调用真实接口验证。思考内容加空白文字的消息收不收，没有查到，照旧发送。
+### E8 · Anthropic 收不收只有空白字符的消息，按角色和模型不同
+结论：报错原文是「text content blocks must contain non-whitespace text」，返回 400。
+- 用户消息只有空白：Haiku 4.5、Opus 5.5、Sonnet 5.5 都拒收。
+- 助手消息只有空白：Haiku 4.5、Opus 5.5 拒收 `"\n\n"`；Sonnet 5.5 收 `" "`。
+- 空白旁边有别的文字或工具调用：Haiku 4.5、Opus 5.5 照收。
+一手来源：两个公开项目的实测，https://github.com/lm15-dev/lm15-contract/issues/4 （Haiku 4.5、Opus 5.5）、https://github.com/pydantic/pydantic-ai/issues/11124 （Sonnet 5.5）。
+核查：2026-12-24 读过两处原文，助手消息一项两家结论不同，模型和空白内容也不同。Tenon 会这样发已用复现测试确认，没有调用真实接口验证。思考内容加空白文字的消息收不收，没有查到，照旧发送。
 什么时候重核：Anthropic 更新消息格式的文档时。
 
 ### E6 · OpenAI 官方接口的工具消息也只收文字

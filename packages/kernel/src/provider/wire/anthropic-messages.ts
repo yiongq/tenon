@@ -130,8 +130,8 @@ export const ALLOWED_HEADERS: HeaderAllowList = Object.freeze({
  * is off (claude-5-5-models §对 02 的修补). 5 leaves out the images in tool results a request cannot
  * carry, with a note in their place, and names the others by their data (fix-image-results); its
  * notes are MODEL_NOTES.image, so a change to those is a new version too. 6 gives a failed result with
- * nothing in it MODEL_NOTES.connectorEmpty, and that one likewise, and leaves out a message of nothing
- * but whitespace. Add one with every change to what it encodes, and a
+ * nothing in it MODEL_NOTES.connectorEmpty, so a change to that is a new version as well, and leaves
+ * out a message of nothing but whitespace. Add one with every change to what it encodes, and a
  * row to test/provider/wire/encoder-version.test.ts. Exported for the attempt re-check (02 不变量
  * 33), which covers only the records this build's encoder wrote.
  */
@@ -427,6 +427,8 @@ function encodeMessages(
   const out: AnthropicWireMessage[] = []
   for (const [messageIndex, message] of req.messages.entries()) {
     const content: (AnthropicContentBlock | AnthropicRawBlock)[] = []
+    // Where the decisions about this message's text blocks are, to take back if it is left out.
+    const aboutText: number[] = []
     for (const block of message.content) {
       switch (block.type) {
         case 'text':
@@ -434,7 +436,9 @@ function encodeMessages(
           // that the content model has no place for go back with it when the guard keeps them:
           // the same provider and model that sent them (spec 02, 01 修补 2; s6-spec-2).
           if (block.text !== '') {
+            const at = decisions.length
             const fields = guardVendorFields(block, target, decisions)
+            if (decisions.length > at) aboutText.push(at)
             content.push(withVendorFields({ type: 'text', text: block.text }, fields))
           }
           break
@@ -486,9 +490,15 @@ function encodeMessages(
           break
       }
     }
-    // The last one goes out whatever it says: without it the request would end with the assistant.
-    const unsaid = isBlank(content) && messageIndex < req.messages.length - 1
-    if (content.length > 0 && !unsaid) out.push({ role: message.role, content })
+    if (content.length === 0) continue
+    // Left out of this request as it will be of the next one, so that no history sent changes (02
+    // 不变量 8). Only where the request would end with the assistant without it does it go out.
+    const endsWithUser = messageIndex < req.messages.length - 1 || out.at(-1)?.role === 'user'
+    if (isBlank(content) && endsWithUser) {
+      for (const at of aboutText.toReversed()) decisions.splice(at, 1)
+      continue
+    }
+    out.push({ role: message.role, content })
   }
   return out
 }

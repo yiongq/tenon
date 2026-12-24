@@ -380,7 +380,11 @@ describe('an image in a connector’s result, on the Anthropic wire', () => {
       { role: 'assistant', text: 'Two.' },
     ])
     expect(said.filter(({ text: words }) => words.trim() === '')).toEqual([])
-    expect(JSON.stringify(said)).toContain('Hello?')
+    for (const words of ['Hello?', 'Still there?', 'And now?']) {
+      expect(said.some(({ role, text: line }) => role === 'user' && line.includes(words))).toBe(
+        true,
+      )
+    }
     expect(claude.net.checkFailures).toEqual([])
   })
 

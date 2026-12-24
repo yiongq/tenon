@@ -135,12 +135,56 @@ describe('encodeAnthropicMessages', () => {
       ['assistant', ['\n', undefined]],
       ['user', [undefined]],
     ])
-    // The last message stays: the request has to end with the user.
+    // Whitespace at either end of an answer, or in a block of its own after it, is no blank message.
+    for (const words of ['\n\nhi', 'hi\n', 'hi there']) {
+      expect(rolesOf(hello, assistant(...say(words)), more)).toEqual([
+        ['user', ['hello']],
+        ['assistant', [words]],
+        ['user', ['more']],
+      ])
+    }
+    expect(rolesOf(hello, assistant(...say('hi', '\n')), more)).toEqual([
+      ['user', ['hello']],
+      ['assistant', ['hi', '\n']],
+      ['user', ['more']],
+    ])
+    expect(rolesOf(hello, user(...say('')))).toEqual([['user', ['hello']]])
+    // The last one too, after other words or a result of the user's turn: sent now and left out of the
+    // next request, it would change a history already sent (02 不变量 8).
+    expect(rolesOf(hello, user(...say(' ')))).toEqual([['user', ['hello']]])
+    expect(rolesOf(hello, assistant(call), user(result), user(...say(' ')))).toMatchObject([
+      ['user', ['hello']],
+      ['assistant', [undefined]],
+      ['user', [undefined]],
+    ])
+    // It stays only where the request would end with the assistant without it.
     expect(rolesOf(hello, assistant(...say('hi')), user(...say(' ')))).toMatchObject([
       ['user', ['hello']],
       ['assistant', ['hi']],
       ['user', [' ']],
     ])
+  })
+
+  it('fix-image-results 验收 18: decides nothing about the fields of a message it leaves out', () => {
+    const model = anthropicModel()
+    const source = { provider: model.providerId, providerModel: model.id }
+    const blank = {
+      type: 'text',
+      text: '\n',
+      vendorFields: { a: 1 },
+      vendorSource: source,
+    } as const
+    const sent = (...texts: Parameters<typeof assistant>) =>
+      encodeAnthropicMessages(
+        { model, messages: [user(...say('hello')), assistant(...texts), user(...say('more'))] },
+        'anthropic',
+      ).thinkingDecisions
+    expect(sent(blank)).toEqual([])
+    expect(sent(blank, ...say('hi'))).toEqual([{ action: 'replay', reason: 'same-model' }])
+    // What was decided about a thinking block that is dropped is still said.
+    const thought = thinkingBlock({ provider: 'other', providerModel: 'other-1' })
+    expect(sent(thought, blank)).toHaveLength(1)
+    expect(sent(thought, blank)[0]).toMatchObject({ action: 'drop' })
   })
 
   it('carries the stream flag inside the hashed body', () => {
