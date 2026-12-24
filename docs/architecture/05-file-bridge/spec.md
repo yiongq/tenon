@@ -10,6 +10,7 @@ Changed by: 06（§给 06 的接口）
 Changed by: stream-progress（§对 presentation-r1 §工具行「收起时的标记」的替换）
 Changed by: restore-dialog（§一键还原）
 Changed by: shell-chrome（§审批卡、工具行、结算行与「查看本次记录」）
+Changed by: fix-search-walk（§硬链接、保护名单与选文件夹）
 
 ## 给你看的一页
 
