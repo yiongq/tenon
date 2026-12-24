@@ -52,7 +52,7 @@ it.each(NAMES)(
   },
 )
 
-const at = (n: number): string => `/ws/a/f${String(n).padStart(4, '0')}.txt`
+const at = (n: number): string => `/ws/a/f${String(n).padStart(4, '0')}.md`
 /** Two thousand files in one folder, those numbered in `found` with the needle in them. */
 const manyWith = (...found: readonly number[]) =>
   hostWith(
@@ -157,7 +157,7 @@ it('fix-search-walk 验收 6: Grep past its last entry has found some, and says 
 })
 
 it('fix-search-walk 验收 7: Glob past its time gives what it had matched, and looks no further', async () => {
-  const names = [10, 20, 30, 1700].map((n) => `${at(n).slice(0, -4)}x.txt`)
+  const names = [10, 20, 30, 1700].map((n) => `${at(n).slice(0, -3)}x.md`)
   const files = Object.fromEntries(
     Array.from({ length: 2000 }, (_, n) => [at(n), NEEDLE]).filter(
       ([path]) => ![at(10), at(20), at(30), at(1700)].includes(path!),
@@ -177,7 +177,7 @@ it('fix-search-walk 验收 7: Glob past its time gives what it had matched, and 
     expect(calls.at(-1)).toEqual({ method: 'stat', path: at(1499) })
     return textOf(found)
   }
-  expect(await late('**/*x.txt')).toBe(
+  expect(await late('**/*x*')).toBe(
     [`${GLOB_TIME_UP}\n`, GLOB_TEXTS.foundBefore, ...names.slice(0, 3)].join('\n'),
   )
   expect(await late('**/*.none')).toBe(GLOB_TIME_UP)
@@ -213,8 +213,23 @@ function seeded(seed: number): () => number {
 
 const PARTS = ['a', 'b', 'a.ts', 'a-b', 'a b', 'a!', 'a0', 'A', '.a', 'é', '😀', 'a_', '~', 'aa']
 
+interface MadeUp {
+  readonly host: MemoryHost
+  readonly expected: string[]
+  readonly looped: boolean
+  readonly dangling: boolean
+}
+
+/** The same paths folder by folder, each folder's entries by plain name: not the order asked for. */
+const byFolder = (paths: readonly string[]): string[] =>
+  paths.toSorted((a, b) => {
+    const [left, right] = [a.split('/'), b.split('/')]
+    const n = left.findIndex((part, index) => part !== right[index])
+    return (left[n] ?? '') < (right[n] ?? '') ? -1 : 1
+  })
+
 /** A tree on disk, and the paths a search of it must find, worked out from what was made. */
-async function madeUp(seed: number): Promise<{ host: MemoryHost; expected: string[] }> {
+async function madeUp(seed: number): Promise<MadeUp> {
   const next = seeded(seed)
   const pick = <T>(from: readonly T[]): T => from[Math.floor(next() * from.length)] as T
   const folders: Folder[] = []
@@ -254,8 +269,12 @@ async function madeUp(seed: number): Promise<{ host: MemoryHost; expected: strin
     links[`${folder.real}/${name}`] = target
   }
   const expected: string[] = []
+  let looped = false
   const visit = (folder: Folder, path: string, above: readonly string[]): void => {
-    if (above.includes(folder.real)) return
+    if (above.includes(folder.real)) {
+      looped = true
+      return
+    }
     for (const [name, entry] of folder.entries) {
       const to = entry !== 'file' && 'to' in entry ? entry.to : entry
       if (to === 'file') expected.push(`${path}/${name}`)
@@ -263,7 +282,8 @@ async function madeUp(seed: number): Promise<{ host: MemoryHost; expected: strin
     }
   }
   visit(root, '/ws', [])
-  return { host: await hostWith(files, links), expected: expected.toSorted() }
+  const dangling = Object.values(links).includes('/ws/gone')
+  return { host: await hostWith(files, links), expected: expected.toSorted(), looped, dangling }
 }
 
 const tally = (calls: readonly Call[]): Record<string, number> => {
@@ -290,12 +310,15 @@ async function callsBefore(
 }
 
 it('fix-search-walk 验收 9: with neither name about, 500 made-up trees give every file in the order of whole paths, for no more calls', async () => {
-  let linked = 0
+  const kinds = { linked: 0, looped: 0, dangling: 0, reordered: 0 }
   for (let seed = 1; seed <= 500; seed += 1) {
     // oxlint-disable-next-line no-await-in-loop -- one tree at a time
-    const { host, expected } = await madeUp(seed)
+    const { host, expected, looped, dangling } = await madeUp(seed)
     expect(expected.length).toBeLessThanOrEqual(200)
-    if (expected.some((path) => path.includes('@/'))) linked += 1
+    if (expected.some((path) => path.includes('@/'))) kinds.linked += 1
+    if (looped) kinds.looped += 1
+    if (dangling) kinds.dangling += 1
+    if (expected.join('\n') !== byFolder(expected).join('\n')) kinds.reordered += 1
     for (const name of NAMES) {
       const { fs, calls } = recorded(host.fs)
       // oxlint-disable-next-line no-await-in-loop -- one search at a time
@@ -311,8 +334,8 @@ it('fix-search-walk 验收 9: with neither name about, 500 made-up trees give ev
       expect({ seed, name, more }).toEqual({ seed, name, more: [] })
     }
   }
-  // The trees do lead through links.
-  expect(linked).toBeGreaterThan(50)
+  // The trees do hold what makes an order or an end go wrong.
+  for (const count of Object.values(kinds)) expect(count).toBeGreaterThan(50)
 })
 
 /** One with a folder that cannot be listed and two dangling links, one of them last; one that throws. */
@@ -461,10 +484,26 @@ it('fix-search-walk 验收 16: Grep past its time names the files it skipped for
   )
 })
 
-it('fix-search-walk 规则 5: past its time before the first entry, nothing is looked at', async () => {
-  const host = await hostWith(DEPS)
+it.each(NAMES)(
+  'fix-search-walk 规则 5: %s counts its time from its first call, and looks at no entry past it',
+  async (name) => {
+    const host = await hostWith(DEPS)
+    const { clock, late } = heldClock(host)
+    const { fs, calls } = recorded(host.fs, ({ method }) => void (method === 'stat' && late()))
+    const timeUp = { Glob: GLOB_TIME_UP, Grep: GREP_TIME_UP }[name]
+    expect(textOf(await search(name, host, fs, { clock }))).toBe(timeUp)
+    expect(calls.map(({ method }) => method)).toEqual(['stat', 'realpath', 'readdir'])
+  },
+)
+
+it('fix-search-walk 规则 5: Grep looks at the clock at every entry, those its glob leaves out as well', async () => {
+  const host = await manyWith()
   const { clock, late } = heldClock(host)
-  const { fs, calls } = recorded(host.fs, ({ method }) => void (method === 'readdir' && late()))
-  expect(textOf(await search('Glob', host, fs, { clock }))).toBe(GLOB_TIME_UP)
-  expect(calls.map(({ method }) => method)).toEqual(['stat', 'realpath', 'readdir'])
+  const { fs, calls } = recorded(host.fs, ({ method, path }) => {
+    if (method === 'stat' && path === at(9)) late()
+  })
+  const found = await search('Grep', host, fs, { clock, input: { glob: '*.none' } })
+  expect(found).toMatchObject({ isError: true, state: 'completed' })
+  expect(textOf(found)).toBe(GREP_TIME_UP)
+  expect(calls.at(-1)).toEqual({ method: 'stat', path: at(9) })
 })

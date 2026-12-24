@@ -2318,3 +2318,44 @@ it('fix-search-walk 验收 13: a child’s searches pass over node_modules and .
   }
   expect(calls.filter(({ path }) => /^\/work\/(?:node_modules|\.git)/.test(path))).toEqual([])
 })
+
+it('fix-search-walk 验收 4: a path that is a link is searched as where it leads', async () => {
+  const host = createMemoryHost()
+  const files = [
+    '/work/packages/b/b.ts',
+    '/work/packages/b/node_modules/z/e.ts',
+    '/work/node_modules/x/b.ts',
+  ]
+  for (const path of files) {
+    // oxlint-disable-next-line no-await-in-loop -- the folder before the file in it
+    await host.fs.mkdirp(absolutePath(path.slice(0, path.lastIndexOf('/'))))
+    // oxlint-disable-next-line no-await-in-loop -- one file at a time
+    await host.fs.writeFile(absolutePath(path), 'needle')
+  }
+  await host.fs.mkdirp(absolutePath('/work/packages/a/node_modules'))
+  // What pnpm makes of a package of the same repository: from inside, and yet the package's sources.
+  host.symlink(absolutePath('/work/packages/a/node_modules/b'), '/work/packages/b')
+  host.symlink(absolutePath('/work/l'), '/work/node_modules/x')
+  const h = harness(undefined, undefined, 'real', { host, tools: { Glob: 'real', Grep: 'real' } })
+  await setup(h)
+  const aPackage = '/work/packages/a/node_modules/b'
+  h.provider.script(call('Glob', { pattern: '**/*', path: aPackage }, 'glob-package'))
+  h.provider.script(call('Grep', { pattern: 'needle', path: aPackage }, 'grep-package'))
+  h.provider.script(call('Glob', { pattern: '**/*', path: '/work/l' }, 'glob-inside'))
+  h.provider.script(call('Grep', { pattern: 'needle', path: '/work/l' }, 'grep-inside'))
+  h.provider.script(scriptedTurn({ deltas: ['done'], usage }))
+  await h.service.send({ sessionId: SESSION, origin: null, text: 'search' })
+  expect((await rootEnd(h.loop)).reason).toEqual({ code: 'completed' })
+  const { entries } = await h.store.readRange({ sessionId: SESSION, limit: 1000 })
+  for (const [id, text] of [
+    ['glob-package', files[0]],
+    ['grep-package', files[0]],
+    ['glob-inside', files[2]],
+    ['grep-inside', files[2]],
+  ] as const) {
+    expect(factOf(entries, 'tool/result', id)).toMatchObject({
+      isError: false,
+      content: [{ type: 'text', text }],
+    })
+  }
+})

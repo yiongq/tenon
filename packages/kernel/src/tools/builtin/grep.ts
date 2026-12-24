@@ -23,8 +23,8 @@
  *   three times, 2 990 instructions, settles and takes 0.17 s over a 1 MB line, but after `a` it
  *   does not, and takes tens of seconds a MB. The longest line taken holds the main process about
  *   0.35 s, 0.45 s under `-o`. A pattern that is one literal counts one a character (`workFactor`).
- * - The call's time, at `GREP_TIME_BUDGET_MS`, and the stop. The clock is read before each file, and
- *   between lines and between the finds of `-o` and multiline — each of which may scan the rest of
+ * - The call's time, at `GREP_TIME_BUDGET_MS`, and the stop. The clock is read before each entry the
+ *   walk looks at and before each file, and between lines and between the finds of `-o` and multiline — each of which may scan the rest of
  *   the text: `a.*z|a` under `-o` is quadratic in a line — once a slice of reckoned work has passed.
  *   Past the budget the call stops with what it found; every `GREP_SLICE_MS` the event loop gets a
  *   turn, and then the stop is checked, as between two reads (`GrepMeter`).

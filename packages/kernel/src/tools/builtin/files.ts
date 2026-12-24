@@ -150,7 +150,7 @@ export const UNWALKED: readonly string[] = ['node_modules', '.git']
  */
 export const SEARCH_TIME_BUDGET_MS = 30_000
 
-/** What both searches say after their results (§提示层). */
+/** What both searches say beside their results (§提示层): before those found in time, or for none. */
 export const SEARCH_TEXTS = {
   foundBefore: 'Found before it stopped:',
   passedOver: 'Not searched: {names}. To search there, set path to such a folder.',
