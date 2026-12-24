@@ -15,8 +15,8 @@
 什么时候重核：增加智谱模型行，或智谱更新视觉模型页时。
 
 ### E3 · Anthropic 的图片上限
-结论：支持 JPEG、PNG、GIF、WebP。单张 base64 后不超过 10 MB，边长不超过 8000 像素。一次请求超过 20 张时，对每张的边长要求更严，超出会被拒。20 万窗口的模型一次最多 100 张，其余 600 张。工具结果里的图片计入张数。
-一手来源：https://platform.claude.com/docs/en/build-with-claude/vision
+结论：支持 JPEG、PNG、GIF、WebP。单张 base64 后不超过 10 MB，边长不超过 8000 像素。一次请求超过 20 张时，对每张的边长要求更严，超出会被拒，文档建议宽和高都不超过 3000 像素。20 万窗口的模型一次最多 100 张，其余 600 张。工具结果里的图片计入张数。整个请求不超过 128 MB。
+一手来源：https://platform.claude.com/docs/en/build-with-claude/vision 、https://platform.claude.com/docs/en/api/overview
 核查：文档核实，2026-12-24。超限会让会话卡住是推出的，没有实测。
 什么时候重核：Anthropic 更新 Vision 页，或增加 Anthropic 模型行时。
 
@@ -26,7 +26,13 @@
 核查：核实，2026-12-24。
 什么时候重核：同 E3。
 
-### E5 · OpenAI 官方接口的工具消息也只收文字
+### E5 · Anthropic 不收失败工具结果里的图片
+结论：`tool_result` 的 `is_error` 为真而内容含图片时，接口返回 400，报错原文是「all content must be type `text` if `is_error` is true」。官方文档没有写这条限制。
+一手来源：公开的用户报告，https://github.com/openclaw/openclaw/issues/211056 、https://github.com/cortexkit/anthropic-auth/issues/1013 、https://github.com/earendil-works/pi/issues/10792 。另搜到四个项目的同一条报错。
+核查：多个独立报告一致，2026-12-24。没有在 Tenon 上调用真实接口验证。
+什么时候重核：Anthropic 更新工具结果的文档时。
+
+### E6 · OpenAI 官方接口的工具消息也只收文字
 结论：Chat Completions 的工具消息只支持 `text`。用户消息接受 Base64 data URL。Tenon 目前没有直接接 OpenAI 的模型行，只作旁证。
 一手来源：https://developers.openai.com/api/reference/resources/chat 、https://developers.openai.com/api/docs/guides/images-vision
 核查：核实，2026-12-24。
@@ -35,6 +41,6 @@
 ## 探针
 
 ### P1 · 工具消息之后紧跟带图的用户消息，智谱收不收
-做什么：用 `glm-5.3-flash` 发一次请求：一次工具调用、一条字符串工具消息、一条含文字和 base64 PNG 的用户消息，请求里照常带工具表。
-结果是 X 就改什么：返回 200 且说得出颜色，按规则 4 做。返回 400，改为 D1 的 B，并重写规则 3–5。
+做什么：用 `glm-5.3-flash` 发两次请求，都带工具表，形状与真实会话相同。第一次：一次工具调用、一条字符串工具消息、一条含说明和 base64 PNG 的用户消息、一条文字用户消息。第二次：接着第一次的历史，加上回传的思考、又一次工具调用和又一张图。
+结果是 X 就改什么：两次都返回 200 且说得出颜色，按规则 5、6 做。有一次返回 400，改为 D1 的 B，并重写这两条规则。
 实际结果：没跑。需要读取钥匙串里的 key，等 owner 批准 D2。
