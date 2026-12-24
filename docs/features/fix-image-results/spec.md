@@ -1,7 +1,8 @@
 # 连接器返回图片后会话不能继续
 
-Status: ready
+Status: implemented
 Approved: ready · 2026-12-24 · 「fix-image-results 改 ready，D1–D4 按推荐，D2=A」 · Claude Code 对话
+Approved: implemented · 2026-12-24 · 「fix-image-results 改完成」 · Claude Code 对话
 Tier: heavy — 新增发给模型的固定文字（提示层），并改两条线路的编码结果。按「本项目补充」第 2 条升档
 Changes: 02 §提示层：范围、位置、版本与组装（增补）；02 §压缩时机与估算（增补）；02 §对 01-provider-and-tape 的修补（增补：`WIRE_MODEL_FIELDS` 加 `supportsVision`、`contextLimit`）；custom-vendors §不变量（修改：第 5 条的 `modelWireHash`）
 Related: [03-mcp-host](../../architecture/03-mcp-host/spec.md)（连接器结果）；[custom-vendors](../custom-vendors/spec.md)（自定义行不支持图片）
@@ -175,11 +176,11 @@ export const IMAGE_TOKENS_MAX = 4_784 // 暂定。Anthropic 高分辨率档的�
 
 ## 开放问题
 
-- 智谱的图片怎么计用量没有公开说明。验收 16 会读到真实用量，若明显高于估算，由 owner 定是否调整。
-- 连接器声明 `image/jpg` 这类不在四种里的类型时，现在整块转成 JSON 文字，会占很多用量。这是原有行为，本次不改，实现时记进「以后再说」。
+（无）
 
 ## 修订记录
 
+- 2026-12-24 · 开放问题 · 两条都有了去处：智谱图片的用量按实测（evidence P1、验收 16）没有明显高于估算，公式不调整；`image/jpg` 挪进总参考「以后再说」 · PR yiongq/tenon#178 合并后收尾
 - 2026-12-24 · 规则 7、9、一直要成立的规矩、验收 14、15、18 · owner 就「把只有空白字符的消息卡住会话也一起修」答「一起修」。Anthropic 拒收只有空白字符的消息（E8），会话同样卡住 · 分支 fix/empty-failed-result
 - 2026-12-24 · 规则 7、9、一直要成立的规矩、验收 14、15、17 · owner「合并后接着修空的失败结果让会话卡住的问题」。Anthropic 拒收失败而没有内容的结果（E7），会话同样卡住。补上已有的「(no output)」，不新增发给模型的文字，提示层版本不变 · 分支 fix/empty-failed-result
 - 2026-12-24 · 规则 1、一直要成立的规矩 · 评审后收紧：JPEG 找尺寸有步数上限，不让特制文件每次请求都被扫完；厂商报错回显图片时先去掉再记日志 · 分支 fix/image-results

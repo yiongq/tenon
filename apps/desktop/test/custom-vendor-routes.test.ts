@@ -51,7 +51,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { createProviderView } from '../src/main/custom-vendors/registry.js'
 import { createProbeRuns, registerCustomVendorRoutes } from '../src/main/custom-vendors/routes.js'
 import { vendorPresets } from '../src/main/custom-vendors/presets.js'
-import { configPath, countProviderSettingsWrite, readConfig } from '../src/main/host/profile.js'
+import {
+  configPath,
+  countProviderSettingsWrite,
+  keptConfigPath,
+  readConfig,
+} from '../src/main/host/profile.js'
 import { registerModelRoutes } from '../src/main/model-routes.js'
 import { registerProviderRoutes } from '../src/main/provider-routes.js'
 import { DEFAULT_MAX_TOKENS } from '../src/main/provider.js'
@@ -1053,6 +1058,22 @@ describe('customVendor.probe (§探测)', () => {
     expect((await h.config()).customVendors[0]).toEqual(
       instance({ id: ID, displayName: 'Renamed' }),
     )
+  })
+
+  it('fix-broken-config 验收 11: storing a result keeps a file with an entry that could not be read', async () => {
+    const nameless = instance({ id: LOCAL_ID, displayName: '' })
+    const h = await seeded([instance({ id: ID }), nameless], { script: [CALL, ANSWER] })
+    const { fs, identity } = h.host
+    const before = Buffer.from((await fs.readFile(configPath(identity))) as Uint8Array)
+    const write = vi.spyOn(fs, 'writeFile')
+    expect(await probe(h)).toMatchObject({ status: 'done', saved: true })
+    expect(write.mock.calls.map(([path]) => path)).toEqual([
+      keptConfigPath(identity, before),
+      configPath(identity),
+    ])
+    expect((await h.config()).customVendors.map(({ id }) => id)).toEqual([ID])
+    const kept = (await fs.readFile(keptConfigPath(identity, before))) as Uint8Array
+    expect(before.equals(kept)).toBe(true)
   })
 
   it('a failed read of config.json when the result would be stored: it answers, saved: false, and the file is as it was', async () => {

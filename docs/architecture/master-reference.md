@@ -1139,6 +1139,7 @@ Claude Desktop 的概念 → Tenon 的实现：
 | [max-effort-notice](../features/max-effort-notice/spec.md) | [list-and-model-menu](../features/list-and-model-menu/spec.md) |
 | [model-switch-confirm](../features/model-switch-confirm/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[claude-5-5-models](../features/claude-5-5-models/spec.md) |
 | [fix-image-results](../features/fix-image-results/spec.md) | [02-agent-loop](02-agent-loop/spec.md)、[custom-vendors](../features/custom-vendors/spec.md) |
+| [fix-broken-config](../features/fix-broken-config/spec.md) | [custom-vendors](../features/custom-vendors/spec.md) |
 
 ## 以后再说
 
@@ -1237,3 +1238,5 @@ Claude Desktop 的概念 → Tenon 的实现：
 - 本项目补充有两条与实际不符，删改要 owner 点名：（一）第 5 条「跑完两份 spec 再定 StrykerJS 进不进 CI」，05、06 都跑过，一直没定；仓库不放 Stryker 配置，每次由评审临时配，CI 重跑的是 `spec-check.py --mutants` 跑的登记突变；（二）第 7 条「key 只从使用它的进程环境读」，评测运行器的智谱 key 却是先取环境、没有再取 `.env.local`（进程内解析，不写进 `process.env`；`apps/desktop/evals/models.ts` → `readKey`，docs/evals/README.md 照此写），只有官方 key 只认环境；要么把第 7 条改成「只在使用它的进程内读」，要么去掉这个回退 · owner · 待定，不挡 · docs/spec-driven-dev.md「本项目补充」第 5、7 条；PR #135
 
 - [max-effort-notice](../features/max-effort-notice/log.md) 实施复审跟进 · 桌面端维护者在统一走查核对默认非最高时重选最高、两套按钮正反循环、去向页焦点、常规动效及鼠标悬停和键盘混用。另以隔离主机核实连续改档时较早的最高档预判是否会覆盖较新的选择，真实顺序尚未证实，涉及用量，单独核对后再定处理范围。
+- 连接器声明 `image/jpg` 这类不在 PNG、JPEG、GIF、WebP 四种里的图片类型时，整块转成 JSON 文字发给模型，会占很多用量 · kernel 负责人 · 下次改连接器结果的读入时，或有用户的连接器这样声明时 · [fix-image-results](../features/fix-image-results/spec.md)
+- 留 `config.kept-*.json` 时，看过名字到改名之间的几毫秒里，别的程序恰好建了同名文件会被盖掉 · 桌面端负责人 · `replaceFile` 有了「只在没有同名时落名」的写法时 · [fix-broken-config](../features/fix-broken-config/log.md)
