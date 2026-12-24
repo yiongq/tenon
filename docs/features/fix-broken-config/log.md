@@ -101,6 +101,8 @@
 
 单点核对：714768ee · 只看 bea9aaa1..714768ee：除两份评审记录外只动了三份文档。总览把 2026-12-15 的两行并成一行，内容没有丢，回到 200 行；总参考「以后再说」补了那条「不修」，说法与评审记录一致；plan 勾了第 6 步，突变列与登记的 M1–M6 对得上 · 通过
 
+更正：M2 的「改成」换了写法。原来用 `void`，写副本失败的用例会留下没人接的 rejection，vitest 报 Unhandled Errors，PR yiongq/tenon#179 的 CI 重放判不出结果；汇总评审登记时漏看了这个报错。现在接住 rejection，抓的仍是「不等副本写完就写 `config.json`」。在 d37af194 上重跑 `config-kept.test.ts`，71 条里 44 条变红，含「验收 1」，没有 Unhandled Errors。生产代码没有改。
+
 ### 突变 M1 · fix-broken-config 验收 3 · 门禁 test
 文件：apps/desktop/src/main/host/profile.ts
 测试：apps/desktop/test/config-kept.test.ts
@@ -122,7 +124,7 @@ if (unread !== null) await keepConfig(fs, identity, unread)
 ```
 改成：
 ```
-if (unread !== null) void keepConfig(fs, identity, unread)
+if (unread !== null) keepConfig(fs, identity, unread).catch(() => undefined)
 ```
 
 ### 突变 M3 · fix-broken-config 验收 3 · 门禁 test
