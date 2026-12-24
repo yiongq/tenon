@@ -224,7 +224,10 @@ export function registerWorkspaceRoutes(deps: WorkspaceRoutesDeps): void {
   registerRoute(ipcMain, workspaceUsePrefill, async ({ sessionId }) => {
     await gate
     grants.invalidate(sessionId)
-    const config = await readConfig(deps.host.fs, deps.host.identity)
+    // Held: a list read as empty would answer ok, add nothing and be kept as the last one used.
+    const config = await withConfigLock(deps.host.identity, () =>
+      readConfigHeld(deps.host.fs, deps.host.identity),
+    )
     const folders = config.lastWorkspaceFolders.filter(isAbsolutePath).map(absolutePath)
     return select(sessionId, folders)
   })

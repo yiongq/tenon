@@ -93,6 +93,7 @@ export async function runInspectors(q: {
   readonly signal: AbortSignal
 }): Promise<InspectionResult> {
   if (q.signal.aborted) return { stopped: true }
+  const input = frozenCopy(q.input)
   const controllers = q.inspectors.map(() => new AbortController())
   const stopped = Promise.withResolvers<'stopped'>()
   // The one listener, taken off below: the signal lives as long as the Run, and what listens to it
@@ -102,7 +103,6 @@ export async function runInspectors(q: {
     stopped.resolve('stopped')
   }
   q.signal.addEventListener('abort', onStop, { once: true })
-  const input = frozenCopy(q.input)
   try {
     const running = Promise.all(
       q.inspectors.map((inspector, i) => {

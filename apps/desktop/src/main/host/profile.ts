@@ -72,6 +72,7 @@ export async function readConfig(
  * what it says. Throws `ConfigUnreadableError` when the file is there and cannot be read: taken as
  * defaults, a passing failure would be written back over every setting the file still holds. A
  * missing file, and one that does not parse, are defaults here too (custom-vendors §存储「已知局限」).
+ * A `stat` that fails, the profile folder itself out of reach, is thrown as it is by both reads.
  */
 export async function readConfigHeld(
   fs: HostFs,

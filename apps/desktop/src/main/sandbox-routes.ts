@@ -47,8 +47,19 @@ export function registerSandboxRoutes(q: {
         }
       }
       try {
-        await withConfigLock(q.host.identity, async () => {
+        const saved = await withConfigLock(q.host.identity, async () => {
           const previous = await readConfigHeld(q.host.fs, q.host.identity)
+          // The page sends the whole list back, built on the one it was shown. Where that is not the
+          // file's (the read at startup failed, or the file was edited by hand since), saving it would
+          // drop every domain the page never showed: refused, and the file written as it is, so that
+          // every copy main keeps of the settings, and the page, hears what it says.
+          if (
+            allowedDomains !== undefined &&
+            !isDeepStrictEqual(settings.allowedDomains, previous.sandbox.allowedDomains)
+          ) {
+            await writeConfigHeld(q.host.fs, q.host.identity, {})
+            return false
+          }
           await writeConfigHeld(q.host.fs, q.host.identity, {
             sandbox: {
               profile: patch.profile ?? previous.sandbox.profile,
@@ -56,8 +67,9 @@ export function registerSandboxRoutes(q: {
               packageManagers: patch.packageManagers ?? previous.sandbox.packageManagers,
             },
           })
+          return true
         })
-        return { ok: true }
+        return saved ? { ok: true } : { ok: false, code: 'write-failed' }
       } catch {
         return { ok: false, code: 'write-failed' }
       }
