@@ -18,7 +18,7 @@
 - [custom-vendors](features/custom-vendors/spec.md) · implemented · 自定义厂商（M6） · 需要你：—
 - [dialogs-turn-end](features/dialogs-turn-end/spec.md) · ready · 按原型整理改名框、删除确认框、会话显示出错页和设置窗口，让回复出错、被截断或用完步数时的下一步更容易找。 · 需要你：无新增决定。owner 已批准本份 ready 和实施，现场走查与 implemented 另行确认。
 - [error-logs](features/error-logs/spec.md) · implemented · 把 Tenon 今天只打到控制台的报错写进本地日志文件，写之前去掉机密；启动失败时告诉你日志在哪。 · 需要你：无。验收之后的补测试与走查报告的作答位在 PR #108（评审通过）。
-- [fix-broken-config](features/fix-broken-config/spec.md) · ready · `config.json` 里有 Tenon 读不出来的内容时，下次保存设置之前，先把原文件原样留一份副本，再保存。 · 需要你：现在没有。合并后回「fix-broken-config 改 implemented」。
+- [fix-broken-config](features/fix-broken-config/spec.md) · implemented · `config.json` 里有 Tenon 读不出来的内容时，下次保存设置之前，先把原文件原样留一份副本，再保存。 · 需要你：没有。
 - [fix-image-results](features/fix-image-results/spec.md) · implemented · 连接器返回图片后，会话能照常继续。能看图的模型收到图，其余情况收到一句说明。图片占用的用量按张估，不再按文本长度估。 · 需要你：没有。
 - [fix-search-walk](features/fix-search-walk/spec.md) · ready · Glob 和 Grep 搜索项目时，默认不走进 `node_modules` 和 `.git`，并且边走边搜，到 30 秒就带着已找到的结果停下。 · 需要你：代码写完后，同意 D1 的花费。
 - [list-and-model-menu](features/list-and-model-menu/spec.md) · ready · 整理全部会话页和模型菜单，让多选时仍能看见筛选条件，换档前能看清当前档、默认档与用量代价。 · 需要你：一次性回焦标记与 #165 故障处理均已批准。
