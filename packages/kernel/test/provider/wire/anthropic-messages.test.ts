@@ -157,11 +157,31 @@ describe('encodeAnthropicMessages', () => {
       ['assistant', [undefined]],
       ['user', [undefined]],
     ])
-    // It stays only where the request would end with the assistant without it.
+    // One with nothing left in it is never sent empty.
+    expect(rolesOf(hello, assistant(...say('hi')), user(...say('')))).toEqual([
+      ['user', ['hello']],
+      ['assistant', ['hi']],
+    ])
+    // It stays only where the request would end with the assistant without it, or hold nothing.
+    expect(rolesOf(user(...say(' ')))).toEqual([['user', [' ']]])
     expect(rolesOf(hello, assistant(...say('hi')), user(...say(' ')))).toMatchObject([
       ['user', ['hello']],
       ['assistant', ['hi']],
       ['user', [' ']],
+    ])
+  })
+
+  it('fix-image-results 验收 18: sends whitespace after the thinking of the same model', () => {
+    const model = anthropicModel()
+    const thought = thinkingBlock({ provider: model.providerId, providerModel: model.id })
+    const { messages } = bodyOf({
+      model,
+      messages: [user(...say('hello')), assistant(thought, ...say('\n\n')), user(...say('more'))],
+    }) as { messages: readonly { content: readonly unknown[] }[] }
+    expect(messages).toHaveLength(3)
+    expect(messages[1]?.content).toMatchObject([
+      { type: 'thinking' },
+      { type: 'text', text: '\n\n' },
     ])
   })
 
@@ -185,6 +205,12 @@ describe('encodeAnthropicMessages', () => {
     const thought = thinkingBlock({ provider: 'other', providerModel: 'other-1' })
     expect(sent(thought, blank)).toHaveLength(1)
     expect(sent(thought, blank)[0]).toMatchObject({ action: 'drop' })
+    // However many blank blocks there are, with fields or without, and whatever comes after them.
+    expect(sent(blank, blank)).toEqual([])
+    for (const first of [blank, ...say('\n')]) {
+      expect(sent(first, thought)).toHaveLength(1)
+      expect(sent(first, thought)[0]).toMatchObject({ action: 'drop' })
+    }
   })
 
   it('carries the stream flag inside the hashed body', () => {
