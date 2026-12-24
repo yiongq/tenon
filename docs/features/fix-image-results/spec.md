@@ -1,7 +1,8 @@
 # 连接器返回图片后会话不能继续
 
-Status: ready
+Status: implemented
 Approved: ready · 2026-12-24 · 「fix-image-results 改 ready，D1–D4 按推荐，D2=A」 · Claude Code 对话
+Approved: implemented · 2026-12-24 · 「fix-image-results 改完成」 · Claude Code 对话
 Tier: heavy — 新增发给模型的固定文字（提示层），并改两条线路的编码结果。按「本项目补充」第 2 条升档
 Changes: 02 §提示层：范围、位置、版本与组装（增补）；02 §压缩时机与估算（增补）；02 §对 01-provider-and-tape 的修补（增补：`WIRE_MODEL_FIELDS` 加 `supportsVision`、`contextLimit`）；custom-vendors §不变量（修改：第 5 条的 `modelWireHash`）
 Related: [03-mcp-host](../../architecture/03-mcp-host/spec.md)（连接器结果）；[custom-vendors](../custom-vendors/spec.md)（自定义行不支持图片）
