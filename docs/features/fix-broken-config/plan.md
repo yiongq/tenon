@@ -2,13 +2,13 @@
 
 ## 当前 / 需要你
 
-当前：第 2 步。挑刺评审复核通过，可测性试译的 31 处已处置，等 owner 批准。
-需要你：读 spec 的「给你看的一页」，定 D1，回「fix-broken-config 改 ready，D1 按推荐」。
+当前：第 3 步。规格已批准，正在写会失败的用例。
+需要你：现在没有。合并后回「fix-broken-config 改 implemented」。
 
 ## 步骤
 
 - [x] 1. 核对现有代码和条款，跑探针 P1，写草稿、决策卡和依据。
-- [ ] 2. 挑刺评审和可测性试译，处理发现。owner 定 D1 并点名改 ready。
+- [x] 2. 挑刺评审和可测性试译，处理发现。owner 定 D1 并点名改 ready。
 - [ ] 3. 依赖 2。先写验收 1、2 的失败用例，名字带「复现」。
 - [ ] 4. 依赖 3。改 `apps/desktop/src/main/host/profile.ts` 和 `fs.ts` 的 `replaceFile`，完成验收 1–9、11–14。`config-read-failure.test.ts` 里「a file that does not parse is read as the defaults and saved over」改成新行为，在 log.md 记「测试改动」。
 - [ ] 5. 依赖 4。写验收 10 的恢复用例。同步 `readConfigHeld`、`replaceFile` 的注释，核对 custom-vendors 和 00 的回链。

@@ -1,6 +1,7 @@
 # 配置文件写坏后，保存前先留一份
 
-Status: draft
+Status: ready
+Approved: ready · 2026-12-24 · 「fix-broken-config改ready」 · Claude Code 对话
 Tier: heavy — 修的是用户设置丢了找不回来的问题，按「删了找不回的数据」升档
 Changes: custom-vendors §config.json 的 `customVendors`（T8）（修改：「已知局限（接受）」里手改到解析不了就丢全部实例的一条）；00 §本地持久化布局（增补：`config.kept-*.json`）
 Related: [custom-vendors](../custom-vendors/spec.md)（坏条目怎么读）；[03-mcp-host](../../architecture/03-mcp-host/spec.md)（连接器条目）；[04-sandbox](../../architecture/04-sandbox/spec.md)（域名条目）
@@ -32,7 +33,7 @@ Related: [custom-vendors](../custom-vendors/spec.md)（坏条目怎么读）；[
 - 在 Tenon 读完文件、写回之前的一瞬间，编辑器又存了一次，那一次的内容仍会被盖掉。
 - 更早的版本没有这个保护。
 
-要你定的：D1，见 [decisions.md](./decisions.md)。批准这份规格，也就是同意改掉自定义厂商规格里「改坏后丢设置」那条已接受的局限。
+要你定的：D1 已定为 A（2026-12-24），见 [decisions.md](./decisions.md)。批准这份规格，也就是同意改掉自定义厂商规格里「改坏后丢设置」那条已接受的局限。
 
 怎么算做完：整份写坏和只写坏一条，原文件都能一字不差地找回（验收 1、2、3）；正常使用不会多出文件（验收 4）；副本留不下来就不保存（验收 5）；照上面两种办法都能找回丢的内容（验收 10）；副本别人读不到（验收 13）。
 
