@@ -11,6 +11,7 @@ import {
 import {
   providerSettingsGeneration,
   readConfig,
+  readConfigHeld,
   withConfigLock,
   writeConfigHeld,
 } from './host/profile.js'
@@ -71,7 +72,11 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
     // before the session records it (M6 §写入规则「删除」; 验收 25).
     if (isInstanceId(q.providerId)) {
       const gone = await withConfigLock(host.identity, async () =>
-        instanceChoiceRefusal(await readConfig(host.fs, host.identity), q.providerId, q.modelId),
+        instanceChoiceRefusal(
+          await readConfigHeld(host.fs, host.identity),
+          q.providerId,
+          q.modelId,
+        ),
       )
       if (gone !== null) return refused(gone)
     }
@@ -99,7 +104,7 @@ export function registerModelRoutes(deps: ModelRoutesDeps): void {
     const { profile } = selected
     if (keepDefaults) return SAVED
     await withConfigLock(host.identity, async () => {
-      const config = await readConfig(host.fs, host.identity)
+      const config = await readConfigHeld(host.fs, host.identity)
       // A delete since the check above came after this choice: it cleared the defaults, and they
       // stay cleared. The session's own choice is a removed instance's, as after any delete (T12).
       if (instanceChoiceRefusal(config, q.providerId, q.modelId) !== null) return

@@ -37,7 +37,7 @@ import {
 import type { ProbeRuns } from './custom-vendors/routes.js'
 import { firstKeyDefaults, saveCustomVendorKeyHeld } from './custom-vendors/store.js'
 import { endpointOf, hostOf } from './endpoint.js'
-import { readConfig, withConfigLock, writeConfigHeld } from './host/profile.js'
+import { readConfigHeld, withConfigLock, writeConfigHeld } from './host/profile.js'
 import {
   BASE_URL_KEY,
   builtinRefusal,
@@ -132,7 +132,7 @@ export function registerProviderRoutes(deps: ProviderRoutesDeps): void {
       if (refusal !== null) return refused(refusal.code, BASE_URL_KEY)
     }
 
-    const config = await readConfig(host.fs, host.identity)
+    const config = await readConfigHeld(host.fs, host.identity)
     const stored = config.providerConfig[id] ?? {}
     // Only what is STORED (`env: {}`): a development variable must not make a half-filled
     // provider look complete, nor a typed value look valid because a variable covers for it.
@@ -187,7 +187,7 @@ export function registerProviderRoutes(deps: ProviderRoutesDeps): void {
     storedSecrets?: Readonly<Record<string, string>>,
   ): Promise<void> {
     try {
-      const locked = config ?? (await readConfig(host.fs, host.identity))
+      const locked = config ?? (await readConfigHeld(host.fs, host.identity))
       // A key save invalidates every probe; only the rows left in the locked config count.
       const entry = locked.customVendors.find((candidate) => candidate.id === definition.id)
       const current = entry === undefined ? definition : instanceDefinition(entry)
@@ -309,7 +309,7 @@ export function registerProviderRoutes(deps: ProviderRoutesDeps): void {
       // not have its cleared default written back (M6 §写入规则「删除」; 验收 25).
       if (isInstanceId(providerId)) {
         const gone = instanceChoiceRefusal(
-          await readConfig(host.fs, host.identity),
+          await readConfigHeld(host.fs, host.identity),
           providerId,
           modelId,
         )

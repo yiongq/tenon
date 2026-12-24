@@ -28,7 +28,13 @@ import { endpointOf } from './endpoint.js'
 import { appLog } from './log/app-log.js'
 import { createFolderGrants } from './folder-grants.js'
 import type { FolderGrants } from './folder-grants.js'
-import { readConfig, withConfigLock, writeConfig, writeConfigHeld } from './host/profile.js'
+import {
+  readConfig,
+  readConfigHeld,
+  withConfigLock,
+  writeConfig,
+  writeConfigHeld,
+} from './host/profile.js'
 
 /**
  * The task profile's workspace, and the profile choice before a session exists (spec 02 §会话形态
@@ -233,7 +239,7 @@ export function registerWorkspaceRoutes(deps: WorkspaceRoutesDeps): void {
   ): Promise<void> => {
     const accepted = kept.filter((folder) => inSession.includes(folder))
     await withConfigLock(deps.host.identity, async () => {
-      const { folderAccess } = await readConfig(deps.host.fs, deps.host.identity)
+      const { folderAccess } = await readConfigHeld(deps.host.fs, deps.host.identity)
       const next = [...new Set([...folderAccess, ...accepted])]
       if (next.length > folderAccess.length) {
         await writeConfigHeld(deps.host.fs, deps.host.identity, { folderAccess: next })
@@ -265,7 +271,7 @@ export function registerWorkspaceRoutes(deps: WorkspaceRoutesDeps): void {
     await gate
     // Only the entry goes: a session already using the folder keeps it (D42).
     return withConfigLock(deps.host.identity, async () => {
-      const { folderAccess } = await readConfig(deps.host.fs, deps.host.identity)
+      const { folderAccess } = await readConfigHeld(deps.host.fs, deps.host.identity)
       if (!folderAccess.includes(folder)) return { folders: folderAccess }
       const next = await writeConfigHeld(deps.host.fs, deps.host.identity, {
         folderAccess: folderAccess.filter((kept) => kept !== folder),

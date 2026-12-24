@@ -10,7 +10,7 @@ import {
 import type { IpcMainLike, RouteResponse } from '@tenon-app/contracts'
 import type { HostAdapter, SessionService } from '@tenon-app/kernel'
 import type { DesktopSandboxRuntime } from './host/sandbox-runtime.js'
-import { readConfig, watchConfig, withConfigLock, writeConfigHeld } from './host/profile.js'
+import { readConfigHeld, watchConfig, withConfigLock, writeConfigHeld } from './host/profile.js'
 
 /** Settings stay in config; receipt validation and all fact writes belong to the kernel. */
 export function registerSandboxRoutes(q: {
@@ -48,7 +48,7 @@ export function registerSandboxRoutes(q: {
       }
       try {
         await withConfigLock(q.host.identity, async () => {
-          const previous = await readConfig(q.host.fs, q.host.identity)
+          const previous = await readConfigHeld(q.host.fs, q.host.identity)
           await writeConfigHeld(q.host.fs, q.host.identity, {
             sandbox: {
               profile: patch.profile ?? previous.sandbox.profile,

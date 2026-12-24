@@ -17,7 +17,7 @@ import type {
 } from '@tenon-app/contracts'
 import { keyFor } from '@tenon-app/kernel'
 import type { HostAdapter, McpPool } from '@tenon-app/kernel'
-import { readConfig, withConfigLock, writeConfigHeld } from '../host/profile.js'
+import { readConfigHeld, withConfigLock, writeConfigHeld } from '../host/profile.js'
 import type { McpConsent } from './consent.js'
 import { launchHash } from './runtime.js'
 import { mcpAddress } from './address.js'
@@ -55,7 +55,7 @@ export function createMcpStore(q: {
   const { host } = q
   const deleting = new Set<string>()
   const key = (id: string, ...parts: string[]) => keyFor(host.identity, 'mcp', id, ...parts)
-  const current = () => readConfig(host.fs, host.identity)
+  const current = () => readConfigHeld(host.fs, host.identity)
   const write = (servers: McpServer[]) =>
     writeConfigHeld(host.fs, host.identity, { mcpServers: servers })
   const mutate = (id: string, change: (s: McpServer) => McpServer | McpWriteResult) =>

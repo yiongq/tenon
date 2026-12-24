@@ -34,7 +34,7 @@ import { endpointOf } from '../endpoint.js'
 import { menuSelectionOf } from '../model-selection.js'
 import {
   countProviderSettingsWrite,
-  readConfig,
+  readConfigHeld,
   withConfigLock,
   writeConfigHeld,
 } from '../host/profile.js'
@@ -158,7 +158,7 @@ export function createCustomVendor(
       return refused('key-required')
     }
 
-    const config = await readConfig(host.fs, host.identity)
+    const config = await readConfigHeld(host.fs, host.identity)
     const id = mint(deps.uuid, config.customVendors)
     const entry: CustomVendorContract = {
       id,
@@ -210,7 +210,7 @@ export function updateCustomVendor(
 ): Promise<WriteResult> {
   const { host } = deps
   return withConfigLock(host.identity, async () => {
-    const config = await readConfig(host.fs, host.identity)
+    const config = await readConfigHeld(host.fs, host.identity)
     const index = config.customVendors.findIndex((entry) => entry.id === request.id)
     const before = config.customVendors[index]
     if (before === undefined) return refused('not-found')
@@ -257,7 +257,7 @@ export async function deleteCustomVendorHeld(
   id: string,
 ): Promise<WriteResult> {
   const { host, log } = deps
-  const config = await readConfig(host.fs, host.identity)
+  const config = await readConfigHeld(host.fs, host.identity)
   const entry = config.customVendors.find((candidate) => candidate.id === id)
   if (entry === undefined) return refused('not-found')
   const secrets = instanceDefinition(entry).configKeys.filter((key) => key.secret)
@@ -298,7 +298,7 @@ export async function saveCustomVendorKeyHeld(
   apiKey: string,
 ): Promise<WriteResult> {
   const { host } = deps
-  const config = await readConfig(host.fs, host.identity)
+  const config = await readConfigHeld(host.fs, host.identity)
   const index = config.customVendors.findIndex((entry) => entry.id === id)
   const entry = config.customVendors[index]
   if (entry === undefined) return refused('not-found')
