@@ -66,11 +66,13 @@ export function webp(chunk: 'VP8 ' | 'VP8L' | 'VP8X', width: number, height: num
   ])
 }
 
+/** Those bytes as base64, filled up so that none of it is padding. */
+export function base64Of(bytes: Buffer): string {
+  return Buffer.concat([bytes, Buffer.alloc((3 - (bytes.length % 3)) % 3)]).toString('base64')
+}
+
 /** An image of that size; `chars`, a multiple of 4, is how long its base64 is. */
 export function image(format: Format, width: number, height: number, chars?: number): string {
-  const start = header(format, width, height)
-  const whole = Buffer.concat([start, Buffer.alloc((3 - (start.length % 3)) % 3)]).toString(
-    'base64',
-  )
+  const whole = base64Of(header(format, width, height))
   return chars === undefined ? whole : whole + 'A'.repeat(chars - whole.length)
 }

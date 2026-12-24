@@ -702,6 +702,18 @@ it('复现: fix-image-results 验收 11: an image counts by its size in pixels, 
   // Not an image at all: a note goes in its place, so its data counts for nothing.
   expect(whole(seeing, 'A'.repeat(400_000)) - whole(seeing, '')).toBe(0)
 
+  // Each of several counts: 10 × 10 and 1 × 1.
+  const pair = (one: string, other: string): number => {
+    const messages = [{ role: 'user', content: [...shot(one), ...shot(other)] }]
+    return estimateInput([], {
+      model: seeing,
+      maxTokens: 4096,
+      messages: messages as unknown as InternalMessage[],
+    })
+  }
+  const [ten, single] = [image('image/png', 280, 280), image('image/png', 28, 28)]
+  expect(pair(ten, single) - pair('', '')).toBe(101)
+
   // What only looks like one, in a call's arguments or a tool's schema, goes out as it is.
   const lookalike = { type: 'image', mediaType: 'image/png', data: 'A'.repeat(40_000) }
   const calling = (input: Record<string, unknown>): number =>

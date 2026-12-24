@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { encodeAnthropicMessages, encodeOpenAIChat } from '../../../src/index.js'
 import type { ContentBlock, InternalMessage } from '../../../src/index.js'
-import { MODEL_NOTES } from '../../../src/prompts/index.js'
+import { MODEL_NOTES, fill } from '../../../src/prompts/index.js'
 import { anthropicModel, assistant, openAIModel, user } from './fixtures.js'
 import { image } from './image-data.js'
 
@@ -34,6 +34,14 @@ function messagesOf(wire: Wire, history: readonly InternalMessage[]): readonly u
 }
 
 const count = (whole: string, part: string): number => whole.split(part).length - 1
+
+const picture = (data: string) => ({ type: 'image', mediaType: 'image/png', data }) as const
+const call = (id: string) => ({ type: 'tool-request', id, name: 'shot', input: {} }) as const
+/** One call answered by `content`. */
+const result = (content: Extract<ContentBlock, { type: 'tool-response' }>['content']) => [
+  assistant({ type: 'tool-request', id: 'a', name: 'shot', input: {} }),
+  user({ type: 'tool-response', id: 'a', isError: false, content }),
+]
 
 describe('images across the requests of a session', () => {
   it.each([
@@ -110,6 +118,41 @@ describe('images across the requests of a session', () => {
         ],
       },
     ])
+  })
+
+  it('fix-image-results 验收 5: counts, numbers and order hold with several images and a result without', () => {
+    const [first, second] = [image('image/png', 10, 10), image('image/png', 20, 20)]
+    const none = [{ type: 'text', text: 'none' } as const]
+    const both = [picture(first), picture(second)]
+    const history = [
+      assistant(call('a'), call('b')),
+      user(
+        { type: 'tool-response', id: 'a', isError: false, content: none },
+        { type: 'tool-response', id: 'b', isError: false, content: both },
+      ),
+    ]
+    const moved = '[2 image(s) from this result follow in the next message.]'
+    expect(messagesOf('openai-chat', history).slice(1)).toEqual([
+      { role: 'tool', tool_call_id: 'a', content: 'none' },
+      { role: 'tool', tool_call_id: 'b', content: moved },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: fill(MODEL_NOTES.image.label, { count: '2', n: '2' }) },
+          { type: 'image_url', image_url: { url: `data:image/png;base64,${first}` } },
+          { type: 'image_url', image_url: { url: `data:image/png;base64,${second}` } },
+        ],
+      },
+    ])
+  })
+
+  it('keeps what a result says as it says it: a blank text, the same note twice, no empty text', () => {
+    const broken = { type: 'image', mediaType: 'image/png', data: '' } as const
+    const { unreadable } = MODEL_NOTES.image.notSent
+    const spoken = messagesOf('openai-chat', result([{ type: 'text', text: ' ' }, broken, broken]))
+    expect(spoken[1]).toMatchObject({ content: [' ', unreadable, unreadable].join('\n') })
+    const quiet = messagesOf('anthropic-messages', result([{ type: 'text', text: '' }, broken]))
+    expect(quiet[1]).toMatchObject({ content: [{ content: [{ type: 'text', text: unreadable }] }] })
   })
 
   it('on the OpenAI-compatible wire, words of the user in the same message come after the images', () => {

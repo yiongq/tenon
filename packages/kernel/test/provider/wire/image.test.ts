@@ -11,7 +11,7 @@ import {
 } from '../../../src/provider/wire/image.js'
 import type { ImageContentBlock } from '../../../src/provider/wire/shared.js'
 import { anthropicModel, openAIModel } from './fixtures.js'
-import { header, image, webp } from './image-data.js'
+import { base64Of, header, image, webp } from './image-data.js'
 import type { Format } from './image-data.js'
 
 const FORMATS: readonly Format[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
@@ -36,6 +36,14 @@ function gates(over: { contextLimit?: number; supportsVision?: boolean } = {}) {
     }
   return { openai: says(openai), anthropic: says(anthropic) }
 }
+
+/** A JPEG's frame header by its marker, 300 × 200, and a segment that is not one. */
+const frame = (marker: number) =>
+  Buffer.from([0xff, marker, 0, 17, 8, 200 >> 8, 200 & 255, 300 >> 8, 300 & 255])
+const segment = (marker: number) =>
+  Buffer.concat([Buffer.from([0xff, marker, 0, 20]), Buffer.alloc(18, 7)])
+const jpegOf = (...parts: readonly Buffer[]) =>
+  base64Of(Buffer.concat([Buffer.from([0xff, 0xd8]), ...parts]))
 
 describe('readImage', () => {
   it.each(FORMATS)('reads the type and the size of a %s from its first bytes alone', (format) => {
@@ -98,6 +106,54 @@ describe('readImage', () => {
       readImage(Buffer.concat([start, Buffer.alloc(3000, 0xff)]).toString('base64')),
     ).toBeNull()
   })
+  it.each([0xc0, 0xc1, 0xc2, 0xc3, 0xcf])(
+    'reads a JPEG by its frame header, whichever coding it names (%i)',
+    (marker) => {
+      const read = { mediaType: 'image/jpeg', width: 300, height: 200 }
+      expect(readImage(jpegOf(frame(marker)))).toEqual(read)
+    },
+  )
+
+  it('takes no size from the JPEG segments numbered like one, and none past the picture data', () => {
+    for (const table of [0xc4, 0xc8, 0xcc]) {
+      expect(readImage(jpegOf(segment(table), frame(0xc0)))).toMatchObject({ width: 300 })
+    }
+    for (const end of [0xda, 0xd9]) {
+      expect(readImage(jpegOf(segment(end), frame(0xc0)))).toBeNull()
+    }
+  })
+
+  it('reads every bit of a size, and no bit that is something else', () => {
+    // Cut to 16 bits, the first would look small enough to send.
+    expect(readImage(image('image/png', 65_546, 70_000))).toMatchObject({
+      width: 65_546,
+      height: 70_000,
+    })
+    const large = readImage(base64Of(webp('VP8L', 16_000, 9000)))
+    expect(large).toMatchObject({ width: 16_000, height: 9000 })
+    const alpha = webp('VP8L', 300, 200)
+    alpha[24] = (alpha[24] ?? 0) | 0x10
+    expect(readImage(base64Of(alpha))).toMatchObject({ width: 300, height: 200 })
+  })
+
+  it('knows both GIF signatures, and no format by half of its own', () => {
+    const old = header('image/gif', 300, 200)
+    old.write('GIF87a', 0, 'latin1')
+    expect(readImage(base64Of(old))).toEqual({ mediaType: 'image/gif', width: 300, height: 200 })
+    for (const [bytes, at] of [
+      [header('image/png', 10, 10), 5],
+      [header('image/png', 10, 10), 12],
+      [webp('VP8X', 10, 10), 0],
+      [webp('VP8L', 10, 10), 20],
+      [webp('VP8 ', 10, 10), 23],
+    ] as const) {
+      expect(readImage(base64Of(bytes))).not.toBeNull()
+      const broken = Buffer.from(bytes)
+      broken[at] = 0x20
+      expect({ at, read: readImage(base64Of(broken)) }).toEqual({ at, read: null })
+    }
+  })
+
   it('steps over the JPEG markers that carry no length', () => {
     // Read as having one, FF 01 would skip into the comment and take the size planted there.
     const planted = [0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x0a, 0x00, 0x0a]
@@ -178,6 +234,18 @@ describe('createImageGate', () => {
     expect(gate.judge(png, { failedResult: false })).toMatchObject({ send: true })
   })
 
+  it('fix-image-results 验收 6: the reason given is the first that holds, in the order of §规则 1', () => {
+    const small = image('image/png', 10, 10)
+    expect(gates().openai(image('image/gif', 6001, 10))).toBe('format')
+    expect(gates({ supportsVision: false }).anthropic(small, true)).toBe('no-vision')
+    expect(gates().anthropic('', true)).toBe('unreadable')
+    expect(gates().anthropic(image('image/png', 8001, 10), true)).toBe('too-large')
+    const { anthropic } = gates({ contextLimit: 200_000 })
+    for (let i = 0; i < 100; i += 1) expect(anthropic(small)).toBe('image/png')
+    expect(anthropic(small, true)).toBe('failed-result')
+    expect(anthropic(small)).toBe('too-many')
+  })
+
   it('fix-image-results 验收 9: past the count, the later images stay out and the earlier ones in', () => {
     const png = image('image/png', 10, 10)
     const sent = (says: (data: string) => string, tries: number): number[] =>
@@ -191,6 +259,11 @@ describe('createImageGate', () => {
     const { openai } = gates()
     for (let i = 0; i < 80; i += 1) expect(openai('')).toBe('unreadable')
     expect(openai(image('image/png', 10, 10))).toBe('image/png')
+    // Nor any length: ten of these are all a request can have.
+    const { anthropic } = gates()
+    const large = image('image/png', 10, 10, 10_000_000)
+    expect(anthropic(large, true)).toBe('failed-result')
+    for (let i = 0; i < 10; i += 1) expect(anthropic(large)).toBe('image/png')
   })
 
   it('fix-image-results 验收 9: on the Anthropic wire, more than 20 images means none past 3000 pixels', () => {
