@@ -214,7 +214,8 @@ describe('desktop profiles', () => {
       packageManagers: true,
     })
     expect(replace).toHaveBeenCalledOnce()
-    expect(replace).toHaveBeenCalledWith(configPath(identity), `${JSON.stringify(next, null, 2)}\n`)
+    const text = `${JSON.stringify(next, null, 2)}\n`
+    expect(replace).toHaveBeenCalledWith(configPath(identity), text, { mode: 0o600 })
     expect(direct).not.toHaveBeenCalled()
     const saved = JSON.parse(
       (await fs.readFile(configPath(identity), { encoding: 'utf8' })) as string,
