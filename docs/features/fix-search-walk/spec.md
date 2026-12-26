@@ -1,7 +1,8 @@
 # 搜索不再走进依赖目录
 
-Status: ready
+Status: implemented
 Approved: ready · 2026-12-24 · 「fix-search-walk 改 ready」 · Claude Code 对话
+Approved: implemented · 2026-12-26 · 「场景 1–6 都对，fix-search-walk 改完成」 · Claude Code 对话
 Tier: heavy — 改发给模型的固定文字（提示层），按「本项目补充」第 2 条升档
 Changes: 02 §内置工具与参数（增补：遍历范围、时间预算、执行期失败）；02 §内置工具的默认档位（增补：遍历另外跳过的名字）；02 §提示层：范围、位置、版本与组装（增补：两个工具的说明和结果文字）；05 §硬链接、保护名单与选文件夹（增补：默认搜索不再走进 `.git`）
 Related: [05-file-bridge](../../architecture/05-file-bridge/spec.md)（遍历跳过凭据的规则不变）
